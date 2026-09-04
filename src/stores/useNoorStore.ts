@@ -1,0 +1,82 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+export type NoorViewType = 'home' | 'quran' | 'tasbeeh' | 'qibla' | 'more';
+
+interface NoorState {
+  // Navigation
+  currentView: NoorViewType;
+  setCurrentView: (view: NoorViewType) => void;
+  previousView: NoorViewType | null;
+  setPreviousView: (view: NoorViewType | null) => void;
+
+  // Location
+  latitude: number | null;
+  longitude: number | null;
+  locationName: string;
+  setLatitude: (lat: number | null) => void;
+  setLongitude: (lon: number | null) => void;
+  setLocationName: (name: string) => void;
+
+  // Tasbeeh
+  tasbeehCount: number;
+  tasbeehTarget: number;
+  tasbeehDhikr: string;
+  incrementTasbeeh: () => void;
+  resetTasbeeh: () => void;
+  setTasbeehTarget: (target: number) => void;
+  setTasbeehDhikr: (dhikr: string) => void;
+
+  // Method (calculation method for prayer times)
+  calculationMethod: number;
+  setCalculationMethod: (method: number) => void;
+}
+
+export const useNoorStore = create<NoorState>()(
+  persist(
+    (set, get) => ({
+      // Navigation
+      currentView: 'home',
+      setCurrentView: (view) => set((s) => ({ previousView: s.currentView, currentView: view })),
+      previousView: null,
+      setPreviousView: (view) => set({ previousView: view }),
+
+      // Location
+      latitude: null,
+      longitude: null,
+      locationName: '',
+      setLatitude: (lat) => set({ latitude: lat }),
+      setLongitude: (lon) => set({ longitude: lon }),
+      setLocationName: (name) => set({ locationName: name }),
+
+      // Tasbeeh
+      tasbeehCount: 0,
+      tasbeehTarget: 33,
+      tasbeehDhikr: 'سُبْحَانَ اللَّهِ',
+      incrementTasbeeh: () => set((s) => {
+        const newCount = s.tasbeehCount + 1;
+        if (newCount >= s.tasbeehTarget) {
+          return { tasbeehCount: 0 };
+        }
+        return { tasbeehCount: newCount };
+      }),
+      resetTasbeeh: () => set({ tasbeehCount: 0 }),
+      setTasbeehTarget: (target) => set({ tasbeehTarget: target, tasbeehCount: 0 }),
+      setTasbeehDhikr: (dhikr) => set({ tasbeehDhikr: dhikr, tasbeehCount: 0 }),
+
+      // Method
+      calculationMethod: 3, // Muslim World League
+      setCalculationMethod: (method) => set({ calculationMethod: method }),
+    }),
+    {
+      name: 'noor-app-storage',
+      version: 1,
+      partialize: (state) => ({
+        tasbeehCount: state.tasbeehCount,
+        tasbeehTarget: state.tasbeehTarget,
+        tasbeehDhikr: state.tasbeehDhikr,
+        calculationMethod: state.calculationMethod,
+      }),
+    }
+  )
+);

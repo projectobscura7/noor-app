@@ -1,0 +1,222 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { Compass, MapPin, RefreshCw, AlertCircle } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useNoorStore } from '@/stores/useNoorStore';
+
+const QIBLA_LAT = 21.4225;
+const QIBLA_LON = 39.8262;
+
+function calculateQiblaDirection(lat: number, lon: number): number {
+  const latRad = (lat * Math.PI) / 180;
+  const lonRad = (lon * Math.PI) / 180;
+  const kaabaLatRad = (QIBLA_LAT * Math.PI) / 180;
+  const kaabaLonRad = (QIBLA_LON * Math.PI) / 180;
+
+  const dLon = kaabaLonRad - lonRad;
+  const x = Math.sin(dLon);
+  const y = Math.cos(latRad) * Math.tan(kaabaLatRad) - Math.sin(latRad) * Math.cos(dLon);
+
+  let qibla = (Math.atan2(x, y) * 180) / Math.PI;
+  if (qibla < 0) qibla += 360;
+  return qibla;
+}
+
+export default function QiblaDirection() {
+  const { latitude, longitude, locationName } = useNoorStore();
+  const [qiblaAngle, setQiblaAngle] = useState<number | null>(null);
+  const [deviceHeading, setDeviceHeading] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [useCompass, setUseCompass] = useState(false);
+
+  useEffect(() => {
+    if (latitude && longitude) {
+      const angle = calculateQiblaDirection(latitude, longitude);
+      setQiblaAngle(angle);
+      setLoading(false);
+    } else {
+      setError('Location not available. Please allow location access.');
+      setLoading(false);
+    }
+  }, [latitude, longitude]);
+
+  // Device orientation for compass
+  useEffect(() => {
+    if (!useCompass || typeof window === 'undefined') return;
+
+    const handleOrientation = (e: DeviceOrientationEvent) => {
+      if (e.alpha !== null) {
+        setDeviceHeading(360 - e.alpha);
+      }
+    };
+
+    window.addEventListener('deviceorientation', handleOrientation);
+    return () => window.removeEventListener('deviceorientation', handleOrientation);
+  }, [useCompass]);
+
+  const handleUseCompass = () => {
+    if (typeof DeviceOrientationEvent !== 'undefined' && 'requestPermission' in DeviceOrientationEvent) {
+      (DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }).requestPermission()
+        .then((response: string) => {
+          if (response === 'granted') {
+            setUseCompass(true);
+          }
+        })
+        .catch(() => setError('Compass permission denied'));
+    } else {
+      setUseCompass(true);
+    }
+  };
+
+  const displayAngle = qiblaAngle !== null ? (deviceHeading !== null ? qiblaAngle - deviceHeading : qiblaAngle) : 0;
+  const distance = latitude && longitude
+    ? (() => {
+        const R = 6371;
+        const dLat = ((QIBLA_LAT - latitude) * Math.PI) / 180;
+        const dLon = ((QIBLA_LON - longitude) * Math.PI) / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos((latitude * Math.PI) / 180) * Math.cos((QIBLA_LAT * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return Math.round(R * c);
+      })()
+    : 0;
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex-1 overflow-y-auto reader-scroll">
+        <div className="px-4 sm:px-6 pb-8">
+          <div className="max-w-lg mx-auto">
+
+            {/* Header */}
+            <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="pt-6 pb-6">
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">Qibla</h1>
+              <p className="text-xs text-muted-foreground mt-0.5">Direction to Kaaba</p>
+            </motion.div>
+
+            {loading ? (
+              <div className="flex flex-col items-center justify-center py-16">
+                <Skeleton className="w-64 h-64 rounded-full" />
+                <Skeleton className="h-4 w-32 mt-4 rounded" />
+              </div>
+            ) : error && !qiblaAngle ? (
+              <Card className="border-0 shadow-sm">
+                <div className="p-8 text-center">
+                  <div className="w-14 h-14 rounded-2xl bg-destructive/10 flex items-center justify-center mx-auto mb-3">
+                    <AlertCircle className="h-7 w-7 text-destructive" />
+                  </div>
+                  <p className="text-sm text-foreground font-medium mb-1">Location Required</p>
+                  <p className="text-xs text-muted-foreground">{error}</p>
+                </div>
+              </Card>
+            ) : (
+              <>
+                {/* Compass */}
+                <div className="flex justify-center mb-6">
+                  <div className="relative w-64 h-64 sm:w-72 sm:h-72">
+                    {/* Outer ring */}
+                    <div className="absolute inset-0 rounded-full border-4 border-border/50 bg-card" />
+                    <div className="absolute inset-2 rounded-full border border-border/30" />
+
+                    {/* Direction markers */}
+                    {['N', 'E', 'S', 'W'].map((dir, i) => {
+                      const angle = i * 90;
+                      return (
+                        <div
+                          key={dir}
+                          className="absolute text-xs font-bold text-muted-foreground"
+                          style={{
+                            top: '50%', left: '50%',
+                            transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(-108px) rotate(-${angle}deg)`,
+                          }}
+                        >
+                          {dir === 'N' ? <span className="text-rose-500">N</span> : dir}
+                        </div>
+                      );
+                    })}
+
+                    {/* Tick marks */}
+                    {Array.from({ length: 36 }).map((_, i) => {
+                      const angle = i * 10;
+                      const isMajor = i % 3 === 0;
+                      return (
+                        <div
+                          key={i}
+                          className="absolute bg-muted-foreground/20"
+                          style={{
+                            top: '50%', left: '50%',
+                            width: isMajor ? '2px' : '1px',
+                            height: isMajor ? '10px' : '6px',
+                            transformOrigin: `center ${-108}px`,
+                            transform: `rotate(${angle}deg)`,
+                          }}
+                        />
+                      );
+                    })}
+
+                    {/* Qibla Arrow */}
+                    <motion.div
+                      className="absolute inset-0 flex items-center justify-center"
+                      animate={{ rotate: -displayAngle }}
+                      transition={{ type: 'spring', damping: 20, stiffness: 100 }}
+                    >
+                      <div className="relative">
+                        {/* Kaaba icon */}
+                        <div className="w-12 h-12 rounded-xl bg-amber-500 flex items-center justify-center shadow-lg shadow-amber-200/30 dark:shadow-amber-900/30">
+                          <Compass className="h-6 w-6 text-white" />
+                        </div>
+                        {/* Arrow pointing up */}
+                        <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-r-[6px] border-b-[8px] border-l-transparent border-r-transparent border-b-amber-500" />
+                      </div>
+                    </motion.div>
+
+                    {/* Center dot */}
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-muted-foreground/30" />
+                  </div>
+                </div>
+
+                {/* Info */}
+                <div className="text-center mb-6">
+                  <p className="text-3xl font-bold text-foreground tabular-nums">
+                    {qiblaAngle !== null ? `${Math.round(qiblaAngle)}°` : '—'}
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    from North · {distance.toLocaleString()} km to Makkah
+                  </p>
+                </div>
+
+                {/* Compass toggle */}
+                <div className="flex justify-center mb-6">
+                  {!useCompass ? (
+                    <Button variant="outline" size="sm" onClick={handleUseCompass}>
+                      <Compass className="h-3.5 w-3.5 mr-1.5" /> Use Device Compass
+                    </Button>
+                  ) : (
+                    <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                      <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      Compass Active · {deviceHeading !== null ? `${Math.round(deviceHeading)}°` : 'Calibrating...'}
+                    </div>
+                  )}
+                </div>
+
+                {/* Location info */}
+                {locationName && (
+                  <Card className="border-0 shadow-sm">
+                    <div className="p-4 flex items-center gap-2.5">
+                      <MapPin className="h-4 w-4 text-muted-foreground" />
+                      <p className="text-sm text-muted-foreground">{locationName}</p>
+                    </div>
+                  </Card>
+                )}
+              </>
+            )}
+
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,71 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { AUDIO_CDN_BASE, EVERYAYAH_BASE } from '@/lib/api-config';
+import { fetchWithFailover } from '@/lib/fetch-with-failover';
+import { reciters } from '@/data/surahs';
+import { getSurahAndAyah } from '@/lib/audio-cache';
+
+/**
+ * Proxy per-ayah audio with CDN failover.
+ * Primary: cdn.islamic.network. Fallback: everyayah.com equivalent reciter.
+ */
+const ISLAMIC_TO_EVERYAYAH: Record<string, string> = {
+  'ar.alafasy': 'Alafasy_128kbps',
+  'ar.abdulsamad': 'Abdul_Basit_Mujawwad_128kbps',
+  'ar.husary': 'Husary_128kbps',
+  'ar.minshawi': 'Minshawy_Murattal_128kbps',
+  'ar.ahmedajamy': 'ahmed_ibn_ali_al_ajamy_128kbps',
+  'ar.abdullahbasfar': 'Abdullah_Basfar_192kbps',
+  'ar.abdurrahmaansudais': 'Abdurrahmaan_As-Sudais_192kbps',
+  'ar.muhammadayyoub': 'Muhammad_Ayyoub_128kbps',
+};
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ reciter: string; ayah: string }> },
+) {
+  const { reciter, ayah: ayahStr } = await params;
+
+  const ayahNum = parseInt(ayahStr, 10);
+  if (!ayahNum || ayahNum < 1 || ayahNum > 6236) {
+    return NextResponse.json({ error: 'Invalid ayah number' }, { status: 400 });
+  }
+
+  if (!/^ar\.[a-z0-9_-]+$/.test(reciter)) {
+    return NextResponse.json({ error: 'Invalid reciter format' }, { status: 400 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const quality = parseInt(searchParams.get('quality') || '128', 10);
+  if (quality !== 64 && quality !== 128) {
+    return NextResponse.json({ error: 'Invalid quality (use 64 or 128)' }, { status: 400 });
+  }
+
+  // Build failover URL list
+  const urls: string[] = [];
+  const primaryUrl = `${AUDIO_CDN_BASE}/${quality}/${reciter}/${ayahNum}.mp3`;
+  urls.push(primaryUrl);
+
+  // Fallback: everyayah equivalent reciter (per-ayah file)
+  const everyayahFolder = ISLAMIC_TO_EVERYAYAH[reciter];
+  if (everyayahFolder) {
+    const { surah, ayah } = getSurahAndAyah(ayahNum);
+    const file = `${String(surah).padStart(3, '0')}${String(ayah).padStart(3, '0')}`;
+    urls.push(`${EVERYAYAH_BASE}/${everyayahFolder}/${file}.mp3`);
+  }
+
+  const result = await fetchWithFailover(urls, { timeoutMs: 10000, useCache: true });
+
+  if (!result) {
+    return NextResponse.json({ error: 'All audio sources failed' }, { status: 502 });
+  }
+
+  return new NextResponse(result.body, {
+    status: 200,
+    headers: {
+      'Content-Type': result.contentType,
+      'Content-Length': result.contentLength.toString(),
+      'Cache-Control': 'public, max-age=604800, immutable',
+      'Accept-Ranges': 'bytes',
+    },
+  });
+}

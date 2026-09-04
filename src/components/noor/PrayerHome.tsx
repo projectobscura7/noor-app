@@ -1,0 +1,515 @@
+'use client';
+
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { motion } from 'framer-motion';
+import {
+  Sun, Moon, Sunrise, Sunset, Clock, MapPin, RefreshCw,
+  BookOpen, Sparkles, Compass, Hand, Settings,
+  ChevronRight, AlertCircle, Star,
+} from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useNoorStore, type NoorViewType } from '@/stores/useNoorStore';
+import { useQuranStore } from '@/stores/useQuranStore';
+import { getSurahByNumber } from '@/data/surahs';
+import { useT, useLocale } from '@/lib/i18n';
+import { useVerseOfTheDay } from '@/lib/use-verse-of-the-day';
+import { reverseGeocodeCached } from '@/lib/geocode';
+
+interface PrayerTimeData {
+  timings: {
+    Fajr: string;
+    Sunrise: string;
+    Dhuhr: string;
+    Asr: string;
+    Maghrib: string;
+    Isha: string;
+  };
+  hijri: {
+    day: string;
+    month: string;
+    monthAr: string;
+    monthNumber: number;
+    year: string;
+    weekday: string;
+    full: string;
+    fullAr: string;
+  };
+  gregorian: {
+    day: string;
+    month: string;
+    year: string;
+    weekday: string;
+    full: string;
+  };
+}
+
+function timeToMinutes(timeStr: string): number {
+  const parts = timeStr.split(' ');
+  const time = parts[0];
+  const period = parts[1] || '';
+  const [h, m] = time.split(':').map(Number);
+  let hours = h;
+  if (period === 'PM' || period === 'م') hours += 12;
+  if ((period === 'AM' || period === 'ص') && hours === 12) hours = 0;
+  return hours * 60 + (m || 0);
+}
+
+const prayerIcons: Record<string, { icon: typeof Sun; gradient: string }> = {
+  Fajr: { icon: Moon, gradient: 'from-slate-600 to-indigo-800' },
+  Sunrise: { icon: Sunrise, gradient: 'from-orange-400 to-amber-600' },
+  Dhuhr: { icon: Sun, gradient: 'from-amber-400 to-yellow-600' },
+  Asr: { icon: Clock, gradient: 'from-orange-400 to-orange-700' },
+  Maghrib: { icon: Sunset, gradient: 'from-rose-500 to-pink-700' },
+  Isha: { icon: Moon, gradient: 'from-violet-600 to-purple-800' },
+};
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 12 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' } },
+};
+
+const stagger = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.06 } },
+};
+
+export default function PrayerHome() {
+  const t = useT();
+  const locale = useLocale();
+  const WEEKDAY_FULL_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
+  const { setCurrentView, latitude, longitude, setLatitude, setLongitude, locationName, setLocationName, calculationMethod } = useNoorStore();
+  const { setCurrentSurah, setCurrentView: setQuranView, setCurrentSurahData, setTranslationData, lastReadSurah, lastReadAyah, getDailyGoalProgress, getReadingStreak } = useQuranStore();
+  
+  const [data, setData] = useState<PrayerTimeData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [countdown, setCountdown] = useState('');
+  const [nextPrayer, setNextPrayer] = useState<string>('');
+  const [currentTime, setCurrentTime] = useState(new Date());
+  
+  const timerRef = useRef<ReturnType<typeof setInterval>>();
+
+  const fetchPrayerTimes = useCallback(async () => {
+    if (!latitude || !longitude) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/prayer-times?latitude=${latitude}&longitude=${longitude}&method=${calculationMethod}`);
+      if (!res.ok) throw new Error('Failed to fetch');
+      const json = await res.json();
+      setData(json);
+    } catch {
+      setError('Could not fetch prayer times. Please check your connection.');
+    } finally {
+      setLoading(false);
+    }
+  }, [latitude, longitude, calculationMethod]);
+
+  useEffect(() => {
+    if (latitude && longitude) {
+      fetchPrayerTimes();
+      return;
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setError('Geolocation is not supported. Please allow location access.');
+      setLoading(false);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        setLatitude(position.coords.latitude);
+        setLongitude(position.coords.longitude);
+        const name = await reverseGeocodeCached(position.coords.latitude, position.coords.longitude);
+        setLocationName(name);
+      },
+      () => {
+        setError('Please allow location access to see prayer times.');
+        setLoading(false);
+      },
+      { timeout: 10000, enableHighAccuracy: false }
+    );
+  }, [latitude, longitude, fetchPrayerTimes, setLatitude, setLongitude, setLocationName]);
+
+  useEffect(() => {
+    if (!data) return;
+
+    const update = () => {
+      const now = new Date();
+      setCurrentTime(now);
+      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+      const prayerOrder = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+      let found = false;
+      for (const prayer of prayerOrder) {
+        const prayerMinutes = timeToMinutes(data.timings[prayer as keyof typeof data.timings]);
+        if (prayerMinutes > currentMinutes) {
+          const diff = prayerMinutes - currentMinutes;
+          const hours = Math.floor(diff / 60);
+          const mins = diff % 60;
+          const secs = now.getSeconds();
+          setCountdown(`${hours}h ${mins}m ${secs}s`);
+          setNextPrayer(prayer);
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        const fajrMinutes = timeToMinutes(data.timings.Fajr);
+        const diff = (24 * 60 - currentMinutes) + fajrMinutes;
+        const hours = Math.floor(diff / 60);
+        const mins = diff % 60;
+        setCountdown(`${hours}h ${mins}m`);
+        setNextPrayer('Fajr (tomorrow)');
+      }
+    };
+
+    update();
+    timerRef.current = setInterval(update, 1000);
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [data]);
+
+  const handleOpenQuran = (surah?: number) => {
+    if (surah) {
+      setCurrentSurah(surah);
+      setCurrentSurahData(null);
+      setTranslationData(null);
+    }
+    setQuranView('reader');
+    setCurrentView('quran');
+  };
+
+  // Localized verse of the day — synced to app language
+  const { verse: dailyVerse } = useVerseOfTheDay(locale);
+  const lastReadSurahInfo = lastReadSurah ? getSurahByNumber(lastReadSurah) : null;
+  const dailyGoal = getDailyGoalProgress();
+  const streak = getReadingStreak();
+  const timeStr = currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex-1 overflow-y-auto reader-scroll">
+        <div className="px-4 sm:px-6 pb-8">
+          <div className="max-w-4xl lg:max-w-5xl mx-auto">
+
+            {/* ── Header ── */}
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4 }}
+              className="pt-6 pb-4"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-md shadow-amber-200/30 dark:shadow-amber-900/30">
+                      <Star className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">نور</h1>
+                      <p className="text-xs text-muted-foreground font-medium">Noor · Islamic Companion</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="text-xl font-semibold text-foreground tabular-nums" suppressHydrationWarning>{timeStr}</p>
+                  <p className="text-xs text-muted-foreground" suppressHydrationWarning>
+                    {(() => {
+                      const now = new Date();
+                      const dayIdx = now.getDay();
+                      const weekdayName = t(`home.weekDaysFull.${WEEKDAY_FULL_KEYS[dayIdx]}`);
+                      const dateStr = now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+                      return `${weekdayName}, ${dateStr}`;
+                    })()}
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* ── Location bar ── */}
+            {locationName && (
+              <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
+                <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                  <MapPin className="h-3.5 w-3.5" />
+                  <span>{locationName}</span>
+                </div>
+              </motion.div>
+            )}
+
+            {/* ── Hijri Date ── */}
+            {data && (
+              <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
+                <Card className="border-0 shadow-sm">
+                  <div className="p-4 text-center">
+                    <p className="text-lg sm:text-xl font-arabic text-foreground/90 leading-relaxed" dir="rtl">
+                      {data.hijri.fullAr}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">{data.hijri.full}</p>
+                  </div>
+                </Card>
+              </motion.div>
+            )}
+
+            {/* ── Next Prayer Countdown ── */}
+            <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
+              {loading ? (
+                <Card className="border-0 shadow-lg overflow-hidden">
+                  <div className="p-6 sm:p-8 text-center">
+                    <Skeleton className="h-16 w-48 mx-auto mb-3 rounded-lg" />
+                    <Skeleton className="h-4 w-32 mx-auto rounded" />
+                  </div>
+                </Card>
+              ) : error ? (
+                <Card className="border-0 shadow-lg overflow-hidden">
+                  <div className="p-6 sm:p-8 text-center">
+                    <div className="w-14 h-14 rounded-2xl bg-destructive/10 flex items-center justify-center mx-auto mb-3">
+                      <AlertCircle className="h-7 w-7 text-destructive" />
+                    </div>
+                    <p className="text-sm text-foreground font-medium mb-1">Location Required</p>
+                    <p className="text-xs text-muted-foreground mb-4">{error}</p>
+                    <Button size="sm" onClick={fetchPrayerTimes} variant="outline">
+                      <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Retry
+                    </Button>
+                  </div>
+                </Card>
+              ) : data ? (
+                <Card className="border-0 shadow-lg overflow-hidden relative">
+                  <div className="absolute inset-0 bg-gradient-to-br from-amber-500 via-orange-600 to-rose-600 dark:from-amber-700 dark:via-orange-800 dark:to-rose-900" />
+                  <div className="absolute inset-0 opacity-[0.05]" style={{
+                    backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
+                  }} />
+                  <div className="absolute top-3 right-3 sm:top-4 sm:right-4 opacity-10">
+                    <svg width="80" height="80" viewBox="0 0 100 100" fill="none">
+                      <path d="M50 5 C20 5, 5 30, 5 55 L5 95 L95 95 L95 55 C95 30, 80 5, 50 5Z" stroke="white" strokeWidth="2" fill="none" />
+                      <circle cx="50" cy="35" r="15" stroke="white" strokeWidth="1.5" fill="none" />
+                    </svg>
+                  </div>
+                  <div className="relative z-10 p-6 sm:p-8">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                        <Clock className="h-4 w-4 text-white" />
+                      </div>
+                      <p className="text-xs font-semibold text-amber-100 uppercase tracking-wider">Next Prayer</p>
+                    </div>
+                    <div className="flex items-end justify-between">
+                      <div>
+                        <p className="text-3xl sm:text-4xl font-bold text-white leading-tight">{nextPrayer}</p>
+                        <p className="text-2xl sm:text-3xl font-light text-white/80 mt-1 tabular-nums">
+                          {data.timings[nextPrayer as keyof typeof data.timings] || ''}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums">{countdown}</p>
+                        <p className="text-xs text-amber-200/70 mt-1">remaining</p>
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              ) : null}
+            </motion.div>
+
+            {/* ── Prayer Times Grid ── */}
+            {data && (
+              <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
+                <Card className="border-0 shadow-sm">
+                  <div className="p-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <h2 className="text-sm font-semibold text-foreground">Prayer Times</h2>
+                      <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground" onClick={fetchPrayerTimes}>
+                        <RefreshCw className="h-3 w-3 mr-1" /> Refresh
+                      </Button>
+                    </div>
+                    <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {Object.entries(data.timings).map(([name, time]) => {
+                        const iconData = prayerIcons[name];
+                        if (!iconData) return null;
+                        const Icon = iconData.icon;
+                        const isNext = name === nextPrayer;
+                        const prayerMins = timeToMinutes(time);
+                        const nowMins = currentTime.getHours() * 60 + currentTime.getMinutes();
+                        const isPassed = !isNext && (name === 'Fajr' && nowMins > 12 * 60 ? false : prayerMins < nowMins);
+
+                        return (
+                          <motion.div
+                            key={name}
+                            variants={fadeUp}
+                            className={`relative rounded-xl p-3.5 transition-all duration-200 ${
+                              isNext
+                                ? 'bg-amber-50 dark:bg-amber-950/30 border-2 border-amber-400/50 dark:border-amber-600/50 shadow-sm'
+                                : isPassed
+                                  ? 'bg-muted/30 border border-border/30 opacity-60'
+                                  : 'bg-muted/50 border border-border/30 hover:bg-muted/70'
+                            }`}
+                          >
+                            {isNext && (
+                              <div className="absolute -top-1.5 left-3">
+                                <span className="bg-amber-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">Next</span>
+                              </div>
+                            )}
+                            <div className="flex items-center gap-2.5 mb-1.5">
+                              <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${iconData.gradient} flex items-center justify-center shadow-sm`}>
+                                <Icon className="h-4 w-4 text-white" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-foreground">{name}</p>
+                              </div>
+                            </div>
+                            <p className={`text-lg font-bold tabular-nums ${isNext ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
+                              {time}
+                            </p>
+                          </motion.div>
+                        );
+                      })}
+                    </motion.div>
+                  </div>
+                </Card>
+              </motion.div>
+            )}
+
+            {/* ── Verse of the Day ── */}
+            <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
+              <Card className="cursor-pointer border-0 shadow-sm hover:shadow-md transition-all duration-200" onClick={() => handleOpenQuran(dailyVerse.surah)}>
+                <div className="p-5">
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center">
+                      <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    </div>
+                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Verse of the Day</p>
+                  </div>
+                  <p className="text-xl sm:text-2xl font-arabic text-foreground/90 leading-relaxed mb-2" dir="rtl">
+                    {dailyVerse.arabic}
+                  </p>
+                  <p className="text-sm text-muted-foreground italic leading-relaxed">
+                    &ldquo;{dailyVerse.text}&rdquo;
+                  </p>
+                  <div className="mt-3 flex items-center justify-between">
+                    <p className="text-xs text-muted-foreground font-medium">{dailyVerse.name}</p>
+                    <div className="flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                      <BookOpen className="h-3.5 w-3.5" />
+                      <span>Read</span>
+                      <ChevronRight className="h-3 w-3" />
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            </motion.div>
+
+            {/* ── Two-Column Cards ── */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              {/* Continue Reading */}
+              <motion.div variants={fadeUp} initial="hidden" animate="show">
+                <Card className="cursor-pointer hover:shadow-md transition-all border-0 shadow-sm h-full" onClick={() => handleOpenQuran(lastReadSurah || 1)}>
+                  <div className="p-5 flex flex-col h-full">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center">
+                        <BookOpen className="h-4.5 w-4.5 text-emerald-600 dark:text-emerald-400" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">Continue Reading</p>
+                        <p className="text-[11px] text-muted-foreground">Holy Quran</p>
+                      </div>
+                    </div>
+                    {lastReadSurahInfo ? (
+                      <>
+                        <div className="flex-1">
+                          <p className="text-2xl font-arabic text-foreground/90" dir="rtl">{lastReadSurahInfo.name}</p>
+                          <p className="text-sm font-semibold text-foreground mt-1">{lastReadSurahInfo.englishName}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">Ayah {lastReadAyah || 1}</p>
+                        </div>
+                        <div className="mt-3 flex items-center justify-center gap-1.5 bg-emerald-600 text-white text-xs font-semibold px-4 py-2.5 rounded-xl hover:bg-emerald-700 transition-colors w-full">
+                          <BookOpen className="h-3.5 w-3.5" />
+                          <span>Resume</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex-1 flex flex-col items-center justify-center text-center min-h-[100px]">
+                        <p className="text-sm text-muted-foreground">Start reading the Quran</p>
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              </motion.div>
+
+              {/* Daily Goal */}
+              <motion.div variants={fadeUp} initial="hidden" animate="show">
+                <Card className="border-0 shadow-sm h-full">
+                  <div className="p-5 flex flex-col h-full">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-900/30 flex items-center justify-center">
+                        <Sun className="h-4.5 w-4.5 text-orange-500 dark:text-orange-400" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">Reading Goal</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {streak > 0 ? `${streak} day streak 🔥` : 'Start your streak!'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-5 flex-1">
+                      <div className="relative w-20 h-20 flex-shrink-0">
+                        <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                          <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-muted/40" />
+                          <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={`${dailyGoal.percent}, 100`} className="text-emerald-500" style={{ transition: 'stroke-dasharray 0.5s ease' }} />
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center">
+                          <span className="text-lg font-bold text-foreground leading-none">{dailyGoal.percent}%</span>
+                          <span className="text-[9px] text-muted-foreground">complete</span>
+                        </div>
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-2xl font-bold text-foreground">{dailyGoal.read}</span>
+                          <span className="text-sm text-muted-foreground">/ {dailyGoal.goal}</span>
+                        </div>
+                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                          <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${Math.min(dailyGoal.percent, 100)}%` }} />
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {dailyGoal.percent >= 100 ? '✨ Goal complete!' : `${dailyGoal.goal - dailyGoal.read} verses to go`}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              </motion.div>
+            </div>
+
+            {/* ── Quick Access Grid ── */}
+            <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-5">
+              <h2 className="text-sm font-semibold text-foreground mb-3 px-0.5">Quick Access</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {([
+                  { id: 'quran' as NoorViewType, label: 'Quran', icon: BookOpen, gradient: 'from-emerald-500 to-emerald-700' },
+                  { id: 'tasbeeh' as NoorViewType, label: 'Tasbeeh', icon: Hand, gradient: 'from-amber-500 to-orange-600' },
+                  { id: 'qibla' as NoorViewType, label: 'Qibla', icon: Compass, gradient: 'from-teal-500 to-cyan-700' },
+                  { id: 'more' as NoorViewType, label: 'Settings', icon: Settings, gradient: 'from-stone-500 to-stone-700' },
+                ]).map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setCurrentView(item.id)}
+                      className="group flex flex-col items-center gap-2.5 p-4 rounded-xl bg-card border border-border/50 hover:shadow-md hover:border-amber-200 dark:hover:border-amber-800/60 transition-all duration-200"
+                    >
+                      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${item.gradient} flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform`}>
+                        <Icon className="h-5 w-5 text-white" />
+                      </div>
+                      <span className="text-sm font-medium text-foreground">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </motion.div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

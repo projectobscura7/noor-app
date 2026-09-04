@@ -1,0 +1,312 @@
+'use client';
+
+import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  BookOpen, Search, Bookmark, Settings, Library,
+  FolderOpen, BarChart3, Brain, GraduationCap, ChevronLeft, Languages,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useTheme } from 'next-themes';
+import { useQuranStore } from '@/stores/useQuranStore';
+import SurahList from '@/components/quran/SurahList';
+import JuzList from '@/components/quran/JuzList';
+import ReaderView from '@/components/quran/ReaderView';
+import AudioPlayer from '@/components/quran/AudioPlayer';
+import SearchView from '@/components/quran/SearchView';
+import BookmarksView from '@/components/quran/BookmarksView';
+import CollectionsView from '@/components/quran/CollectionsView';
+import StatisticsView from '@/components/quran/StatisticsView';
+import MemorizationView from '@/components/quran/MemorizationView';
+import TranslationsLibrary from '@/components/quran/TranslationsLibrary';
+import OnboardingScreen from '@/components/quran/OnboardingScreen';
+import CommandPalette from '@/components/quran/CommandPalette';
+import DevToolsMenu from '@/components/quran/DevToolsMenu';
+import type { ViewType } from '@/lib/quran-types';
+
+const mainNavItems: { id: ViewType; label: string; icon: typeof BookOpen }[] = [
+  { id: 'surah-list', label: 'Surahs', icon: BookOpen },
+  { id: 'search', label: 'Search', icon: Search },
+  { id: 'reader', label: 'Read', icon: Library },
+  { id: 'bookmarks', label: 'Saved', icon: Bookmark },
+  { id: 'settings', label: 'More', icon: Settings },
+];
+
+const allNavItems: { id: ViewType; label: string; icon: typeof BookOpen; description: string }[] = [
+  { id: 'surah-list', label: 'Surahs', icon: BookOpen, description: 'Browse all 114 surahs' },
+  { id: 'search', label: 'Search', icon: Search, description: 'Search the Holy Quran' },
+  { id: 'reader', label: 'Read', icon: Library, description: 'Read the Quran' },
+  { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark, description: 'Saved verses' },
+  { id: 'juz-list', label: 'Juz Index', icon: Library, description: 'Browse 30 Juz of Quran' },
+  { id: 'memorization', label: 'Memorize', icon: Brain, description: 'Practice memorization' },
+  { id: 'study-plan', label: 'Study Plan', icon: GraduationCap, description: 'Plan your study' },
+  { id: 'collections', label: 'Collections', icon: FolderOpen, description: 'Organize bookmarks' },
+  { id: 'translations-library', label: 'Translations', icon: Languages, description: 'Browse translations & languages' },
+  { id: 'statistics', label: 'Statistics', icon: BarChart3, description: 'Track progress' },
+
+];
+
+export default function QuranApp() {
+  const { currentView, setCurrentView, setSidebarOpen, bookmarks, currentSurah } = useQuranStore();
+  const { resolvedTheme } = useTheme();
+  const [showMore, setShowMore] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+
+  const handleNav = (view: ViewType) => {
+    setCurrentView(view);
+    setSidebarOpen(false);
+    setShowMore(false);
+  };
+
+  const renderView = () => {
+    switch (currentView) {
+      case 'surah-list': return <SurahList />;
+      case 'juz-list': return <JuzList />;
+      case 'reader': return <ReaderView />;
+      case 'search': return <SearchView />;
+      case 'bookmarks': return <BookmarksView />;
+      case 'collections': return <CollectionsView />;
+      case 'statistics': return <StatisticsView />;
+      case 'memorization': return <MemorizationView />;
+      case 'translations-library': return <TranslationsLibrary />;
+      case 'study-plan': return null;
+      default: return <SurahList />;
+    }
+  };
+
+  const isMainNav = (view: ViewType) => mainNavItems.some(n => n.id === view);
+
+  return (
+    <div className="h-full flex flex-col lg:flex-row bg-background text-foreground overflow-hidden">
+      {/* Onboarding Screen */}
+      <AnimatePresence>
+        {showOnboarding && (
+          <OnboardingScreen onComplete={() => setShowOnboarding(false)} />
+        )}
+      </AnimatePresence>
+
+      {/* Command Palette */}
+      <CommandPalette />
+
+      {/* ═══════════ DESKTOP SIDEBAR ═══════════ */}
+      <aside
+        className={`hidden lg:flex flex-col bg-card border-r border-border/50 transition-all duration-300 shrink-0 ${
+          desktopSidebarOpen ? 'w-64' : 'w-[72px]'
+        }`}
+      >
+        {/* Logo / Brand */}
+        <div className="px-3 py-4 border-b border-border/30 flex items-center justify-between gap-2">
+          {desktopSidebarOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="flex items-center gap-2.5 min-w-0"
+            >
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-800 flex items-center justify-center text-white shadow-md shadow-emerald-200/30 dark:shadow-emerald-900/30 shrink-0">
+                <BookOpen className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold font-arabic text-foreground leading-snug truncate" dir="rtl">القرآن</h2>
+                <p className="text-[10px] text-muted-foreground leading-tight truncate">The Noble Quran</p>
+              </div>
+            </motion.div>
+          )}
+          {!desktopSidebarOpen && (
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-800 flex items-center justify-center text-white shadow-md mx-auto shrink-0">
+              <BookOpen className="h-5 w-5" />
+            </div>
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/60 shrink-0"
+            onClick={() => setDesktopSidebarOpen(!desktopSidebarOpen)}
+          >
+            <ChevronLeft className={`h-4 w-4 transition-transform ${desktopSidebarOpen ? '' : 'rotate-180'}`} />
+          </Button>
+        </div>
+
+        {/* Navigation Links */}
+        <nav className="flex-1 overflow-y-auto py-3 px-2.5 space-y-0.5">
+          {allNavItems.map((item) => {
+            const isActive = currentView === item.id;
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleNav(item.id)}
+                className={`w-full flex items-center gap-3 rounded-xl transition-all duration-200 group ${
+                  desktopSidebarOpen ? 'px-3 py-2.5' : 'px-0 py-2.5 justify-center'
+                } ${
+                  isActive
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 shadow-sm'
+                    : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                }`}
+                title={!desktopSidebarOpen ? item.label : undefined}
+              >
+                <div
+                  className={`shrink-0 flex items-center justify-center rounded-lg transition-colors ${
+                    isActive
+                      ? 'bg-emerald-100 dark:bg-emerald-900/50'
+                      : 'group-hover:bg-muted/80'
+                  } ${desktopSidebarOpen ? 'w-8 h-8' : 'w-10 h-10'}`}
+                >
+                  <Icon
+                    className={`${desktopSidebarOpen ? 'h-4 w-4' : 'h-5 w-5'} ${
+                      isActive ? 'text-emerald-600 dark:text-emerald-400' : ''
+                    }`}
+                    strokeWidth={isActive ? 2.2 : 1.8}
+                  />
+                </div>
+                {desktopSidebarOpen && (
+                  <div className="flex-1 min-w-0 text-left">
+                    <p className="text-sm font-medium truncate">{item.label}</p>
+                    <p className="text-[10px] text-muted-foreground truncate">{item.description}</p>
+                  </div>
+                )}
+                {desktopSidebarOpen && item.id === 'bookmarks' && bookmarks.length > 0 && (
+                  <span className="min-w-[20px] h-5 rounded-full bg-emerald-600 text-[10px] text-white flex items-center justify-center font-bold px-1.5">
+                    {bookmarks.length > 99 ? '99+' : bookmarks.length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Footer */}
+        {desktopSidebarOpen && (
+          <div className="p-3 border-t border-border/30">
+            <div className="flex items-center gap-2 px-2">
+              <div className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span className="text-[10px] text-muted-foreground">Quran v3.0</span>
+            </div>
+          </div>
+        )}
+      </aside>
+
+      {/* ═══════════ MAIN AREA ═══════════ */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 relative">
+        <main className="flex-1 relative overflow-hidden min-h-0">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentView}
+              initial={{ opacity: 0, x: 10 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -10 }}
+              transition={{ duration: 0.15 }}
+              className="absolute inset-0"
+              style={{ touchAction: 'pan-y' }}
+            >
+              {renderView()}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+
+        {/* Audio Player */}
+        {currentView === 'reader' && <AudioPlayer key={currentSurah} />}
+
+        {/* ═══════════ MOBILE MORE MENU ═══════════ */}
+        <AnimatePresence>
+          {showMore && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden"
+                onClick={() => setShowMore(false)}
+              />
+              <motion.div
+                initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 20, scale: 0.95 }}
+                transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+                className="fixed bottom-16 left-2 right-2 sm:left-auto sm:right-4 sm:w-80 z-50 bg-card rounded-2xl shadow-2xl border border-border/50 overflow-hidden lg:hidden"
+              >
+                <div className="p-3">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-2">More Options</p>
+                  <div className="space-y-0.5">
+                    {allNavItems
+                      .filter((item) => !mainNavItems.some((n) => n.id === item.id))
+                      .map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <button
+                            key={item.id}
+                            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-muted/60 transition-colors text-left group"
+                            onClick={() => handleNav(item.id)}
+                          >
+                            <div className="w-9 h-9 rounded-xl bg-muted/60 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/30 flex items-center justify-center transition-colors">
+                              <Icon className="h-4 w-4 text-muted-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium">{item.label}</p>
+                              <p className="text-[10px] text-muted-foreground">{item.description}</p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
+
+        {/* ═══════════ MOBILE BOTTOM NAV ═══════════ */}
+        <nav className="sticky bottom-0 z-30 bg-card/95 backdrop-blur-md border-t border-border/50 safe-area-bottom lg:hidden">
+          <div className="max-w-3xl mx-auto">
+            <div className="flex items-center px-1 py-1">
+              {mainNavItems.map((item) => {
+                const isActive = currentView === item.id;
+                const Icon = item.icon;
+                const showBadge = item.id === 'bookmarks' && bookmarks.length > 0;
+
+                return (
+                  <Button
+                    key={item.id}
+                    variant="ghost"
+                    className={`flex-1 flex-col gap-0.5 h-auto py-2 px-1 rounded-xl relative transition-all duration-200 ${
+                      isActive
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                    onClick={() => {
+                      if (item.id === 'bookmarks') {
+                        handleNav('bookmarks');
+                      } else if (item.id === 'settings') {
+                        setShowMore(!showMore);
+                      } else {
+                        handleNav(item.id);
+                      }
+                    }}
+                  >
+                    {isActive && (
+                      <motion.div
+                        layoutId="navIndicator"
+                        className="absolute inset-x-1.5 -top-0.5 h-0.5 bg-emerald-600 dark:bg-emerald-400 rounded-full"
+                      />
+                    )}
+                    <div className="relative">
+                      <Icon className="h-5 w-5" strokeWidth={isActive ? 2.2 : 1.8} />
+                      {showBadge && (
+                        <span className="absolute -top-1.5 -right-2 w-4 h-4 rounded-full bg-emerald-600 text-[8px] text-white flex items-center justify-center font-bold">
+                          {bookmarks.length > 9 ? '9+' : bookmarks.length}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] font-medium">{item.label}</span>
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+        </nav>
+      </div>
+
+      <DevToolsMenu />
+    </div>
+  );
+}

@@ -1,0 +1,40 @@
+[
+  {
+    "id": "cmtimyhms000mt7i4evaeir16",
+    "title": "medine kitabi 2",
+    "author": null,
+    "description": null,
+    "content": null,
+    "category": "Hadith",
+    "language": "az",
+    "pages": null,
+    "fileName": "1788265249715_medine_kitabi_2.pdf",
+    "fileUrl": "/books/1788265249715_medine_kitabi_2.pdf",
+    "fileSize": 17700892,
+    "mimeType": "application/pdf",
+    "coverUrl": null,
+    "featured": false,
+    "downloads": 0,
+    "createdAt": "2026-09-01T12:20:49.732Z",
+    "updatedAt": "2026-09-01T12:20:49.732Z"
+  },
+  {
+    "id": "cmtilobnj0001t7i4pd184ds3",
+    "title": "medina book",
+    "author": null,
+    "description": null,
+    "content": null,
+    "category": "Hadith",
+    "language": "az",
+    "pages": null,
+    "fileName": "1788263095800_medine_kitabi_1.pdf",
+    "fileUrl": "/books/1788263095800_medine_kitabi_1.pdf",
+    "fileSize": 10564875,
+    "mimeType": "application/pdf",
+    "coverUrl": null,
+    "featured": false,
+    "downloads": 2,
+    "createdAt": "2026-09-01T11:44:55.808Z",
+    "updatedAt": "2026-09-01T12:19:12.064Z"
+  }
+]

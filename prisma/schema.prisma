@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Post {
+  id        String   @id @default(cuid())
+  title     String
+  content   String?
+  published Boolean  @default(false)
+  authorId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Bookmark {
+  id           String   @id @default(cuid())
+  surahNumber  Int
+  ayahNumber   Int
+  collectionId String?
+  note         String?
+  createdAt    DateTime @default(now())
+  collection   BookmarkCollection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+}
+
+model BookmarkCollection {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  color       String   @default("#059669")
+  createdAt   DateTime @default(now())
+  bookmarks   Bookmark[]
+}
+
+model ReadingProgress {
+  id          String   @id @default(cuid())
+  surahNumber Int
+  ayahNumber  Int
+  readAt      DateTime @default(now())
+
+  @@unique([surahNumber, ayahNumber])
+}
+
+model LastRead {
+  id          String   @id @default(cuid())
+  surahNumber Int
+  ayahNumber  Int
+  updatedAt   DateTime @updatedAt
+
+  @@unique([surahNumber, ayahNumber])
+}
+
+model PrayerLog {
+  id        String   @id @default(cuid())
+  date      String // YYYY-MM-DD
+  fajr      Boolean  @default(false)
+  dhuhr     Boolean  @default(false)
+  asr       Boolean  @default(false)
+  maghrib   Boolean  @default(false)
+  isha      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([date])
+}
+
+model SiteContent {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  type      String   @default("text")
+  section   String   @default("general")
+  updatedAt DateTime @updatedAt
+}
+
+model MediaFile {
+  id        String   @id @default(cuid())
+  filename  String
+  url       String
+  mimeType  String
+  size      Int
+  alt       String?
+  folder    String   @default("uploads")
+  createdAt DateTime @default(now())
+}
+
+model Ebook {
+  id          String   @id @default(cuid())
+  title       String
+  author      String?
+  description String?
+  content     String?  // Rich text HTML content for in-app reading
+  category    String   @default("general")
+  language    String   @default("en")
+  pages       Int?
+  fileName    String
+  fileUrl     String
+  fileSize    Int
+  mimeType    String
+  coverUrl    String?
+  featured    Boolean  @default(false)
+  downloads   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

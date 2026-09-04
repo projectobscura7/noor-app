@@ -1,0 +1,90 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { db, isDbAvailable } from '@/lib/db';
+import { createReadStream } from 'fs';
+import { stat } from 'fs/promises';
+import { Readable } from 'stream';
+import { join } from 'path';
+import { STATIC_EBOOKS } from '@/lib/ebooks-static';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+
+  let ebook: { id: string; title: string; fileName: string; fileUrl: string; mimeType: string } | null = null;
+
+  if (await isDbAvailable()) {
+    try { ebook = await db.ebook.findUnique({ where: { id } }) as any; } catch {}
+  }
+  if (!ebook) {
+    const s = STATIC_EBOOKS.find(b => b.id === id);
+    if (s) ebook = { id: s.id, title: s.title, fileName: s.fileName, fileUrl: s.fileUrl, mimeType: 'application/pdf' };
+  }
+  if (!ebook || !ebook.fileUrl) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+  const range = request.headers.get('range');
+
+  // Local file — stream from disk (no full buffering in memory)
+  if (!ebook.fileUrl.startsWith('http')) {
+    try {
+      const filePath = join(process.cwd(), 'public', ebook.fileUrl);
+      const fileStat = await stat(filePath);
+      const total = fileStat.size;
+
+      let start = 0;
+      let end = total - 1;
+      let status = 200;
+
+      if (range) {
+        const m = range.match(/bytes=(\d*)-(\d*)/);
+        if (m) {
+          if (m[1]) start = parseInt(m[1], 10);
+          if (m[2]) end = Math.min(parseInt(m[2], 10), total - 1);
+          status = 206;
+        }
+      }
+
+      const nodeStream = createReadStream(filePath, { start, end });
+      const webStream = Readable.toWeb(nodeStream) as ReadableStream;
+
+      const headers: Record<string, string> = {
+        'Content-Type': ebook.mimeType || 'application/pdf',
+        'Accept-Ranges': 'bytes',
+        'Content-Length': String(end - start + 1),
+        'Cache-Control': 'public, max-age=3600',
+      };
+      if (status === 206) {
+        headers['Content-Range'] = `bytes ${start}-${end}/${total}`;
+      }
+
+      return new NextResponse(webStream, { status, headers });
+    } catch { return NextResponse.json({ error: 'File not readable' }, { status: 500 }); }
+  }
+
+  // External URL — proxy through server
+  try {
+    const upstreamHeaders: Record<string, string> = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36', 'Accept': 'application/pdf,*/*' };
+    if (range) upstreamHeaders['Range'] = range;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
+    const upstreamRes = await fetch(ebook.fileUrl, { headers: upstreamHeaders, redirect: 'follow', signal: controller.signal });
+    clearTimeout(timeout);
+    if (!upstreamRes.ok && upstreamRes.status !== 206) return NextResponse.json({ error: `Upstream ${upstreamRes.status}` }, { status: 502 });
+    const headers = new Headers();
+    headers.set('Content-Type', ebook.mimeType || 'application/pdf');
+    headers.set('Accept-Ranges', 'bytes');
+    headers.set('Cache-Control', 'public, max-age=3600');
+    const cr = upstreamRes.headers.get('content-range'); const cl = upstreamRes.headers.get('content-length');
+    if (cr) headers.set('Content-Range', cr); if (cl) headers.set('Content-Length', cl);
+    if (upstreamRes.body) return new NextResponse(upstreamRes.body, { status: upstreamRes.status, headers });
+    const body = await upstreamRes.arrayBuffer();
+    return new NextResponse(body, { status: upstreamRes.status, headers });
+  } catch (error: any) {
+    if (error?.name === 'AbortError') return NextResponse.json({ error: 'Timeout' }, { status: 504 });
+    return NextResponse.json({ error: 'Fetch failed' }, { status: 502 });
+  }
+}

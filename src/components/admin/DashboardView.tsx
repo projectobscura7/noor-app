@@ -1,0 +1,277 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
+import {
+  FileText,
+  Image,
+  LayoutGrid,
+  Sparkles,
+  TrendingUp,
+  Activity,
+  ArrowRight,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useAdminStore } from '@/stores/useAdminStore';
+
+interface StatsData {
+  contentCount: number;
+  mediaCount: number;
+  sections: number;
+  features: number;
+  recentActivity: { id: string; action: string; target: string; timestamp: string }[];
+  systemInfo: {
+    appVersion: string;
+    framework: string;
+    database: string;
+    dbAvailable: boolean;
+  };
+}
+
+const container = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { staggerChildren: 0.08 } },
+};
+const item = {
+  hidden: { opacity: 0, y: 12 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' } },
+};
+
+export default function DashboardView() {
+  const setActiveSection = useAdminStore((s) => s.setActiveSection);
+
+  const { data: stats, isLoading, isError } = useQuery<StatsData>({
+    queryKey: ['admin-stats'],
+    queryFn: () =>
+      fetch('/api/admin/stats', {
+        headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
+      }).then((r) => {
+        if (!r.ok) throw new Error('Failed to load stats');
+        return r.json();
+      }),
+    retry: false,
+  });
+
+  const statCards = [
+    {
+      title: 'Content Items',
+      value: stats?.contentCount ?? 0,
+      icon: FileText,
+      color: 'text-emerald-600 bg-emerald-50',
+      darkColor: 'dark:text-emerald-400 dark:bg-emerald-500/10',
+    },
+    {
+      title: 'Media Files',
+      value: stats?.mediaCount ?? 0,
+      icon: Image,
+      color: 'text-amber-600 bg-amber-50',
+      darkColor: 'dark:text-amber-400 dark:bg-amber-500/10',
+    },
+    {
+      title: 'Page Sections',
+      value: stats?.sections ?? 6,
+      icon: LayoutGrid,
+      color: 'text-violet-600 bg-violet-50',
+      darkColor: 'dark:text-violet-400 dark:bg-violet-500/10',
+    },
+    {
+      title: 'App Features',
+      value: stats?.features ?? 8,
+      icon: Sparkles,
+      color: 'text-rose-600 bg-rose-50',
+      darkColor: 'dark:text-rose-400 dark:bg-rose-500/10',
+    },
+  ];
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i}>
+              <CardContent className="p-6">
+                <Skeleton className="h-10 w-10 rounded-lg mb-3" />
+                <Skeleton className="h-4 w-24 mb-1" />
+                <Skeleton className="h-8 w-16" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (isError || !stats) {
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {statCards.map((card) => {
+            const Icon = card.icon;
+            return (
+              <Card key={card.title}>
+                <CardContent className="p-5">
+                  <div className={`p-2.5 rounded-xl ${card.color} ${card.darkColor}`}>
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <div className="mt-4">
+                    <p className="text-2xl font-bold text-stone-900 dark:text-white">0</p>
+                    <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">{card.title}</p>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+        <Card className="border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30">
+          <CardContent className="p-4">
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              Running in read-only mode — database is not available on this deployment. Content editing and media uploads require a server with persistent storage.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-6">
+      {/* Stat Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {statCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <motion.div key={card.title} variants={item}>
+              <Card className="hover:shadow-md transition-shadow">
+                <CardContent className="p-5">
+                  <div className="flex items-start justify-between">
+                    <div className={`p-2.5 rounded-xl ${card.color} ${card.darkColor}`}>
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <Badge variant="secondary" className="text-xs font-normal">
+                      <TrendingUp className="w-3 h-3 mr-1" />
+                      Live
+                    </Badge>
+                  </div>
+                  <div className="mt-4">
+                    <p className="text-2xl font-bold text-stone-900 dark:text-white">{card.value}</p>
+                    <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">{card.title}</p>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          );
+        })}
+      </div>
+
+      {/* Quick Actions & Recent Activity */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Quick Actions */}
+        <motion.div variants={item}>
+          <Card className="h-full">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-emerald-600" />
+                Quick Actions
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {[
+                { label: 'Edit Home Content', section: 'content' },
+                { label: 'Upload Media', section: 'media' },
+                { label: 'App Settings', section: 'settings' },
+                { label: 'Preview Site', section: 'preview' },
+              ].map((action) => (
+                <Button
+                  key={action.section}
+                  variant="ghost"
+                  className="w-full justify-between h-11 px-4 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800"
+                  onClick={() => setActiveSection(action.section)}
+                >
+                  <span>{action.label}</span>
+                  <ArrowRight className="w-4 h-4 text-stone-400" />
+                </Button>
+              ))}
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* Recent Activity */}
+        <motion.div variants={item} className="lg:col-span-2">
+          <Card className="h-full">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Activity className="w-4 h-4 text-emerald-600" />
+                Recent Activity
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {stats?.recentActivity && stats.recentActivity.length > 0 ? (
+                <div className="space-y-3">
+                  {stats.recentActivity.map((activity) => (
+                    <div
+                      key={activity.id}
+                      className="flex items-center gap-3 p-2.5 rounded-lg bg-stone-50 dark:bg-stone-800/50"
+                    >
+                      <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-500/10 flex items-center justify-center shrink-0">
+                        <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-stone-800 dark:text-stone-200 truncate">
+                          {activity.action} &mdash; {activity.target}
+                        </p>
+                        <p className="text-xs text-stone-400">
+                          {new Date(activity.timestamp).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-8 text-stone-400">
+                  <Activity className="w-8 h-8 mb-2 opacity-40" />
+                  <p className="text-sm">No recent activity yet</p>
+                  <p className="text-xs mt-1">Changes will appear here</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
+
+      {/* System Info */}
+      <motion.div variants={item}>
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-semibold">System Information</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              {[
+                { label: 'Version', value: stats?.systemInfo?.appVersion ?? '—' },
+                { label: 'Framework', value: stats?.systemInfo?.framework ?? '—' },
+                { label: 'Database', value: stats?.systemInfo?.database ?? '—' },
+                {
+                  label: 'DB Status',
+                  value: stats?.systemInfo?.dbAvailable ? 'Connected' : 'Fallback Mode',
+                },
+              ].map((info) => (
+                <div key={info.label}>
+                  <p className="text-xs text-stone-400 uppercase tracking-wider font-medium">{info.label}</p>
+                  <p className="text-sm font-medium text-stone-700 dark:text-stone-300 mt-0.5">{info.value}</p>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
+    </motion.div>
+  );
+}

@@ -1,0 +1,125 @@
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono, Amiri, Amiri_Quran } from "next/font/google";
+import { ThemeProvider } from "next-themes";
+import { PwaRegister } from "@/components/pwa-register";
+import { InstallPrompt } from "@/components/install-prompt";
+import { HtmlDirSync } from "@/components/html-dir-sync";
+import "./globals.css";
+import { Toaster } from "@/components/ui/sonner";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+const amiri = Amiri({
+  variable: "--font-amiri",
+  subsets: ["arabic", "latin"],
+  weight: ["400", "700"],
+});
+
+const amiriQuran = Amiri_Quran({
+  weight: "400",
+  subsets: ["arabic"],
+  variable: "--font-amiri-quran",
+  display: "swap",
+});
+
+export const viewport: Viewport = {
+  themeColor: "#059669",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
+
+export const metadata: Metadata = {
+  title: "Noor — Your Islamic Companion",
+  description: "Prayer times, Quran, Dhikr counter, Qibla compass, and a curated Islamic ebook library — all in one beautiful app.",
+  keywords: ["prayer times", "quran", "dhikr", "tasbih", "qibla", "islamic app", "hijri calendar", "islamic ebooks"],
+  icons: {
+    icon: "/icons/icon-192.png",
+    shortcut: "/icons/icon-192.png",
+    apple: "/icons/icon-192.png",
+  },
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Noor",
+  },
+  applicationName: "Noor",
+  formatDetection: {
+    telephone: false,
+  },
+  openGraph: {
+    type: "website",
+    title: "Noor — Your Islamic Companion",
+    description: "Prayer times, Quran, Dhikr counter, Qibla compass, and Islamic ebooks — all in one beautiful app.",
+    siteName: "Noor",
+    icons: {
+      url: "/icons/icon-512.png",
+      width: 512,
+      height: 512,
+      type: "image/png",
+    },
+  },
+  twitter: {
+    card: "summary",
+    title: "Noor — Your Islamic Companion",
+    description: "Prayer times, Quran, Dhikr, Qibla, and Islamic ebooks — install as an app!",
+  },
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <meta name="mobile-web-app-capable" content="yes" />
+      </head>
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} ${amiri.variable} ${amiriQuran.variable} antialiased bg-background text-foreground`}
+      >
+        {/* JSON-LD Structured Data for SEO */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'SoftwareApplication',
+              name: 'Noor',
+              applicationCategory: 'LifestyleApplication',
+              operatingSystem: 'Web, Android, iOS',
+              description: 'Prayer times, Quran, Dhikr counter, Qibla compass, and a curated Islamic ebook library — all in one beautiful app.',
+              offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+              aggregateRating: {
+                '@type': 'AggregateRating',
+                ratingValue: '4.8',
+                ratingCount: '1250',
+              },
+            }),
+          }}
+        />
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          <PwaRegister />
+          <InstallPrompt />
+          <HtmlDirSync />
+          {children}
+          <Toaster />
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

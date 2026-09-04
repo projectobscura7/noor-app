@@ -1,0 +1,277 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { ViewType, AppSettings, Bookmark, BookmarkCollection, SurahData } from '@/lib/quran-types';
+
+interface QuranState {
+  // Navigation
+  currentView: ViewType;
+  setCurrentView: (view: ViewType) => void;
+  
+  // Reader state
+  currentSurah: number;
+  setCurrentSurah: (num: number) => void;
+  currentSurahData: SurahData | null;
+  translationData: SurahData | null;
+  setCurrentSurahData: (data: SurahData | null) => void;
+  setTranslationData: (data: SurahData | null) => void;
+  
+  // Audio
+  isPlaying: boolean;
+  setIsPlaying: (playing: boolean) => void;
+  currentPlayingAyah: number | null;
+  setCurrentPlayingAyah: (ayah: number | null) => void;
+  isAudioStopped: boolean;
+  setIsAudioStopped: (stopped: boolean) => void;
+  audioRepeatCounter: number;
+  setAudioRepeatCounter: (count: number) => void;
+  
+  // Bookmarks
+  bookmarks: Bookmark[];
+  setBookmarks: (bookmarks: Bookmark[]) => void;
+  addBookmark: (bookmark: Bookmark) => void;
+  removeBookmark: (id: string) => void;
+  isBookmarked: (surah: number, ayah: number) => boolean;
+  
+  // Collections
+  collections: BookmarkCollection[];
+  setCollections: (collections: BookmarkCollection[]) => void;
+  addCollection: (collection: BookmarkCollection) => void;
+  removeCollection: (id: string) => void;
+  updateCollection: (id: string, updates: Partial<BookmarkCollection>) => void;
+  
+  // Reading progress
+  readVerses: string[]; // "surah:ayah" format
+  setReadVerses: (verses: string[]) => void;
+  markVerseRead: (surah: number, ayah: number) => void;
+  isVerseRead: (surah: number, ayah: number) => boolean;
+  
+  // Last read
+  lastReadSurah: number | null;
+  lastReadAyah: number | null;
+  setLastRead: (surah: number, ayah: number) => void;
+  
+  // Settings
+  settings: AppSettings;
+  updateSettings: (partial: Partial<AppSettings>) => void;
+  
+  // Search
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
+  
+  // Mobile sidebar
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
+
+  // Reading streak
+  readDates: string[]; // ISO date strings 'YYYY-MM-DD'
+  markTodayRead: () => void;
+  getReadingStreak: () => number;
+  getTotalReadingDays: () => number;
+
+  // Daily verse log
+  dailyVerseLog: Record<string, number>; // { "YYYY-MM-DD": count }
+
+  // Daily Goal
+  dailyGoal: number;
+  setDailyGoal: (goal: number) => void;
+  getTodayReadCount: () => number;
+  getDailyGoalProgress: () => { read: number; goal: number; percent: number };
+}
+
+const defaultSettings: AppSettings = {
+  arabicFontSize: 28,
+  translationFontSize: 16,
+  selectedTranslations: ['en.sahih'],
+  selectedReciter: 'ar.alafasy',
+  showTranslations: true,
+  showWordByWord: false,
+  selectedWordByWordLang: 'en.word',
+  autoScroll: false,
+  readingMode: 'both',
+  dailyGoal: 10,
+  showTajweed: false,
+  repeatMode: 'off',
+  repeatCount: 3,
+  audioRepeatMode: 'none',
+  audioVolume: 80,
+  playbackSpeed: 1,
+  audioDelay: 0,
+  audioRepeatCount: 3,
+  // NOTE: dailyGoal is stored at root level, not in settings — see state.dailyGoal
+};
+
+export const useQuranStore = create<QuranState>()(
+  persist(
+    (set, get) => ({
+      // Navigation
+      currentView: 'surah-list',
+      setCurrentView: (view) => set({ currentView: view }),
+      
+      // Reader
+      currentSurah: 1,
+      setCurrentSurah: (num) => set({ currentSurah: num }),
+      currentSurahData: null,
+      translationData: null,
+      setCurrentSurahData: (data) => set({ currentSurahData: data }),
+      setTranslationData: (data) => set({ translationData: data }),
+      
+      // Audio
+      isPlaying: false,
+      setIsPlaying: (playing) => set({ isPlaying: playing }),
+      currentPlayingAyah: null,
+      setCurrentPlayingAyah: (ayah) => set({ currentPlayingAyah: ayah }),
+      isAudioStopped: false,
+      setIsAudioStopped: (stopped) => set({ isAudioStopped: stopped }),
+      audioRepeatCounter: 0,
+      setAudioRepeatCounter: (count) => set({ audioRepeatCounter: count }),
+      
+      // Bookmarks
+      bookmarks: [],
+      setBookmarks: (bookmarks) => set({ bookmarks }),
+      addBookmark: (bookmark) => set((state) => ({ bookmarks: [...state.bookmarks, bookmark] })),
+      removeBookmark: (id) => set((state) => ({ bookmarks: state.bookmarks.filter(b => b.id !== id) })),
+      isBookmarked: (surah, ayah) => get().bookmarks.some(b => b.surahNumber === surah && b.ayahNumber === ayah),
+      
+      // Collections
+      collections: [],
+      setCollections: (collections) => set({ collections }),
+      addCollection: (collection) => set((state) => ({ collections: [...state.collections, collection] })),
+      removeCollection: (id) => set((state) => ({
+        collections: state.collections.filter(c => c.id !== id),
+        bookmarks: state.bookmarks.filter(b => b.collectionId !== id),
+      })),
+      updateCollection: (id, updates) => set((state) => ({
+        collections: state.collections.map(c => c.id === id ? { ...c, ...updates } : c),
+      })),
+      
+      // Progress
+      readVerses: [],
+      setReadVerses: (verses) => set({ readVerses: verses }),
+      markVerseRead: (surah, ayah) => {
+        const key = `${surah}:${ayah}`;
+        const today = new Date().toISOString().split('T')[0];
+        set((state) => {
+          const existingLog = { ...state.dailyVerseLog };
+          const currentCount = existingLog[today] || 0;
+          existingLog[today] = currentCount + 1;
+          return {
+            readVerses: state.readVerses.includes(key) ? state.readVerses : [...state.readVerses, key],
+            dailyVerseLog: existingLog,
+          };
+        });
+      },
+      isVerseRead: (surah, ayah) => get().readVerses.includes(`${surah}:${ayah}`),
+      
+      // Last read
+      lastReadSurah: null,
+      lastReadAyah: null,
+      setLastRead: (surah, ayah) => set({ lastReadSurah: surah, lastReadAyah: ayah }),
+      
+      // Settings
+      settings: defaultSettings,
+      updateSettings: (partial) => set((state) => ({
+        settings: { ...state.settings, ...partial },
+      })),
+      
+      // Search
+      searchQuery: '',
+      setSearchQuery: (query) => set({ searchQuery: query }),
+      
+      // Sidebar
+      sidebarOpen: false,
+      setSidebarOpen: (open) => set({ sidebarOpen: open }),
+
+      // Daily verse log
+      dailyVerseLog: {},
+
+      // Daily Goal
+      dailyGoal: 10,
+      setDailyGoal: (goal) => set({ dailyGoal: goal }),
+      getTodayReadCount: () => {
+        const today = new Date().toISOString().split('T')[0];
+        return get().dailyVerseLog[today] || 0;
+      },
+      getDailyGoalProgress: () => {
+        const read = get().getTodayReadCount();
+        const goal = get().dailyGoal;
+        return { read, goal, percent: Math.min(100, Math.round((read / goal) * 100)) };
+      },
+
+      // Reading streak
+      readDates: [],
+      markTodayRead: () => {
+        const today = new Date().toISOString().split('T')[0];
+        set((state) => ({
+          readDates: state.readDates.includes(today)
+            ? state.readDates
+            : [...state.readDates, today],
+        }));
+      },
+      getReadingStreak: () => {
+        const dates = get().readDates.sort().reverse();
+        if (dates.length === 0) return 0;
+        let streak = 0;
+        const today = new Date();
+        let started = false;
+        for (let i = 0; i < 365; i++) {
+          const checkDate = new Date(today);
+          checkDate.setDate(checkDate.getDate() - i);
+          const dateStr = checkDate.toISOString().split('T')[0];
+          if (dates.includes(dateStr)) {
+            streak++;
+            started = true;
+          } else if (started) {
+            break;
+          }
+        }
+        return streak;
+      },
+      getTotalReadingDays: () => get().readDates.length,
+    }),
+    {
+      name: 'quran-app-storage',
+      version: 2,
+      migrate: (persisted: unknown, version: number) => {
+        const p = persisted as Record<string, unknown>;
+        // Version 0→1: migrate selectedTranslation (string) → selectedTranslations (string[])
+        if (version < 1) {
+          const settings = (p.settings || {}) as Record<string, unknown>;
+          if (!Array.isArray(settings.selectedTranslations)) {
+            const old = settings.selectedTranslation ?? settings.selectedTranslations ?? 'en.sahih';
+            settings.selectedTranslations = Array.isArray(old) ? old : [String(old)];
+            delete settings.selectedTranslation;
+          }
+        }
+        // Version 1→2: fix wrong translation IDs that silently returned Arabic
+        if (version < 2) {
+          const settings = (p.settings || {}) as Record<string, unknown>;
+          const translations = settings.selectedTranslations as string[] | undefined;
+          if (Array.isArray(translations)) {
+            const idMap: Record<string, string> = {
+              'az.musavey': 'az.musayev',
+              'ka.musavey': 'az.musayev', // Georgian didn't exist, redirect to Azerbaijani
+              'ms.abdulbasit': 'ms.basmeih',
+              'es.borque': 'es.bornez',
+              'sv.berntson': 'sv.bernstrom',
+            };
+            settings.selectedTranslations = translations.map(id => idMap[id] ?? id);
+          }
+        }
+        return persisted;
+      },
+      partialize: (state) => ({
+        currentView: state.currentView,
+        currentSurah: state.currentSurah,
+        bookmarks: state.bookmarks,
+        collections: state.collections,
+        readVerses: state.readVerses,
+        readDates: state.readDates,
+        dailyVerseLog: state.dailyVerseLog,
+        dailyGoal: state.dailyGoal,
+        lastReadSurah: state.lastReadSurah,
+        lastReadAyah: state.lastReadAyah,
+        settings: state.settings,
+      }),
+    }
+  )
+);

@@ -1,0 +1,19 @@
+{
+  "hero_title": { "value": "Noor — Your Islamic Companion", "type": "text", "section": "hero" },
+  "hero_subtitle": { "value": "Prayer times, Quran, Dhikr, Qibla & more", "type": "text", "section": "hero" },
+  "hero_description": { "value": "A beautifully crafted app that brings you closer to your faith with essential Islamic tools.", "type": "text", "section": "hero" },
+  "features_title": { "value": "Everything You Need", "type": "text", "section": "features" },
+  "features_subtitle": { "value": "Powerful features designed for your spiritual journey", "type": "text", "section": "features" },
+  "features_description": { "value": "From prayer tracking to Quran reading, Noor provides all the tools you need in one place.", "type": "text", "section": "features" },
+  "how_title": { "value": "How It Works", "type": "text", "section": "how" },
+  "how_subtitle": { "value": "Get started in three simple steps", "type": "text", "section": "how" },
+  "how_description": { "value": "Noor makes it easy to integrate Islamic practices into your daily routine.", "type": "text", "section": "how" },
+  "faq_title": { "value": "Frequently Asked Questions", "type": "text", "section": "faq" },
+  "faq_subtitle": { "value": "Find answers to common questions", "type": "text", "section": "faq" },
+  "faq_description": { "value": "Everything you need to know about using Noor.", "type": "text", "section": "faq" },
+  "cta_title": { "value": "Start Your Journey Today", "type": "text", "section": "cta" },
+  "cta_subtitle": { "value": "Download Noor and enhance your daily Islamic practice", "type": "text", "section": "cta" },
+  "cta_description": { "value": "Join thousands of Muslims who use Noor for their daily worship and spiritual growth.", "type": "text", "section": "cta" },
+  "footer_text": { "value": "Made with ❤️ for the Ummah", "type": "text", "section": "footer" },
+  "footer_description": { "value": "Noor — Your trusted Islamic companion app.", "type": "text", "section": "footer" }
+}
