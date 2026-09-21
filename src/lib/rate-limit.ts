@@ -50,11 +50,32 @@ export function checkRateLimit(
   return true;
 }
 
-/** Extract a client IP from proxy headers (Vercel/nginx compatible). */
-export function getClientIp(request: Request): string {
+/**
+ * Extract a client IP from proxy headers.
+ * Handles BOTH Web Requests (`headers.get`) and Node-style requests
+ * (`headers['x-forwarded-for']`) — next-auth v4 passes the latter to `authorize`.
+ */
+export function getClientIp(request: Request | { headers: Record<string, unknown> }): string {
+  const headers = request?.headers as unknown;
+  if (!headers) return 'unknown';
+
+  // Web Request style
+  if (typeof (headers as Headers).get === 'function') {
+    const h = headers as Headers;
+    return (
+      h.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      h.get('x-real-ip') ||
+      'unknown'
+    );
+  }
+
+  // Node IncomingMessage style
+  const h = headers as Record<string, unknown>;
+  const xff = h['x-forwarded-for'];
+  const xffValue = Array.isArray(xff) ? xff[0] : xff;
   return (
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-real-ip') ||
+    (typeof xffValue === 'string' ? xffValue.split(',')[0]?.trim() : undefined) ||
+    (typeof h['x-real-ip'] === 'string' ? h['x-real-ip'] : undefined) ||
     'unknown'
   );
 }

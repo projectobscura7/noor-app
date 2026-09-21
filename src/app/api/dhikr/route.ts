@@ -1,4 +1,7 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { db, isDbAvailable } from '@/lib/db';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { getSessionUserId } from '@/lib/auth';
 
 const DHIKR_TYPES = [
   { type: 'subhanallah', label: 'Subhanallah', phrase: 'سبحان الله', target: 33, reward: 'Forgiveness of sins' },
@@ -9,6 +12,76 @@ const DHIKR_TYPES = [
   { type: 'subhanallahi-wabihamdihi', label: 'Subhanallahi wa bihamdihi', phrase: 'سبحان الله وبحمده', target: 100, reward: 'Erases sins like foam on the sea' },
 ];
 
-export async function GET() {
-  return NextResponse.json({ types: DHIKR_TYPES });
+const VALID_TYPES = new Set(DHIKR_TYPES.map((t) => t.type));
+
+/**
+ * GET /api/dhikr — dhikr type catalog (backward-compatible `types` key).
+ * Optional: ?date=YYYY-MM-DD&sessions=1 → include the caller's synced sessions.
+ * Phase B4/B5: sessions are scoped to the session user (null = legacy bucket).
+ */
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const wantSessions = searchParams.get('sessions') === '1';
+  const date = searchParams.get('date');
+  const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+
+  if (!wantSessions || !(await isDbAvailable())) {
+    return NextResponse.json({ types: DHIKR_TYPES });
+  }
+
+  if (date && !dateRe.test(date)) {
+    return NextResponse.json({ error: 'Invalid date format (YYYY-MM-DD)' }, { status: 400 });
+  }
+
+  const userId = await getSessionUserId();
+  try {
+    const sessions = await db.dhikrSession.findMany({
+      where: {
+        userId: userId ?? null,
+        ...(date ? { date } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return NextResponse.json({ types: DHIKR_TYPES, sessions });
+  } catch {
+    return NextResponse.json({ types: DHIKR_TYPES });
+  }
+}
+
+/** POST /api/dhikr — record a completed dhikr session. Body: { type, count, target?, date? } */
+export async function POST(request: NextRequest) {
+  // A6: throttle public writes (per IP, 60/min — sessions can be frequent)
+  if (!checkRateLimit(`dhikr:${getClientIp(request)}`, { limit: 60 })) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
+  if (!(await isDbAvailable())) {
+    return NextResponse.json({ success: true, persisted: false });
+  }
+  const userId = await getSessionUserId();
+
+  try {
+    const body = await request.json();
+    const { type, count, target } = body;
+    const date = typeof body.date === 'string' ? body.date : new Date().toISOString().split('T')[0];
+
+    if (typeof type !== 'string' || !VALID_TYPES.has(type)) {
+      return NextResponse.json({ error: 'Invalid dhikr type' }, { status: 400 });
+    }
+    const countNum = Number(count);
+    if (!Number.isFinite(countNum) || countNum < 1 || countNum > 10_000) {
+      return NextResponse.json({ error: 'Invalid count (1-10000)' }, { status: 400 });
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return NextResponse.json({ error: 'Invalid date format (YYYY-MM-DD)' }, { status: 400 });
+    }
+
+    const session = await db.dhikrSession.create({
+      data: { userId, type, count: Math.floor(countNum), target: Number(target) || 33, date },
+    });
+
+    return NextResponse.json(session, { status: 201 });
+  } catch (error) {
+    console.error('Dhikr session error:', error);
+    return NextResponse.json({ success: true, persisted: false });
+  }
 }

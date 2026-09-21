@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { getSessionUserId } from '@/lib/auth';
 
+/** Phase B4: collections are scoped to the session user (null bucket = legacy). */
 export async function GET() {
   if (!(await isDbAvailable())) {
     return NextResponse.json([]);
   }
+  const userId = await getSessionUserId();
   try {
     const collections = await db.bookmarkCollection.findMany({
+      where: { userId: userId ?? null },
       orderBy: { createdAt: 'desc' },
       include: { bookmarks: true },
     });
@@ -26,6 +30,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     return NextResponse.json({ success: true, persisted: false, id: `local-${Date.now()}`, name: body.name, description: body.description, color: body.color || '#059669' }, { status: 200 });
   }
+  const userId = await getSessionUserId();
   try {
     const body = await request.json();
     const { name, description, color } = body;
@@ -35,7 +40,7 @@ export async function POST(request: NextRequest) {
     }
 
     const collection = await db.bookmarkCollection.create({
-      data: { name, description, color: color || '#059669' },
+      data: { userId, name, description, color: color || '#059669' },
     });
 
     return NextResponse.json(collection, { status: 201 });
@@ -49,12 +54,19 @@ export async function DELETE(request: NextRequest) {
   if (!(await isDbAvailable())) {
     return NextResponse.json({ success: true, persisted: false });
   }
+  const userId = await getSessionUserId();
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
     if (!id) {
       return NextResponse.json({ success: true, persisted: false });
+    }
+
+    // B4: ownership check — 404 (not 403) to avoid resource enumeration
+    const existing = await db.bookmarkCollection.findUnique({ where: { id } });
+    if (!existing || (existing.userId ?? null) !== (userId ?? null)) {
+      return NextResponse.json({ error: 'Collection not found' }, { status: 404 });
     }
 
     await db.bookmarkCollection.delete({

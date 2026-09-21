@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { getSessionUserId } from '@/lib/auth';
 
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
 
-/** GET prayer log for a date range. Query: ?from=YYYY-MM-DD&to=YYYY-MM-DD */
+/** GET prayer log for a date range. Query: ?from=YYYY-MM-DD&to=YYYY-MM-DD
+ *  Phase B4: scoped to the session user (null bucket = legacy anonymous). */
 export async function GET(request: NextRequest) {
   if (!(await isDbAvailable())) {
     return NextResponse.json([]);
   }
+  const userId = await getSessionUserId();
 
   const { searchParams } = new URL(request.url);
   const from = searchParams.get('from');
@@ -21,7 +24,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const where: { date?: { gte?: string; lte?: string } } = {};
+    const where: {
+      userId?: string | null;
+      date?: { gte?: string; lte?: string };
+    } = { userId: userId ?? null };
     if (from || to) {
       where.date = {};
       if (from) where.date.gte = from;
@@ -48,6 +54,7 @@ export async function POST(request: NextRequest) {
   if (!(await isDbAvailable())) {
     return NextResponse.json({ success: true, persisted: false });
   }
+  const userId = await getSessionUserId();
 
   try {
     const body = await request.json();
@@ -57,15 +64,31 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid date format (YYYY-MM-DD)' }, { status: 400 });
     }
 
-    const data: Record<string, boolean> = { date };
+    const data: Record<string, boolean> = {};
     for (const prayer of PRAYERS) {
       if (typeof body[prayer] === 'boolean') data[prayer] = body[prayer];
     }
 
-    const log = await db.prayerLog.upsert({
-      where: { date },
-      update: data,
-      create: data as { date: string; fajr: boolean; dhuhr: boolean; asr: boolean; maghrib: boolean; isha: boolean },
+    // findFirst + update/create: compound-unique (date,userId) can't upsert on NULL
+    const existing = await db.prayerLog.findFirst({
+      where: { date, userId: userId ?? null },
+    });
+
+    if (existing) {
+      const log = await db.prayerLog.update({ where: { id: existing.id }, data });
+      return NextResponse.json(log);
+    }
+
+    const log = await db.prayerLog.create({
+      data: {
+        userId,
+        date,
+        fajr: data.fajr ?? false,
+        dhuhr: data.dhuhr ?? false,
+        asr: data.asr ?? false,
+        maghrib: data.maghrib ?? false,
+        isha: data.isha ?? false,
+      } as { userId: string | null; date: string; fajr: boolean; dhuhr: boolean; asr: boolean; maghrib: boolean; isha: boolean },
     });
 
     return NextResponse.json(log);

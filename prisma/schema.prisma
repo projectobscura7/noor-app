@@ -8,62 +8,74 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String? // scrypt$<salt>$<hash> — null for OAuth-only users
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-model Post {
-  id        String   @id @default(cuid())
-  title     String
-  content   String?
-  published Boolean  @default(false)
-  authorId  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  bookmarks         Bookmark[]
+  bookmarkCollections BookmarkCollection[]
+  readingProgress   ReadingProgress[]
+  lastRead          LastRead[]
+  prayerLogs        PrayerLog[]
+  dhikrSessions     DhikrSession[]
 }
 
 model Bookmark {
   id           String   @id @default(cuid())
+  userId       String?  // null = legacy anonymous data (pre-Phase-B)
   surahNumber  Int
   ayahNumber   Int
   collectionId String?
   note         String?
   createdAt    DateTime @default(now())
   collection   BookmarkCollection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model BookmarkCollection {
   id          String   @id @default(cuid())
+  userId      String?  // null = legacy anonymous data
   name        String
   description String?
   color       String   @default("#059669")
   createdAt   DateTime @default(now())
   bookmarks   Bookmark[]
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model ReadingProgress {
   id          String   @id @default(cuid())
+  userId      String?  // null = legacy anonymous data
   surahNumber Int
   ayahNumber  Int
   readAt      DateTime @default(now())
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([surahNumber, ayahNumber])
+  @@unique([surahNumber, ayahNumber, userId])
+  @@index([userId])
 }
 
 model LastRead {
   id          String   @id @default(cuid())
+  userId      String?  // null = anonymous singleton ('last-read'); cuid per user otherwise
   surahNumber Int
   ayahNumber  Int
   updatedAt   DateTime @updatedAt
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([surahNumber, ayahNumber])
+  @@unique([userId])
 }
 
 model PrayerLog {
   id        String   @id @default(cuid())
+  userId    String?  // null = legacy anonymous data
   date      String // YYYY-MM-DD
   fajr      Boolean  @default(false)
   dhuhr     Boolean  @default(false)
@@ -72,8 +84,23 @@ model PrayerLog {
   isha      Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([date])
+  @@unique([date, userId])
+  @@index([userId])
+}
+
+model DhikrSession {
+  id        String   @id @default(cuid())
+  userId    String?
+  type      String
+  count     Int
+  target    Int      @default(33)
+  date      String // YYYY-MM-DD
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
 }
 
 model SiteContent {

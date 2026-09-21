@@ -292,13 +292,15 @@ The Noor backend is a **single-app Next.js monolith** whose "backend" is 27 Next
 - ✅ **Verified live:** setup-script→404 · static token→401 · signed token→200 · tampered token→401 · headers present · rate limit tripped (29×201 then 429) · delete-missing→404 · empty date range→0 rows. `ADMIN_SECRET` added to `.env`.
 - ⚠️ **Action for the user:** old admin sessions (pre-Phase-A static token) are now invalid — log in again. Rotate `ADMIN_PASSWORD`/`ADMIN_SECRET` before any public deployment.
 
-### Phase B — Users & database
-- [ ] B1. Wire next-auth (credentials + optional OAuth): register/login/logout/session
-- [ ] B2. Schema: `userId` on Bookmark, BookmarkCollection, ReadingProgress, LastRead, PrayerLog + new `DhikrSession`; drop `User`/`Post` leftovers; Postgres datasource
-- [ ] B3. Migrate SQLite → Postgres (Neon/Supabase); seed curated ebooks + editions + verse pool
-- [ ] B4. Scope all user routes by `session.user.id`; admin stays token-based
-- [ ] B5. Migration script for existing local data
-- **Verify:** two users can't see each other's data; full live suite passes
+### Phase B — Users & database (B1, B2*, B4, B5 ✅ — B3 pending user's Postgres URL)
+- [x] B1. next-auth wired: `lib/auth.ts` (Credentials provider, JWT sessions 7 days, `session.user.id` via callbacks); `POST /api/auth/register` (scrypt-hashed passwords via new `lib/password.ts`, email/password validation, enumeration-resistant 409, 5/min/IP); brute-force login limit 10/min/IP; env: `NEXTAUTH_SECRET` added
+- [x] B2*. Schema migrated (`prisma db push`): `User.passwordHash`; `userId` (nullable, cascade) on Bookmark, BookmarkCollection, ReadingProgress, LastRead, PrayerLog; new `DhikrSession` model + indexes; unused `Post` model dropped. *Stays on SQLite until B3 (Postgres) — schema is provider-agnostic
+- [x] B4. All user-data routes scoped by session: bookmarks (GET/POST/DELETE + collection ownership check), collections (GET/POST/DELETE + ownership 404), progress (GET/POST, per-user LastRead `user-<id>` / anonymous singleton), prayer-log (GET/POST, from/to + scoping), dhikr (GET `?sessions=1`, POST). **Anonymous visitors = legacy `userId=null` bucket (offline-first preserved); logged-in users fully isolated**
+- [x] B5. Dhikr server sync live (was localStorage-only); prayer-log findFirst+update/create pattern (SQLite compound-unique can't upsert on NULL)
+- ⏳ B3. SQLite → Postgres: **blocked on user decision** — needs a Neon/Supabase/other Postgres URL; schema already compatible, then `prisma migrate` + seed
+- ✅ **Verified live (14 checks):** register→201, duplicate→409, weak-pw→400 · credentials login (CSRF flow)→session with user id · user bookmark scoped→userId set · anon sees only legacy bucket · **anon cannot delete user's row→404** · dhikr session persisted w/ userId · prayer-log scoped per user · progress persisted per user
+- 🔧 **Fixed during verification:** next-auth v4 passes a Node-style request to `authorize` — `getClientIp` now handles both Web and Node header styles
+- ⚠️ **Remaining for full Phase B:** frontend login/register UI (session wiring in components) — next step
 
 ### Phase C — Static → dynamic (§9 matrix)
 - [ ] C1. Seed curated ebooks into DB (static file → fallback only)

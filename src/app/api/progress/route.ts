@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { getSessionUserId } from '@/lib/auth';
 
+/** Phase B4: progress is scoped to the session user (null bucket = legacy). */
 export async function GET() {
   if (!(await isDbAvailable())) {
     return NextResponse.json([]);
   }
+  const userId = await getSessionUserId();
   try {
     const progress = await db.readingProgress.findMany({
+      where: { userId: userId ?? null },
       orderBy: { readAt: 'desc' },
     });
     return NextResponse.json(progress);
@@ -24,19 +28,31 @@ export async function POST(request: NextRequest) {
   if (!(await isDbAvailable())) {
     return NextResponse.json({ success: true, persisted: false });
   }
+  const userId = await getSessionUserId();
   try {
     const body = await request.json();
     const { surahNumber, ayahNumber } = body;
 
-    await db.readingProgress.upsert({
-      where: { surahNumber_ayahNumber: { surahNumber, ayahNumber } },
-      create: { surahNumber, ayahNumber },
-      update: { readAt: new Date() },
+    // findFirst + update/create: SQLite compound-unique cannot upsert on NULL userId
+    const existing = await db.readingProgress.findFirst({
+      where: { surahNumber, ayahNumber, userId: userId ?? null },
     });
+    if (existing) {
+      await db.readingProgress.update({
+        where: { id: existing.id },
+        data: { readAt: new Date() },
+      });
+    } else {
+      await db.readingProgress.create({
+        data: { userId, surahNumber, ayahNumber },
+      });
+    }
 
+    // LastRead: anonymous singleton ('last-read'), one row per user otherwise
+    const lastReadId = userId ? `user-${userId}` : 'last-read';
     await db.lastRead.upsert({
-      where: { id: 'last-read' },
-      create: { id: 'last-read', surahNumber, ayahNumber },
+      where: { id: lastReadId },
+      create: { id: lastReadId, userId, surahNumber, ayahNumber },
       update: { surahNumber, ayahNumber },
     });
 
