@@ -5,6 +5,7 @@ import { stat } from 'fs/promises';
 import { Readable } from 'stream';
 import { join } from 'path';
 import { STATIC_EBOOKS } from '@/lib/ebooks-static';
+import { isAllowedEbookUrl } from '@/lib/url-allowlist';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -66,6 +67,10 @@ export async function GET(
   }
 
   // External URL — proxy through server
+  // A5: SSRF guard — only https + allowlisted ebook domains may be proxied
+  if (!isAllowedEbookUrl(ebook.fileUrl)) {
+    return NextResponse.json({ error: 'URL not allowed' }, { status: 403 });
+  }
   try {
     const upstreamHeaders: Record<string, string> = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36', 'Accept': 'application/pdf,*/*' };
     if (range) upstreamHeaders['Range'] = range;

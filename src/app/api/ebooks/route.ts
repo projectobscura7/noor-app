@@ -3,6 +3,7 @@ import { db, isDbAvailable } from '@/lib/db';
 import { STATIC_EBOOKS, getEbooksByCategory } from '@/lib/ebooks-static';
 import { readFile } from 'fs/promises';
 import { join } from 'path';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 // Shape matching the static Ebook interface for consistent frontend consumption
 interface NormalizedEbook {
@@ -148,8 +149,11 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: NextRequest) {
-  // Download tracking — no auth required
+  // Download tracking — no auth required, but rate limited (A6, 30/min per IP)
   try {
+    if (!checkRateLimit(`ebook-dl:${getClientIp(request)}`, { limit: 30 })) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    }
     const body = await request.json();
     const { id } = body as { id?: string };
 

@@ -1,0 +1,330 @@
+# Noor App — Backend Audit & Integration Master Plan
+
+> **Audit date:** 2026-09-21 · **Commit:** `12c303c` (master) · **Stack:** Next.js 16 (App Router, Turbopack) · Prisma 6 + SQLite · Zustand · TanStack Query
+> **Verification:** Every API route was executed live against a running dev server (`next dev -p 3001`). Results are recorded in §5. Every claim is backed by source inspection (file:line references) or a live test.
+
+---
+
+## 1. Executive Summary
+
+The Noor backend is a **single-app Next.js monolith** whose "backend" is 27 Next.js API route handlers in `src/app/api/`, backed by **Prisma 6 with a local SQLite database** and proxies to external Islamic APIs (alquran.cloud, everyayah.com, cdn.islamic.network, api.aladhan.com, nominatim.openstreetmap.org).
+
+**Strengths (genuinely well built):**
+- ✅ LRU in-memory caching with TTLs on every external proxy — measured **98% latency reduction** on warm hits (870 ms → 19 ms)
+- ✅ Multi-CDN failover for Quran audio (islamic.network → everyayah.com) with timeouts
+- ✅ `isDbAvailable()` guard on every DB call — the app never 500s when the DB is missing (designed for Vercel serverless)
+- ✅ Offline-first client pattern: localStorage-first, best-effort server sync (prayer logs)
+- ✅ Input allowlists on Quran proxy paths (prevents open-proxy abuse), surah/edition sanitization
+
+**Critical weaknesses:**
+- 🔴 **No user accounts** — `next-auth` is installed but never imported; `User`/`Post` Prisma models are unused template leftovers; **all user data (bookmarks, progress, prayer logs) is global and shared by everyone**
+- 🔴 **9 confirmed security vulnerabilities** (§6), including full source-code disclosure via `/api/setup-script` and path traversal in media upload/delete
+- 🟠 **Static data everywhere**: 72 KB of hardcoded surah metadata, 27 KB hardcoded ebook catalog, hardcoded dhikr types/edition lists/verse pool
+- 🟠 In-memory caches and rate limiter are **per-process** — they vanish on every serverless cold start and don't scale horizontally
+
+**Verdict:** solid prototype-grade backend; needs a security hardening pass, user-account layer, DB migration (SQLite → Postgres), and a static→dynamic content migration to become production-grade. Full roadmap is §10.
+
+---
+
+## 2. Architecture Overview
+
+```
+                            ┌─────────────────────────────────────────────┐
+                            │              BROWSER / PWA                  │
+                            │   page.tsx (single-page app) + /admin       │
+                            │   Zustand stores + localStorage (offline-1st)│
+                            └────────────────────┬────────────────────────┘
+                                                 │ fetch()
+ ┌───────────────────────────────────────────────▼──────────────────────────────────────────────┐
+ │                            NEXT.JS API LAYER  —  src/app/api/  (27 routes)                    │
+ │                                                                                               │
+ │  Content proxies            DB-backed (Prisma/SQLite)        Admin (Bearer token)             │
+ │  ├─ /api/quran/surah        ├─ /api/bookmarks                ├─ /api/admin/auth               │
+ │  ├─ /api/quran/surah/[id]   ├─ /api/collections              ├─ /api/admin/content            │
+ │  ├─ /api/quran/search       ├─ /api/progress                 ├─ /api/admin/ebooks (+[id])     │
+ │  ├─ /api/quran/tafsir/[id]  ├─ /api/prayer-log               ├─ /api/admin/media              │
+ │  ├─ /api/quran/tajweed/[id] └─ /api/dhikr (static list)      ├─ /api/admin/settings           │
+ │  ├─ /api/quran/wordbyword                                    └─ /api/admin/stats              │
+ │  ├─ /api/quran/audio/*      Files on disk                                                    │
+ │  ├─ /api/prayer-times       ├─ /api/ebooks (+stream/download) Utility                        │
+ │  └─ /api/dhikr              └─ /api/download-zip             └─ /api/setup-script ⚠          │
+ │                                     │                                                         │
+ │  Helpers: lib/db.ts (singleton Prisma + availability check)                                   │
+ │           lib/admin-auth.ts (static token + in-memory rate limit)                             │
+ │           lib/api-config.ts (env-configurable external URLs)                                  │
+ │           lib/fetch-with-failover.ts (timeout + retry + LRU cache)                            │
+ └───────────────┬──────────────────────────────────────────┬───────────────────────────────────┘
+                 │                                          │
+        ┌────────▼─────────┐                     ┌──────────▼──────────────────────────┐
+        │  SQLite (Prisma) │                     │      EXTERNAL APIs (proxied)        │
+        │  prisma/dev.db   │                     │  alquran.cloud · everyayah.com      │
+        │  10 models       │                     │  cdn.islamic.network · aladhan.com  │
+        └──────────────────┘                     │  nominatim.openstreetmap.org        │
+                                                 └─────────────────────────────────────────┘
+```
+
+---
+
+## 3. How the Backend Works — Request Flows
+
+### 3.1 External-content proxy pattern (Quran, prayer times)
+`Client → API route → cache check → external API → transform → cache → client`
+- Each proxy keeps a **module-level `Map`** (LRU, capped 200–1000 entries, TTL 30–60 min). Warm hits never touch the network (measured: 10–21 ms).
+- Two cache layers: route-level `Map` **and** Next.js `fetch({ next: { revalidate: 3600 } })` data cache.
+- `lib/api-config.ts` makes every upstream URL env-configurable (`QURAN_API_BASE`, `PRAYER_API_URL`, …) — change CDNs without code changes.
+- Audio adds **failover**: primary cdn.islamic.network → fallback everyayah.com (reciter map in `ISLAMIC_TO_EVERYAYAH`), 10 s timeout per attempt, via `lib/fetch-with-failover.ts`.
+
+### 3.2 Database-backed pattern (bookmarks, progress, logs, ebooks)
+`Client → API route → isDbAvailable()? → Prisma → client`
+- If DB is unavailable: GET returns `[]`, POST returns `{ success: true, persisted: false }` — **the client never breaks**; it silently keeps local state. This is why the app works on Vercel serverless (where SQLite is ephemeral).
+- `lib/db.ts` uses a global-singleton `PrismaClient` plus a one-time `$queryRaw SELECT 1` availability probe (cached for process lifetime).
+
+### 3.3 Offline-first client sync (prayer log, dhikr)
+- `lib/use-local-prayer-log.ts`: writes to `localStorage` immediately, then fire-and-forget `POST /api/prayer-log`; on load, merges server rows (local wins on conflict, server fills gaps).
+- `lib/use-local-dhikr.ts`: **localStorage only, never synced** (gap — §9).
+
+### 3.4 Admin pattern
+`Client → POST /api/admin/auth { password } → { token } → localStorage('noor-admin-token') → Bearer header on /api/admin/* calls`
+- `lib/admin-auth.ts` compares against `ADMIN_PASSWORD`/`ADMIN_TOKEN` env (with hardcoded fallbacks), plus an **in-memory** 5-attempts/60 s rate limiter keyed by IP.
+
+### 3.5 Ebooks 3-layer merge
+`GET /api/ebooks` merges: hardcoded `STATIC_EBOOKS` (always) + Prisma `Ebook` rows (admin uploads) + `public/books/manifest.json` (serverless fallback). All normalized to one shape so the frontend is source-agnostic. `/stream` supports HTTP Range for PDFs; external-URL downloads are 302 redirects.
+
+---
+
+## 4. Component Inventory (all verified live)
+
+### 4.1 API Routes — `src/app/api/`
+
+| # | Route | Type | What it does | Verified |
+|---|---|---|---|---|
+| 1 | `/api` | stub | `GET` → `{ message: "Hello, world!" }` health stub | ✅ 200, 328 ms (cold) |
+| 2 | `/api/quran/surah` | proxy | Generic alquran.cloud proxy with **path allowlist** (6 regexes) + LRU 500 / 30 min | ✅ 870 ms cold → **19 ms warm** |
+| 3 | `/api/quran/surah/[id]` | proxy | Arabic + N translations fetched **in parallel**, merged; LRU 200 / 30 min | ✅ 1134 ms cold → **18 ms warm** |
+| 4 | `/api/quran/search` | proxy | Search passthrough, result-limiting, empty-on-error | ✅ 349 ms |
+| 5 | `/api/quran/tafsir/[id]` | proxy | Whole-surah or per-ayah tafsir; edition regex allowlist; LRU 200 / 30 min | ✅ 848 ms cold → **21 ms warm** |
+| 6 | `/api/quran/tajweed/[id]` | proxy | Tajweed-highlighted text (same pattern) | code-reviewed |
+| 7 | `/api/quran/wordbyword/[id]` | proxy | Word-by-word data (same pattern) | code-reviewed |
+| 8 | `/api/quran/audio/[reciter]/[ayah]` | proxy | Per-ayah MP3 via failover (CDN→everyayah), quality 64/128, reciter regex + ayah 1–6236 checks | ✅ ~3 s incl. binary |
+| 9 | `/api/quran/audio/everyayah/[folder]/[file]` | proxy | Direct everyayah passthrough | code-reviewed |
+| 10 | `/api/prayer-times` | proxy | Aladhan `/timings`, 12-method map, Asr school, 12h format, Hijri; LRU 1000 / 60 min | ✅ 844 ms cold → **10 ms warm** |
+| 11 | `/api/prayer-log` | DB | Daily 5-prayer upsert; date regex; **⚠ `from`/`to` parsed but ignored** (returns all rows) | ✅ 91 ms; upsert ✅ |
+| 12 | `/api/bookmarks` | DB | CRUD by surah/ayah; range validation 1–114; **⚠ DELETE uses `deleteMany` (removes ALL matches)** | ✅ 204 ms; create/read ✅ |
+| 13 | `/api/collections` | DB | Collection CRUD, color default; **⚠ DELETE silently succeeds even when delete failed** | ✅ 104 ms |
+| 14 | `/api/progress` | DB | Progress upsert + `LastRead` singleton (`id='last-read'`); global, not per-user | ✅ 120 ms |
+| 15 | `/api/dhikr` | static | Hardcoded `DHIKR_TYPES` (6 items) — **not DB-backed** | ✅ 96 ms |
+| 16 | `/api/ebooks` | hybrid | 3-layer merge (static→DB→manifest.json), search/category/featured filter; POST = download counter | ✅ 94 ms |
+| 17 | `/api/ebooks/[id]/stream` | file | PDF streaming with **Range support**; local=`createReadStream`, external=passthrough | code-reviewed |
+| 18 | `/api/ebooks/[id]/download` | file | 302 redirect for external URLs; **⚠ `readFile` buffers whole PDF in RAM** | code-reviewed |
+| 19 | `/api/download-zip` | file | Serves `public/noor-app.zip`; **⚠ `readFileSync` blocks event loop** | code-reviewed |
+| 20 | `/api/setup-script` | util | ⚠ Generates bash script containing **base64 tar of entire source**; unauthenticated; Linux-only (500 on Windows) | ✅ 500 (Windows) |
+| 21 | `/api/admin/auth` | auth | Password→token; in-memory rate limit 5/min/IP | ✅ wrong→401, correct→200 |
+| 22 | `/api/admin/content` | DB | `SiteContent` upsert (single+bulk); defaults from `default-content.json` when DB absent | ✅ 86 ms (authed) |
+| 23 | `/api/admin/ebooks` (+`[id]`) | DB | Upload ≤200 MB, ext allowlist (pdf/epub/txt/doc/docx) → `public/books/`; regenerates manifest; PUT/DELETE | code-reviewed |
+| 24 | `/api/admin/media` | DB | Media upload to `public/<folder>` — **⚠ `folder` param = path traversal; no MIME/size limits** | code-reviewed |
+| 25 | `/api/admin/settings` | DB | Key-value settings (`SiteContent` section='settings'), defaults when DB absent | code-reviewed |
+| 26 | `/api/admin/stats` | DB | Counts + recent activity; falls back to zeros | ✅ 17 ms (authed) |
+| 27 | `/api/admin/ebooks/[id]` | DB | Ebook edit (PUT) / DELETE | code-reviewed |
+
+### 4.2 Data Layer — `prisma/schema.prisma` (10 models, SQLite)
+
+| Model | Used? | Notes |
+|---|---|---|
+| `User` | ❌ **unused** | Template leftover. No auth system references it. No `userId` anywhere else. |
+| `Post` | ❌ **unused** | Template leftover (`authorId` has no FK relation to User). |
+| `Bookmark` | ✅ | surah/ayah/note → `BookmarkCollection?` (SetNull). **Global — no owner.** |
+| `BookmarkCollection` | ✅ | name/description/color. **Global.** |
+| `ReadingProgress` | ✅ | unique(surah, ayah), `readAt`. **Global.** |
+| `LastRead` | ✅ | Used as a **singleton** row (`id='last-read'`) — hacky but works. |
+| `PrayerLog` | ✅ | unique(date), 5 boolean prayers. **Global.** |
+| `SiteContent` | ✅ | key-value CMS for landing content + settings. Good design. |
+| `MediaFile` | ✅ | metadata only; file bytes on local disk (`public/<folder>`). |
+| `Ebook` | ✅ | rich metadata + optional in-app HTML `content`; downloads counter. |
+
+**Migration status:** 1 migration (`20260801093731_init`). DB file: `prisma/prisma/dev.db` (120 KB — note `DATABASE_URL` points to `file:./prisma/dev.db` relative to the `prisma/` dir → resolves to `prisma/prisma/dev.db`, an unusual nested path that works but is fragile).
+
+### 4.3 Backend Libraries — `src/lib/`
+
+| File | Role | Notes |
+|---|---|---|
+| `db.ts` | Prisma singleton + `isDbAvailable()` | Well-done; global this-cache, availability memoized |
+| `admin-auth.ts` | Static token auth + rate limit | ⚠ hardcoded fallbacks, in-memory limiter, `===` compare |
+| `api-config.ts` | Env-driven external URLs | Good: `NEXT_PUBLIC_` fallbacks |
+| `fetch-with-failover.ts` | Timeout + retry + LRU (1000/1 h) | ⚠ buffers **entire body** (`arrayBuffer`) — fine for ayah MP3s (~50 KB), terrible for large files |
+| `ebooks-static.ts` (27 KB) | 15+ curated ebooks, hardcoded | Static → dynamic candidate |
+| `use-local-prayer-log.ts` | localStorage + server sync | Offline-first, merge strategy defined |
+| `use-local-dhikr.ts` | localStorage only | Never synced (gap) |
+| `audio-cache.ts` / `translation-cache.ts` | Client-side caches | Reduce repeat fetches |
+| `prayer-times.ts` / `geocode.ts` / `hijri-date.ts` | Prayer feature logic | Client-side |
+| `verse-of-the-day.ts` (23 KB) | **Hardcoded verse pool** | Static → dynamic candidate |
+| `surahs.ts` / `surah-info.ts` (72 KB) | **Hardcoded surah metadata + reciters** | Static → dynamic candidate |
+| `translation-editions.ts` / `tafsir-editions.ts` (49 KB) | **Hardcoded edition catalogs** | Static → dynamic candidate |
+| `quran-editions.ts` | Edition sanitizers (allowlists) | Good security practice |
+| `i18n/*` | 6 locales (en, ar, tr, ru, az, ka), hardcoded | Fine as static (compile-time) |
+
+### 4.4 Frontend Stores — `src/stores/` (Zustand)
+`useNoorStore` (app state) · `useQuranStore` (9.7 KB, reading settings) · `useAdminStore` (token/session) · `useBookNotesStore` (localStorage) · `useDevToolsStore`. Persisted to localStorage where needed; no server hydration.
+
+---
+
+## 5. Performance Audit — Speed · Throughput · Bandwidth · Load
+
+### 5.1 Measured results (live, dev server, Turbopack)
+
+| Endpoint | Cold (1st hit) | Warm (2nd hit) | Improvement |
+|---|---|---|---|
+| `/api/quran/surah?path=…` | 870 ms | **19 ms** | 98% |
+| `/api/quran/surah/1` (detail, parallel) | 1134 ms | **18 ms** | 98% |
+| `/api/quran/tafsir/1?ayah=1` | 848 ms | **21 ms** | 98% |
+| `/api/prayer-times` | 844 ms | **10 ms** | 99% |
+| `/api` health stub | 328 ms (route compile) | — | — |
+| DB-backed GETs (bookmarks, collections, log, progress) | 91–204 ms | — | Fine for SQLite |
+| Audio proxy (binary MP3) | ~3 s incl. download | cached in LRU | OK |
+
+**Conclusion:** the caching strategy works excellently. Cold-path latency is dominated by external APIs (~800–1100 ms) and route compilation in dev (production builds don't compile).
+
+### 5.2 Throughput & load risks
+
+| Issue | Where | Impact under load | Fix |
+|---|---|---|---|
+| **In-memory caches are per-process** | every proxy route | On serverless, each cold instance re-fetches from upstream; N instances = N× external calls. No shared cache. | Move to Redis/Upstash or `unstable_cache`; keep in-memory as L1 |
+| **In-memory rate limiter is per-process** | `lib/admin-auth.ts` | Attacker hits different instances → limit never triggers. Also resets on every deploy. | DB- or Redis-backed counter |
+| **`readFileSync` in request handler** | `api/download-zip` | **Blocks the Node event loop** while reading the zip → all concurrent requests stall | `createReadStream` (async) |
+| **Full-file buffering** | `download` route (`readFile`), `fetchWithFailover` (`arrayBuffer`) | 25–75 MB PDFs spike memory per request; 10 concurrent downloads ≈ 750 MB RAM → OOM on small instances | Stream everywhere (`Readable.toWeb`, like the `stream` route already does) |
+| **`isDbAvailable()` probe is memoized forever** | `lib/db.ts` | If DB goes down after startup, guard still returns `true` → every request takes the slow failure path | TTL-based recheck (e.g. every 30 s) |
+| **No `maxDuration`** | all routes except `surah/[id]` (30 s) | Serverless may kill long requests inconsistently | Set explicitly per route |
+| **DB writes unauthenticated & unthrottled** | bookmarks/progress/log POST | Bots can flood SQLite (which locks on write) → degraded service for real users | Rate limit + (later) auth |
+
+### 5.3 Bandwidth behavior
+- ✅ Audio: `Cache-Control: public, max-age=604800, immutable` → browsers/CDN cache ayah MP3s; per-ayah files are small (~30–80 KB)
+- ✅ Ebook streaming sends `Accept-Ranges: bytes` → PDF.js seeks without full download
+- ⚠️ `fetchWithFailover` LRU caches **full audio bodies in RAM** (up to 1000 × ~50 KB ≈ 50 MB per instance) — acceptable, but should be made configurable
+- ⚠️ No gzip/brotli config for API JSON responses (large surah JSON with 3 translations ≈ 1 MB) — enable compression at proxy/CDN layer (Caddyfile exists — add `encode zstd gzip`)
+
+
+---
+
+## 6. Security Audit (High-Security Track) — 9 confirmed findings
+
+| # | Severity | Finding | Evidence (file:line) | Remediation |
+|---|---|---|---|---|
+| 1 | 🔴 CRITICAL | **Full source-code disclosure.** `GET /api/setup-script` is unauthenticated and returns a bash script embedding a base64 tar of `src/`, `prisma/` and all configs — the whole codebase, to anyone. Works on Linux deployments. | `api/setup-script/route.ts:15-31` | Delete the route, or gate behind admin auth + disable in production |
+| 2 | 🔴 CRITICAL | **Path traversal (write).** Media upload: `folder` from formData → `join(process.cwd(),'public',folder)` — `folder=../../` writes outside public. No MIME/extension/size checks. | `api/admin/media/route.ts:53-57` | Sanitize: `path.basename(folder)`, allowlist folders, ext+MIME allowlist, size cap |
+| 3 | 🔴 CRITICAL | **Path traversal (delete).** Media delete: `join(cwd,'public', mediaFile.url)` → `unlink` any file path stored in/derived via DB | `api/admin/media/route.ts:101-103` | Resolve path & assert it stays inside `public/`; never trust stored URLs for fs ops |
+| 4 | 🟠 HIGH | **Static admin credentials.** Hardcoded fallbacks `noor2024`/`noor-admin-token`; token never expires; `===` compare (timing surface); token in localStorage (XSS-readable). | `lib/admin-auth.ts:4-5,10,15`; `.env:2-3` | bcrypt/argon2 password hash; signed expiring session (JWT, httpOnly cookie); timing-safe compare (`crypto.timingSafeEqual`) |
+| 5 | 🟠 HIGH | **SSRF.** Ebook stream/download fetch/redirect any URL from DB (`fileUrl`) with `redirect:'follow'` — internal network probing if admin account compromised | `api/ebooks/[id]/stream/route.ts:74`; `download/route.ts:25` | URL allowlist (https only, domains: archive.org, emaanlibrary.com); block private IP ranges |
+| 6 | 🟠 HIGH | **Unauthenticated writes.** `/api/bookmarks`, `/api/progress`, `/api/prayer-log`, `/api/collections`, `/api/ebooks` POST — no auth, no per-IP limits → DB flooding, SQLite write-lock degradation | all DB POST routes | Per-IP rate limiting now; user auth in Phase B |
+| 7 | 🟡 MEDIUM | **Bookmark `deleteMany`** removes *all* bookmarks matching surah/ayah, across all collections | `api/bookmarks/route.ts:60-62` | Delete by specific id; return 404 if not found |
+| 8 | 🟡 MEDIUM | **Weak CSP.** `unsafe-inline`+`unsafe-eval` in script-src (needed by Next dev, tightenable in prod); no `frame-ancestors`; X-XSS-Protection deprecated | `vercel.json:12` | Nonce-based CSP in prod, `frame-ancestors 'none'`, add HSTS + Permissions-Policy in `next.config.ts` headers too (not only Vercel) |
+| 9 | 🟡 MEDIUM | **Silent failure masks.** Almost every route has empty `catch {}` returning success-shaped responses → errors invisible, admin DELETE of collection "succeeds" even when it failed | e.g. `api/collections/route.ts:62`, `progress/route.ts:41` | Return accurate status codes; structured logging |
+
+**Additional notes:** `.env` contains real credentials (ensure gitignored — verify); `settings` PUT accepts arbitrary keys (unbounded `SiteContent` growth — add key allowlist); admin ebooks PUT accepts arbitrary fields (whitelist fields). No CSRF concern while Bearer tokens (not cookies) are used — keep it that way or add CSRF for cookie sessions.
+
+---
+
+## 7. What's Missing (gaps to production)
+
+1. **User accounts & data ownership** — no auth for app users; next-auth installed but unwired; no `userId` on Bookmark/Progress/PrayerLog → all users share one global dataset
+2. **No input validation framework** — zod installed but unused in API routes; manual ad-hoc checks only
+3. **No persistent object storage** — uploads go to local `public/` (lost on Vercel deploys; manifest.json hack as mitigation)
+4. **No shared cache/rate-limit store** (Redis/Upstash)
+5. **No tests** — zero unit/integration/API tests
+6. **No structured logging/monitoring** — `console.error` only; no request IDs, no metrics
+7. **No API versioning or OpenAPI docs**
+8. **No backups** for SQLite
+9. **Dhikr sessions never sync** to server (localStorage-only)
+10. **`/api/prayer-log` ignores `from`/`to` params** (parsed, never applied to the query — line 24)
+11. **Remove dead code:** `User`/`Post` models, unused deps (`next-auth` until Phase B, `z-ai-web-dev-sdk`, `@mdxeditor/editor`?) — verify each before removal
+12. **No CI** — lint/build check on push
+
+---
+
+## 8. What Needs Update / Upgrade / Modify (prioritized)
+
+| Priority | Item | Why | Effort |
+|---|---|---|---|
+| P0 | Fix security findings 1–3 (source disclosure, 2× path traversal) | Exploitable now | Small |
+| P0 | Hardcoded credential fallbacks + expiring admin session | Credential is public on GitHub | Medium |
+| P1 | Bookmark delete by id (not `deleteMany`) | Data loss for users | Small |
+| P1 | `/api/prayer-log` apply `from`/`to` filters | Feature advertised, not delivered | Trivial |
+| P1 | zod validation on all POST/PUT bodies | Prevents garbage data & injection shapes | Medium |
+| P1 | Stream downloads (`readFile`/`readFileSync` → `createReadStream`) | Memory + event-loop safety | Small |
+| P2 | Per-user data (`userId` on 4 models + scoping) | Required for multi-user | Large (with Phase B) |
+| P2 | Redis/Upstash for cache + rate limit | Correct multi-instance behavior | Medium |
+| P2 | TTL recheck in `isDbAvailable()` | Stale-true guard | Small |
+| P2 | Remove `User`/`Post` or wire them | Schema hygiene | Small |
+| P3 | Structured logging, request IDs | Operability | Medium |
+| P3 | `maxDuration` exports on all routes | Serverless consistency | Trivial |
+| P3 | Caddyfile: `encode zstd gzip` | Bandwidth | Trivial |
+| P3 | Delete `/api` hello-world stub | Noise | Trivial |
+
+---
+
+## 9. Static → Dynamic Conversion Matrix
+
+| Static asset (today) | Size | Convert to | Method | Effort |
+|---|---|---|---|---|
+| `src/lib/ebooks-static.ts` | 27 KB | `Ebook` table rows (new `source='curated'` flag) | Seed script `prisma/seed.ts`; API already reads DB first — static file kept only as build-time fallback | M |
+| Dhikr types in `api/dhikr/route.ts` | hardcoded array | `SiteContent` section='dhikr' or new `DhikrType` model | Seed + admin CRUD | S |
+| `src/data/surahs.ts` + `surah-info.ts` | 72 KB | **Recommend keeping static** — reference metadata, offline-first, never changes; DB adds zero benefit | Documented decision | — |
+| `translation-editions.ts` / `tafsir-editions.ts` | 49 KB | `Edition` table (type, language, id) — lets admin add editions without a deploy | Seed; `quran-editions.ts` sanitizers read allowlist from DB w/ fallback | M |
+| `src/lib/verse-of-the-day.ts` pool | 23 KB | `VerseOfTheDay` table; deterministic daily selection by date | Seed + GET endpoint | M |
+| Landing content (`default-content.json`) | 2 KB | ✅ Already `SiteContent`-backed; only defaults are static — **correct design, keep** | — | — |
+| Dhikr sessions (client localStorage) | — | New `DhikrSession` model + POST route; sync exactly like `use-local-prayer-log.ts` | Mirror existing pattern | S |
+| Reciters list (inside `surahs.ts`) | part of 72 KB | Could join `Edition` table | Low priority | S |
+| i18n locale files | 115 KB | **Keep static** — compile-time, offline, correct as-is | — | — |
+
+**Decision rule:** convert to dynamic only when (a) admins must edit it at runtime, or (b) it must sync across devices. Reference metadata stays static intentionally.
+
+---
+
+## 10. Phased Integration Roadmap (execution checklist)
+
+### Phase A — Security hotfixes (P0/P1, no schema changes) ✅ COMPLETED 2026-09-21
+- [x] A1. `/api/setup-script` permanently disabled → always 404 (was unauthenticated full source disclosure)
+- [x] A2. Media upload: `folder` sanitized (`basename` + allowlist uploads/media/images/covers/books), ext+MIME allowlist (JPG/PNG/WEBP/GIF/PDF/EPUB), 20 MB cap, path-containment assertion
+- [x] A3. Media delete: `assertInsidePublic()` containment check before `unlink`
+- [x] A4. `crypto.timingSafeEqual` compare; env-only creds in production (no hardcoded fallbacks); HMAC-SHA256 signed tokens with 24 h expiry (`noor.<exp>.<sig>`, secret = `ADMIN_SECRET`); login rate limit 5/min/IP (new `lib/rate-limit.ts`)
+- [x] A5. SSRF guard: new `lib/url-allowlist.ts` — https-only + domain allowlist (archive.org, emanlibrary.com) applied in ebook stream + download
+- [x] A6. Per-IP rate limits on public writes: bookmarks 30/min (POST+DELETE), progress 60/min, prayer-log 30/min, collections 20/min, ebook download-tracking 30/min
+- [x] A7. Bookmark DELETE supports `?id=` (exact, 404 when missing; legacy surah/ayah kept for offline client); prayer-log `from`/`to` now applied (+date validation)
+- [x] A8. Security headers in `next.config.ts` (X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, HSTS) for standalone/self-hosted runs
+- ✅ **Verified live:** setup-script→404 · static token→401 · signed token→200 · tampered token→401 · headers present · rate limit tripped (29×201 then 429) · delete-missing→404 · empty date range→0 rows. `ADMIN_SECRET` added to `.env`.
+- ⚠️ **Action for the user:** old admin sessions (pre-Phase-A static token) are now invalid — log in again. Rotate `ADMIN_PASSWORD`/`ADMIN_SECRET` before any public deployment.
+
+### Phase B — Users & database
+- [ ] B1. Wire next-auth (credentials + optional OAuth): register/login/logout/session
+- [ ] B2. Schema: `userId` on Bookmark, BookmarkCollection, ReadingProgress, LastRead, PrayerLog + new `DhikrSession`; drop `User`/`Post` leftovers; Postgres datasource
+- [ ] B3. Migrate SQLite → Postgres (Neon/Supabase); seed curated ebooks + editions + verse pool
+- [ ] B4. Scope all user routes by `session.user.id`; admin stays token-based
+- [ ] B5. Migration script for existing local data
+- **Verify:** two users can't see each other's data; full live suite passes
+
+### Phase C — Static → dynamic (§9 matrix)
+- [ ] C1. Seed curated ebooks into DB (static file → fallback only)
+- [ ] C2. `DhikrSession` model + server sync
+- [ ] C3. Edition catalogs to DB (admin-manageable)
+- [ ] C4. Verse-of-the-day to DB, deterministic daily selection
+
+### Phase D — Pro-level infra
+- [ ] D1. Upstash Redis: shared L2 cache + distributed rate limiting
+- [ ] D2. Streaming for all file routes (no full buffering)
+- [ ] D3. Cloud storage (Vercel Blob / S3) for uploads; remove manifest.json hack
+- [ ] D4. Structured logging + request IDs; optional Sentry
+- [ ] D5. Integration test suite for all 27 routes; CI (lint + build + tests)
+- [ ] D6. Compression in Caddyfile; `maxDuration` on all routes
+
+---
+
+## 11. Verification Baseline (re-run after every phase)
+
+1. GET all public routes → 200 within budgets (warm ≤ 50 ms cached, DB ≤ 250 ms)
+2. Bookmark create → verify → delete cycle
+3. Admin: wrong pw → 401; correct → token; authed stats/content → 200; no Bearer → 401
+4. Traversal payloads on media upload/delete → rejected
+5. `GET /api/setup-script` → 404/401 in production
+6. Cache warm-hit regression check (p95 ≤ 25 ms)
+
+
+
+

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export async function GET() {
   if (!(await isDbAvailable())) {
@@ -17,6 +18,10 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  // A6: throttle public writes (per IP, 20/min — collection creation is rare)
+  if (!checkRateLimit(`collections:${getClientIp(request)}`, { limit: 20 })) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
   if (!(await isDbAvailable())) {
     const body = await request.json();
     return NextResponse.json({ success: true, persisted: false, id: `local-${Date.now()}`, name: body.name, description: body.description, color: body.color || '#059669' }, { status: 200 });

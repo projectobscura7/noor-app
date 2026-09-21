@@ -3,6 +3,7 @@ import { db, isDbAvailable } from '@/lib/db';
 import { readFile } from 'fs/promises';
 import { join } from 'path';
 import { STATIC_EBOOKS } from '@/lib/ebooks-static';
+import { isAllowedEbookUrl } from '@/lib/url-allowlist';
 
 export async function GET(
   _request: NextRequest,
@@ -22,7 +23,13 @@ export async function GET(
 
   if (await isDbAvailable()) { try { await db.ebook.update({ where: { id }, data: { downloads: { increment: 1 } } }); } catch {} }
 
-  if (ebook.fileUrl.startsWith('http')) return NextResponse.redirect(ebook.fileUrl, { status: 302 });
+  if (ebook.fileUrl.startsWith('http')) {
+    // A5: SSRF guard — only https + allowlisted ebook domains may be redirected to
+    if (!isAllowedEbookUrl(ebook.fileUrl)) {
+      return NextResponse.json({ error: 'URL not allowed' }, { status: 403 });
+    }
+    return NextResponse.redirect(ebook.fileUrl, { status: 302 });
+  }
 
   try {
     const fileBuffer = await readFile(join(process.cwd(), 'public', ebook.fileUrl));

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { validateAdminPassword, checkRateLimit } from '@/lib/admin-auth';
+import { validateAdminPassword, checkAdminLoginRateLimit } from '@/lib/admin-auth';
+import { getClientIp } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest) {
-  // Rate limiting
-  const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'unknown';
-  if (!checkRateLimit(ip)) {
+  // Rate limiting — 5 attempts / minute / IP
+  if (!checkAdminLoginRateLimit(getClientIp(request))) {
     return NextResponse.json(
       { success: false, error: 'Too many attempts. Please try again later.' },
       { status: 429 }
