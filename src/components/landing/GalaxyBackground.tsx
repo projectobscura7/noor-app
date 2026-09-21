@@ -3,7 +3,13 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useMotionValue, useSpring } from 'framer-motion';
 
-/* ── Canvas-based animated star field with nebula ── */
+/* ── Real-galaxy background with animated star field ────────
+   Base layer: NASA Hubble photo of two spiral galaxies
+   (image id GSFC_20171208_Archive_e000097, public domain),
+   slowly drifting + rotating for a living, orbital feel.
+   Top layer: procedural twinkling stars, mouse parallax and
+   shooting stars for depth.                                */
+
 interface Star {
   x: number;
   y: number;
@@ -26,6 +32,22 @@ interface ShootingStar {
   maxLife: number;
 }
 
+/** Animate a slightly oversized galaxy image with a slow orbital drift. */
+const GALAXY_DRIFT = `
+@keyframes galaxy-drift {
+  0%   { transform: translate(-6%, -4%) rotate(0deg)   scale(1.10); }
+  25%  { transform: translate(-2%, -8%) rotate(4deg)   scale(1.16); }
+  50%  { transform: translate(4%, -3%) rotate(9deg)    scale(1.22); }
+  75%  { transform: translate(6%, 3%)  rotate(13deg)   scale(1.16); }
+  100% { transform: translate(0%, 8%)  rotate(18deg)   scale(1.24); }
+}
+@keyframes galaxy-breathe {
+  0%   { opacity: 0.45; }
+  50%  { opacity: 0.68; }
+  100% { opacity: 0.45; }
+}
+`;
+
 export function GalaxyBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const starsRef = useRef<Star[]>([]);
@@ -40,7 +62,7 @@ export function GalaxyBackground() {
 
   const initStars = useCallback((width: number, height: number) => {
     const stars: Star[] = [];
-    const count = Math.min(Math.floor((width * height) / 3000), 500);
+    const count = Math.min(Math.floor((width * height) / 3200), 420);
     for (let i = 0; i < count; i++) {
       stars.push({
         x: Math.random() * width,
@@ -96,9 +118,9 @@ export function GalaxyBackground() {
       // Draw stars
       starsRef.current.forEach((star) => {
         const twinkle = Math.sin(time * star.twinkleSpeed * 60 + star.twinklePhase) * 0.5 + 0.5;
-        const alpha = star.opacity * (0.4 + twinkle * 0.6);
-        const px = star.x + parallaxX * star.size * 15;
-        const py = star.y + parallaxY * star.size * 15;
+        const alpha = star.opacity * (0.35 + twinkle * 0.65);
+        const px = star.x + parallaxX * star.size * 14;
+        const py = star.y + parallaxY * star.size * 14;
 
         // Star glow
         if (star.size > 1.2) {
@@ -184,10 +206,52 @@ export function GalaxyBackground() {
   }, [initStars, mouseX, mouseY, smoothX, smoothY]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      className="fixed inset-0 z-0 pointer-events-none"
-      style={{ opacity: 0.7 }}
-    />
+    <>
+      <style dangerouslySetInnerHTML={{ __html: GALAXY_DRIFT }} />
+
+      {/* Real galaxy photo — slow orbital drift + breathing opacity */}
+      <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
+        <picture className="absolute inset-[-20%]">
+          {/* WebP for modern browsers, JPEG fallback */}
+          <source
+            type="image/webp"
+            srcSet="/galaxy/galaxy-2560.webp"
+            media="(min-width: 1200px)"
+          />
+          <source
+            type="image/webp"
+            srcSet="/galaxy/galaxy-2560.webp"
+            media="(min-width: 700px)"
+          />
+          <source
+            type="image/jpeg"
+            srcSet="/galaxy/galaxy-2560.jpg"
+            media="(min-width: 1200px)"
+          />
+          <source
+            type="image/jpeg"
+            srcSet="/galaxy/galaxy-1600.jpg"
+            media="(min-width: 700px)"
+          />
+          <img
+            src="/galaxy/galaxy-1600.jpg"
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover"
+            style={{
+              animation: 'galaxy-drift 120s ease-in-out infinite alternate, galaxy-breathe 45s ease-in-out infinite alternate',
+              willChange: 'transform, opacity',
+            }}
+            draggable={false}
+          />
+        </picture>
+      </div>
+
+      {/* Procedural star field + shooting stars on top */}
+      <canvas
+        ref={canvasRef}
+        className="fixed inset-0 z-0 pointer-events-none"
+        style={{ opacity: 0.7 }}
+      />
+    </>
   );
 }

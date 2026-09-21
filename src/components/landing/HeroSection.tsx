@@ -39,8 +39,8 @@ export function HeroSection({ onOpenApp, onInstallApp }: HeroSectionProps) {
       className="relative min-h-screen flex items-center justify-center overflow-hidden"
       aria-label="Hero section"
     >
-      {/* Deep space base */}
-      <div className="absolute inset-0 bg-[#030208]" />
+      {/* Deep space base — translucent so the real galaxy shows through */}
+      <div className="absolute inset-0 bg-[#030208]/55" />
 
       {/* Nebula clouds — animated */}
       <div className="absolute inset-0 overflow-hidden">

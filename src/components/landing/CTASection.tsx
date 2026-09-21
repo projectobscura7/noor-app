@@ -32,7 +32,7 @@ export function CTASection({ onOpenApp }: CTASectionProps) {
     <section
       ref={ref}
       id="get-started"
-      className="relative py-32 sm:py-40 bg-[#030208] overflow-hidden"
+      className="relative py-32 sm:py-40 bg-[#030208]/65 overflow-hidden"
       aria-label="Get started"
     >
       {/* Section divider - top */}

@@ -68,7 +68,7 @@ export function HowItWorksSection() {
     <section
       ref={ref}
       id="how-it-works"
-      className="relative py-28 sm:py-36 bg-[#030208] overflow-hidden"
+      className="relative py-28 sm:py-36 bg-[#030208]/65 overflow-hidden"
       aria-label="How it works"
     >
       {/* Section divider - top */}

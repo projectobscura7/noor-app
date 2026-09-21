@@ -142,7 +142,7 @@ export function ScreenshotsSection() {
     <section
       ref={ref}
       id="screenshots"
-      className="relative py-28 sm:py-36 bg-[#0C0A09] overflow-hidden"
+      className="relative py-28 sm:py-36 bg-[#0C0A09]/65 overflow-hidden"
       aria-label="App screenshots"
     >
       {/* Section divider - top */}

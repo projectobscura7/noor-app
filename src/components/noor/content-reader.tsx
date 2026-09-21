@@ -31,6 +31,24 @@ const FONT_SIZES: Record<FontSize, { label: string; html: string }> = {
 
 const STORAGE_KEY = 'noor-content-reader-settings';
 
+const READER_CSS = `
+        .reader-content h1 { font-size: 2em; font-weight: 800; margin: 1.5em 0 0.5em; line-height: 1.3; }
+        .reader-content h2 { font-size: 1.5em; font-weight: 700; margin: 1.4em 0 0.5em; line-height: 1.3; }
+        .reader-content h3 { font-size: 1.25em; font-weight: 700; margin: 1.2em 0 0.5em; }
+        .reader-content h4 { font-size: 1.1em; font-weight: 600; margin: 1em 0 0.5em; }
+        .reader-content p { margin: 0 0 1.2em; }
+        .reader-content ul, .reader-content ol { margin: 0 0 1.2em; padding-left: 1.5em; }
+        .reader-content ul { list-style: disc; }
+        .reader-content ol { list-style: decimal; }
+        .reader-content li { margin: 0.4em 0; }
+        .reader-content blockquote { border-left: 4px solid currentColor; padding: 0.8em 1.2em; margin: 1.2em 0; border-radius: 0 8px 8px 0; opacity: 0.9; }
+        .reader-content blockquote p { margin: 0; }
+        .reader-content hr { border: 0; border-top: 1px solid currentColor; opacity: 0.2; margin: 2em 0; }
+        .reader-content strong { font-weight: 700; }
+        .reader-content em { font-style: italic; }
+        .reader-content [dir="rtl"] { text-align: right; font-family: 'Amiri', 'Times New Roman', serif; font-size: 1.4em; line-height: 2; }
+      `;
+
 export function ContentReader({ ebook, onClose }: ContentReaderProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -130,24 +148,7 @@ export function ContentReader({ ebook, onClose }: ContentReaderProps) {
           </div>
         </div>
       </motion.div>
-    </AnimatePresence>
-    <style>{`
-        .reader-content h1 { font-size: 2em; font-weight: 800; margin: 1.5em 0 0.5em; line-height: 1.3; }
-        .reader-content h2 { font-size: 1.5em; font-weight: 700; margin: 1.4em 0 0.5em; line-height: 1.3; }
-        .reader-content h3 { font-size: 1.25em; font-weight: 700; margin: 1.2em 0 0.5em; }
-        .reader-content h4 { font-size: 1.1em; font-weight: 600; margin: 1em 0 0.5em; }
-        .reader-content p { margin: 0 0 1.2em; }
-        .reader-content ul, .reader-content ol { margin: 0 0 1.2em; padding-left: 1.5em; }
-        .reader-content ul { list-style: disc; }
-        .reader-content ol { list-style: decimal; }
-        .reader-content li { margin: 0.4em 0; }
-        .reader-content blockquote { border-left: 4px solid currentColor; padding: 0.8em 1.2em; margin: 1.2em 0; border-radius: 0 8px 8px 0; opacity: 0.9; }
-        .reader-content blockquote p { margin: 0; }
-        .reader-content hr { border: 0; border-top: 1px solid currentColor; opacity: 0.2; margin: 2em 0; }
-        .reader-content strong { font-weight: 700; }
-        .reader-content em { font-style: italic; }
-        .reader-content [dir="rtl"] { text-align: right; font-family: 'Amiri', 'Times New Roman', serif; font-size: 1.4em; line-height: 2; }
-      `}</style>
+      <style dangerouslySetInnerHTML={{ __html: READER_CSS }} />
     </AnimatePresence>
   );
 }

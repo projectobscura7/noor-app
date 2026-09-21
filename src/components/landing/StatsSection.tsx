@@ -108,7 +108,7 @@ export function StatsSection() {
     <section
       ref={ref}
       id="stats"
-      className="relative py-24 sm:py-32 bg-[#030208] overflow-hidden"
+      className="relative py-24 sm:py-32 bg-[#030208]/65 overflow-hidden"
       aria-label="Quran statistics"
     >
       {/* Section divider - top */}
