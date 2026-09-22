@@ -4,6 +4,8 @@ export const maxDuration = 30; // Allow up to 30s for large surahs
 
 import { QURAN_API_BASE } from '@/lib/api-config';
 import { sanitizeEdition, sanitizeTranslations } from '@/lib/quran-editions';
+import { ensureEditions } from '@/lib/seed-helpers';
+import type { SurahData } from '@/lib/quran-types';
 const API_BASE = QURAN_API_BASE;
 
 const CACHE = new Map<string, { data: unknown; timestamp: number }>();
@@ -36,6 +38,9 @@ export async function GET(
 ) {
   const { id } = await params;
   const { searchParams } = new URL(request.url);
+  // Phase C3: load the DB edition catalog (static + admin-added) into the
+  // in-process allowlist before sanitizing — no deploy needed for new editions
+  await ensureEditions();
   // Sanitize against allowlists to prevent arbitrary cache-key growth
   const edition = sanitizeEdition(searchParams.get('edition'), 'quran-uthmani');
   const translationIds = sanitizeTranslations(searchParams.get('translations'), 'en.sahih');

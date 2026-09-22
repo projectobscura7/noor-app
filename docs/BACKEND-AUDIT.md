@@ -236,6 +236,9 @@ The Noor backend is a **single-app Next.js monolith** whose "backend" is 27 Next
 10. **`/api/prayer-log` ignores `from`/`to` params** (parsed, never applied to the query — line 24)
 11. **Remove dead code:** `User`/`Post` models, unused deps (`next-auth` until Phase B, `z-ai-web-dev-sdk`, `@mdxeditor/editor`?) — verify each before removal
 12. **No CI** — lint/build check on push
+13. **TypeScript errors masked** — `next.config.ts` sets `typescript.ignoreBuildErrors: true`; `npx tsc --noEmit` reports **106 latent errors** (framer-motion `Variants` `ease` typing, `AppSettings` fields referenced by `use-quran-settings.ts` that the store doesn't declare, duplicate i18n keys, missing `LocaleInfo`, missing `SurahData` import — the last one fixed in Phase C). Builds "pass" while real type bugs ship. **Do not simply flip the flag** — fix incrementally per area, then enable.
+14. **Dead route** — `/api/download-zip` serves `public/noor-app.zip`, which doesn't exist in the repo (always 404) and is unused by the frontend; also uses blocking `readFileSync`
+15. **DB file hygiene** — SQLite file had been committed to git while accumulated user password hashes (see Phase C); now untracked/gitignored, but the old blob remains in history
 
 ---
 
@@ -257,6 +260,9 @@ The Noor backend is a **single-app Next.js monolith** whose "backend" is 27 Next
 | P3 | `maxDuration` exports on all routes | Serverless consistency | Trivial |
 | P3 | Caddyfile: `encode zstd gzip` | Bandwidth | Trivial |
 | P3 | Delete `/api` hello-world stub | Noise | Trivial |
+| P1 | Purge `prisma/prisma/dev.db` blob from git history + rotate `ADMIN_PASSWORD`/`NEXTAUTH_SECRET` | Password hashes live in history | Small |
+| P1 | Fix latent TS errors by area, then set `ignoreBuildErrors: false` | 106 errors currently masked | Medium |
+| P3 | Delete `/api/download-zip` (dead, 404s, blocking `readFileSync`) | Noise + blocking IO | Trivial |
 
 ---
 
@@ -302,11 +308,16 @@ The Noor backend is a **single-app Next.js monolith** whose "backend" is 27 Next
 - 🔧 **Fixed during verification:** next-auth v4 passes a Node-style request to `authorize` — `getClientIp` now handles both Web and Node header styles
 - ⚠️ **Remaining for full Phase B:** frontend login/register UI (session wiring in components) — next step
 
-### Phase C — Static → dynamic (§9 matrix)
-- [ ] C1. Seed curated ebooks into DB (static file → fallback only)
-- [ ] C2. `DhikrSession` model + server sync
-- [ ] C3. Edition catalogs to DB (admin-manageable)
-- [ ] C4. Verse-of-the-day to DB, deterministic daily selection
+### Phase C — Static → dynamic (§9 matrix) ✅ COMPLETED 2026-09-22
+- [x] C1. Curated ebooks seeded into the DB (`Ebook.source='curated'`): `lib/seed-helpers.ts` `ensureCuratedEbooks()` (idempotent upsert, ≤1/process, download counts preserved). `/api/ebooks` is now **DB-first**: DB rows + safety-net for any curated book that failed to seed → `source: 'db' | 'merged' | 'manifest' | 'static'`. Static file = offline fallback only
+- [x] C2. `DhikrSession` model + server sync (delivered in Phase B): `GET /api/dhikr?sessions=1` / `POST` scoped by `userId`, anonymous bucket preserved
+- [x] C3. Edition catalogs → `Edition` table (108 rows: 86 translations + 22 tafsirs). New **`GET /api/editions`** (public, `?kind=`, cacheable) and **`/api/admin/editions`** (GET/POST/DELETE, admin-authed, rate-limited). `registerEdition`/`unregisterEdition` populate the in-process allowlist so **new editions work without a redeploy**; `ensureEditions()` loads the DB catalog into the allowlist on demand (called by the surah route). Validation: id `^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$` (no traversal), kind ∈ {translation, tafsir}, language `^[a-z]{2}(-[A-Za-z0-9]{2,8})?$`, name ≤ 120, meta ≤ 16 KB
+- [x] C4. Verse-of-the-day → `VerseOfTheDay` table (66 rows: daily + friday + holiday pools). New **`GET /api/verse-of-the-day`** (`?date=YYYY-MM-DD` preview + validation) using the shared deterministic `getVerseSelection()`; DB row matching the deterministic static pick is preferred so admin edits win. `lib/use-verse-of-the-day.ts` now fetches the server verse per day (cached) with **silent fallback** to the static pool — offline-first preserved
+- [x] **Deliberately kept static** (§9 decision rule): `surahs.ts`/`surah-info.ts` (72 KB reference metadata), i18n locales (115 KB, compile-time), landing defaults (already `SiteContent`-backed)
+- ✅ **Verified live:** ebooks `source=db` total=20 (18 curated + 2 admin), repeat call stable · editions `86 translations / 22 tafsirs / 108 total` all from DB · verse `source=db`, deterministic per date (`?date=2026-01-01` → 2:216), bad date → today, **today's pick matches the static pool entry (24:35)** · admin CRUD: create→201 → appears in public catalog (87) → **accepted by `?translations=` without redeploy** → delete→200 → **immediately unregistered (falls back to en.sahih)** → second delete→404 · no-auth→401 · 4 malformed payloads→400
+- ✅ **Full regression sweep (32 routes, correct contracts):** all pass. Cache/timing: DB routes 4–12 ms, proxied Quran 5–815 ms, admin 86–93 ms. Traversal payloads rejected (`?path=../../etc/passwd`, `?path=http://evil.com`, `folder=../secret` → 400). `/api/setup-script` → 404.
+- 🔧 **Fixed during verification:** `/api/quran/surah/[id]` was missing `import type { SurahData }` (latent TS error, masked by `ignoreBuildErrors`); `NormalizedEbook.createdAt/updatedAt` widened to `string | Date` (Prisma returns `Date`)
+- 🔒 **Security fix:** the SQLite DB had been **committed to git** (`prisma/prisma/dev.db`, now containing password hashes) — untracked (`git rm --cached`), relocated to `prisma/dev.db`, covered by `.gitignore` (`*.db`). ⚠️ Old file remains in git history — rotate `ADMIN_PASSWORD`/`NEXTAUTH_SECRET` and consider history rewrite before making the repo public
 
 ### Phase D — Pro-level infra
 - [ ] D1. Upstash Redis: shared L2 cache + distributed rate limiting
@@ -326,6 +337,9 @@ The Noor backend is a **single-app Next.js monolith** whose "backend" is 27 Next
 4. Traversal payloads on media upload/delete → rejected
 5. `GET /api/setup-script` → 404/401 in production
 6. Cache warm-hit regression check (p95 ≤ 25 ms)
+7. **Quran proxy contract (avoid false failures):** `/api/quran/surah?path=surah` · `?path=surah/1` · `?path=surah/1/en.sahih` → 200; `/api/quran/audio/ar.alafasy/1` → 200 (`quality` ∈ {64,128}, ayah 1–6236); `/api/quran/audio/everyayah/Alafasy_128kbps/001001` → 200 (6 digits, **no** extension). Bare `/api/quran/surah` and `?path=http://evil.com` correctly return 400.
+8. **Phase C checks:** `/api/editions` → 200 with 108 rows (`source=db`); `/api/editions?kind=tafsir` → 22; `/api/verse-of-the-day` → `source=db` and pick equals the static pool entry for today; admin editions create → public catalog → `?translations=` acceptance → delete → fallback to `en.sahih`.
+9. **DB counts helper:** `node scripts/verify-phase-c.js` → editions 108 (86/22), verses 66, curated 18, ebooks 20.
 
 
 

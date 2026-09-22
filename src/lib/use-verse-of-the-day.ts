@@ -22,13 +22,46 @@ const LOCALE_TRANSLATION_MAP: Record<Locale, string> = {
 // Cache translated verse text: key = edition:surah:ayah
 const verseCache = new Map<string, string>();
 
+// Cache the server-selected verse per day (source of truth = DB pool, C4)
+const dailyVerseCache = new Map<string, DailyVerse>();
+
+function dayKey(date = new Date()): string {
+  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+}
+
+/**
+ * Fetch today's verse from `/api/verse-of-the-day` (DB-backed pool).
+ * Throws on network/parse failure so the caller can use the static pool.
+ */
+async function fetchServerVerse(): Promise<DailyVerse> {
+  const key = dayKey();
+  const cached = dailyVerseCache.get(key);
+  if (cached) return cached;
+
+  const res = await fetch('/api/verse-of-the-day', { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const verse = data?.verse as DailyVerse | undefined;
+  if (!verse || typeof verse.surah !== 'number' || typeof verse.ayah !== 'number') {
+    throw new Error('Malformed verse payload');
+  }
+  dailyVerseCache.set(key, verse);
+  return verse;
+}
+
 /** Get today's verse with text translated to the current app language */
 export function useVerseOfTheDay(locale: Locale) {
   const [verse, setVerse] = useState<DailyVerse>(() => getVerseOfTheDay());
   const [loading, setLoading] = useState(true);
 
   const loadLocalizedText = useCallback(async () => {
-    const baseVerse = getVerseOfTheDay();
+    // Prefer the server-selected verse (DB pool); fall back to the static pool
+    let baseVerse: DailyVerse;
+    try {
+      baseVerse = await fetchServerVerse();
+    } catch {
+      baseVerse = getVerseOfTheDay();
+    }
     const edition = LOCALE_TRANSLATION_MAP[locale] || 'en.sahih';
     const cacheKey = `${edition}:${baseVerse.surah}:${baseVerse.ayah}`;
 

@@ -139,6 +139,39 @@ model Ebook {
   coverUrl    String?
   featured    Boolean  @default(false)
   downloads   Int      @default(0)
+  source      String   @default("user") // 'curated' (seeded from static catalog) | 'user' (admin upload)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// Phase C3: edition catalogs (translations + tafsirs) — admin-manageable.
+// `meta` holds the full static-shaped object so the frontend can consume
+// DB rows and static fallbacks interchangeably.
+model Edition {
+  id        String   @id // edition id, e.g. 'en.sahih' or 'ar.tafsir.muyassar'
+  kind      String // 'translation' | 'tafsir'
+  name      String
+  language  String
+  meta      Json // full edition object (same shape as the static data files)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([kind])
+}
+
+// Phase C4: verse-of-the-day pool — admin-manageable, deterministic daily
+// selection. key = 'hijriMonth-hijriDay' for holiday verses, 'daily' otherwise.
+model VerseOfTheDay {
+  id            String   @id @default(cuid())
+  key           String
+  surah         Int
+  ayah          Int
+  text          String
+  arabic        String
+  name          String
+  occasion      String?
+  occasionEmoji String?
+  createdAt     DateTime @default(now())
+
+  @@index([key])
 }

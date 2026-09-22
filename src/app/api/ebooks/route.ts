@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
-import { STATIC_EBOOKS, getEbooksByCategory } from '@/lib/ebooks-static';
+import { STATIC_EBOOKS } from '@/lib/ebooks-static';
+import { ensureCuratedEbooks } from '@/lib/seed-helpers';
 import { readFile } from 'fs/promises';
 import { join } from 'path';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -40,8 +41,9 @@ interface DbEbook {
   coverUrl?: string | null;
   featured?: boolean | null;
   downloads?: number | null;
-  createdAt?: string | null;
-  updatedAt?: string | null;
+  /** Prisma returns Date; manifest.json / older payloads used ISO strings */
+  createdAt?: string | Date | null;
+  updatedAt?: string | Date | null;
 }
 
 function normalizeDbEbook(e: DbEbook): NormalizedEbook {
@@ -106,19 +108,25 @@ export async function GET(request: Request) {
   const category = searchParams.get('category') || '';
   const featured = searchParams.get('featured') === 'true';
 
-  // Always start with static ebooks (curated)
-  let ebooks: NormalizedEbook[] = STATIC_EBOOKS as unknown as NormalizedEbook[];
+  // Phase C1: seed the curated catalog into the DB once (idempotent, ≤1/process)
+  // so the DB is the source of truth; the static file stays as offline fallback.
+  await ensureCuratedEbooks();
+
+  const staticEbooks = STATIC_EBOOKS as unknown as NormalizedEbook[];
+  let ebooks: NormalizedEbook[] = staticEbooks;
   let source: 'db' | 'manifest' | 'static' | 'merged' = 'static';
 
-  // Merge DB books (admin uploads) on top
+  // Source 1 (preferred): database — curated seeds + admin uploads
   if (await isDbAvailable()) {
     try {
       const dbEbooks = await db.ebook.findMany({ orderBy: { createdAt: 'desc' } });
       if (dbEbooks.length > 0) {
-        const staticIds = new Set(STATIC_EBOOKS.map(b => b.id));
-        const newDbEbooks = dbEbooks.map(normalizeDbEbook).filter(e => !staticIds.has(e.id));
-        ebooks = [...newDbEbooks, ...ebooks];
-        source = 'merged';
+        const normalized = dbEbooks.map(normalizeDbEbook);
+        const dbIds = new Set(normalized.map((e) => e.id));
+        // Safety net: a curated book that failed to seed still renders
+        const missingStatic = staticEbooks.filter((e) => !dbIds.has(e.id));
+        ebooks = [...normalized, ...missingStatic];
+        source = missingStatic.length > 0 ? 'merged' : 'db';
       }
     } catch {}
   }
@@ -131,7 +139,7 @@ export async function GET(request: Request) {
       const parsed = JSON.parse(data);
       if (Array.isArray(parsed) && parsed.length > 0) {
         const manifestEbooks = parsed.map(normalizeDbEbook);
-        const staticIds = new Set(STATIC_EBOOKS.map(b => b.id));
+        const staticIds = new Set(staticEbooks.map((b) => b.id));
         const newManifestEbooks = manifestEbooks.filter(e => !staticIds.has(e.id));
         if (newManifestEbooks.length > 0) {
           ebooks = [...newManifestEbooks, ...ebooks];

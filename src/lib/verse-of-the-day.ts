@@ -179,31 +179,39 @@ function seededRandom(seed: number): number {
 
 // ─── Main function ──────────────────────────────────────────────────────────
 
-export function getVerseOfTheDay(date?: Date): DailyVerse {
+/**
+ * Deterministic daily selection — which pool to read and which index to take.
+ * Phase C4: shared by the static pool and the DB-backed `/api/verse-of-the-day`
+ * endpoint so both always agree on today's verse.
+ */
+export function getVerseSelection(date?: Date): { key: string; index: number } {
   const today = date || new Date();
+  const seed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
 
-  // 1. Check if it's Friday
+  // 1. Friday
   if (today.getDay() === 5) {
-    const seed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
-    const idx = Math.floor(seededRandom(seed) * FRIDAY_VERSES.length);
-    return FRIDAY_VERSES[idx];
+    return { key: 'friday', index: Math.floor(seededRandom(seed) * FRIDAY_VERSES.length) };
   }
 
-  // 2. Check for Islamic holiday
+  // 2. Islamic holiday (key = "hijriMonth-hijriDay")
   const hijri = gregorianToHijri(today);
   const holidayKey = `${hijri.month}-${hijri.day}`;
   const holidayVerses = HOLIDAY_VERSES[holidayKey];
-
   if (holidayVerses && holidayVerses.length > 0) {
-    const seed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
-    const idx = Math.floor(seededRandom(seed) * holidayVerses.length);
-    return holidayVerses[idx];
+    return { key: holidayKey, index: Math.floor(seededRandom(seed) * holidayVerses.length) };
   }
 
-  // 3. Random verse from the pool (seeded by date for consistency within a day)
-  const seed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
-  const idx = Math.floor(seededRandom(seed) * RANDOM_VERSES.length);
-  return RANDOM_VERSES[idx];
+  // 3. Daily pool
+  return { key: 'daily', index: Math.floor(seededRandom(seed) * RANDOM_VERSES.length) };
+}
+
+export function getVerseOfTheDay(date?: Date): DailyVerse {
+  const { key, index } = getVerseSelection(date);
+  const pool =
+    key === 'friday' ? FRIDAY_VERSES
+    : key === 'daily' ? RANDOM_VERSES
+    : HOLIDAY_VERSES[key] || RANDOM_VERSES;
+  return pool[index % pool.length];
 }
 
 // Get today's Islamic occasion name (if any)
@@ -223,3 +231,12 @@ export function getTodayOccasion(date?: Date): { name: string; emoji: string } |
 
   return null;
 }
+
+// ─── Server-side seed access (Phase C4) ─────────────────────────────────────
+// Exposed so the DB seeder can upsert the whole pool into the VerseOfTheDay
+// table without duplicating data. Read-only intent; treat as frozen.
+export const VERSE_POOLS = {
+  holiday: HOLIDAY_VERSES,
+  friday: FRIDAY_VERSES,
+  daily: RANDOM_VERSES,
+} as const;
