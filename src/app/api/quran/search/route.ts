@@ -1,17 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { QURAN_API_BASE } from '@/lib/api-config';
+import { getCachedJson, setCachedJson } from '@/lib/kv';
+import { cdnCacheHeaders } from '@/lib/cache-headers';
+import { createLogger } from '@/lib/logger';
 const API_BASE = QURAN_API_BASE;
+
+const log = createLogger('quran/search');
+
+// D6: upstream search + trimming fits comfortably in 30s
+export const maxDuration = 30;
+
+/** Search results are expensive upstream — cache them for 5 minutes (D2). */
+const CACHE_TTL_SEC = 5 * 60;
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const query = searchParams.get('q') || '';
-  const lang = searchParams.get('lang') || 'en';
-  const size = searchParams.get('size') || '20';
+  const query = (searchParams.get('q') || '').trim().slice(0, 200);
+  const lang = searchParams.get('lang') === 'ar' ? 'ar' : 'en';
+  const size = Math.min(50, Math.max(1, parseInt(searchParams.get('size') || '20', 10) || 20));
 
-  if (!query.trim()) {
+  if (!query) {
     return NextResponse.json({ code: 200, status: 'OK', data: [] });
   }
+
+  const cacheKey = `quran-search:${query}|${lang}|${size}`;
+  // D2: L1 (process) → L2 (Redis) read-through cache
+  const cached = await getCachedJson<{ code: number; status: string; data: unknown }>(cacheKey);
+  if (cached) return NextResponse.json(cached, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
 
   try {
     const edition = lang === 'ar' ? 'quran-uthmani' : 'en.sahih';
@@ -28,11 +44,12 @@ export async function GET(request: NextRequest) {
     const data = await response.json();
     // Limit results
     if (data.data?.matches) {
-      data.data.matches = data.data.matches.slice(0, parseInt(size));
+      data.data.matches = data.data.matches.slice(0, size);
     }
-    return NextResponse.json(data);
+    await setCachedJson(cacheKey, data, CACHE_TTL_SEC);
+    return NextResponse.json(data, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
   } catch (error) {
-    console.error('Search API error:', error);
+    log.error('search failed', { query, error });
     return NextResponse.json({ code: 200, status: 'OK', data: [] });
   }
 }

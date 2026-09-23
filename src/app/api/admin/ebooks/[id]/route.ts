@@ -1,23 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
-import { unlink, readFile, writeFile, mkdir } from 'fs/promises';
-import { join } from 'path';
 import { checkAdminAuth } from '@/lib/admin-auth';
+import { deleteObject } from '@/lib/storage';
+import { createLogger } from '@/lib/logger';
 
-async function updateManifest() {
-  try {
-    if (!(await isDbAvailable())) return;
-    const ebooks = await db.ebook.findMany({ orderBy: { createdAt: 'desc' } });
-    const manifestDir = join(process.cwd(), 'public', 'books');
-    await mkdir(manifestDir, { recursive: true });
-    await writeFile(
-      join(manifestDir, 'manifest.json'),
-      JSON.stringify(ebooks, null, 2)
-    );
-  } catch {
-    // Non-critical
-  }
-}
+const log = createLogger('admin/ebooks/[id]');
+
+// D6: uploads/large deletes need a generous function budget
+export const maxDuration = 60;
 
 export async function PUT(
   request: NextRequest,
@@ -34,8 +24,9 @@ export async function PUT(
     );
   }
 
+  const { id } = await params;
+
   try {
-    const { id } = await params;
     const body = await request.json();
 
     const existing = await db.ebook.findUnique({ where: { id } });
@@ -58,11 +49,10 @@ export async function PUT(
       data: updateData,
     });
 
-    await updateManifest();
-
+    log.info('ebook updated', { id });
     return NextResponse.json(ebook);
   } catch (error) {
-    console.error('Ebook update error:', error);
+    log.error('ebook update failed', { id, error });
     return NextResponse.json({ error: 'Update failed' }, { status: 500 });
   }
 }
@@ -82,27 +72,27 @@ export async function DELETE(
     );
   }
 
+  const { id } = await params;
+
   try {
-    const { id } = await params;
     const ebook = await db.ebook.findUnique({ where: { id } });
 
     if (ebook) {
-      // Remove file from public/books/
-      try {
-        const filePath = join(process.cwd(), 'public', ebook.fileUrl);
-        await unlink(filePath);
-      } catch {
-        // File may not exist, continue with DB deletion
+      // D3: driver-aware delete (local path or blob URL), containment asserted
+      const removed = await deleteObject(ebook.fileUrl);
+      if (!removed) {
+        log.warn('ebook object missing or outside storage root; deleting DB row only', {
+          fileUrl: ebook.fileUrl,
+        });
       }
 
       await db.ebook.delete({ where: { id } });
     }
 
-    await updateManifest();
-
+    log.info('ebook deleted', { id });
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Ebook delete error:', error);
+    log.error('ebook delete failed', { id, error });
     return NextResponse.json({ error: 'Delete failed' }, { status: 500 });
   }
 }

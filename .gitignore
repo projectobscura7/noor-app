@@ -45,6 +45,7 @@ local-*
 .claude
 .z-ai-config
 *.log
+*.pid
 dev.log
 prisma/dev.db
 prisma/dev.db-journal

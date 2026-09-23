@@ -22,6 +22,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  /* D6: never advertise the framework; gzip/brotli compression for responses
+     that are not already compressed upstream (audio/PDF pass through as-is) */
+  poweredByHeader: false,
+  compress: true,
   /* config options here */
   typescript: {
     ignoreBuildErrors: true,

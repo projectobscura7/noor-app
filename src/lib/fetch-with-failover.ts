@@ -1,96 +1,98 @@
 /**
- * Shared fetch utility with CDN failover, timeouts, and an in-memory LRU cache.
- * Used by all audio/text proxy routes so a single CDN outage never breaks playback.
+ * Shared fetch utilities with CDN failover and timeouts.
+ *
+ * `fetchStreamWithFailover` (Phase D2) is the fetch helper used by all proxies:
+ * an unbuffered pass-through for large payloads (audio, PDFs). The upstream body
+ * is handed to the client as a Web ReadableStream, so multi-MB files never sit
+ * in server memory and TTFB stays low. Range headers are forwarded so players
+ * and PDF viewers can seek/resume.
+ *
+ * URLs are walked in order and the next CDN is tried on any failure (network
+ * error, timeout, non-ok status), so a single CDN outage never breaks playback
+ * or downloads. Small JSON payloads use the two-tier cache in `lib/kv.ts`
+ * instead (L1 process LRU + L2 Redis) rather than buffering here.
  */
 
-interface FailoverOptions {
-  /** Per-attempt timeout in ms */
+/** Result of a streaming failover fetch — body is passed through unbuffered. */
+export interface StreamResult {
+  body: ReadableStream<Uint8Array> | null;
+  contentType: string;
+  contentLength: number | null;
+  /** Upstream status: 200 or 206 (partial content) */
+  status: number;
+  contentRange: string | null;
+  acceptRanges: string | null;
+  url: string;
+}
+
+export interface StreamFailoverOptions {
+  /** Per-attempt timeout in ms (applies until headers are received) */
   timeoutMs?: number;
   /** How many times to retry the full URL list */
   retries?: number;
-  /** Use in-memory cache (keyed by URL) */
-  useCache?: boolean;
-}
-
-interface CacheEntry {
-  body: ArrayBuffer;
-  contentType: string;
-  contentLength: number;
-  timestamp: number;
-}
-
-const CACHE = new Map<string, CacheEntry>();
-const CACHE_MAX = 1000;
-const CACHE_TTL = 60 * 60 * 1000; // 1 hour
-
-function getCached(url: string): CacheEntry | null {
-  const entry = CACHE.get(url);
-  if (!entry) return null;
-  if (Date.now() - entry.timestamp > CACHE_TTL) {
-    CACHE.delete(url);
-    return null;
-  }
-  // Refresh LRU position
-  CACHE.delete(url);
-  CACHE.set(url, entry);
-  return entry;
-}
-
-function setCache(url: string, entry: CacheEntry) {
-  if (CACHE.size >= CACHE_MAX) {
-    const oldest = CACHE.keys().next().value;
-    if (oldest) CACHE.delete(oldest);
-  }
-  CACHE.set(url, entry);
+  /** Range header forwarded upstream (enables seeking/resume) */
+  range?: string | null;
+  /** Extra upstream headers */
+  headers?: Record<string, string>;
 }
 
 /**
- * Fetch from a list of URLs in order. Returns the first successful response.
- * Falls back to the next URL on any failure (network error, timeout, 4xx/5xx).
+ * D2 — Streaming failover fetch (docs/BACKEND-AUDIT.md §10 Phase D).
+ *
+ * Same CDN failover semantics as any buffered fetch: URLs are walked in order
+ * and the next one is tried on failure, but the upstream body is returned
+ * **unbuffered**, so large files (audio, PDFs) never sit in server memory and
+ * the client receives bytes as they arrive.
+ *
+ * Trade-off: once response headers have been accepted we can no longer switch
+ * CDNs mid-body — a failure after that point surfaces to the client as a
+ * truncated response (which players/PDF viewers retry).
  */
-export async function fetchWithFailover(
+export async function fetchStreamWithFailover(
   urls: string[],
-  { timeoutMs = 10000, retries = 1, useCache = false }: FailoverOptions = {}
-): Promise<{ body: ArrayBuffer; contentType: string; contentLength: number; url: string } | null> {
+  { timeoutMs = 10000, retries = 1, range, headers = {} }: StreamFailoverOptions = {}
+): Promise<StreamResult | null> {
   if (urls.length === 0) return null;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     for (const url of urls) {
-      if (useCache) {
-        const cached = getCached(url);
-        if (cached) {
-          return {
-            body: cached.body,
-            contentType: cached.contentType,
-            contentLength: cached.contentLength,
-            url,
-          };
-        }
-      }
-
       const controller = new AbortController();
+      // Only bound the time-to-headers; the body may legitimately stream longer.
       const timer = setTimeout(() => controller.abort(), timeoutMs);
 
       try {
+        const requestHeaders: Record<string, string> = {
+          'User-Agent': 'NoorApp/1.0',
+          ...headers,
+        };
+        if (range) requestHeaders['Range'] = range;
+
         const response = await fetch(url, {
-          headers: { 'User-Agent': 'NoorApp/1.0' },
+          headers: requestHeaders,
           signal: controller.signal,
+          cache: 'no-store',
         });
 
-        if (!response.ok) {
-          // Try next URL
-          continue;
+        // 206 = partial content (Range satisfied); treat like 200
+        if (!response.ok && response.status !== 206) {
+          continue; // try next CDN
         }
 
-        const body = await response.arrayBuffer();
-        const contentType = response.headers.get('Content-Type') || 'audio/mpeg';
-        const contentLength = body.byteLength;
+        // Timeout must not abort the body once headers have arrived, otherwise
+        // long streams would be cut off mid-transfer.
+        clearTimeout(timer);
 
-        if (useCache) {
-          setCache(url, { body, contentType, contentLength, timestamp: Date.now() });
-        }
+        const contentLengthHeader = response.headers.get('Content-Length');
 
-        return { body, contentType, contentLength, url };
+        return {
+          body: (response.body as ReadableStream<Uint8Array> | null) ?? null,
+          contentType: response.headers.get('Content-Type') || 'application/octet-stream',
+          contentLength: contentLengthHeader ? parseInt(contentLengthHeader, 10) : null,
+          status: response.status === 206 ? 206 : 200,
+          contentRange: response.headers.get('Content-Range'),
+          acceptRanges: response.headers.get('Accept-Ranges'),
+          url,
+        };
       } catch {
         // Timeout or network error — try next URL
         continue;
@@ -102,3 +104,4 @@ export async function fetchWithFailover(
 
   return null;
 }
+

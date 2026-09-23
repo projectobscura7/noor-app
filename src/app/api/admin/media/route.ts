@@ -1,34 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
-import { writeFile, mkdir, unlink } from 'fs/promises';
-import { join, resolve, basename, sep } from 'path';
+import { basename } from 'path';
 import { checkAdminAuth } from '@/lib/admin-auth';
+import { createLogger } from '@/lib/logger';
+import { putObject, deleteObject } from '@/lib/storage';
+
+const log = createLogger('admin/media');
+
+// D6: uploads up to 20 MB + blob transfer need a generous function budget
+export const maxDuration = 60;
 
 /**
  * SECURITY (Phase A2/A3, docs/BACKEND-AUDIT.md findings #2, #3):
  * - `folder` is sanitized against an allowlist — prevents path traversal
- *   writes outside `public/`.
+ *   writes outside the storage root.
  * - File uploads are restricted by extension + MIME type + size.
- * - Delete resolves the stored path and asserts containment inside `public/`
- *   before unlinking.
+ * - Delete resolves the stored path and asserts containment before removal.
+ *
+ * Phase D3: filesystem access is delegated to lib/storage.ts, which selects
+ * between the local `public/` driver and Vercel Blob (S3-compatible) at runtime
+ * — so uploads keep working on read-only serverless filesystems.
  */
-
-const PUBLIC_ROOT = resolve(process.cwd(), 'public');
 
 const ALLOWED_FOLDERS = new Set(['uploads', 'media', 'images', 'covers', 'books']);
 
 const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.pdf', '.epub']);
 const ALLOWED_MIME_PREFIXES = ['image/', 'application/pdf', 'application/epub'];
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB
-
-/** Ensure a user-supplied path stays inside `public/`. Throws otherwise. */
-function assertInsidePublic(relPath: string): string {
-  const full = resolve(PUBLIC_ROOT, relPath);
-  if (full !== PUBLIC_ROOT && !full.startsWith(PUBLIC_ROOT + sep)) {
-    throw new Error('Path traversal detected');
-  }
-  return full;
-}
 
 export async function GET(request: NextRequest) {
   if (!checkAdminAuth(request)) {
@@ -103,19 +101,13 @@ export async function POST(request: NextRequest) {
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const filename = `${timestamp}_${safeName}`;
 
-    // Assert the destination stays inside public/ (defense in depth)
-    const uploadDir = assertInsidePublic(folder);
-    await mkdir(uploadDir, { recursive: true });
-
-    const filePath = assertInsidePublic(join(folder, filename));
-    await writeFile(filePath, buffer);
-
-    const publicUrl = `/${folder}/${filename}`;
+    // ── D3: storage driver handles path containment + cloud upload ──
+    const stored = await putObject({ folder, filename, body: buffer, contentType: mime });
 
     const mediaFile = await db.mediaFile.create({
       data: {
         filename,
-        url: publicUrl,
+        url: stored.url,
         mimeType: mime,
         size: file.size,
         alt,
@@ -123,12 +115,13 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    log.info('media uploaded', { folder, bytes: file.size, driver: stored.driver });
     return NextResponse.json(mediaFile, { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message === 'Path traversal detected') {
       return NextResponse.json({ error: 'Invalid path' }, { status: 400 });
     }
-    console.error('Media upload error:', error);
+    log.error('media upload failed', { error });
     return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
   }
 }
@@ -154,16 +147,12 @@ export async function DELETE(request: NextRequest) {
     const mediaFile = await db.mediaFile.findUnique({ where: { id } });
 
     if (mediaFile) {
-      // ── A3: resolve stored path and assert containment before unlink ──
-      try {
-        const rel = mediaFile.url.replace(/^\/+/, '');
-        const filePath = assertInsidePublic(rel);
-        await unlink(filePath);
-      } catch (err) {
-        if (err instanceof Error && err.message === 'Path traversal detected') {
-          console.warn('Media delete blocked: stored path escapes public/. Deleting DB row only.');
-        }
-        // File may not exist — continue with DB deletion
+      // ── D3: driver-aware delete (blob URL or local path), containment asserted ──
+      const removed = await deleteObject(mediaFile.url);
+      if (!removed) {
+        log.warn('media object missing or outside storage root; deleting DB row only', {
+          url: mediaFile.url,
+        });
       }
 
       await db.mediaFile.delete({ where: { id } });
@@ -171,7 +160,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Media delete error:', error);
+    log.error('media delete failed', { error });
     return NextResponse.json({ success: false, error: 'Delete failed' }, { status: 500 });
   }
 }

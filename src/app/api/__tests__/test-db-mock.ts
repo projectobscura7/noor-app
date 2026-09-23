@@ -1,0 +1,85 @@
+/**
+ * Shared Prisma mock for the route integration tests (Phase D5).
+ *
+ * Every route module imports `{ db, isDbAvailable }` from `@/lib/db`; these
+ * tests replace that module with an in-memory fake so route handlers can be
+ * executed end-to-end (routing → validation → response) without a database.
+ *
+ * Defaults are deliberately "empty but healthy": `isDbAvailable()` resolves
+ * `true` and every model method resolves an empty/null result, which is exactly
+ * the contract routes already handle for a fresh installation.
+ */
+import { vi, type Mock } from 'vitest';
+
+type ModelMock = {
+  findMany: Mock;
+  findFirst: Mock;
+  findUnique: Mock;
+  create: Mock;
+  update: Mock;
+  upsert: Mock;
+  delete: Mock;
+  deleteMany: Mock;
+  count: Mock;
+};
+
+export function createModelMock(): ModelMock {
+  return {
+    findMany: vi.fn(async () => []),
+    findFirst: vi.fn(async () => null),
+    findUnique: vi.fn(async () => null),
+    create: vi.fn(async (args: { data?: Record<string, unknown> } = {}) => ({
+      id: 'mock-id',
+      ...(args.data ?? {}),
+    })),
+    update: vi.fn(async () => ({ id: 'mock-id' })),
+    upsert: vi.fn(async (args: { create?: Record<string, unknown> } = {}) => ({
+      id: 'mock-id',
+      ...(args.create ?? {}),
+    })),
+    delete: vi.fn(async () => ({ id: 'mock-id' })),
+    deleteMany: vi.fn(async () => ({ count: 0 })),
+    count: vi.fn(async () => 0),
+  };
+}
+
+/** Factory used by `vi.mock('@/lib/db', ...)` — must not reference outer scope. */
+export function createDbMock() {
+  return {
+    isDbAvailable: vi.fn(async () => true),
+    db: {
+      $connect: vi.fn(async () => undefined),
+      $queryRaw: vi.fn(async () => [{ '1': 1 }]),
+      user: createModelMock(),
+      bookmark: createModelMock(),
+      bookmarkCollection: createModelMock(),
+      readingProgress: createModelMock(),
+      lastRead: createModelMock(),
+      prayerLog: createModelMock(),
+      dhikrSession: createModelMock(),
+      ebook: createModelMock(),
+      mediaFile: createModelMock(),
+      siteContent: createModelMock(),
+      edition: createModelMock(),
+      verseOfTheDay: createModelMock(),
+    },
+  };
+}
+
+/** JSON `Response` helper for `fetch` mocks. */
+export function jsonResponse(data: unknown, init: ResponseInit = {}): Response {
+  return new Response(JSON.stringify(data), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    ...init,
+  });
+}
+
+/** Binary `Response` helper (audio/PDF proxies). */
+export function binaryResponse(init: ResponseInit = {}): Response {
+  return new Response(new Uint8Array([0x49, 0x44, 0x33]), {
+    status: 200,
+    headers: { 'content-type': 'audio/mpeg', 'content-length': '3' },
+    ...init,
+  });
+}

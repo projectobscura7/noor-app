@@ -1,6 +1,6 @@
 # Noor App — Backend Audit & Integration Master Plan
 
-> **Audit date:** 2026-09-21 · **Commit:** `12c303c` (master) · **Stack:** Next.js 16 (App Router, Turbopack) · Prisma 6 + SQLite · Zustand · TanStack Query
+> **Audit date:** 2026-09-21 · **Phases A–D completed:** 2026-09-23 (`master`) · **Stack:** Next.js 16 (App Router, Turbopack) · Prisma 6 + SQLite/Postgres · Zustand · TanStack Query · Vitest
 > **Verification:** Every API route was executed live against a running dev server (`next dev -p 3001`). Results are recorded in §5. Every claim is backed by source inspection (file:line references) or a live test.
 
 ---
@@ -88,7 +88,7 @@ The Noor backend is a **single-app Next.js monolith** whose "backend" is 27 Next
 - `lib/admin-auth.ts` compares against `ADMIN_PASSWORD`/`ADMIN_TOKEN` env (with hardcoded fallbacks), plus an **in-memory** 5-attempts/60 s rate limiter keyed by IP.
 
 ### 3.5 Ebooks 3-layer merge
-`GET /api/ebooks` merges: hardcoded `STATIC_EBOOKS` (always) + Prisma `Ebook` rows (admin uploads) + `public/books/manifest.json` (serverless fallback). All normalized to one shape so the frontend is source-agnostic. `/stream` supports HTTP Range for PDFs; external-URL downloads are 302 redirects.
+`GET /api/ebooks` merges: hardcoded `STATIC_EBOOKS` (always) + Prisma `Ebook` rows (admin uploads) + `public/books/manifest.json` (serverless fallback). All normalized to one shape so the frontend is source-agnostic. `/stream` supports HTTP Range for PDFs; external-URL downloads are 302 redirects. *(Phase D: the `manifest.json` mirror was removed and downloads now stream — see §10 Phase D2/D3.)*
 
 ---
 
@@ -319,13 +319,16 @@ The Noor backend is a **single-app Next.js monolith** whose "backend" is 27 Next
 - 🔧 **Fixed during verification:** `/api/quran/surah/[id]` was missing `import type { SurahData }` (latent TS error, masked by `ignoreBuildErrors`); `NormalizedEbook.createdAt/updatedAt` widened to `string | Date` (Prisma returns `Date`)
 - 🔒 **Security fix:** the SQLite DB had been **committed to git** (`prisma/prisma/dev.db`, now containing password hashes) — untracked (`git rm --cached`), relocated to `prisma/dev.db`, covered by `.gitignore` (`*.db`). ⚠️ Old file remains in git history — rotate `ADMIN_PASSWORD`/`NEXTAUTH_SECRET` and consider history rewrite before making the repo public
 
-### Phase D — Pro-level infra
-- [ ] D1. Upstash Redis: shared L2 cache + distributed rate limiting
-- [ ] D2. Streaming for all file routes (no full buffering)
-- [ ] D3. Cloud storage (Vercel Blob / S3) for uploads; remove manifest.json hack
-- [ ] D4. Structured logging + request IDs; optional Sentry
-- [ ] D5. Integration test suite for all 27 routes; CI (lint + build + tests)
-- [ ] D6. Compression in Caddyfile; `maxDuration` on all routes
+### Phase D — Pro-level infra ✅ COMPLETED 2026-09-23
+- [x] D1. Upstash Redis L2: new `lib/kv.ts` — zero-dependency REST client (L1 process LRU → L2 Redis → producer, in-flight stampede collapsing, best-effort failure policy). All proxy caches moved onto it (`surah`, `surah/[id]`, `search`, `tafsir`, `tajweed`, `wordbyword`, `prayer-times`); `lib/rate-limit.ts` now prefers a distributed `INCR`+`EXPIRE` fixed window and falls back to the in-process sliding window (admin login, next-auth brute-force guard and every A6 write limit go through the async facade). Env: `UPSTASH_REDIS_REST_URL/TOKEN` — unset = pre-D behaviour
+- [x] D2. Streaming everywhere: new `fetchStreamWithFailover` (unbuffered Web-stream passthrough, Range forwarded, per-attempt timeout only bounds time-to-headers) powers both audio proxies; `ebooks/[id]/download` and `download-zip` stream via `createReadStream → Readable.toWeb` with Range support; the external-ebook passthrough no longer buffers. No full-file buffering remains in any file route
+- [x] D3. Storage abstraction: new `lib/storage.ts` with `local` (`public/`, containment-asserted) and `blob` (Vercel Blob REST) drivers selected by env; admin media + ebook upload/delete go through it (`deleteObject` handles both URL forms). The `public/books/manifest.json` mirror hack is gone (admin create/update/delete + public `/api/ebooks`; file removed from git). DB = source of truth, static catalog = offline fallback. The blob host is allowlisted only while a token is configured
+- [x] D4. Structured logging + request ids: new `lib/logger.ts` (JSON lines, `LOG_LEVEL`, secret redaction, `child()` context) and `newRequestId()`; new `src/proxy.ts` (Next 16's renamed middleware convention) stamps/forwards `x-request-id` on every `/api/*` request and emits a debug access log. All API `console.error` calls replaced with scoped loggers; admin logins record success/failure with the caller IP
+- [x] D5. Tests + CI: `vitest` suites — lib unit tests (sanitizers, rate limiter, admin tokens, proxy) **plus route integration tests that execute every API handler** (public contracts + admin 401 gate/authed flows) with mocked DB/`fetch`: 71 tests / 6 files. The next-auth catch-all is delegated to next-auth and covered by the live sweep (`/api/auth/session`). Baseline guards `scripts/typecheck-baseline.mjs` (104 errors) and `scripts/lint-baseline.mjs` (38 errors / 1123 warnings) fail only on regressions. `.github/workflows/ci.yml`: prisma generate → db push → typecheck → tests → lint baseline → `next build` → security-header check
+- [x] D6. Compression + budgets + caching: Caddyfile `encode zstd gzip`; `compress: true`, `poweredByHeader: false` in next.config; explicit `maxDuration` on **every** route (10s health/setup-script, 30s DB/JSON, 60s uploads/files/audio); `lib/cache-headers.ts` adds CDN `s-maxage` + `stale-while-revalidate` to URL-keyed public reads and `no-store` to per-user data; dead `/api` hello-world stub deleted
+- [x] Extra (audit §8 P2): `isDbAvailable()` re-probes on a TTL (30s up / 5s down) with concurrent-probe collapsing instead of memoizing forever
+- ✅ **Verified live (dev server, `scripts/verify-phase-d.js`):** 36/36 checks — health (DB ok), setup-script 404, traversal payloads 400, all public routes 200 with expected shapes, `x-request-id` present on every response, CDN headers on cacheable reads, audio 200, admin routes 401 without a token, login → signed token → authed stats 200. `npm test` 71/71 · `npm run typecheck` 104/104 · `npm run lint:baseline` no regression · `npx next build` ✓ (middleware compiled)
+- ℹ️ **Ops:** with Upstash configured the caches/limits become instance-independent; `GET /api/health` reports `cache.shared` and the `rateLimit` backend for monitoring
 
 ---
 
@@ -340,6 +343,8 @@ The Noor backend is a **single-app Next.js monolith** whose "backend" is 27 Next
 7. **Quran proxy contract (avoid false failures):** `/api/quran/surah?path=surah` · `?path=surah/1` · `?path=surah/1/en.sahih` → 200; `/api/quran/audio/ar.alafasy/1` → 200 (`quality` ∈ {64,128}, ayah 1–6236); `/api/quran/audio/everyayah/Alafasy_128kbps/001001` → 200 (6 digits, **no** extension). Bare `/api/quran/surah` and `?path=http://evil.com` correctly return 400.
 8. **Phase C checks:** `/api/editions` → 200 with 108 rows (`source=db`); `/api/editions?kind=tafsir` → 22; `/api/verse-of-the-day` → `source=db` and pick equals the static pool entry for today; admin editions create → public catalog → `?translations=` acceptance → delete → fallback to `en.sahih`.
 9. **DB counts helper:** `node scripts/verify-phase-c.js` → editions 108 (86/22), verses 66, curated 18, ebooks 20.
+10. **Phase D sweep:** `node scripts/verify-phase-d.js [baseUrl]` → 36/36 checks (public routes + cache headers + `x-request-id` + admin auth gate/round-trip) against a running server.
+11. **Quality gates:** `npm test` (71 tests) · `npm run typecheck` (≤ 104) · `npm run lint:baseline` (≤ 38 errors / 1123 warnings) · `npx next build` must succeed.
 
 
 

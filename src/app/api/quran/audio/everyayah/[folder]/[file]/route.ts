@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { EVERYAYAH_BASE } from '@/lib/api-config';
-import { fetchWithFailover } from '@/lib/fetch-with-failover';
+import { fetchStreamWithFailover } from '@/lib/fetch-with-failover';
+
+// D6: allow long-lived responses on Vercel
+export const maxDuration = 60;
 
 /**
  * Proxy per-ayah MP3s from everyayah.com with failover to archive.org mirror.
@@ -24,19 +27,25 @@ export async function GET(
     `${EVERYAYAH_BASE}/${folder}/${file}.mp3`,
   ];
 
-  const result = await fetchWithFailover(urls, { timeoutMs: 15000, useCache: true });
+  // D2: unbuffered streaming proxy (Range forwarded for seeking)
+  const result = await fetchStreamWithFailover(urls, {
+    timeoutMs: 15000,
+    range: request.headers.get('range'),
+  });
 
-  if (!result) {
+  if (!result || !result.body) {
     return NextResponse.json({ error: 'Audio source failed' }, { status: 502 });
   }
 
-  return new NextResponse(result.body, {
-    status: 200,
-    headers: {
-      'Content-Type': result.contentType,
-      'Content-Length': result.contentLength.toString(),
-      'Cache-Control': 'public, max-age=604800, immutable',
-      'Accept-Ranges': 'bytes',
-    },
-  });
+  const headers: Record<string, string> = {
+    'Content-Type': result.contentType,
+    'Cache-Control': 'public, max-age=604800, immutable',
+    'Accept-Ranges': result.acceptRanges || 'bytes',
+  };
+  if (result.contentLength !== null && !Number.isNaN(result.contentLength)) {
+    headers['Content-Length'] = String(result.contentLength);
+  }
+  if (result.contentRange) headers['Content-Range'] = result.contentRange;
+
+  return new NextResponse(result.body, { status: result.status, headers });
 }

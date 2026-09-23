@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AUDIO_CDN_BASE, EVERYAYAH_BASE } from '@/lib/api-config';
-import { fetchWithFailover } from '@/lib/fetch-with-failover';
+import { fetchStreamWithFailover } from '@/lib/fetch-with-failover';
 import { reciters } from '@/data/surahs';
 import { getSurahAndAyah } from '@/lib/audio-cache';
+
+// D6: allow long-lived responses on Vercel (bytes stream for as long as needed)
+export const maxDuration = 60;
 
 /**
  * Proxy per-ayah audio with CDN failover.
@@ -53,19 +56,25 @@ export async function GET(
     urls.push(`${EVERYAYAH_BASE}/${everyayahFolder}/${file}.mp3`);
   }
 
-  const result = await fetchWithFailover(urls, { timeoutMs: 10000, useCache: true });
+  // D2: stream the audio through unbuffered, forwarding Range for seeking
+  const result = await fetchStreamWithFailover(urls, {
+    timeoutMs: 10000,
+    range: request.headers.get('range'),
+  });
 
-  if (!result) {
+  if (!result || !result.body) {
     return NextResponse.json({ error: 'All audio sources failed' }, { status: 502 });
   }
 
-  return new NextResponse(result.body, {
-    status: 200,
-    headers: {
-      'Content-Type': result.contentType,
-      'Content-Length': result.contentLength.toString(),
-      'Cache-Control': 'public, max-age=604800, immutable',
-      'Accept-Ranges': 'bytes',
-    },
-  });
+  const headers: Record<string, string> = {
+    'Content-Type': result.contentType,
+    'Cache-Control': 'public, max-age=604800, immutable',
+    'Accept-Ranges': result.acceptRanges || 'bytes',
+  };
+  if (result.contentLength !== null && !Number.isNaN(result.contentLength)) {
+    headers['Content-Length'] = String(result.contentLength);
+  }
+  if (result.contentRange) headers['Content-Range'] = result.contentRange;
+
+  return new NextResponse(result.body, { status: result.status, headers });
 }

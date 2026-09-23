@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkAdminAuth } from '@/lib/admin-auth';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('admin/settings');
+
+// D6: DB CRUD is fast; 30s is ample
+export const maxDuration = 30;
 
 const DEFAULT_SETTINGS: Record<string, string> = {
   'site_name': 'Noor',
@@ -61,7 +67,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json({ success: true, count: entries.length });
   } catch (error) {
-    console.error('Settings update error:', error);
+    log.error('settings update failed', { error });
     return NextResponse.json({ success: true, persisted: false });
   }
 }

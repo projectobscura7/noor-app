@@ -38,7 +38,7 @@ export const authOptions: NextAuthOptions = {
           // Brute-force protection: 10 login attempts / minute / IP
           // (getClientIp handles both Web and Node-style request objects)
           const ip = req ? getClientIp(req as unknown as Request) : 'unknown';
-          if (!checkRateLimit(`login:${ip}`, { limit: 10 })) return null;
+          if (!(await checkRateLimit(`login:${ip}`, { limit: 10 }))) return null;
 
           const db = getDb();
           const user = await db.user.findUnique({ where: { email } });

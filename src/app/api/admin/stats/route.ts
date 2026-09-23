@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkAdminAuth } from '@/lib/admin-auth';
 
+// D6: aggregate counts are fast; 30s is ample
+export const maxDuration = 30;
+
 const FALLBACK_STATS = {
   contentCount: 0,
   mediaCount: 0,

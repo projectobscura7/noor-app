@@ -14,3 +14,5 @@ export function GET() {
 }
 
 export const dynamic = 'force-dynamic';
+// D6: permanently disabled route — nothing to run
+export const maxDuration = 10;

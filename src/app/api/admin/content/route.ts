@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkAdminAuth } from '@/lib/admin-auth';
+import { createLogger } from '@/lib/logger';
 import defaultContent from '@/data/default-content.json';
+
+const log = createLogger('admin/content');
+
+// D6: DB CRUD is fast; 30s is ample
+export const maxDuration = 30;
 
 const DEFAULT_CONTENT: Record<string, { value: string; type: string; section: string }> = defaultContent;
 
@@ -58,7 +64,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(content);
   } catch (error) {
-    console.error('Content upsert error:', error);
+    log.error('content upsert failed', { error });
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
 }
@@ -93,7 +99,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json({ success: true, count: results.length });
   } catch (error) {
-    console.error('Content bulk update error:', error);
+    log.error('content bulk update failed', { error });
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
 }

@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { hashPassword } from '@/lib/password';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('auth/register');
+
+// D6: scrypt hashing + one insert; 30s is ample
+export const maxDuration = 30;
 
 /**
  * POST /api/auth/register — create a user account (Phase B1).
@@ -13,7 +19,7 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export async function POST(request: NextRequest) {
-  if (!checkRateLimit(`register:${getClientIp(request)}`, { limit: 5 })) {
+  if (!(await checkRateLimit(`register:${getClientIp(request)}`, { limit: 5 }))) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
   if (!(await isDbAvailable())) {
@@ -49,7 +55,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ user }, { status: 201 });
   } catch (error) {
-    console.error('Register error:', error);
+    log.error('registration failed', { error });
     return NextResponse.json({ error: 'Registration failed' }, { status: 500 });
   }
 }

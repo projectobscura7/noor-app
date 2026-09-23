@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PRAYER_API_URL } from '@/lib/api-config';
+import { getCachedJson, setCachedJson } from '@/lib/kv';
+import { cdnCacheHeaders } from '@/lib/cache-headers';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('prayer-times');
+
+// D6: upstream API + parsing fits comfortably in 30s
+export const maxDuration = 30;
 
 const METHOD_MAP: Record<string, number> = {
   mwl: 3, isna: 2, egyptian: 5, umm_al_qura: 4, karachi: 1,
@@ -10,10 +18,8 @@ function asrSchool(asrMethod: string): number {
   return asrMethod === 'Hanafi' ? 1 : 0;
 }
 
-// ── Server-side cache (1 hour TTL, LRU, max 1000) ──
-const CACHE = new Map<string, { data: unknown; timestamp: number }>();
-const CACHE_TTL = 60 * 60 * 1000;
-const CACHE_MAX = 1000;
+/** 1-hour freshness for prayer times (D1: L1 process cache → L2 shared Redis). */
+const CACHE_TTL_SEC = 60 * 60;
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -23,15 +29,12 @@ export async function GET(request: NextRequest) {
   const asrMethod = searchParams.get('asrMethod') || "Shafi'i";
   const date = searchParams.get('date') || '';
 
-  const cacheKey = `pt:${lat.toFixed(2)}:${lon.toFixed(2)}:${method}:${asrMethod}:${date || 'current'}`;
+  const cacheKey = `prayer-times:${lat.toFixed(2)}:${lon.toFixed(2)}:${method}:${asrMethod}:${date || 'current'}`;
 
-  // Cache hit
-  const cached = CACHE.get(cacheKey);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
-    CACHE.delete(cacheKey);
-    CACHE.set(cacheKey, cached);
-    return NextResponse.json(cached.data);
-  }
+  // Cache hit (shared across instances when Redis is configured)
+  const cached = await getCachedJson<unknown>(cacheKey);
+  if (cached) return NextResponse.json(cached, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
+
 
   const aladhanMethod = METHOD_MAP[method] ?? 3;
   const school = asrSchool(asrMethod);
@@ -70,15 +73,12 @@ export async function GET(request: NextRequest) {
       source: 'aladhan',
     };
 
-    // Store in cache
-    if (CACHE.size >= CACHE_MAX) {
-      const oldest = CACHE.keys().next().value;
-      if (oldest) CACHE.delete(oldest);
-    }
-    CACHE.set(cacheKey, { data: result, timestamp: Date.now() });
+    // Store in both cache layers
+    await setCachedJson(cacheKey, result, CACHE_TTL_SEC);
 
-    return NextResponse.json(result);
+    return NextResponse.json(result, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
   } catch (error) {
+    log.error('upstream failed', { error });
     return NextResponse.json({ error: 'Failed to fetch prayer times', details: String(error) }, { status: 502 });
   }
 }

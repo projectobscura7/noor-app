@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('collections');
+
+// D6: DB lookups are fast; 30s is ample
+export const maxDuration = 30;
 
 /** Phase B4: collections are scoped to the session user (null bucket = legacy). */
 export async function GET() {
@@ -23,7 +29,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   // A6: throttle public writes (per IP, 20/min — collection creation is rare)
-  if (!checkRateLimit(`collections:${getClientIp(request)}`, { limit: 20 })) {
+  if (!(await checkRateLimit(`collections:${getClientIp(request)}`, { limit: 20 }))) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
   if (!(await isDbAvailable())) {
@@ -45,7 +51,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(collection, { status: 201 });
   } catch (error) {
-    console.error('Collection create error:', error);
+    log.error('create failed', { error });
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
 }

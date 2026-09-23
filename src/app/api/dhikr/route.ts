@@ -2,6 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
+import { cdnCacheHeaders, NO_STORE } from '@/lib/cache-headers';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('dhikr');
+
+// D6: DB lookups are fast; 30s is ample
+export const maxDuration = 30;
+
+/** D6: the type catalog is static — let the CDN hold it for a day. */
+const DHIKR_TYPES_TTL_SEC = 24 * 60 * 60;
 
 const DHIKR_TYPES = [
   { type: 'subhanallah', label: 'Subhanallah', phrase: 'سبحان الله', target: 33, reward: 'Forgiveness of sins' },
@@ -26,7 +36,8 @@ export async function GET(request: NextRequest) {
   const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 
   if (!wantSessions || !(await isDbAvailable())) {
-    return NextResponse.json({ types: DHIKR_TYPES });
+    // D6: the type catalog is static data — safe to cache at the CDN for a day
+    return NextResponse.json({ types: DHIKR_TYPES }, { headers: cdnCacheHeaders(DHIKR_TYPES_TTL_SEC) });
   }
 
   if (date && !dateRe.test(date)) {
@@ -42,16 +53,17 @@ export async function GET(request: NextRequest) {
       },
       orderBy: { createdAt: 'desc' },
     });
-    return NextResponse.json({ types: DHIKR_TYPES, sessions });
+    // Per-user data — never cache at the CDN
+    return NextResponse.json({ types: DHIKR_TYPES, sessions }, { headers: NO_STORE });
   } catch {
-    return NextResponse.json({ types: DHIKR_TYPES });
+    return NextResponse.json({ types: DHIKR_TYPES }, { headers: cdnCacheHeaders(DHIKR_TYPES_TTL_SEC) });
   }
 }
 
 /** POST /api/dhikr — record a completed dhikr session. Body: { type, count, target?, date? } */
 export async function POST(request: NextRequest) {
   // A6: throttle public writes (per IP, 60/min — sessions can be frequent)
-  if (!checkRateLimit(`dhikr:${getClientIp(request)}`, { limit: 60 })) {
+  if (!(await checkRateLimit(`dhikr:${getClientIp(request)}`, { limit: 60 }))) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
   if (!(await isDbAvailable())) {
@@ -81,7 +93,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(session, { status: 201 });
   } catch (error) {
-    console.error('Dhikr session error:', error);
+    log.error('session write failed', { error });
     return NextResponse.json({ success: true, persisted: false });
   }
 }

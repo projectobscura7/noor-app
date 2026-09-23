@@ -1,10 +1,13 @@
 /**
- * Shared per-IP rate limiter (sliding window, in-memory).
+ * Shared per-key rate limiter.
  *
- * NOTE: per-process only. On multi-instance/serverless deployments each
- * instance counts separately — Phase D replaces this with a Redis-backed
- * counter (same interface, see docs/BACKEND-AUDIT.md §10 Phase D).
+ * Phase D1: prefers the distributed Redis backend (lib/kv.ts, Upstash REST) so
+ * limits hold across serverless instances and cold starts. Falls back to the
+ * in-memory sliding window when Redis is not configured or unreachable —
+ * behaviour identical to Phase A on a single instance.
  */
+
+import { incrWithWindow, kvEnabled } from '@/lib/kv';
 
 interface Bucket {
   timestamps: number[];
@@ -28,10 +31,27 @@ function cleanup(windowMs: number) {
 
 /**
  * Check whether `key` (usually "ip:route") is allowed.
- * Returns true and records the hit if under `limit` within `windowMs`,
- * otherwise returns false without recording.
+ *
+ * Phase D1: async, Redis-backed when configured (fixed window via INCR), with
+ * automatic fallback to the in-memory sliding window. Returns true and records
+ * the hit if under `limit` within `windowMs`, otherwise false.
  */
-export function checkRateLimit(
+export async function checkRateLimit(
+  key: string,
+  { limit = 30, windowMs = 60_000 }: { limit?: number; windowMs?: number } = {}
+): Promise<boolean> {
+  if (kvEnabled()) {
+    const windowSec = Math.max(1, Math.ceil(windowMs / 1000));
+    const count = await incrWithWindow(`rl:${key}`, windowSec);
+    // Redis answered — it is authoritative (shared across all instances)
+    if (count !== null) return count <= limit;
+    // Redis unreachable → fall through to the local limiter (fail-open locally)
+  }
+  return checkRateLimitLocal(key, { limit, windowMs });
+}
+
+/** In-process sliding-window limiter (fallback + used by tests). */
+export function checkRateLimitLocal(
   key: string,
   { limit = 30, windowMs = 60_000 }: { limit?: number; windowMs?: number } = {}
 ): boolean {
@@ -48,6 +68,11 @@ export function checkRateLimit(
   bucket.timestamps.push(now);
   buckets.set(key, bucket);
   return true;
+}
+
+/** Which backend is active — surfaced by /api/health for ops visibility. */
+export function rateLimitBackend(): 'redis' | 'memory' {
+  return kvEnabled() ? 'redis' : 'memory';
 }
 
 /**

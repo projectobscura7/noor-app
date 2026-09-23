@@ -1,30 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { QURAN_API_BASE } from '@/lib/api-config';
+import { cachedJson } from '@/lib/kv';
+import { cdnCacheHeaders } from '@/lib/cache-headers';
+import { createLogger } from '@/lib/logger';
 const API_BASE = QURAN_API_BASE;
 
-const CACHE = new Map<string, { data: unknown; timestamp: number }>();
-const CACHE_TTL = 1000 * 60 * 30;
-const CACHE_MAX = 200;
+const log = createLogger('quran/tafsir');
 
-function getCached(key: string) {
-  const entry = CACHE.get(key);
-  if (entry && Date.now() - entry.timestamp < CACHE_TTL) {
-    CACHE.delete(key);
-    CACHE.set(key, entry);
-    return entry.data;
-  }
-  if (entry) CACHE.delete(key);
-  return null;
-}
+// D6: tafsir payloads are fetched upstream; 30s is ample
+export const maxDuration = 30;
 
-function setCache(key: string, data: unknown) {
-  if (CACHE.size >= CACHE_MAX) {
-    const oldest = CACHE.keys().next().value;
-    if (oldest) CACHE.delete(oldest);
-  }
-  CACHE.set(key, { data, timestamp: Date.now() });
-}
+/** D1: shared L1 → L2 (Redis) cache — survives cold starts when configured. */
+const CACHE_TTL_SEC = 30 * 60;
 
 export async function GET(
   request: NextRequest,
@@ -40,56 +28,52 @@ export async function GET(
     : 'en.tafsir.saadi';
 
   const cacheKey = `tafsir:${id}:${ayah || 'all'}:${edition}`;
-  const cached = getCached(cacheKey);
-  if (cached) return NextResponse.json(cached);
 
   try {
-    const res = await fetch(`${API_BASE}/surah/${id}/${edition}`, {
-      next: { revalidate: 3600 },
-    });
+    const payload = await cachedJson<{ code: number; status: string; data?: any; filtered?: unknown; notFound?: boolean }>(
+      cacheKey,
+      CACHE_TTL_SEC,
+      async () => {
+        const res = await fetch(`${API_BASE}/surah/${id}/${edition}`, {
+          next: { revalidate: 3600 },
+        });
+        if (!res.ok) return { code: 404, status: 'Not Found' };
 
-    if (!res.ok) {
-      return NextResponse.json({ code: 404, status: 'Not Found' }, { status: 404 });
-    }
+        const result = await res.json();
 
-    const result = await res.json();
+        if (ayah) {
+          // Return only the specific ayah's tafsir
+          const ayahNum = parseInt(ayah, 10);
+          const ayahData = result.data?.ayahs?.find(
+            (a: { numberInSurah: number }) => a.numberInSurah === ayahNum
+          );
+          if (!ayahData) return { code: 404, status: 'Ayah not found in tafsir' };
 
-    if (ayah) {
-      // Return only the specific ayah's tafsir
-      const ayahNum = parseInt(ayah, 10);
-      const ayahData = result.data?.ayahs?.find(
-        (a: { numberInSurah: number }) => a.numberInSurah === ayahNum
-      );
+          return {
+            code: result.code,
+            status: result.status,
+            data: {
+              number: result.data.number,
+              name: result.data.name,
+              englishName: result.data.englishName,
+              englishNameTranslation: result.data.englishNameTranslation,
+              numberOfAyahs: result.data.numberOfAyahs,
+              revelationType: result.data.revelationType,
+              ayah: ayahData,
+            },
+          };
+        }
 
-      if (!ayahData) {
-        return NextResponse.json(
-          { code: 404, status: 'Ayah not found in tafsir' },
-          { status: 404 }
-        );
+        return result;
       }
+    );
 
-      const filtered = {
-        code: result.code,
-        status: result.status,
-        data: {
-          number: result.data.number,
-          name: result.data.name,
-          englishName: result.data.englishName,
-          englishNameTranslation: result.data.englishNameTranslation,
-          numberOfAyahs: result.data.numberOfAyahs,
-          revelationType: result.data.revelationType,
-          ayah: ayahData,
-        },
-      };
-
-      setCache(cacheKey, filtered);
-      return NextResponse.json(filtered);
-    }
-
-    setCache(cacheKey, result);
-    return NextResponse.json(result);
+    return NextResponse.json(payload, {
+      status: payload.code === 404 ? 404 : 200,
+      headers: payload.code === 404 ? undefined : cdnCacheHeaders(CACHE_TTL_SEC),
+    });
   } catch (error) {
-    console.error('Tafsir fetch error:', error);
+    log.error('tafsir failed', { id, error });
     return NextResponse.json({ code: 500, status: 'Error' }, { status: 500 });
   }
 }

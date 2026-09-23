@@ -3,12 +3,23 @@ import { db, isDbAvailable } from '@/lib/db';
 import { createReadStream } from 'fs';
 import { stat } from 'fs/promises';
 import { Readable } from 'stream';
-import { join } from 'path';
+import { join, resolve, sep } from 'path';
 import { STATIC_EBOOKS } from '@/lib/ebooks-static';
 import { isAllowedEbookUrl } from '@/lib/url-allowlist';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+// D6: long-lived streaming responses
+export const maxDuration = 60;
+
+const PUBLIC_ROOT = resolve(process.cwd(), 'public');
+
+/** Resolve a stored relative path, refusing anything outside `public/`. */
+function resolveInsidePublic(relPath: string): string | null {
+  const full = resolve(PUBLIC_ROOT, relPath.replace(/^[/\\]+/, ''));
+  if (full !== PUBLIC_ROOT && !full.startsWith(PUBLIC_ROOT + sep)) return null;
+  return full;
+}
 
 export async function GET(
   request: NextRequest,
@@ -32,7 +43,11 @@ export async function GET(
   // Local file — stream from disk (no full buffering in memory)
   if (!ebook.fileUrl.startsWith('http')) {
     try {
-      const filePath = join(process.cwd(), 'public', ebook.fileUrl);
+      // D2: containment check before opening the file (defense in depth)
+      const filePath = resolveInsidePublic(ebook.fileUrl);
+      if (!filePath) {
+        return NextResponse.json({ error: 'Invalid stored path' }, { status: 400 });
+      }
       const fileStat = await stat(filePath);
       const total = fileStat.size;
 
@@ -45,6 +60,12 @@ export async function GET(
         if (m) {
           if (m[1]) start = parseInt(m[1], 10);
           if (m[2]) end = Math.min(parseInt(m[2], 10), total - 1);
+          if (start > end || start >= total) {
+            return new NextResponse(null, {
+              status: 416,
+              headers: { 'Content-Range': `bytes */${total}` },
+            });
+          }
           status = 206;
         }
       }
@@ -85,9 +106,11 @@ export async function GET(
     headers.set('Cache-Control', 'public, max-age=3600');
     const cr = upstreamRes.headers.get('content-range'); const cl = upstreamRes.headers.get('content-length');
     if (cr) headers.set('Content-Range', cr); if (cl) headers.set('Content-Length', cl);
-    if (upstreamRes.body) return new NextResponse(upstreamRes.body, { status: upstreamRes.status, headers });
-    const body = await upstreamRes.arrayBuffer();
-    return new NextResponse(body, { status: upstreamRes.status, headers });
+    // D2: pass the upstream body through unbuffered
+    if (!upstreamRes.body) {
+      return NextResponse.json({ error: 'Upstream returned no body' }, { status: 502 });
+    }
+    return new NextResponse(upstreamRes.body, { status: upstreamRes.status, headers });
   } catch (error: any) {
     if (error?.name === 'AbortError') return NextResponse.json({ error: 'Timeout' }, { status: 504 });
     return NextResponse.json({ error: 'Fetch failed' }, { status: 502 });

@@ -468,9 +468,9 @@ Custom audio engine built on HTML5 Audio:
 **Entry:** `AdminPanel` → `AdminLogin`
 
 **Authentication:**
-- Password: `noor2024` (hardcoded in both client store and API)
-- Token: `noor-admin-token` (sent as `Authorization: Bearer noor-admin-token`)
-- Client checks `localStorage`; API checks the header
+- Password + secret: env vars `ADMIN_PASSWORD` / `ADMIN_SECRET` (no fallbacks in production)
+- Login: `POST /api/admin/auth` returns an HMAC-signed token valid 24h (`noor.<exp>.<sig>`), rate limited 5/min/IP
+- Requests: `Authorization: Bearer noor.<exp>.<sig>`; the client stores the token in `localStorage`
 
 **Sections:**
 
@@ -478,16 +478,15 @@ Custom audio engine built on HTML5 Audio:
 |---------|-----------|-------------|
 | Dashboard | `DashboardView` | Shows stats (total verses read, bookmarks, ebooks, etc.) |
 | Content | `ContentEditorView` | Edit site content (CMS) stored in `SiteContent` table |
-| Media | `MediaLibraryView` | Upload/manage images (saved to `public/uploads/`) |
+| Media | `MediaLibraryView` | Upload/manage images (storage driver: `public/uploads/` or Vercel Blob) |
 | Books | `BooksView` | Upload ebooks (PDF), manage metadata, toggle featured |
 | Settings | `SettingsView` | Edit app settings stored in DB |
 
 **Admin ebook upload flow:**
 1. Admin selects PDF file + fills metadata (title, author, category, etc.)
 2. POST to `/api/admin/ebooks` with `FormData`
-3. Server saves file to `public/books/{timestamp}-{filename}`
-4. Server creates `Ebook` record in Prisma DB
-5. Server updates `public/books/manifest.json` (for Vercel static fallback)
+3. Server stores the file through `lib/storage.ts` — local driver: `public/books/{timestamp}-{filename}`; blob driver (Vercel Blob): object storage URL (set `BLOB_READ_WRITE_TOKEN`)
+4. Server creates `Ebook` record in Prisma DB (the DB is the only catalog — no filesystem manifest mirror)
 
 ---
 
@@ -497,14 +496,14 @@ Custom audio engine built on HTML5 Audio:
 
 | Method | Route | Purpose |
 |--------|-------|---------|
-| GET | `/api` | Health check |
+| GET | `/api/health` | Health check (DB + L2 cache + rate-limit backend, latency, uptime) |
 | GET | `/api/prayer-times` | Calculate prayer times (query: `latitude`, `longitude`, `method`, `asrMethod`) |
 | GET/POST | `/api/prayer-log` | Get/log prayer times |
 | GET/POST | `/api/progress` | Get/submit reading progress |
 | GET/POST/DELETE | `/api/bookmarks` | Bookmark CRUD |
 | GET/POST/PUT/DELETE | `/api/collections` | Collection CRUD |
 | GET/POST | `/api/dhikr` | Get/submit dhikr count |
-| GET | `/api/ebooks` | List ebooks (DB → manifest.json → static fallback) |
+| GET | `/api/ebooks` | List ebooks (DB seeded from static catalog → static fallback) |
 | POST | `/api/ebooks` | Track ebook download |
 | GET | `/api/quran/surah` | List all surahs |
 | GET | `/api/quran/surah/[id]` | Get surah by number |
@@ -513,21 +512,24 @@ Custom audio engine built on HTML5 Audio:
 | GET | `/api/quran/tajweed/[id]` | Get tajweed-colored text |
 | GET | `/api/quran/wordbyword/[id]` | Get word-by-word translation |
 | GET | `/api/quran/audio/[reciter]/[ayah]` | Proxy audio with caching headers |
-| GET | `/api/download-zip` | Serve project zip file |
-| GET | `/api/setup-script` | Generate self-contained bash setup script |
+| GET | `/api/editions` | Translation + tafsir catalog (DB → static fallback) |
+| GET | `/api/verse-of-the-day` | Deterministic daily verse (DB → static fallback) |
+| GET | `/api/download-zip` | Stream project zip (404 until `public/noor-app.zip` exists) |
+| GET | `/api/setup-script` | Permanently disabled (404) — security hotfix |
 
-### Admin APIs (require `Authorization: Bearer noor-admin-token`)
+### Admin APIs (require `Authorization: Bearer noor.<exp>.<sig>` — see `lib/admin-auth.ts`)
 
 | Method | Route | Purpose |
 |--------|-------|---------|
-| POST | `/api/admin/auth` | Login (returns token) |
+| POST | `/api/admin/auth` | Login (returns a signed, expiring token) |
 | GET | `/api/admin/stats` | Dashboard statistics |
-| GET/PUT | `/api/admin/content` | CMS content |
+| GET/POST/PUT | `/api/admin/content` | CMS content (bulk PUT) |
 | GET/POST | `/api/admin/media` | Media library |
 | DELETE | `/api/admin/media` | Delete media (query: `id`) |
 | GET/PUT | `/api/admin/settings` | App settings |
 | GET/POST | `/api/admin/ebooks` | List/upload ebooks |
 | PUT/DELETE | `/api/admin/ebooks/[id]` | Update/delete single ebook |
+| GET/POST/DELETE | `/api/admin/editions` | Edition catalog CRUD |
 
 ---
 
@@ -636,11 +638,14 @@ All user preferences, bookmarks, reading progress, and notes are stored in local
 ### Vercel-Specific Fallbacks
 
 Since Vercel serverless doesn't have persistent SQLite:
-- `isDbAvailable()` returns `false`
+- `isDbAvailable()` returns `false` (it re-probes every 5s while down / 30s while up)
 - APIs fall back to static data:
-  - Ebooks → `public/books/manifest.json` → `STATIC_EBOOKS` from `ebooks-static.ts`
+  - Ebooks → `STATIC_EBOOKS` from `ebooks-static.ts` (curated catalog, no filesystem mirror)
+  - Editions → `translation-editions.ts` / `tafsir-editions.ts`
+  - Verses → static pool in `verse-of-the-day.ts`
   - Content → hardcoded defaults
   - Stats → computed from localStorage data (sent by client)
+- Uploads: configure `BLOB_READ_WRITE_TOKEN` so admin media/ebooks persist (the local `public/` driver does not survive serverless deployments)
 
 ### PWA
 
@@ -703,13 +708,13 @@ The number maps to the array index (0=MWL, 1=ISNA, etc.).
 
 2. **DB proxy pattern**: Always use `isDbAvailable()` before any Prisma query. The app must work without a database.
 
-3. **Admin auth is client-side**: The password (`noor2024`) and token (`noor-admin-token`) are hardcoded. The API checks the `Authorization` header. This is NOT secure for production — it's for personal use.
+3. **Admin auth is env-based**: `ADMIN_PASSWORD` + `ADMIN_SECRET` come from the environment (no fallbacks in production). Login returns an HMAC-signed, 24h-expiring token; API routes require `Authorization: Bearer noor.<exp>.<sig>`. Login is rate limited (5/min/IP).
 
 4. **Duplicate settings**: Quran settings exist in both `AppSettings` (context) and `useQuranStore.settings` (Zustand). They can overlap. Be careful when modifying settings to update the right one.
 
 5. **Direct external API calls**: The Quran reader calls `api.alquran.cloud` directly from the browser (not proxied through our API). This means CORS must allow it (it does).
 
-6. **Static fallbacks for Vercel**: When deploying to Vercel (no SQLite), ebooks use `manifest.json` and static fallback data. Admin features won't work without a persistent database.
+6. **Static fallbacks for Vercel**: When deploying to Vercel (no SQLite), ebooks/editions/verses fall back to their static data files. Admin writes require a persistent database (use Postgres) and a blob token for uploads.
 
 7. **Audio caching in IndexedDB**: Audio files are cached in the browser's IndexedDB, not in localStorage (which has a 5-10MB limit). The `audio-cache.ts` module handles this.
 
@@ -742,4 +747,4 @@ The number maps to the array index (0=MWL, 1=ISNA, etc.).
 | Add new Zustand store | `stores/useMyStore.ts` |
 | Change PWA manifest | `public/manifest.json` |
 | Change security headers | `vercel.json` |
-| Change admin password | `stores/useAdminStore.ts` + `api/admin/auth/route.ts` |
+| Change admin password | `.env` (`ADMIN_PASSWORD` + `ADMIN_SECRET`) — restart the server; old tokens stop working |

@@ -16,6 +16,9 @@ import {
   type DailyVerse,
 } from '@/lib/verse-of-the-day';
 
+// D6: seeding + one query; 30s is ample
+export const maxDuration = 30;
+
 /** Optional ?date=YYYY-MM-DD (preview/testing). Falls back to today. */
 function parseDate(raw: string | null): Date | null {
   if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;

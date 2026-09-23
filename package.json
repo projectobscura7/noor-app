@@ -7,6 +7,13 @@
     "build": "next build && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/",
     "start": "NODE_ENV=production bun .next/standalone/server.js 2>&1 | tee server.log",
     "lint": "eslint .",
+    "lint:baseline": "node scripts/lint-baseline.mjs",
+    "lint:baseline:update": "node scripts/lint-baseline.mjs --update",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "node scripts/typecheck-baseline.mjs",
+    "typecheck:update": "node scripts/typecheck-baseline.mjs --update",
+    "verify:phase-d": "node scripts/verify-phase-d.js",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
@@ -94,6 +101,7 @@
     "eslint-config-next": "^16.1.1",
     "tailwindcss": "^4",
     "tw-animate-css": "^1.3.5",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   }
 }

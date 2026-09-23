@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('prayer-log');
+
+// D6: DB lookups are fast; 30s is ample
+export const maxDuration = 30;
 
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
 
@@ -48,7 +54,7 @@ export async function GET(request: NextRequest) {
 /** POST: upsert a day's prayer log. Body: { date, fajr, dhuhr, asr, maghrib, isha } */
 export async function POST(request: NextRequest) {
   // A6: throttle public writes (per IP, 30/min)
-  if (!checkRateLimit(`prayer-log:${getClientIp(request)}`, { limit: 30 })) {
+  if (!(await checkRateLimit(`prayer-log:${getClientIp(request)}`, { limit: 30 }))) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
   if (!(await isDbAvailable())) {
@@ -93,7 +99,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(log);
   } catch (error) {
-    console.error('Prayer log upsert error:', error);
+    log.error('upsert failed', { error });
     return NextResponse.json({ error: 'Failed to save prayer log' }, { status: 500 });
   }
 }

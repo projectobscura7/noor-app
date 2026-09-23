@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('bookmarks');
+
+// D6: DB lookups are fast; 30s is ample
+export const maxDuration = 30;
 
 /**
  * Phase B4: all reads/writes are scoped to the session user.
@@ -27,7 +33,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   // A6: throttle public writes (per IP, 30/min)
-  if (!checkRateLimit(`bookmarks:${getClientIp(request)}`, { limit: 30 })) {
+  if (!(await checkRateLimit(`bookmarks:${getClientIp(request)}`, { limit: 30 }))) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
   if (!(await isDbAvailable())) {
@@ -63,14 +69,14 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(bookmark, { status: 201 });
   } catch (error) {
-    console.error('Bookmark create error:', error);
+    log.error('create failed', { error });
     return NextResponse.json({ error: 'Failed to create bookmark' }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
   // A6: throttle public writes (per IP, 30/min)
-  if (!checkRateLimit(`bookmarks-del:${getClientIp(request)}`, { limit: 30 })) {
+  if (!(await checkRateLimit(`bookmarks-del:${getClientIp(request)}`, { limit: 30 }))) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
   if (!(await isDbAvailable())) {

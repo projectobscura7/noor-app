@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('progress');
+
+// D6: DB lookups are fast; 30s is ample
+export const maxDuration = 30;
 
 /** Phase B4: progress is scoped to the session user (null bucket = legacy). */
 export async function GET() {
@@ -22,7 +28,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   // A6: throttle public writes (per IP, 60/min — progress updates are frequent)
-  if (!checkRateLimit(`progress:${getClientIp(request)}`, { limit: 60 })) {
+  if (!(await checkRateLimit(`progress:${getClientIp(request)}`, { limit: 60 }))) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
   if (!(await isDbAvailable())) {
@@ -58,7 +64,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Progress error:', error);
+    log.error('progress write failed', { error });
     return NextResponse.json({ success: true, persisted: false });
   }
 }

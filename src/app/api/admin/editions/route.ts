@@ -11,6 +11,12 @@ import { checkAdminAuth } from '@/lib/admin-auth';
 import { registerEdition, unregisterEdition } from '@/lib/quran-editions';
 import { ensureEditions } from '@/lib/seed-helpers';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('admin/editions');
+
+// D6: DB CRUD is fast; 30s is ample
+export const maxDuration = 30;
 
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/;
 const KIND_RE = /^(translation|tafsir)$/;
@@ -49,7 +55,7 @@ export async function POST(request: NextRequest) {
   if (!checkAdminAuth(request)) return unauthorized();
 
   // A4/A6 pattern: per-IP throttle on mutations
-  if (!checkRateLimit(`admin-editions:${getClientIp(request)}`, { limit: 60 })) {
+  if (!(await checkRateLimit(`admin-editions:${getClientIp(request)}`, { limit: 60 }))) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
 
@@ -106,7 +112,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ edition, updated: Boolean(existing) }, { status: existing ? 200 : 201 });
   } catch (error) {
-    console.error('Edition upsert error:', error);
+    log.error('edition upsert failed', { error });
     return NextResponse.json({ error: 'Failed to save edition' }, { status: 500 });
   }
 }
@@ -114,7 +120,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   if (!checkAdminAuth(request)) return unauthorized();
 
-  if (!checkRateLimit(`admin-editions:${getClientIp(request)}`, { limit: 60 })) {
+  if (!(await checkRateLimit(`admin-editions:${getClientIp(request)}`, { limit: 60 }))) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
 
@@ -136,7 +142,7 @@ export async function DELETE(request: NextRequest) {
     if ((error as { code?: string }).code === 'P2025') {
       return NextResponse.json({ error: 'Edition not found' }, { status: 404 });
     }
-    console.error('Edition delete error:', error);
+    log.error('edition delete failed', { error });
     return NextResponse.json({ error: 'Failed to delete edition' }, { status: 500 });
   }
 }

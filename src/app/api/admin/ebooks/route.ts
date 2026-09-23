@@ -1,25 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
-import { writeFile, mkdir, readFile } from 'fs/promises';
-import { join } from 'path';
 import { checkAdminAuth } from '@/lib/admin-auth';
+import { putObject } from '@/lib/storage';
+import { createLogger } from '@/lib/logger';
 
-const BOOKS_DIR = 'books';
+const log = createLogger('admin/ebooks');
 
-async function updateManifest() {
-  try {
-    if (!(await isDbAvailable())) return;
-    const ebooks = await db.ebook.findMany({ orderBy: { createdAt: 'desc' } });
-    const manifestDir = join(process.cwd(), 'public', BOOKS_DIR);
-    await mkdir(manifestDir, { recursive: true });
-    await writeFile(
-      join(manifestDir, 'manifest.json'),
-      JSON.stringify(ebooks, null, 2)
-    );
-  } catch {
-    // Non-critical — manifest is a convenience for Vercel deployments
-  }
-}
+// D6: uploads up to 200 MB need a generous function budget
+export const maxDuration = 60;
+
+/** Folder used by the storage driver for ebook binaries. */
+const STORAGE_FOLDER = 'books';
 
 export async function GET(request: NextRequest) {
   if (!checkAdminAuth(request)) {
@@ -27,15 +18,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (!(await isDbAvailable())) {
-    // Try manifest.json fallback
-    try {
-      const manifestPath = join(process.cwd(), 'public', BOOKS_DIR, 'manifest.json');
-      const data = await readFile(manifestPath, 'utf-8');
-      const parsed = JSON.parse(data);
-      if (Array.isArray(parsed)) return NextResponse.json(parsed);
-    } catch {
-      // No manifest either
-    }
+    // D3: no filesystem mirror any more — without a DB there is no catalog
     return NextResponse.json([]);
   }
 
@@ -106,13 +89,15 @@ export async function POST(request: NextRequest) {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       fileName = `${timestamp}_${safeName}`;
 
-      const uploadDir = join(process.cwd(), 'public', BOOKS_DIR);
-      await mkdir(uploadDir, { recursive: true });
+      // ── D3: local driver writes to public/books, blob driver to object storage ──
+      const stored = await putObject({
+        folder: STORAGE_FOLDER,
+        filename: fileName,
+        body: buffer,
+        contentType: file.type || 'application/octet-stream',
+      });
 
-      const filePath = join(uploadDir, fileName);
-      await writeFile(filePath, buffer);
-
-      fileUrl = `/${BOOKS_DIR}/${fileName}`;
+      fileUrl = stored.url;
       fileSize = file.size;
       mimeType = file.type || 'application/octet-stream';
     } else if (!content) {
@@ -139,12 +124,10 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Update manifest for Vercel deployment
-    await updateManifest();
-
+    log.info('ebook created', { id: ebook.id, driver: file ? 'storage' : 'content' });
     return NextResponse.json(ebook, { status: 201 });
   } catch (error) {
-    console.error('Ebook upload error:', error);
+    log.error('ebook upload failed', { error });
     return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
   }
 }

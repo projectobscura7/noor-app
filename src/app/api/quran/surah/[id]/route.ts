@@ -1,35 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
-
-export const maxDuration = 30; // Allow up to 30s for large surahs
-
 import { QURAN_API_BASE } from '@/lib/api-config';
 import { sanitizeEdition, sanitizeTranslations } from '@/lib/quran-editions';
 import { ensureEditions } from '@/lib/seed-helpers';
+import { getCachedJson, setCachedJson } from '@/lib/kv';
+import { cdnCacheHeaders } from '@/lib/cache-headers';
+import { createLogger } from '@/lib/logger';
 import type { SurahData } from '@/lib/quran-types';
 const API_BASE = QURAN_API_BASE;
 
-const CACHE = new Map<string, { data: unknown; timestamp: number }>();
-const CACHE_TTL = 1000 * 60 * 30;
-const CACHE_MAX = 200;
+const log = createLogger('quran/surah/[id]');
 
-function getCached(key: string) {
-  const entry = CACHE.get(key);
-  if (entry && Date.now() - entry.timestamp < CACHE_TTL) {
-    // Refresh LRU position
-    CACHE.delete(key);
-    CACHE.set(key, entry);
-    return entry.data;
-  }
-  if (entry) CACHE.delete(key);
-  return null;
-}
+// Large surah payloads (up to 3 API calls) need a generous function budget (D6)
+export const maxDuration = 30;
 
-function setCache(key: string, data: unknown) {
-  if (CACHE.size >= CACHE_MAX) {
-    const oldest = CACHE.keys().next().value;
-    if (oldest) CACHE.delete(oldest);
-  }
-  CACHE.set(key, { data, timestamp: Date.now() });
+/** 30-minute freshness for surah payloads (matches the original local TTL). */
+const CACHE_TTL_SEC = 30 * 60;
+
+interface SurahPayload {
+  code: unknown;
+  status: unknown;
+  data: unknown;
+  translations: { id: string; data: SurahData }[];
+  translation: SurahData | null;
 }
 
 export async function GET(
@@ -47,8 +39,9 @@ export async function GET(
   const translationsParam = translationIds.join(',');
 
   const cacheKey = `surah-detail:${id}:${edition}:${translationsParam}`;
-  const cached = getCached(cacheKey);
-  if (cached) return NextResponse.json(cached);
+  // D2: L1 (process) → L2 (Redis, shared across instances) read-through cache
+  const cached = await getCachedJson<SurahPayload>(cacheKey);
+  if (cached) return NextResponse.json(cached, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
 
   try {
     // Fetch Arabic text
@@ -84,10 +77,10 @@ export async function GET(
       translation: translations[0]?.data || null,
     };
 
-    setCache(cacheKey, result);
-    return NextResponse.json(result);
+    await setCachedJson(cacheKey, result, CACHE_TTL_SEC);
+    return NextResponse.json(result, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
   } catch (error) {
-    console.error('Surah detail error:', error);
+    log.error('surah detail failed', { id, error });
     return NextResponse.json({ code: 500, status: 'Error' }, { status: 500 });
   }
 }

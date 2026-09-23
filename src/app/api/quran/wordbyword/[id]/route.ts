@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { QURAN_API_BASE } from '@/lib/api-config';
+import { cachedJson } from '@/lib/kv';
+import { cdnCacheHeaders } from '@/lib/cache-headers';
+import { createLogger } from '@/lib/logger';
 
-const cache = new Map<string, { data: unknown; timestamp: number }>();
-const CACHE_TTL = 30 * 60 * 1000; // 30 minutes
-const CACHE_MAX = 114;
+const log = createLogger('quran/wordbyword');
+
+// D6: word-by-word payloads are fetched upstream; 30s is ample
+export const maxDuration = 30;
+
+/** D1: shared L1 → L2 (Redis) cache — 30 minutes, matches the previous local TTL. */
+const CACHE_TTL_SEC = 30 * 60;
 
 export async function GET(
   request: NextRequest,
@@ -18,38 +25,28 @@ export async function GET(
 
   const { searchParams } = new URL(request.url);
   const lang = searchParams.get('lang') || 'en.word';
-  const cacheKey = `wordbyword-${surahNumber}-${lang}`;
-
-  // Check cache (LRU refresh)
-  const cached = cache.get(cacheKey);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
-    cache.delete(cacheKey);
-    cache.set(cacheKey, cached);
-    return NextResponse.json(cached.data);
-  }
-  if (cached) cache.delete(cacheKey);
+  // Sanitize the language edition to keep cache keys bounded
+  const safeLang = /^[a-z]{2}\.word$/.test(lang) ? lang : 'en.word';
+  const cacheKey = `wordbyword:${surahNumber}:${safeLang}`;
 
   try {
-    const response = await fetch(
-      `${QURAN_API_BASE}/surah/${surahNumber}/${lang}`,
-      { next: { revalidate: 1800 } }
+    const data = await cachedJson<unknown>(cacheKey, CACHE_TTL_SEC, async () => {
+      const response = await fetch(`${QURAN_API_BASE}/surah/${surahNumber}/${safeLang}`, {
+        next: { revalidate: 1800 },
+      });
+      if (!response.ok) {
+        throw Object.assign(new Error('Upstream failed'), { upstreamStatus: response.status });
+      }
+      return response.json();
+    });
+
+    return NextResponse.json(data, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
+  } catch (error) {
+    const status = (error as { upstreamStatus?: number }).upstreamStatus ?? 500;
+    log.error('word-by-word failed', { id, error });
+    return NextResponse.json(
+      { error: 'Failed to fetch word-by-word data' },
+      { status }
     );
-
-    if (!response.ok) {
-      return NextResponse.json({ error: 'Failed to fetch word-by-word data' }, { status: response.status });
-    }
-
-    const data = await response.json();
-
-    // Cache the response
-    if (cache.size >= CACHE_MAX) {
-      const oldest = cache.keys().next().value;
-      if (oldest) cache.delete(oldest);
-    }
-    cache.set(cacheKey, { data, timestamp: Date.now() });
-
-    return NextResponse.json(data);
-  } catch {
-    return NextResponse.json({ error: 'Failed to fetch word-by-word data' }, { status: 500 });
   }
 }

@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { STATIC_EBOOKS } from '@/lib/ebooks-static';
 import { ensureCuratedEbooks } from '@/lib/seed-helpers';
-import { readFile } from 'fs/promises';
-import { join } from 'path';
+import { cdnCacheHeaders } from '@/lib/cache-headers';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+
+// D6: DB merge + seeding is fast; 30s is ample
+export const maxDuration = 30;
 
 // Shape matching the static Ebook interface for consistent frontend consumption
 interface NormalizedEbook {
@@ -24,7 +26,7 @@ interface NormalizedEbook {
   downloads: number;
 }
 
-// Shape of a Prisma Ebook record (as stored in DB and manifest.json)
+// Shape of a Prisma Ebook record as stored in the DB
 interface DbEbook {
   id: string;
   title: string;
@@ -41,7 +43,7 @@ interface DbEbook {
   coverUrl?: string | null;
   featured?: boolean | null;
   downloads?: number | null;
-  /** Prisma returns Date; manifest.json / older payloads used ISO strings */
+  /** Prisma returns Date; older payloads used ISO strings */
   createdAt?: string | Date | null;
   updatedAt?: string | Date | null;
 }
@@ -114,7 +116,7 @@ export async function GET(request: Request) {
 
   const staticEbooks = STATIC_EBOOKS as unknown as NormalizedEbook[];
   let ebooks: NormalizedEbook[] = staticEbooks;
-  let source: 'db' | 'manifest' | 'static' | 'merged' = 'static';
+  let source: 'db' | 'static' | 'merged' = 'static';
 
   // Source 1 (preferred): database — curated seeds + admin uploads
   if (await isDbAvailable()) {
@@ -131,35 +133,25 @@ export async function GET(request: Request) {
     } catch {}
   }
 
-  // Source 2: manifest.json (only if DB didn't add anything)
-  if (source === 'static') {
-    try {
-      const manifestPath = join(process.cwd(), 'public', 'books', 'manifest.json');
-      const data = await readFile(manifestPath, 'utf-8');
-      const parsed = JSON.parse(data);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const manifestEbooks = parsed.map(normalizeDbEbook);
-        const staticIds = new Set(staticEbooks.map((b) => b.id));
-        const newManifestEbooks = manifestEbooks.filter(e => !staticIds.has(e.id));
-        if (newManifestEbooks.length > 0) {
-          ebooks = [...newManifestEbooks, ...ebooks];
-          source = 'merged';
-        }
-      }
-    } catch {}
-  }
+  // D3: the manifest.json mirror was removed — the DB is the source of truth for
+  // admin uploads (curated catalog is seeded), and the static file covers the
+  // no-database case. Nothing else reads or writes `public/books/manifest.json`.
 
   // Apply filtering
   const filtered = filterEbooks(ebooks, search, category, featured);
   const categories = computeCategories(ebooks);
 
-  return NextResponse.json({ ebooks: filtered, categories, source });
+  // D6: URL-keyed public read — cache at the CDN for 5 minutes
+  return NextResponse.json(
+    { ebooks: filtered, categories, source },
+    { headers: cdnCacheHeaders(5 * 60) }
+  );
 }
 
 export async function POST(request: NextRequest) {
   // Download tracking — no auth required, but rate limited (A6, 30/min per IP)
   try {
-    if (!checkRateLimit(`ebook-dl:${getClientIp(request)}`, { limit: 30 })) {
+    if (!(await checkRateLimit(`ebook-dl:${getClientIp(request)}`, { limit: 30 }))) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
     const body = await request.json();

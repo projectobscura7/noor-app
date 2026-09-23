@@ -1,30 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { QURAN_API_BASE } from '@/lib/api-config';
+import { cachedJson } from '@/lib/kv';
+import { cdnCacheHeaders } from '@/lib/cache-headers';
+import { createLogger } from '@/lib/logger';
 const API_BASE = QURAN_API_BASE;
 
-const CACHE = new Map<string, { data: unknown; timestamp: number }>();
-const CACHE_TTL = 1000 * 60 * 60;
-const CACHE_MAX = 114;
+const log = createLogger('quran/tajweed');
 
-function getCached(key: string) {
-  const entry = CACHE.get(key);
-  if (entry && Date.now() - entry.timestamp < CACHE_TTL) {
-    CACHE.delete(key);
-    CACHE.set(key, entry);
-    return entry.data;
-  }
-  if (entry) CACHE.delete(key);
-  return null;
-}
+// D6: tajweed payloads are fetched upstream; 30s is ample
+export const maxDuration = 30;
 
-function setCache(key: string, data: unknown) {
-  if (CACHE.size >= CACHE_MAX) {
-    const oldest = CACHE.keys().next().value;
-    if (oldest) CACHE.delete(oldest);
-  }
-  CACHE.set(key, { data, timestamp: Date.now() });
-}
+/** D1: shared L1 → L2 (Redis) cache — 24h freshness for tajweed text. */
+const CACHE_TTL_SEC = 24 * 60 * 60;
 
 export async function GET(
   _request: NextRequest,
@@ -32,23 +20,26 @@ export async function GET(
 ) {
   const { id } = await params;
   const cacheKey = `tajweed:${id}`;
-  const cached = getCached(cacheKey);
-  if (cached) return NextResponse.json(cached);
 
   try {
-    const res = await fetch(`${API_BASE}/surah/${id}/quran-tajweed`, {
-      next: { revalidate: 86400 },
+    const payload = await cachedJson<{ code: number; status: string; data?: unknown; notFound?: boolean }>(
+      cacheKey,
+      CACHE_TTL_SEC,
+      async () => {
+        const res = await fetch(`${API_BASE}/surah/${id}/quran-tajweed`, {
+          next: { revalidate: 86400 },
+        });
+        if (!res.ok) return { code: 404, status: 'Not Found' };
+        return res.json();
+      }
+    );
+
+    return NextResponse.json(payload, {
+      status: payload.code === 404 ? 404 : 200,
+      headers: payload.code === 404 ? undefined : cdnCacheHeaders(CACHE_TTL_SEC),
     });
-
-    if (!res.ok) {
-      return NextResponse.json({ code: 404, status: 'Not Found' }, { status: 404 });
-    }
-
-    const result = await res.json();
-    setCache(cacheKey, result);
-    return NextResponse.json(result);
   } catch (error) {
-    console.error('Tajweed fetch error:', error);
+    log.error('tajweed failed', { id, error });
     return NextResponse.json({ code: 500, status: 'Error' }, { status: 500 });
   }
 }

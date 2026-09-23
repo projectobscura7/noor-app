@@ -11,6 +11,9 @@ import { ensureEditions } from '@/lib/seed-helpers';
 import { TRANSLATION_EDITIONS } from '@/data/translation-editions';
 import { TAFSIR_EDITIONS } from '@/data/tafsir-editions';
 
+// D6: seeding + one query; 30s is ample
+export const maxDuration = 30;
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const kindParam = searchParams.get('kind');

@@ -66,8 +66,11 @@ export function validateAdminPassword(password: string): string | null {
   return issueAdminToken();
 }
 
-/** Rate-limit helper for admin login (kept for backward-compatible import). */
-export function checkAdminLoginRateLimit(ip: string): boolean {
+/**
+ * Rate-limit helper for admin login.
+ * Phase D1: distributed when Redis is configured, local otherwise.
+ */
+export async function checkAdminLoginRateLimit(ip: string): Promise<boolean> {
   return checkRateLimit(`admin-login:${ip}`, { limit: 5, windowMs: 60_000 });
 }
 

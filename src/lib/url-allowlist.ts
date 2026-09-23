@@ -12,7 +12,15 @@ const ALLOWED_EBOOK_DOMAINS = new Set([
   'www.emanlibrary.com',
 ]);
 
-/** Hosts the server may proxy/redirect to for ebook content. */
+const BLOB_HOST = 'blob.vercel-storage.com';
+
+/**
+ * Hosts the server may proxy/redirect to for ebook content.
+ *
+ * D3: when the blob storage driver is configured, uploaded ebooks live on
+ * `*.public.blob.vercel-storage.com`; that host is trusted **only** while a blob
+ * token exists, so the guard stays tight on local-only deployments.
+ */
 export function isAllowedEbookUrl(rawUrl: string): boolean {
   let url: URL;
   try {
@@ -24,6 +32,11 @@ export function isAllowedEbookUrl(rawUrl: string): boolean {
   if (url.protocol !== 'https:') return false;
 
   const host = url.hostname.toLowerCase();
+
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    if (host === BLOB_HOST || host.endsWith(`.${BLOB_HOST}`)) return true;
+  }
+
   for (const pattern of ALLOWED_EBOOK_DOMAINS) {
     if (pattern.includes('*')) {
       // Wildcard match, e.g. ia*.us.archive.org
