@@ -1,20 +1,21 @@
 export interface Ebook {
-  id: string;
-  title: string;
-  author: string;
-  description: string;
-  content: string;
-  coverUrl: string;
-  fileUrl: string;
-  fileName: string;
-  fileSize: number;
-  category: string;
-  pages: number;
-  language: string;
-  isFeatured: boolean;
-  downloads: number;
-  coverGradient: string;
-}
+    id: string;
+    title: string;
+    author: string;
+    description: string;
+    content: string;
+    coverUrl: string;
+    fileUrl: string;
+    fileName: string;
+    fileSize: number;
+    category: string;
+    pages: number;
+    language: string;
+    isFeatured: boolean;
+    downloads: number;
+    coverGradient: string;
+    createdAt?: string | Date;
+  }
 
 // All PDFs hosted on archive.org (supports range requests) or emaanlibrary.com.
 // Azeri (az) and Georgian (ka) books have rich text content for in-app reading.

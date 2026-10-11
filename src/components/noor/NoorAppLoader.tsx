@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from 'next-themes';
 import dynamic from 'next/dynamic';
+import { useSession } from 'next-auth/react';
 import {
   Home, BookOpen, Moon, Star, Compass,
   Library, Sun, Menu, X, MoonStar, Settings as SettingsIcon,
@@ -13,6 +14,7 @@ import LanguageSwitcher from '@/components/noor/LanguageSwitcher';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { useT, useLocaleInfo } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
+import { useNoorStore } from '@/stores/useNoorStore';
 
 // ── Route-level code splitting: each section loads only when navigated to ──
 const HomeSection = dynamic(() => import('@/components/noor/home-section').then(m => ({ default: m.HomeSection })), { ssr: false });
@@ -52,7 +54,7 @@ import { useQuranStore } from '@/stores/useQuranStore';
 
 // ── Lazy-initialized QueryClient ──
 let _quranQueryClient: import('@tanstack/react-query').QueryClient | null = null;
-function getQuranQueryClient() {
+function getQuranQueryClient(): import('@tanstack/react-query').QueryClient {
   if (!_quranQueryClient) {
     const { QueryClient } = require('@tanstack/react-query');
     _quranQueryClient = new QueryClient({
@@ -66,7 +68,7 @@ function getQuranQueryClient() {
       },
     });
   }
-  return _quranQueryClient;
+  return _quranQueryClient!;
 }
 
 // ── Loading fallback for split chunks ──
@@ -140,6 +142,9 @@ const SECTION_REGISTRY: Record<Tab, { icon: React.ReactNode; labelKey: string; c
 const TAB_ENTRIES = Object.entries(SECTION_REGISTRY) as [Tab, typeof SECTION_REGISTRY[Tab]][];
 
 export default function NoorAppLoader({ onBackToWebsite }: { onBackToWebsite: () => void }) {
+  const { data: session, status } = useSession();
+  const userId = session?.user?.id ?? null;
+
   const [activeTab, setActiveTab] = useState<Tab>('home');
   const [prayerView, setPrayerView] = useState<PrayerView>('tracker');
   const [showSettings, setShowSettings] = useState(false);
@@ -150,10 +155,21 @@ export default function NoorAppLoader({ onBackToWebsite }: { onBackToWebsite: ()
   const isOnline = useOnlineStatus();
   const t = useT();
   const initRef = useRef(false);
+  const setUserId = useNoorStore(s => s.setUserId);
+  const clearUserId = useNoorStore(s => s.clearUserId);
 
   // Audio player visibility (must be before early return to satisfy Rules of Hooks)
   const { currentView: quranView, currentSurah, currentSurahData } = useQuranStore();
   const showAudioPlayer = quranView === 'reader';
+
+  // Sync userId with store on session changes
+  useEffect(() => {
+    if (status === 'authenticated' && userId) {
+      setUserId(userId);
+    } else if (status === 'unauthenticated') {
+      clearUserId();
+    }
+  }, [status, userId, setUserId, clearUserId]);
 
   useEffect(() => {
     if (!initRef.current) {

@@ -73,7 +73,6 @@ function AnimatedCounter({
         className="relative font-[family-name:var(--font-amiri)] text-5xl sm:text-6xl md:text-7xl font-bold bg-gradient-to-b from-[#F5DEB3] to-[#D4A574] bg-clip-text text-transparent tabular-nums"
         style={{
           textShadow: '0 0 40px rgba(212,165,116,0.3), 0 0 80px rgba(212,165,116,0.1)',
-          // bg-clip-text doesn't work with text-shadow directly, but we keep it for the glow container
         }}
       >
         {/* Invisible text shadow layer */}
@@ -95,10 +94,10 @@ const statVariants = {
     transition: {
       delay: i * 0.2,
       duration: 0.8,
-      ease: [0.22, 1, 0.36, 1],
+      ease: [0.22, 1, 0.36, 1] as any,
     },
   }),
-};
+} as any;
 
 export function StatsSection() {
   const ref = useRef<HTMLElement>(null);

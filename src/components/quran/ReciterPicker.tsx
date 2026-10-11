@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mic, Volume2, Check, ChevronDown, Search, Play, Pause } from 'lucide-react';
-import { reciters } from '@/data/surahs';
 import { useQuranStore } from '@/stores/useQuranStore';
+import { useReciters } from '@/hooks/useReciters';
 import type { Reciter } from '@/lib/quran-types';
 
 interface ReciterPickerProps {
@@ -14,6 +14,7 @@ interface ReciterPickerProps {
 
 export function ReciterPicker({ variant = 'full', onSelect }: ReciterPickerProps) {
   const { settings, updateSettings, isPlaying, currentPlayingAyah } = useQuranStore();
+  const { reciters } = useReciters();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
 

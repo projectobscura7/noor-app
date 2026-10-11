@@ -129,6 +129,7 @@ export default function ShareSheet({
       showSuccess('bookmark', 'Bookmark removed');
     } else {
       addBookmark({
+        id: `bookmark-${surahNumber}-${ayahNumber}-${Date.now()}`,
         surahNumber,
         ayahNumber,
         createdAt: new Date().toISOString(),

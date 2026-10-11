@@ -22,7 +22,8 @@ import {
 } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useQuranStore } from '@/stores/useQuranStore';
-import { getSurahByNumber, reciters } from '@/data/surahs';
+import { getSurahByNumber } from '@/data/surahs';
+import { useReciters } from '@/hooks/useReciters';
 import {
   getCachedAudioBlobUrl,
   isSurahCached as checkSurahCached,
@@ -74,6 +75,8 @@ export default function AudioPlayer() {
     currentSurah, currentSurahData, isPlaying, setIsPlaying,
     currentPlayingAyah, setCurrentPlayingAyah, settings, updateSettings,
   } = useQuranStore();
+
+  const { reciters } = useReciters();
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -245,7 +248,7 @@ export default function AudioPlayer() {
 
       const url = buildAudioUrl(store.settings.selectedReciter, 1);
       try {
-        const blobUrl = await getCachedAudioBlobUrl(url) || url;
+        const blobUrl = await getCachedAudioBlobUrl(store.settings.selectedReciter, 1) || url;
         const audio = new Audio();
         audioRef.current = audio;
         audio.src = blobUrl;
@@ -318,7 +321,7 @@ export default function AudioPlayer() {
     // ─── Fetch audio data FIRST (before creating Audio element) ───
     // This lets us properly handle CDN errors (403, 404, etc.)
     // instead of getting confusing "format not supported" errors.
-    let blobUrl: string;
+    let blobUrl: string | undefined;
 
     // 1. Try browser cache first (instant, no network)
     try {

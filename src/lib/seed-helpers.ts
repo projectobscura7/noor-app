@@ -11,12 +11,20 @@ import { STATIC_EBOOKS } from '@/lib/ebooks-static';
 import { TRANSLATION_EDITIONS } from '@/data/translation-editions';
 import { TAFSIR_EDITIONS } from '@/data/tafsir-editions';
 import { VERSE_POOLS, type DailyVerse } from '@/lib/verse-of-the-day';
+import { PRAYER_METHODS } from '@/lib/prayer-times';
+import { reciters as RECITERS } from '@/data/surahs';
+import { TAJWEED_RULES } from '@/lib/quran-types';
+import { ISLAMIC_EVENTS, type IslamicEvent, getEventColor } from '@/lib/hijri-date';
 import { registerEdition } from '@/lib/quran-editions';
 
 const seeded = {
   ebooks: false,
   editions: false,
   verses: false,
+  prayerMethods: false,
+  reciters: false,
+  tajweedRules: false,
+  islamicEvents: false,
 };
 
 /** C1: curated ebooks → Ebook rows (source='curated', id-preserving). */
@@ -143,6 +151,150 @@ export async function ensureVersePool(): Promise<void> {
     seeded.verses = true;
   } catch (error) {
     console.error('[seed] verse pool failed (static fallback active):', String(error).slice(0, 200));
+  }
+}
+
+/** Dynamic: prayer methods → PrayerMethod rows. */
+export async function ensurePrayerMethods(): Promise<void> {
+  if (seeded.prayerMethods || !(await isDbAvailable())) return;
+  try {
+    const db = getDb();
+    for (const method of PRAYER_METHODS) {
+      await db.prayerMethod.upsert({
+        where: { id: method.id },
+        update: {
+          name: method.name,
+          displayName: method.name,
+          params: method as unknown as object,
+          isActive: true,
+          sortOrder: PRAYER_METHODS.indexOf(method),
+        },
+        create: {
+          id: method.id,
+          name: method.name,
+          displayName: method.name,
+          params: method as unknown as object,
+          isActive: true,
+          sortOrder: PRAYER_METHODS.indexOf(method),
+        },
+      });
+    }
+    seeded.prayerMethods = true;
+  } catch (error) {
+    console.error('[seed] prayer methods failed (static fallback active):', String(error).slice(0, 200));
+  }
+}
+
+/** Dynamic: reciters → Reciter rows. */
+export async function ensureReciters(): Promise<void> {
+  if (seeded.reciters || !(await isDbAvailable())) return;
+  try {
+    const db = getDb();
+    for (const reciter of RECITERS) {
+      await db.reciter.upsert({
+        where: { id: reciter.id },
+        update: {
+          name: reciter.name,
+          nameArabic: reciter.nameArabic,
+          style: reciter.style,
+          quality: reciter.quality ? [reciter.quality] : [64, 128],
+          folder: reciter.folder || null,
+          surahUrl: reciter.surahUrl || null,
+          isActive: true,
+          sortOrder: RECITERS.indexOf(reciter),
+        },
+        create: {
+          id: reciter.id,
+          name: reciter.name,
+          nameArabic: reciter.nameArabic,
+          style: reciter.style,
+          quality: reciter.quality ? [reciter.quality] : [64, 128],
+          folder: reciter.folder || null,
+          surahUrl: reciter.surahUrl || null,
+          isActive: true,
+          sortOrder: RECITERS.indexOf(reciter),
+        },
+      });
+    }
+    seeded.reciters = true;
+  } catch (error) {
+    console.error('[seed] reciters failed (static fallback active):', String(error).slice(0, 200));
+  }
+}
+
+/** Dynamic: tajweed rules → TajweedRule rows. */
+export async function ensureTajweedRules(): Promise<void> {
+  if (seeded.tajweedRules || !(await isDbAvailable())) return;
+  try {
+    const db = getDb();
+    const rules = Object.values(TAJWEED_RULES);
+    for (const rule of rules) {
+      await db.tajweedRule.upsert({
+        where: { id: rule.id },
+        update: {
+          label: rule.label,
+          labelAr: rule.labelAr,
+          color: rule.color,
+          description: rule.description,
+          isActive: true,
+          sortOrder: rules.indexOf(rule),
+        },
+        create: {
+          id: rule.id,
+          label: rule.label,
+          labelAr: rule.labelAr,
+          color: rule.color,
+          description: rule.description,
+          isActive: true,
+          sortOrder: rules.indexOf(rule),
+        },
+      });
+    }
+    seeded.tajweedRules = true;
+  } catch (error) {
+    console.error('[seed] tajweed rules failed (static fallback active):', String(error).slice(0, 200));
+  }
+}
+
+/** Dynamic: islamic events → IslamicEvent rows. */
+export async function ensureIslamicEvents(): Promise<void> {
+  if (seeded.islamicEvents || !(await isDbAvailable())) return;
+  try {
+    const db = getDb();
+    for (const [key, eventDef] of Object.entries(ISLAMIC_EVENTS) as [string, Omit<IslamicEvent, 'color'>][]) {
+      const [monthStr, dayStr] = key.split('-');
+      const month = parseInt(monthStr, 10);
+      const day = parseInt(dayStr, 10);
+      if (isNaN(month) || isNaN(day)) continue;
+
+      await db.islamicEvent.upsert({
+        where: { id: `event-${key}` },
+        update: {
+          hijriMonth: month,
+          hijriDay: day,
+          name: eventDef.name,
+          nameAr: null,
+          type: eventDef.type,
+          color: getEventColor(eventDef.type),
+          description: eventDef.description,
+          isActive: true,
+        },
+        create: {
+          id: `event-${key}`,
+          hijriMonth: month,
+          hijriDay: day,
+          name: eventDef.name,
+          nameAr: null,
+          type: eventDef.type,
+          color: getEventColor(eventDef.type),
+          description: eventDef.description,
+          isActive: true,
+        },
+      });
+    }
+    seeded.islamicEvents = true;
+  } catch (error) {
+    console.error('[seed] islamic events failed (static fallback active):', String(error).slice(0, 200));
   }
 }
 

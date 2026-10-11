@@ -1,0 +1,306 @@
+'use client';
+
+import { useState } from 'react';
+import { motion } from 'framer-motion';
+import { Mail, Lock, User, Eye, EyeOff, Chrome, Github, AlertCircle } from 'lucide-react';
+import { signIn } from 'next-auth/react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { toast } from 'sonner';
+import { trackFormSubmit, trackAuthEvent } from '@/lib/analytics';
+import AuthLayout from '@/components/auth/AuthLayout';
+
+export default function RegisterForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackUrl = searchParams.get('callbackUrl') || '/#app';
+
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [passwordStrength, setPasswordStrength] = useState(0);
+
+  const checkPasswordStrength = (pwd: string) => {
+    let strength = 0;
+    if (pwd.length >= 8) strength++;
+    if (/[A-Z]/.test(pwd)) strength++;
+    if (/[a-z]/.test(pwd)) strength++;
+    if (/[0-9]/.test(pwd)) strength++;
+    if (/[^A-Za-z0-9]/.test(pwd)) strength++;
+    setPasswordStrength(strength);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (password !== confirmPassword) {
+      setError('Passwords do not match');
+      trackFormSubmit('register', false);
+      return;
+    }
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters');
+      trackFormSubmit('register', false);
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || 'Registration failed');
+        trackFormSubmit('register', false);
+        return;
+      }
+
+      trackFormSubmit('register', true);
+      trackAuthEvent('register', 'email');
+
+      toast.success('Account created! Please verify your email.');
+
+      const signInRes = await signIn('credentials', {
+        email,
+        password,
+        redirect: false,
+      });
+
+      if (signInRes?.ok) {
+        router.push('/verify-email');
+        router.refresh();
+      } else {
+        router.push('/verify-email');
+      }
+    } catch (err) {
+      trackFormSubmit('register', false);
+      setError('Something went wrong. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSocialLogin = (provider: 'google' | 'github') => {
+    trackAuthEvent('register', provider);
+    signIn(provider, { callbackUrl });
+  };
+
+  const strengthLabels = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong'];
+  const strengthColors = ['red-500', 'orange-500', 'amber-500', 'lime-500', 'emerald-500'];
+
+  return (
+    <AuthLayout 
+      title="Create Account" 
+      subtitle="Join Noor — Your Islamic Companion" 
+      variant="register"
+    >
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <div className="space-y-2">
+          <Label htmlFor="name" className="text-sm font-medium text-white/80">
+            Name
+          </Label>
+          <div className="relative">
+            <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <Input
+              id="name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your name"
+              className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              autoComplete="name"
+              disabled={isLoading}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="email" className="text-sm font-medium text-white/80">
+            Email
+          </Label>
+          <div className="relative">
+            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <Input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              autoComplete="email"
+              required
+              disabled={isLoading}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="password" className="text-sm font-medium text-white/80">
+            Password
+          </Label>
+          <div className="relative">
+            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <Input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                checkPasswordStrength(e.target.value);
+              }}
+              placeholder="At least 8 characters"
+              className="pl-10 pr-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              autoComplete="new-password"
+              required
+              disabled={isLoading}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+            </button>
+          </div>
+          {password && (
+            <div className="mt-2">
+              <div className="flex gap-1 mb-1">
+                {[1, 2, 3, 4, 5].map((level) => (
+                  <div
+                    key={level}
+                    className={`h-1 flex-1 rounded transition-colors ${
+                      level <= passwordStrength
+                        ? `bg-${strengthColors[passwordStrength - 1]}`
+                        : 'bg-white/10'
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="text-[10px] text-white/50 uppercase tracking-wider font-semibold">
+                Strength: {strengthLabels[passwordStrength - 1] || 'Very Weak'}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="confirmPassword" className="text-sm font-medium text-white/80">
+            Confirm Password
+          </Label>
+          <div className="relative">
+            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <Input
+              id="confirmPassword"
+              type={showPassword ? 'text' : 'password'}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Confirm your password"
+              className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              autoComplete="new-password"
+              required
+              disabled={isLoading}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id="terms"
+            checked={true}
+            disabled
+            className="mt-0.5 data-[state=checked]:bg-emerald-500 data-[state=checked]:border-emerald-500"
+          />
+          <Label htmlFor="terms" className="text-xs text-white/60 leading-tight">
+            I agree to the{' '}
+            <Link href="/terms" className="text-emerald-400 hover:underline">Terms of Service</Link>
+            {' '}and{' '}
+            <Link href="/privacy" className="text-emerald-400 hover:underline">Privacy Policy</Link>
+          </Label>
+        </div>
+
+        {error && (
+          <motion.p
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3 flex items-center gap-2"
+            role="alert"
+          >
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            {error}
+          </motion.p>
+        )}
+
+        <Button
+          type="submit"
+          className="w-full h-12 text-base font-medium bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:opacity-50 transition-all"
+          disabled={isLoading}
+        >
+          {isLoading ? (
+            <span className="flex items-center justify-center gap-2">
+              <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+              </svg>
+              Creating account...
+            </span>
+          ) : (
+            'Create Account'
+          )}
+        </Button>
+      </form>
+
+      <div className="relative py-4">
+        <div className="absolute inset-0 flex items-center">
+          <span className="w-full border-t border-white/10" />
+        </div>
+        <div className="relative flex justify-center text-sm">
+          <span className="px-4 bg-[#0A0A0F]/80 text-white/30">Or continue with</span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Button
+          variant="outline"
+          onClick={() => handleSocialLogin('google')}
+          disabled={isLoading}
+          className="h-11 bg-white/5 border-white/10 hover:bg-white/10 text-white"
+        >
+          <Chrome className="w-5 h-5 mr-2" />
+          Google
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => handleSocialLogin('github')}
+          disabled={isLoading}
+          className="h-11 bg-white/5 border-white/10 hover:bg-white/10 text-white"
+        >
+          <Github className="w-5 h-5 mr-2" />
+          GitHub
+        </Button>
+      </div>
+
+      <p className="text-center text-sm text-white/50 mt-6">
+        Already have an account?{' '}
+        <Link href="/login" className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors">
+          Sign in
+        </Link>
+      </p>
+    </AuthLayout>
+  );
+}

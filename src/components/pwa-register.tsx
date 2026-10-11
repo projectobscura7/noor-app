@@ -1,27 +1,28 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 export function PwaRegister() {
+  const [isOnline, setIsOnline] = useState(true);
+
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
 
+    setIsOnline(navigator.onLine);
+
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
     (async () => {
       try {
-        // In production, do a clean update. In dev, clear old caches.
-        if (process.env.NODE_ENV === 'development') {
-          const regs = await navigator.serviceWorker.getRegistrations();
-          for (const reg of regs) {
-            await reg.unregister();
-          }
-          if ('caches' in window) {
-            const keys = await caches.keys();
-            await Promise.all(keys.map(k => caches.delete(k)));
-          }
-        }
-
-        // Register service worker
+        // NOTE: never unregister/clear caches in dev — the service worker +
+        // manifest is exactly what makes `beforeinstallprompt` fire, so
+        // wiping it here is what broke the Install button on localhost.
         const reg = await navigator.serviceWorker.register('/sw.js', {
+          scope: '/',
           updateViaCache: 'none',
         });
 
@@ -30,7 +31,14 @@ export function PwaRegister() {
           reg.update().catch(() => {});
         }, 30 * 60 * 1000);
 
-        // Reload when new SW activates
+        // Background sync for prayer times (if supported)
+        if ('sync' in reg) {
+          const syncManager = reg.sync as any;
+          setInterval(() => {
+            syncManager.register('sync-prayer-times').catch(() => {});
+          }, 60 * 60 * 1000);
+        }
+
         let refreshing = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (refreshing) return;
@@ -44,7 +52,38 @@ export function PwaRegister() {
         // Service worker registration failed — app still works without it
       }
     })();
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
   }, []);
 
-  return null;
+  return (
+    <div
+      id="noor-online-indicator"
+      className={`fixed bottom-24 right-4 z-50 transition-all duration-300 px-3 py-1.5 rounded-full text-xs font-medium shadow-lg ${
+        isOnline
+          ? 'bg-emerald-600 text-white opacity-0 pointer-events-none'
+          : 'bg-amber-600 text-white opacity-100 pointer-events-auto'
+      }`}
+      aria-live="polite"
+    >
+      <span className="flex items-center gap-1.5">
+        {isOnline ? (
+          <>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+            <span>Online</span>
+          </>
+        ) : (
+          <>
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m13.137 0l-3.536 3.536M9.172 14.828L5.636 18.364M18.364 18.364l3.536 3.536" />
+            </svg>
+            <span>Offline</span>
+          </>
+        )}
+      </span>
+    </div>
+  );
 }

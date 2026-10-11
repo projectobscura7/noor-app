@@ -311,7 +311,7 @@ export function HomeSection({ onNavigate, onNavigateToLocationSettings }: HomeSe
           </div>
         </div>
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-          {Object.entries(prayerTimes).map(([name, time], i) => {
+          {prayerTimes && Object.entries(prayerTimes).map(([name, time], i) => {
             const isNext = nextPrayer?.name.toLowerCase() === name.toLowerCase();
             const colors = prayerColors[name] || prayerColors.Dhuhr;
             return (

@@ -64,20 +64,20 @@ export interface SearchMatch {
 }
 
 export interface Bookmark {
-  id?: string;
-  surahNumber: number;
-  ayahNumber: number;
-  collectionId?: string;
-  note?: string;
-  createdAt: string;
-}
+    id: string;
+    surahNumber: number;
+    ayahNumber: number;
+    collectionId?: string;
+    note?: string;
+    createdAt: string;
+  }
 
 export interface BookmarkCollection {
-  id?: string;
-  name: string;
-  description?: string;
-  color?: string;
-  createdAt: string;
+    id: string;
+    name: string;
+    description?: string;
+    color?: string;
+    createdAt: string;
 }
 
 export interface ReadingProgress {
@@ -102,6 +102,7 @@ export interface AppSettings {
   arabicFontSize: number;
   translationFontSize: number;
   selectedTranslations: string[];
+  activeTranslations: string[];
   selectedReciter: string;
   showTranslations: boolean;
   showWordByWord: boolean;
@@ -119,7 +120,8 @@ export interface AppSettings {
   audioRepeatCount: number;
 }
 
-export type ViewType = 'surah-list' | 'juz-list' | 'reader' | 'search' | 'bookmarks' | 'settings' | 'collections' | 'statistics' | 'memorization' | 'study-plan' | 'translations-library' | 'download-center';
+export type ViewType = 'surah-list' | 'juz-list' | 'reader' | 'search' | 'bookmarks' | 'settings' | 'collections' | 
+'statistics' | 'memorization' | 'study-plan' | 'translations-library' | 'download-center' | 'tafsir-library';
 
 // Tajweed rule identifiers (from quran-tajweed edition)
 export interface TajweedRule {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -13,6 +13,8 @@ import {
   Pencil,
   Check,
   AlertCircle,
+  Eye,
+  Zap,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -77,7 +79,26 @@ export default function ContentEditorView() {
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
   const [hasChanges, setHasChanges] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
   const queryClient = useQueryClient();
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+        e.preventDefault();
+        if (expandedSection) {
+          handleSaveSection(expandedSection);
+        }
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'p') {
+        e.preventDefault();
+        setShowPreview((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [expandedSection]);
 
   const { data: content, isLoading } = useQuery<ContentItem[]>({
     queryKey: ['admin-content'],
@@ -209,6 +230,27 @@ export default function ContentEditorView() {
 
   return (
     <div className="space-y-3">
+      {/* Header with actions */}
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold text-stone-800 dark:text-stone-200">Content Editor</h1>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant={showPreview ? 'default' : 'ghost'}
+            onClick={() => setShowPreview((prev) => !prev)}
+            className="gap-1.5"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Preview</span>
+          </Button>
+          <kbd className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 text-xs text-stone-400 bg-stone-100 dark:bg-stone-800 rounded">
+            <kbd className="px-1.5 py-0.5 bg-stone-200 dark:bg-stone-700 rounded">Ctrl</kbd>
+            <span>+</span>
+            <kbd className="px-1.5 py-0.5 bg-stone-200 dark:bg-stone-700 rounded">P</kbd>
+          </kbd>
+        </div>
+      </div>
+
       {/* Unsaved changes indicator */}
       <AnimatePresence>
         {hasChanges && (
@@ -272,7 +314,7 @@ export default function ContentEditorView() {
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: 'auto', opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.25, ease: 'easeInOut' }}
+                  transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] as any }}
                   className="overflow-hidden"
                 >
                   <div className="border-t border-stone-100 dark:border-stone-800">

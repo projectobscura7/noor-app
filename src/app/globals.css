@@ -120,6 +120,25 @@
   body {
     @apply bg-background text-foreground;
   }
+
+  /* Focus visible styles for keyboard accessibility */
+  *:focus-visible {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: 2px;
+  }
+
+  /* Remove focus outline for mouse users */
+  *:focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  /* Skip link for accessibility */
+  .skip-link {
+    @apply absolute -top-10 left-4 bg-primary text-primary-foreground px-4 py-2 rounded-lg z-50 transition-all;
+  }
+  .skip-link:focus {
+    @apply top-4;
+  }
 }
 
 /* Islamic geometric pattern background */

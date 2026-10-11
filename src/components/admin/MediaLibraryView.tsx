@@ -64,7 +64,7 @@ export default function MediaLibraryView() {
 
   const uploadMutation = useMutation({
     mutationFn: async (files: FileList) => {
-      const results = [];
+      const results: Array<{ id: string; url: string; filename: string }> = [];
       for (const file of Array.from(files)) {
         const formData = new FormData();
         formData.append('file', file);

@@ -9,6 +9,18 @@ export const maxDuration = 60;
  * Proxy per-ayah MP3s from everyayah.com with failover to archive.org mirror.
  * URL pattern: /api/quran/audio/everyayah/{folder}/{surah_ayah}
  */
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+      'Access-Control-Allow-Headers': 'Range',
+      'Access-Control-Max-Age': '86400',
+    },
+  });
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ folder: string; file: string }> },
@@ -41,6 +53,10 @@ export async function GET(
     'Content-Type': result.contentType,
     'Cache-Control': 'public, max-age=604800, immutable',
     'Accept-Ranges': result.acceptRanges || 'bytes',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+    'Access-Control-Allow-Headers': 'Range',
+    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges',
   };
   if (result.contentLength !== null && !Number.isNaN(result.contentLength)) {
     headers['Content-Length'] = String(result.contentLength);

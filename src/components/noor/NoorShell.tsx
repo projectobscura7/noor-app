@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Star, BookOpen, Hand, Compass, ChevronLeft, Settings, X, Moon, Sun, Globe,
@@ -38,7 +38,9 @@ export default function NoorShell() {
   const { setTheme, resolvedTheme } = useTheme();
   const [showMore, setShowMore] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
-  const isDark = resolvedTheme === 'dark';
+  const [themeMounted, setThemeMounted] = useState(false);
+  useEffect(() => { setThemeMounted(true); }, []);
+  const isDark = themeMounted && resolvedTheme === 'dark';
   const t = useT();
   const localeInfo = useLocaleInfo();
 

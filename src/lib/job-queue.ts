@@ -1,0 +1,352 @@
+/**
+ * Background Job Queue System (Phase: Background Jobs)
+ *
+ * Lightweight job queue with:
+ * - In-memory queue (dev/fallback)
+ * - Optional Upstash Redis backend (production)
+ * - Job retries with exponential backoff
+ * - Priority levels
+ * - Scheduled jobs (cron-like)
+ * - Job persistence for recovery
+ */
+
+import { kvEnabled, getCachedJson, setCachedJson, kvDelete } from './kv';
+
+export type JobPriority = 'low' | 'normal' | 'high' | 'critical';
+
+export interface Job<T = unknown> {
+  id: string;
+  type: string;
+  payload: T;
+  priority: JobPriority;
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'scheduled';
+  attempts: number;
+  maxAttempts: number;
+  scheduledAt?: number; // Unix ms, for delayed jobs
+  startedAt?: number;
+  completedAt?: number;
+  failedAt?: number;
+  error?: string;
+  createdAt: number;
+}
+
+export interface JobQueueConfig {
+  concurrency: number;
+  defaultMaxAttempts: number;
+  baseRetryDelayMs: number;
+  maxRetryDelayMs: number;
+  jobTtlMs: number; // How long to keep completed/failed jobs
+}
+
+const DEFAULT_CONFIG: JobQueueConfig = {
+  concurrency: 3,
+  defaultMaxAttempts: 3,
+  baseRetryDelayMs: 1000,
+  maxRetryDelayMs: 60000,
+  jobTtlMs: 7 * 24 * 60 * 60 * 1000, // 7 days
+};
+
+type JobHandler<T = unknown> = (payload: T) => Promise<void>;
+
+class JobQueue {
+  private config: JobQueueConfig;
+  private handlers = new Map<string, JobHandler>();
+  private memoryQueue: Job[] = [];
+  private running = 0;
+  private processing = false;
+  private pollInterval: ReturnType<typeof setInterval> | null = null;
+
+  constructor(config: Partial<JobQueueConfig> = {}) {
+    this.config = { ...DEFAULT_CONFIG, ...config };
+  }
+
+  /** Register a job handler */
+  register<T>(type: string, handler: JobHandler<T>) {
+    this.handlers.set(type, handler as JobHandler);
+  }
+
+  /** Add a job to the queue */
+  async enqueue<T>(type: string, payload: T, options: {
+    priority?: JobPriority;
+    maxAttempts?: number;
+    scheduledAt?: number; // Delay execution
+  } = {}): Promise<string> {
+    const job: Job<T> = {
+      id: `job_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+      type,
+      payload,
+      priority: options.priority ?? 'normal',
+      status: options.scheduledAt && options.scheduledAt > Date.now() ? 'scheduled' : 'pending',
+      attempts: 0,
+      maxAttempts: options.maxAttempts ?? this.config.defaultMaxAttempts,
+      scheduledAt: options.scheduledAt,
+      createdAt: Date.now(),
+    };
+
+    if (kvEnabled()) {
+      await this.persistJob(job);
+    } else {
+      this.memoryQueue.push(job);
+      this.memoryQueue.sort((a, b) => this.compareJobs(a, b));
+    }
+
+    this.scheduleProcessing();
+    return job.id;
+  }
+
+  /** Schedule a recurring job (cron-like) */
+  scheduleRecurring(type: string, payload: unknown, cronMs: number, options: { priority?: JobPriority } = {}) {
+    const run = async () => {
+      await this.enqueue(type, payload, { priority: options.priority });
+    };
+
+    // Initial run
+    run();
+
+    // Set up interval
+    const interval = setInterval(run, cronMs);
+    return () => clearInterval(interval);
+  }
+
+  /** Get job status */
+  async getJob(id: string): Promise<Job | null> {
+    if (kvEnabled()) {
+      const data = await getCachedJson<Job>(`job:${id}`);
+      return data;
+    }
+    return this.memoryQueue.find(j => j.id === id) ?? null;
+  }
+
+  /** Cancel a pending/scheduled job */
+  async cancelJob(id: string): Promise<boolean> {
+    if (kvEnabled()) {
+      const job = await getCachedJson<Job>(`job:${id}`);
+      if (job && (job.status === 'pending' || job.status === 'scheduled')) {
+        job.status = 'failed';
+        job.error = 'Cancelled';
+        await this.persistJob(job);
+        return true;
+      }
+      return false;
+    }
+
+    const idx = this.memoryQueue.findIndex(j => j.id === id);
+    if (idx >= 0 && (this.memoryQueue[idx].status === 'pending' || this.memoryQueue[idx].status === 'scheduled')) {
+      this.memoryQueue[idx].status = 'failed';
+      this.memoryQueue[idx].error = 'Cancelled';
+      return true;
+    }
+    return false;
+  }
+
+  /** Get queue stats */
+  async getStats(): Promise<{
+    pending: number;
+    running: number;
+    completed: number;
+    failed: number;
+    scheduled: number;
+  }> {
+    let jobs: Job[] = [];
+    if (kvEnabled()) {
+      // In a real implementation, you'd use Redis SCAN
+      // For now, return basic stats
+      return { pending: 0, running: this.running, completed: 0, failed: 0, scheduled: 0 };
+    }
+    jobs = this.memoryQueue;
+    return {
+      pending: jobs.filter(j => j.status === 'pending').length,
+      running: jobs.filter(j => j.status === 'running').length,
+      completed: jobs.filter(j => j.status === 'completed').length,
+      failed: jobs.filter(j => j.status === 'failed').length,
+      scheduled: jobs.filter(j => j.status === 'scheduled').length,
+    };
+  }
+
+  /** Start the queue processor */
+  start() {
+    if (this.processing) return;
+    this.processing = true;
+    this.scheduleProcessing();
+  }
+
+  /** Stop the queue processor */
+  stop() {
+    this.processing = false;
+    if (this.pollInterval) {
+      clearInterval(this.pollInterval);
+      this.pollInterval = null;
+    }
+  }
+
+  private scheduleProcessing() {
+    if (this.pollInterval) return;
+    this.pollInterval = setInterval(() => this.processQueue(), 1000);
+    // Also process immediately
+    this.processQueue();
+  }
+
+  private async processQueue() {
+    if (!this.processing || this.running >= this.config.concurrency) return;
+
+    let job: Job | null = null;
+
+    if (kvEnabled()) {
+      // In a real implementation, use Redis Lua script for atomic pop
+      // For now, skip Redis processing
+      return;
+    }
+
+    // Find next job (respecting priority and scheduled time)
+    const now = Date.now();
+    const idx = this.memoryQueue.findIndex(j =>
+      (j.status === 'pending' || (j.status === 'scheduled' && (j.scheduledAt ?? 0) <= now))
+    );
+
+    if (idx === -1) return;
+
+    job = this.memoryQueue[idx];
+    job.status = 'running';
+    job.startedAt = Date.now();
+    this.running++;
+
+    try {
+      const handler = this.handlers.get(job.type);
+      if (!handler) {
+        throw new Error(`No handler for job type: ${job.type}`);
+      }
+
+      await handler(job.payload);
+
+      job.status = 'completed';
+      job.completedAt = Date.now();
+    } catch (err) {
+      job.attempts++;
+      const error = err instanceof Error ? err.message : String(err);
+
+      if (job.attempts >= job.maxAttempts) {
+        job.status = 'failed';
+        job.error = error;
+        job.failedAt = Date.now();
+      } else {
+        job.status = 'pending';
+        // Exponential backoff
+        const delay = Math.min(
+          this.config.baseRetryDelayMs * Math.pow(2, job.attempts - 1),
+          this.config.maxRetryDelayMs
+        );
+        job.scheduledAt = Date.now() + delay;
+      }
+    } finally {
+      this.running--;
+      this.scheduleProcessing();
+    }
+
+    // Persist/update job
+    if (job) {
+      if (kvEnabled()) {
+        await this.persistJob(job);
+      }
+      // Clean up old completed/failed jobs periodically
+      this.cleanupOldJobs();
+    }
+  }
+
+  private compareJobs(a: Job, b: Job): number {
+    // Priority order: critical > high > normal > low
+    const priorityOrder = { critical: 4, high: 3, normal: 2, low: 1 };
+    const priorityDiff = priorityOrder[b.priority] - priorityOrder[a.priority];
+    if (priorityDiff !== 0) return priorityDiff;
+    // Earlier scheduled/created first
+    const timeA = a.scheduledAt ?? a.createdAt;
+    const timeB = b.scheduledAt ?? b.createdAt;
+    return timeA - timeB;
+  }
+
+  private async persistJob(job: Job) {
+    await setCachedJson(`job:${job.id}`, job, Math.ceil(this.config.jobTtlMs / 1000));
+  }
+
+  private cleanupOldJobs() {
+    if (!kvEnabled()) {
+      const cutoff = Date.now() - this.config.jobTtlMs;
+      this.memoryQueue = this.memoryQueue.filter(j =>
+        j.status === 'running' ||
+        j.status === 'pending' ||
+        j.status === 'scheduled' ||
+        (j.completedAt ?? j.failedAt ?? 0) > cutoff
+      );
+    }
+  }
+}
+
+// Singleton instance
+let jobQueueInstance: JobQueue | null = null;
+
+export function getJobQueue(config?: Partial<JobQueueConfig>): JobQueue {
+  if (!jobQueueInstance) {
+    jobQueueInstance = new JobQueue(config);
+  }
+  return jobQueueInstance;
+}
+
+/** Initialize default job handlers */
+export async function initializeJobHandlers(queue: JobQueue) {
+  // Email jobs
+  queue.register('send-email', async (payload: { to: string; subject: string; html: string }) => {
+    const { sendEmail } = await import('./email');
+    await sendEmail(payload.to, payload.subject, payload.html);
+  });
+
+  // Cache warming jobs
+  queue.register('warm-cache', async (payload: { urls: string[] }) => {
+    const { fetchWithCache } = await import('./fetch-with-failover');
+    await Promise.allSettled(payload.urls.map(u => fetchWithCache(u)));
+  });
+
+  // Cache cleanup (no-op if cache module not available)
+  queue.register('cleanup-cache', async () => {
+    try {
+      const { cleanupCache } = await import('./cache');
+      await cleanupCache();
+    } catch {
+      // Cache module not available, skip
+    }
+  });
+
+  // Database cleanup
+  queue.register('cleanup-db', async () => {
+    const { cleanupExpiredSessions, cleanupOldJobs: cleanupOldJobData } = await import('./session-utils');
+    await Promise.all([cleanupExpiredSessions(), cleanupOldJobData()]);
+  });
+
+  // Analytics flush
+  queue.register('flush-analytics', async (payload: { events: unknown[] }) => {
+    const { flushAnalytics } = await import('./analytics');
+    await flushAnalytics(payload.events);
+  });
+}
+
+/** Helper to schedule daily cache warming at 3 AM */
+export function scheduleDailyCacheWarm(queue: JobQueue) {
+  const now = new Date();
+  const next3am = new Date();
+  next3am.setHours(3, 0, 0, 0);
+  if (next3am <= now) next3am.setDate(next3am.getDate() + 1);
+  const delay = next3am.getTime() - now.getTime();
+
+  queue.enqueue('warm-cache', { urls: [
+    '/api/prayer-times',
+    '/api/quran/surah',
+    '/api/editions',
+    '/api/verse-of-the-day',
+  ] }, { scheduledAt: Date.now() + delay, priority: 'low' });
+
+  // Schedule recurring daily
+  queue.scheduleRecurring('warm-cache', { urls: [
+    '/api/prayer-times',
+    '/api/quran/surah',
+    '/api/editions',
+    '/api/verse-of-the-day',
+  ] }, 24 * 60 * 60 * 1000, { priority: 'low' });
+}

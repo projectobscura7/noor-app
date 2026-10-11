@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
   ChevronLeft, ChevronRight, Star, Moon,
@@ -18,6 +18,7 @@ import {
 } from '@/lib/hijri-date';
 import { getPrayerTimes as calcPrayerTimes, type PrayerTimes } from '@/lib/prayer-times';
 import { useT } from '@/lib/i18n';
+import { useIslamicEvents } from '@/hooks/useIslamicEvents';
 
 interface PrayerLogMap {
   [date: string]: { fajr: boolean; dhuhr: boolean; asr: boolean; maghrib: boolean; isha: boolean };
@@ -35,6 +36,7 @@ const GREGORIAN_MONTHS = [
 
 export function PrayerCalendar({ prayerLogs, hijriDayOffset = 0 }: PrayerCalendarProps) {
   const t = useT();
+  const { events: islamicEvents } = useIslamicEvents();
   const WEEK_DAYS = [
     t('home.weekDays.su'), t('home.weekDays.mo'), t('home.weekDays.tu'),
     t('home.weekDays.we'), t('home.weekDays.th'), t('home.weekDays.fr'), t('home.weekDays.sa'),
@@ -46,8 +48,8 @@ export function PrayerCalendar({ prayerLogs, hijriDayOffset = 0 }: PrayerCalenda
   const [selectedPrayerTimes, setSelectedPrayerTimes] = useState<PrayerTimes | null>(null);
 
   const calendarDays = useMemo(
-    () => generateCalendarGrid(viewYear, viewMonth, prayerLogs, hijriDayOffset),
-    [viewYear, viewMonth, prayerLogs, hijriDayOffset]
+    () => generateCalendarGrid(viewYear, viewMonth, prayerLogs, hijriDayOffset, islamicEvents),
+    [viewYear, viewMonth, prayerLogs, hijriDayOffset, islamicEvents]
   );
 
   // Compute the Hijri month(s) spanned by this Gregorian month dynamically
@@ -128,11 +130,11 @@ export function PrayerCalendar({ prayerLogs, hijriDayOffset = 0 }: PrayerCalenda
     setViewMonth(now.getMonth());
   }, []);
 
-  const handleDayClick = useCallback((day: CalendarDay) => {
-    setSelectedDay(day);
-    const times = calcPrayerTimes(day.date);
-    setSelectedPrayerTimes(times);
-  }, []);
+const handleDayClick = useCallback((day: CalendarDay) => {
+      setSelectedDay(day);
+      const times = calcPrayerTimes({ date: day.date });
+      setSelectedPrayerTimes(times);
+    }, []);
 
   const getPrayerCount = useCallback((date: Date): number => {
     const dateStr = date.toISOString().split('T')[0];

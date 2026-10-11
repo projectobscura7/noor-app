@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import {
   Download, Trash2, Check, X, HardDrive, Loader2, WifiOff,
   Search, Languages, Headphones, Sparkles, ArrowDownToLine, ArrowLeft,
@@ -21,7 +21,8 @@ import {
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { useQuranStore } from '@/stores/useQuranStore';
-import { surahs, reciters, translationOptions, getLangFlag, getSurahByNumber } from '@/data/surahs';
+import { surahs, translationOptions, getLangFlag, getSurahByNumber } from '@/data/surahs';
+import { useReciters } from '@/hooks/useReciters';
 import { ReciterPicker } from '@/components/quran/ReciterPicker';
 import { QURAN_API_BASE } from '@/lib/api-config';
 import {
@@ -53,9 +54,9 @@ const containerVariants = {
   },
 };
 
-const itemVariants = {
+const itemVariants: Variants = {
   hidden: { opacity: 0, y: 8 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.25, ease: 'easeOut' } },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.25, ease: 'easeOut' as const } },
   exit: { opacity: 0, y: -4, transition: { duration: 0.15 } },
 };
 
@@ -63,6 +64,7 @@ export default function DownloadCenter() {
   const t = useT();
   // ─── Store ────────────────────────────────────────────────────────
   const { settings, updateSettings, setCurrentView } = useQuranStore();
+  const { reciters } = useReciters();
 
   // ─── Core state ───────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<'translations' | 'arabic' | 'audio'>('translations');
@@ -194,7 +196,7 @@ export default function DownloadCenter() {
 
   const selectedReciter = useMemo(() => {
     return reciters.find(r => r.id === selectedReciterLocal) ?? reciters[0];
-  }, [selectedReciterLocal]);
+  }, [selectedReciterLocal, reciters]);
 
   const allSurahsCached = cachedSurahs.length === 114;
 

@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useQuranStore } from '@/stores/useQuranStore';
 import { getSurahByNumber } from '@/data/surahs';
+import type { EditionVerse } from '@/lib/quran-types';
 import { getCachedAudioBlobUrl, isAyahCached } from '@/lib/audio-cache';
 
 export type RepeatMode = 'none' | 'one' | 'all' | 'range';
@@ -25,6 +26,9 @@ export interface AudioEngineState {
   audioDelay: number;
   audioRepeatCount: number;
   repeatCounter: number;
+  surahInfo: ReturnType<typeof getSurahByNumber> | null;
+  currentAyahData: EditionVerse | null;
+  totalAyahs: number;
 }
 
 export interface AudioEngineActions {
@@ -522,7 +526,7 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
   }, [playAyahByNumberInSurah, setAudioRepeatCounter]);
 
   const surahInfo = getSurahByNumber(currentSurah);
-  const currentAyahData = (currentSurahData?.ayahs || []).find(a => a.numberInSurah === currentPlayingAyah);
+  const currentAyahData = (currentSurahData?.ayahs || []).find(a => a.numberInSurah === currentPlayingAyah) ?? null;
   const totalAyahs = surahInfo?.numberOfAyahs || 0;
 
   return {

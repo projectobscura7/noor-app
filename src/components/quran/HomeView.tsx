@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { motion } from 'framer-motion';
+import { motion, type Variants } from 'framer-motion';
 import {
   BookOpen, ArrowRight, Sparkles, Flame, Target,
   ChevronRight, Search, Bookmark, BarChart3, Library,
@@ -29,14 +29,14 @@ function getDailyVerse() {
   return dailyVerses[dayOfYear % dailyVerses.length];
 }
 
-const stagger = {
+const stagger: Variants = {
   hidden: {},
   show: { transition: { staggerChildren: 0.06 } },
 };
 
-const fadeUp = {
+const fadeUp: Variants = {
   hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' as const } },
 };
 
 const quickActions: { id: ViewType; label: string; icon: typeof BookOpen; gradient: string }[] = [
@@ -96,7 +96,7 @@ export default function HomeView() {
         if (result.length >= 6) break;
       }
     }
-    return result.map(n => getSurahByNumber(n)).filter(Boolean);
+    return result.map(n => getSurahByNumber(n)).filter((s): s is typeof s & NonNullable<typeof s> => Boolean(s));
   }, [readVerses]);
 
   const [greeting, dateStr] = useMemo(() => {

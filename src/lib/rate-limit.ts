@@ -80,27 +80,33 @@ export function rateLimitBackend(): 'redis' | 'memory' {
  * Handles BOTH Web Requests (`headers.get`) and Node-style requests
  * (`headers['x-forwarded-for']`) — next-auth v4 passes the latter to `authorize`.
  */
-export function getClientIp(request: Request | { headers: Record<string, unknown> }): string {
-  const headers = request?.headers as unknown;
+export function getClientIp(request: Request | { headers: Record<string, unknown> } | undefined): string {
+  if (!request) return 'unknown';
+  
+  const headers = request?.headers;
   if (!headers) return 'unknown';
 
-  // Web Request style
-  if (typeof (headers as Headers).get === 'function') {
-    const h = headers as Headers;
+  try {
+    // Web Request style (standard fetch Request)
+    if (headers && typeof headers.get === 'function') {
+      const h = headers as Headers;
+      return (
+        h.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+        h.get('x-real-ip') ||
+        'unknown'
+      );
+    }
+
+    // Node IncomingMessage style (plain object)
+    const h = headers as Record<string, unknown>;
+    const xff = h['x-forwarded-for'];
+    const xffValue = Array.isArray(xff) ? xff[0] : xff;
     return (
-      h.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      h.get('x-real-ip') ||
+      (typeof xffValue === 'string' ? xffValue.split(',')[0]?.trim() : undefined) ||
+      (typeof h['x-real-ip'] === 'string' ? h['x-real-ip'] : undefined) ||
       'unknown'
     );
+  } catch {
+    return 'unknown';
   }
-
-  // Node IncomingMessage style
-  const h = headers as Record<string, unknown>;
-  const xff = h['x-forwarded-for'];
-  const xffValue = Array.isArray(xff) ? xff[0] : xff;
-  return (
-    (typeof xffValue === 'string' ? xffValue.split(',')[0]?.trim() : undefined) ||
-    (typeof h['x-real-ip'] === 'string' ? h['x-real-ip'] : undefined) ||
-    'unknown'
-  );
 }

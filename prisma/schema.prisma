@@ -3,29 +3,65 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
-model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  name         String?
-  passwordHash String? // scrypt$<salt>$<hash> — null for OAuth-only users
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
 
-  bookmarks         Bookmark[]
-  bookmarkCollections BookmarkCollection[]
-  readingProgress   ReadingProgress[]
-  lastRead          LastRead[]
-  prayerLogs        PrayerLog[]
-  dhikrSessions     DhikrSession[]
+enum FeedbackType {
+    BUG
+    FEATURE
+    RATING
+    GENERAL
+    CONTACT
+  }
+
+enum FeedbackStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  name              String?
+  passwordHash      String?
+  emailVerified     DateTime?
+  image             String?
+  provider          String?
+  providerAccountId String?
+  preferences       Json?
+  lastLoginAt       DateTime?
+  rememberMe        Boolean   @default(false)
+  twoFactorEnabled  Boolean   @default(false)
+  twoFactorSecret   String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  bookmarks             Bookmark[]
+  bookmarkCollections   BookmarkCollection[]
+  readingProgress       ReadingProgress[]
+  lastRead              LastRead[]
+  prayerLogs            PrayerLog[]
+  dhikrSessions         DhikrSession[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  sessions                UserSession[]
+  blogPosts             BlogPost[]
+
+  @@index([provider, providerAccountId])
 }
 
 model Bookmark {
   id           String   @id @default(cuid())
-  userId       String?  // null = legacy anonymous data (pre-Phase-B)
+  userId       String?
   surahNumber  Int
   ayahNumber   Int
   collectionId String?
@@ -39,7 +75,7 @@ model Bookmark {
 
 model BookmarkCollection {
   id          String   @id @default(cuid())
-  userId      String?  // null = legacy anonymous data
+  userId      String?
   name        String
   description String?
   color       String   @default("#059669")
@@ -52,7 +88,7 @@ model BookmarkCollection {
 
 model ReadingProgress {
   id          String   @id @default(cuid())
-  userId      String?  // null = legacy anonymous data
+  userId      String?
   surahNumber Int
   ayahNumber  Int
   readAt      DateTime @default(now())
@@ -64,7 +100,7 @@ model ReadingProgress {
 
 model LastRead {
   id          String   @id @default(cuid())
-  userId      String?  // null = anonymous singleton ('last-read'); cuid per user otherwise
+  userId      String?
   surahNumber Int
   ayahNumber  Int
   updatedAt   DateTime @updatedAt
@@ -75,8 +111,8 @@ model LastRead {
 
 model PrayerLog {
   id        String   @id @default(cuid())
-  userId    String?  // null = legacy anonymous data
-  date      String // YYYY-MM-DD
+  userId    String?
+  date      String
   fajr      Boolean  @default(false)
   dhuhr     Boolean  @default(false)
   asr       Boolean  @default(false)
@@ -96,7 +132,7 @@ model DhikrSession {
   type      String
   count     Int
   target    Int      @default(33)
-  date      String // YYYY-MM-DD
+  date      String
   createdAt DateTime @default(now())
   user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -128,7 +164,7 @@ model Ebook {
   title       String
   author      String?
   description String?
-  content     String?  // Rich text HTML content for in-app reading
+  content     String?
   category    String   @default("general")
   language    String   @default("en")
   pages       Int?
@@ -139,28 +175,23 @@ model Ebook {
   coverUrl    String?
   featured    Boolean  @default(false)
   downloads   Int      @default(0)
-  source      String   @default("user") // 'curated' (seeded from static catalog) | 'user' (admin upload)
+  source      String   @default("user")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
 
-// Phase C3: edition catalogs (translations + tafsirs) — admin-manageable.
-// `meta` holds the full static-shaped object so the frontend can consume
-// DB rows and static fallbacks interchangeably.
 model Edition {
-  id        String   @id // edition id, e.g. 'en.sahih' or 'ar.tafsir.muyassar'
-  kind      String // 'translation' | 'tafsir'
+  id        String   @id
+  kind      String
   name      String
   language  String
-  meta      Json // full edition object (same shape as the static data files)
+  meta      Json
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([kind])
 }
 
-// Phase C4: verse-of-the-day pool — admin-manageable, deterministic daily
-// selection. key = 'hijriMonth-hijriDay' for holiday verses, 'daily' otherwise.
 model VerseOfTheDay {
   id            String   @id @default(cuid())
   key           String
@@ -174,4 +205,219 @@ model VerseOfTheDay {
   createdAt     DateTime @default(now())
 
   @@index([key])
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  email     String
+  userId    String
+  expires   DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([token])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  email     String
+  userId    String
+  expires   DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([token])
+}
+
+model UserSession {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token        String   @unique
+  ip           String?
+  userAgent    String?
+  deviceInfo   String?
+  location     String?
+  lastActive   DateTime @default(now())
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  revokedAt    DateTime?
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([token])
+}
+
+model PrayerMethod {
+  id          String   @id
+  name        String
+  displayName String
+  params      Json
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive])
+}
+
+model Reciter {
+  id            String   @id
+  name          String
+  nameArabic    String
+  style         String
+  quality       Json
+  folder        String?
+  surahUrl      String?
+  isActive      Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([isActive])
+}
+
+model TajweedRule {
+  id          String   @id
+  label       String
+  labelAr     String
+  color       String
+  description String
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive])
+}
+
+model IslamicEvent {
+  id          String   @id @default(cuid())
+  hijriMonth  Int
+  hijriDay    Int
+  name        String
+  nameAr      String?
+  type        String
+  color       String
+  description String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([hijriMonth, hijriDay])
+  @@index([hijriMonth])
+  @@index([isActive])
+}
+
+model AppConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  type      String
+  section   String   @default("general")
+  isPublic  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([section])
+  @@index([isPublic])
+}
+
+model BlogPost {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  title       String
+  excerpt     String
+  content     String
+  coverImage  String?
+  authorId    String
+  status      PostStatus   @default(DRAFT)
+  publishedAt DateTime?
+  tags        String[]
+  readingTime Int
+  seoTitle    String?
+  seoDesc     String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  author User @relation(fields: [authorId], references: [id])
+  @@index([status, publishedAt])
+  @@index([slug])
+}
+
+model KnowledgeArticle {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  title     String
+  category  String
+  content   String
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([category, isActive])
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  name      String
+  role      String?
+  avatar    String?
+  content   String
+  rating    Int      @default(5)
+  isActive  Boolean  @default(true)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model NewsletterSubscriber {
+    id        String   @id @default(cuid())
+    email     String   @unique
+    verified  Boolean  @default(false)
+    token     String?  @unique
+    source    String?
+    expires   DateTime?
+    createdAt DateTime @default(now())
+  }
+
+model Feedback {
+    id        String         @id @default(cuid())
+    type      FeedbackType
+    title     String
+    content   String
+    userId    String?
+    email     String?
+    url       String?
+    userAgent String?
+    status    FeedbackStatus @default(OPEN)
+    priority  Int            @default(0)
+    createdAt DateTime       @default(now())
+    updatedAt DateTime       @updatedAt
+    @@index([status, createdAt])
+  }
+
+model Job {
+  id          String   @id @default(cuid())
+  type        String
+  payload     Json
+  priority    String   @default("normal")
+  status      String   @default("pending")
+  attempts    Int      @default(0)
+  maxAttempts Int      @default(3)
+  scheduledAt DateTime?
+  startedAt   DateTime?
+  completedAt DateTime?
+  failedAt    DateTime?
+  error       String?
+  createdAt   DateTime @default(now())
+
+  @@index([status])
+  @@index([scheduledAt])
 }

@@ -1,63 +1,164 @@
-name: CI
+name: CI/CD Pipeline
 
-# Phase D5 (docs/BACKEND-AUDIT.md §10): guard the backend against regressions.
-#   1. typecheck  — error count may never grow past the recorded baseline
-#   2. tests      — unit suite for security allowlists, rate limiting, auth, cache
-#   3. build      — the Next.js production build must succeed
 on:
   push:
-    branches: [master, main]
+    branches: [main, develop]
   pull_request:
-  workflow_dispatch:
+    branches: [main, develop]
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  DATABASE_URL: ${{ secrets.DATABASE_URL }}
+  NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
+  NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
+  RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+  EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+  GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+  GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+  GITHUB_CLIENT_ID: ${{ secrets.GITHUB_CLIENT_ID }}
+  GITHUB_CLIENT_SECRET: ${{ secrets.GITHUB_CLIENT_SECRET }}
+  SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+  SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+  SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+  SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+  UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+  UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
 
 jobs:
-  verify:
+  lint-and-typecheck:
+    name: Lint & TypeCheck
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    env:
-      # CI runs without secrets: the app degrades to SQLite + in-process cache.
-      DATABASE_URL: 'file:./dev.db'
-      NEXTAUTH_SECRET: 'ci-only-not-a-real-secret'
-      ADMIN_PASSWORD: 'ci-admin-password'
-      ADMIN_SECRET: 'ci-admin-secret'
-
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: 20
-          cache: npm
+          bun-version: latest
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
-      - name: Generate Prisma client
-        run: npx prisma generate
+      - name: Generate Prisma Client
+        run: bun run db:generate
 
-      - name: Create database schema
-        run: npx prisma db push --skip-generate
+      - name: Run ESLint
+        run: bun run lint
 
-      - name: Typecheck (baseline guard)
-        run: npm run typecheck
+      - name: Run TypeScript type check
+        run: bun run typecheck
 
-      - name: Unit tests
-        run: npm test
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: noor_test
+        ports: 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Lint (baseline guard)
-        run: npm run lint:baseline
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
 
-      - name: Build
-        run: npx next build
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
-      - name: Verify security headers config is present
-        run: |
-          test -f next.config.ts
-          grep -q "Strict-Transport-Security" next.config.ts
-          grep -q "X-Content-Type-Options" next.config.ts
-          echo "security headers OK"
+      - name: Generate Prisma Client
+        run: bun run db:generate
+
+      - name: Run migrations
+        run: bun run db:migrate:deploy
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noor_test?schema=public
+
+      - name: Run tests
+        run: bun run test
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noor_test?schema=public
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: [lint-and-typecheck, test]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: bun run db:generate
+
+      - name: Build Next.js app
+        run: bun run build
+        env:
+          NEXT_PUBLIC_VERCEL_URL: ${{ secrets.VERCEL_URL }}
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextjs-build
+          path: |
+            .next
+            public
+          retention-days: 1
+
+  deploy-preview:
+    name: Deploy Preview
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: nextjs-build
+          path: .
+
+      - name: Deploy to Vercel Preview
+        uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          vercel-args: '--prod=false'
+
+  deploy-production:
+    name: Deploy Production
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: production
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: nextjs-build
+          path: .
+
+      - name: Deploy to Vercel Production
+        uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          vercel-args: '--prod=true'

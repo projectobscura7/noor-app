@@ -67,8 +67,8 @@ const prayerIcons: Record<string, { icon: typeof Sun; gradient: string }> = {
 
 const fadeUp = {
   hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' } },
-};
+  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' as any } },
+} as any;
 
 const stagger = {
   hidden: {},
@@ -89,7 +89,7 @@ export default function PrayerHome() {
   const [nextPrayer, setNextPrayer] = useState<string>('');
   const [currentTime, setCurrentTime] = useState(new Date());
   
-  const timerRef = useRef<ReturnType<typeof setInterval>>();
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const fetchPrayerTimes = useCallback(async () => {
     if (!latitude || !longitude) return;

@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, type Variants } from 'framer-motion';
 import { X, Info, Palette } from 'lucide-react';
-import { TAJWEED_RULE_LIST } from '@/lib/quran-types';
+import { useTajweedRules } from '@/hooks/useTajweedRules';
 import { Button } from '@/components/ui/button';
 
 interface TajweedLegendProps {
@@ -11,19 +11,20 @@ interface TajweedLegendProps {
   onClose: () => void;
 }
 
-const overlayVariants = {
+const overlayVariants: Variants = {
   hidden: { opacity: 0 },
   visible: { opacity: 1 },
 };
 
-const panelVariants = {
+const panelVariants: Variants = {
   hidden: { x: '100%' },
   visible: { x: '0%', transition: { type: 'spring', damping: 30, stiffness: 300 } },
-  exit: { x: '100%', transition: { duration: 0.2, ease: 'easeIn' } },
+  exit: { x: '100%', transition: { duration: 0.2, ease: 'easeIn' as const } },
 };
 
 export default function TajweedLegend({ open, onClose }: TajweedLegendProps) {
   const [selectedRule, setSelectedRule] = useState<string | null>(null);
+  const { rules } = useTajweedRules();
 
   if (!open) return null;
 
@@ -86,7 +87,7 @@ export default function TajweedLegend({ open, onClose }: TajweedLegendProps) {
           </div>
 
           {/* Rule Cards */}
-          {TAJWEED_RULE_LIST.map((rule) => (
+          {rules.map((rule) => (
             <button
               key={rule.id}
               className={`w-full text-left rounded-xl border transition-all duration-200 p-3.5 ${
@@ -120,7 +121,7 @@ export default function TajweedLegend({ open, onClose }: TajweedLegendProps) {
                 {/* Color dot */}
                 <div
                   className="w-3 h-3 rounded-full shrink-0 ring-2 ring-offset-1 ring-offset-card"
-                  style={{ backgroundColor: rule.color, ringColor: rule.color }}
+                  style={{ backgroundColor: rule.color, borderColor: rule.color }}
                 />
               </div>
             </button>

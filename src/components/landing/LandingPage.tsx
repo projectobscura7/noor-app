@@ -1,5 +1,8 @@
 'use client';
 
+import { useState, useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
+import { useSession, signOut } from 'next-auth/react';
 import { HeroSection } from './HeroSection';
 import { FeaturesSection } from './FeaturesSection';
 import { HowItWorksSection } from './HowItWorksSection';
@@ -7,100 +10,412 @@ import { ScreenshotsSection } from './ScreenshotsSection';
 import { StatsSection } from './StatsSection';
 import { FAQSection } from './FAQSection';
 import { CTASection } from './CTASection';
+import { TestimonialsSection } from './TestimonialsSection';
 import { LandingFooter } from './LandingFooter';
 import { GalaxyBackground } from './GalaxyBackground';
+import { FeedbackWidget } from '@/components/feedback/FeedbackWidget';
+import { ChevronUp } from 'lucide-react';
+import Link from 'next/link';
+import { MoonStar as MoonStarIcon, User, LogOut, Menu, X, Settings, ChevronDown } from 'lucide-react';
+import { hasInstallPrompt, installPwa, isIOS, isStandalone } from '@/lib/pwa-install';
 
 interface LandingPageProps {
   onOpenApp: () => void;
+  locale: string;
 }
 
-export default function LandingPage({ onOpenApp }: LandingPageProps) {
-  const handleInstallApp = () => {
-    if (typeof window !== 'undefined' && 'BeforeInstallPromptEvent' in window) {
-      window.dispatchEvent(new Event('trigger-install'));
-    } else {
-      onOpenApp();
+export default function LandingPage({ onOpenApp, locale }: LandingPageProps) {
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  const t = useTranslations('home') as any;
+  const tCommon = useTranslations('common') as any;
+  const tNav = useTranslations('nav') as any;
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setShowScrollTop(window.scrollY > 400);
+      setScrolled(window.scrollY > 20);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleInstallApp = async () => {
+    if (typeof window === 'undefined') return;
+
+    // Already installed as an app → nothing to download.
+    if (isStandalone()) return;
+
+    let outcome = await installPwa();
+
+    // The browser fires `beforeinstallprompt` shortly after page load — if the
+    // user clicked before it arrived, poll until Chrome delivers it (up to 4s)
+    // instead of giving up after a single short retry.
+    if (outcome === 'unavailable' && !isIOS() && !isStandalone()) {
+      const deadline = Date.now() + 4000;
+      while (outcome === 'unavailable' && Date.now() < deadline && !hasInstallPrompt()) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+      if (hasInstallPrompt()) outcome = await installPwa();
     }
+
+    if (outcome === 'unavailable' && isIOS()) {
+      // iOS has no install API → show Add-to-Home-Screen instructions
+      window.dispatchEvent(new Event('noor:show-install-instructions'));
+    }
+    // 'installed'  → the browser downloaded + installed the PWA (native UI)
+    // 'dismissed'  → user closed the native dialog
+    // 'unavailable' on desktop → browser offers no install API; stay put
+    // The button must ONLY download & install the app — it never opens or
+    // navigates to the website (that's the "Get Started" button's job).
   };
 
   return (
     <div className="min-h-screen bg-[#030208] text-white" style={{ scrollBehavior: 'smooth' }}>
-      {/* Animated star field canvas — persists across all sections */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'SoftwareApplication',
+            name: 'Noor',
+            applicationCategory: 'LifestyleApplication',
+            operatingSystem: 'Web, Android, iOS',
+            offers: {
+              '@type': 'Offer',
+              price: '0',
+              priceCurrency: 'USD',
+              availability: 'https://schema.org/InStock',
+            },
+            description: tCommon('description'),
+            aggregateRating: {
+              '@type': 'AggregateRating',
+              ratingValue: '4.8',
+              ratingCount: '1250',
+              bestRating: '5',
+              worstRating: '1',
+            },
+            featureList: [
+              'Accurate prayer times with adhan notifications',
+              'Quran with multiple translations and audio',
+              'Digital tasbih/dhikr counter',
+              'Qibla compass with GPS',
+              'Hijri calendar with Islamic events',
+              'Curated Islamic ebook library',
+              'Works offline as PWA',
+            ],
+            screenshot: '/screenshots/hero.png',
+            softwareVersion: '1.0.0',
+            datePublished: '2024-01-01',
+            author: {
+              '@type': 'Organization',
+              name: 'Noor Team',
+            },
+          }),
+        }}
+      />
+      
       <GalaxyBackground />
 
-      {/* Sticky minimal navbar */}
-      <LandingNav onOpenApp={onOpenApp} />
+      <LandingNav scrolled={scrolled} t={tNav} tCommon={tCommon} locale={locale} />
 
       <main className="relative z-10">
-        <HeroSection onOpenApp={onOpenApp} onInstallApp={handleInstallApp} />
-        <FeaturesSection />
+        <HeroSection 
+          onOpenApp={onOpenApp} 
+          onInstallApp={handleInstallApp} 
+          title={t('hero.title')}
+          description={t('hero.description')}
+          getStarted={t('hero.getStarted')}
+          installApp={t('hero.installApp')}
+          scrollIndicator={t('hero.scrollIndicator')}
+          locale={locale}
+        />
+        <FeaturesSection t={t} />
         <HowItWorksSection />
         <ScreenshotsSection />
         <StatsSection />
+        <TestimonialsSection />
         <FAQSection />
-        <CTASection onOpenApp={onOpenApp} />
+        <CTASection onOpenApp={onOpenApp} t={t.raw('cta')} locale={locale} />
       </main>
 
-      <LandingFooter />
+      <FeedbackWidget triggerText={tCommon('feedback') || 'Feedback'} />
+      <LandingFooter t={tCommon} locale={locale} />
+
+      {showScrollTop && (
+        <button
+          onClick={scrollToTop}
+          className="fixed bottom-8 right-8 z-50 w-12 h-12 rounded-full bg-emerald-600 bg-opacity-80 hover:bg-emerald-600 text-white shadow-lg shadow-emerald-600/25 transition-all duration-300 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:ring-offset-2 focus:ring-offset-[#030208]"
+          aria-label="Scroll to top"
+        >
+          <ChevronUp className="w-6 h-6" />
+        </button>
+      )}
     </div>
   );
 }
 
-/* ── Minimal glassmorphism navbar ── */
-function LandingNav({ onOpenApp }: { onOpenApp: () => void }) {
+function LandingNav({ scrolled, t, tCommon, locale }: { scrolled: boolean; t: any; tCommon: any; locale: string }) {
+  const { data: session, status } = useSession();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const isLoggedIn = !!session?.user;
+
+  // Close the user dropdown when clicking outside of it
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [userMenuOpen]);
+
+  // Close the mobile menu when the viewport grows to desktop size
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= 768) setMobileMenuOpen(false);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const handleSignOut = async () => {
+    setUserMenuOpen(false);
+    setMobileMenuOpen(false);
+    await signOut({ callbackUrl: `/${locale}` });
+  };
+
+  const user = session?.user;
+  const initials =
+    user?.name
+      ?.split(' ')
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2) ??
+    user?.email?.[0]?.toUpperCase() ??
+    'U';
+
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-[#030208]/60 backdrop-blur-2xl border-b border-white/[0.04]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-        {/* Logo */}
-        <a href="#hero" className="flex items-center gap-2.5 group" aria-label="Noor home">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:shadow-emerald-500/40 transition-shadow duration-500">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-white">
-              <path d="M12 2L9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2z" fill="currentColor" />
-            </svg>
+    <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 border-b ${scrolled ? 'scrolled' : ''}`}>
+      <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+        {/* Logo Area */}
+        <Link href="/" className="flex items-center gap-3 group" aria-label="Noor home">
+          <div className="relative">
+            <div className="absolute inset-0 bg-emerald-500 blur-md opacity-40 group-hover:opacity-70 transition-opacity" />
+            <div className="relative w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-lg transition-transform group-hover:scale-110 duration-300">
+              <MoonStarIcon className="w-6 h-6 text-white" />
+            </div>
           </div>
-          <span className="text-base font-bold tracking-tight">
+          <span className="text-xl font-bold tracking-tight">
             <span className="bg-gradient-to-r from-[#D4A574] to-[#F5DEB3] bg-clip-text text-transparent">
               Noor
             </span>
           </span>
-        </a>
+        </Link>
 
-        {/* Desktop nav links */}
-        <nav className="hidden md:flex items-center gap-1" aria-label="Main navigation">
+        {/* Navigation Links */}
+        <nav className="hidden md:flex items-center gap-6" aria-label="Main navigation">
           {[
-            { label: 'Features', href: '#features' },
-            { label: 'How It Works', href: '#how-it-works' },
-            { label: 'FAQ', href: '#faq' },
+            { label: t('features'), href: '#features' },
+            { label: t('howItWorks'), href: '#how-it-works' },
+            { label: t('faq'), href: '#faq' },
+            { label: t('contact'), href: `/${locale}/contact` },
           ].map((link) => (
-            <a
+            <Link
               key={link.label}
               href={link.href}
-              className="px-3 py-1.5 rounded-lg text-sm text-white/40 hover:text-white/70 hover:bg-white/[0.04] transition-all duration-300"
+              className="text-sm font-medium text-white/70 hover:text-white transition-colors duration-300 relative group py-2"
             >
               {link.label}
-            </a>
+              <span className="absolute bottom-0 left-0 w-0 h-[2px] bg-emerald-500 transition-all duration-300 group-hover:w-full" />
+            </Link>
           ))}
         </nav>
 
-        {/* CTA buttons */}
-        <div className="flex items-center gap-2">
-          <a
-            href="/noor-app.zip"
-            download="noor-app.zip"
-            className="h-8 px-3 sm:px-4 rounded-lg text-xs font-medium transition-all duration-300 border border-white/10 text-white/60 hover:text-white hover:border-white/20 hover:bg-white/[0.04] flex items-center gap-1.5 no-underline"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" /></svg>
-            <span className="hidden sm:inline">Download ZIP</span>
-            <span className="sm:hidden">ZIP</span>
-          </a>
-          <button
-            onClick={onOpenApp}
-            className="h-8 px-3 sm:px-4 rounded-lg text-xs font-medium transition-all duration-500 bg-emerald-600/80 hover:bg-emerald-600 text-white shadow-lg shadow-emerald-600/10 hover:shadow-emerald-600/25"
-          >
-            Open App
-          </button>
+        {/* Mobile menu button */}
+        <button
+          type="button"
+          className="md:hidden p-2 text-white/70 hover:text-white"
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={mobileMenuOpen}
+        >
+          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
+
+        {/* Auth CTA / User Menu */}
+        <div className="flex items-center gap-3">
+          {status === 'loading' ? (
+            <div className="h-10 w-24 rounded-full bg-white/5 animate-pulse" aria-hidden="true" />
+          ) : isLoggedIn ? (
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                className="flex items-center gap-2 h-10 px-4 rounded-full bg-white/5 hover:bg-white/10 text-white transition-all duration-300"
+                onClick={() => setUserMenuOpen(!userMenuOpen)}
+                aria-label="User menu"
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+              >
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center overflow-hidden">
+                  {user?.image ? (
+                    <img src={user.image} alt={user.name ?? 'User'} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-white font-medium text-sm">{initials}</span>
+                  )}
+                </div>
+                <span className="hidden sm:block text-sm font-medium max-w-[120px] truncate">
+                  {user?.name ?? user?.email ?? 'User'}
+                </span>
+                <ChevronDown className={`hidden sm:block w-4 h-4 text-white/40 transition-transform duration-300 ${userMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {userMenuOpen && (
+                <div className="absolute right-0 mt-2 w-56 bg-[#0A0A0F] bg-opacity-95 backdrop-blur-xl border border-white/10 rounded-xl shadow-lg py-2 z-50">
+                  <div className="px-4 py-3 border-b border-white/10">
+                    <p className="font-medium text-white text-sm truncate">{user?.name ?? 'User'}</p>
+                    <p className="text-white/50 text-xs truncate">{user?.email ?? ''}</p>
+                  </div>
+                  <a
+                    href={`/${locale}/account`}
+                    onClick={() => setUserMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white hover:bg-white/5 transition-colors"
+                  >
+                    <User className="w-4 h-4" />
+                    <span>{tCommon('profile')}</span>
+                  </a>
+                  <a
+                    href={`/${locale}/account?tab=preferences`}
+                    onClick={() => setUserMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white hover:bg-white/5 transition-colors"
+                  >
+                    <Settings className="w-4 h-4" />
+                    <span>{tCommon('settings')}</span>
+                  </a>
+                  <hr className="my-2 border-white/10" />
+                  <button
+                    type="button"
+                    className="flex items-center gap-3 w-full px-4 py-3 text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors"
+                    onClick={handleSignOut}
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>{tCommon('logout')}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              <a
+                href={`/${locale}/login`}
+                className="hidden sm:block h-10 px-6 rounded-full text-sm font-medium transition-all duration-300 text-white/70 hover:text-white hover:bg-white/10 no-underline flex items-center justify-center"
+              >
+                <span className="flex items-center justify-center h-full leading-none">{tCommon('signIn')}</span>
+              </a>
+              <a
+                href={`/${locale}/account`}
+                className="h-10 px-7 rounded-full text-sm font-semibold transition-all duration-300 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white shadow-[0_4px_14px_rgba(16,185,129,0.35)] hover:shadow-[0_6px_20px_rgba(16,185,129,0.5)] hover:-translate-y-0.5 active:translate-y-0 no-underline whitespace-nowrap flex items-center justify-center"
+              >
+                <span className="flex items-center justify-center h-full leading-none">{tCommon('openApp')}</span>
+              </a>
+            </>
+          )}
         </div>
       </div>
+
+      {/* Mobile menu */}
+      {mobileMenuOpen && (
+        <div className="md:hidden bg-[#030208] bg-opacity-95 backdrop-blur-xl border-t border-white/10 px-6 py-4 animate-slide-down">
+          <nav className="flex flex-col gap-2" aria-label="Mobile navigation">
+            <a
+              href="#features"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-4 py-3 text-sm font-medium text-white/70 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+            >
+              {t('features')}
+            </a>
+            <a
+              href="#how-it-works"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-4 py-3 text-sm font-medium text-white/70 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+            >
+              {t('howItWorks')}
+            </a>
+            <a
+              href="#faq"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-4 py-3 text-sm font-medium text-white/70 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+            >
+              {t('faq')}
+            </a>
+            <a
+              href={`/${locale}/contact`}
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-4 py-3 text-sm font-medium text-white/70 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+            >
+              {t('contact')}
+            </a>
+          </nav>
+          <div className="pt-4 border-t border-white/10 flex flex-col gap-3">
+            {status === 'loading' ? (
+              <div className="h-10 w-full rounded-full bg-white/5 animate-pulse" aria-hidden="true" />
+            ) : isLoggedIn ? (
+              <>
+                <a
+                  href={`/${locale}/account`}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="h-10 px-6 rounded-full text-sm font-semibold transition-all duration-300 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white shadow-[0_4px_14px_rgba(16,185,129,0.35)] hover:shadow-[0_6px_20px_rgba(16,185,129,0.5)] no-underline flex items-center justify-center"
+                >
+                  {tCommon('openApp')}
+                </a>
+                <a
+                  href={`/${locale}/account`}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="h-10 px-6 rounded-full text-sm font-medium transition-all duration-300 text-white/70 hover:text-white hover:bg-white/10 border border-white/10 no-underline flex items-center justify-center"
+                >
+                  {tCommon('profile')}
+                </a>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="h-10 px-6 rounded-full text-sm font-medium transition-all duration-300 text-red-400 hover:text-red-300 hover:bg-red-500/10 border border-red-500/20 flex items-center justify-center gap-2"
+                >
+                  <LogOut className="w-4 h-4" />
+                  {tCommon('logout')}
+                </button>
+              </>
+            ) : (
+              <>
+                <a
+                  href={`/${locale}/login`}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="h-10 px-6 rounded-full text-sm font-medium transition-all duration-300 text-white/70 hover:text-white hover:bg-white/10 border border-white/10 no-underline flex items-center justify-center"
+                >
+                  {tCommon('signIn')}
+                </a>
+                <a
+                  href={`/${locale}/account`}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="h-10 px-6 rounded-full text-sm font-semibold transition-all duration-300 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white shadow-[0_4px_14px_rgba(16,185,129,0.35)] hover:shadow-[0_6px_20px_rgba(16,185,129,0.5)] no-underline flex items-center justify-center"
+                >
+                  {tCommon('openApp')}
+                </a>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 }

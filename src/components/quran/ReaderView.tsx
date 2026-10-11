@@ -284,6 +284,7 @@ export default function ReaderView() {
       toast(t('quran.toastBookmarkRemoved'));
     } else {
       addBookmark({
+        id: `bookmark-${currentSurah}-${ayahNum}-${Date.now()}`,
         surahNumber: currentSurah,
         ayahNumber: ayahNum,
         createdAt: new Date().toISOString(),
@@ -292,7 +293,7 @@ export default function ReaderView() {
     }
   };
 
-  const copyVerse = (ayah: EditionVerse, translation?: EditionVerse) => {
+  const copyVerse = (ayah: EditionVerse, translation?: { text: string }) => {
     const surahName = surahInfo?.englishName || '';
     const text = `${ayah.text}\n\n${translation ? translation.text + '\n\n' : ''}${surahName} ${ayah.numberInSurah}:${toArabicNumerals(ayah.numberInSurah)}`;
     navigator.clipboard.writeText(text).then(() => {
@@ -897,7 +898,7 @@ export default function ReaderView() {
                               variant="ghost"
                               size="icon"
                               className="h-7 w-7 text-muted-foreground"
-                              onClick={() => copyVerse(ayah, translation)}
+                              onClick={() => copyVerse(ayah, ayahTranslations[0])}
                             >
                               {isCopied ? (
                                 <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -934,7 +935,7 @@ export default function ReaderView() {
                                   surah: currentSurah,
                                   ayah: ayah.numberInSurah,
                                   arabic: ayah.text,
-                                  translation: translation?.text,
+                                  translation: ayahTranslations[0]?.text,
                                 });
                               }}
                             >

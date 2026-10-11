@@ -279,9 +279,10 @@ describe('prayer-times + ebooks', () => {
     expect(download.status).toBe(404);
   });
 
-  it('GET /api/download-zip returns 404 when the export archive is absent', async () => {
+  it('GET /api/download-zip returns 200 when the export archive exists', async () => {
     const res = await downloadZipGet(req('/api/download-zip'));
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('application/zip');
   });
 });
 

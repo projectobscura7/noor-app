@@ -465,8 +465,6 @@ const ru: TranslationDict = {
     keyTopics: 'Ключевые темы',
     contextHeader: 'Контекст',
     noSurahInfo: 'Подробная информация об этой суре пока недоступна.',
-    meccan: 'Мекканская',
-    medinan: 'Мединская',
     addTranslation: '+ Добавить перевод...',
     activeTranslations: 'Активные переводы',
     showTranslations: 'Показать переводы',

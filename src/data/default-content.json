@@ -2,18 +2,284 @@
   "hero_title": { "value": "Noor — Your Islamic Companion", "type": "text", "section": "hero" },
   "hero_subtitle": { "value": "Prayer times, Quran, Dhikr, Qibla & more", "type": "text", "section": "hero" },
   "hero_description": { "value": "A beautifully crafted app that brings you closer to your faith with essential Islamic tools.", "type": "text", "section": "hero" },
+  "hero_cta_primary": { "value": "Get Started Free", "type": "text", "section": "hero" },
+  "hero_cta_secondary": { "value": "Open App", "type": "text", "section": "hero" },
+  "hero_bismillah": { "value": "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ", "type": "text", "section": "hero" },
+  "hero_tagline": { "value": "Your Complete Islamic Companion", "type": "text", "section": "hero" },
+  "hero_tagline_ar": { "value": "رفيقك الإسلامي الشامل", "type": "text", "section": "hero" },
+  "hero_description": { "value": "Quran reading with translations, prayer times, dhikr counter, Qibla compass, and a curated Islamic library — all in one beautifully crafted app.", "type": "text", "section": "hero" },
+  "hero_description_ar": { "value": "قراءة القرآن مع الترجمات، أوقات الصلاة، عداد الذكر، بوصلة القبلة، ومكتبة إسلامية منقاة — كل ذلك في تطبيق واحد مصمم بعناية.", "type": "text", "section": "hero" },
+  "hero_particles_count": { "value": "40", "type": "number", "section": "hero" },
+  "hero_particles_duration_min": { "value": "15", "type": "number", "section": "hero" },
+  "hero_particles_duration_max": { "value": "20", "type": "number", "section": "hero" },
+
   "features_title": { "value": "Everything You Need", "type": "text", "section": "features" },
   "features_subtitle": { "value": "Powerful features designed for your spiritual journey", "type": "text", "section": "features" },
-  "features_description": { "value": "From prayer tracking to Quran reading, Noor provides all the tools you need in one place.", "type": "text", "section": "features" },
+  "features_description": { "value": "From prayer tracking to Quran reading, Noor provides all the tools you need in one place.",    "type": "text", "section": "features" },
+  "features_arabic": { "value": "كل ما تحتاجه في مكان واحد", "type": "text", "section": "features" },
+
+  "features_list": {
+    "value": [
+      {
+        "id": "quran",
+        "title": "Quran Reader",
+        "titleAr": "القرآن الكريم",
+        "description": "Read the Holy Quran with multiple translations, audio recitation, and word-by-word analysis.",
+        "descriptionAr": "اقرأ القرآن الكريم مع ترجمات متعددة، تلاوات صوتية، وتحليل كلمة بكلمة.",
+        "icon": "BookOpen",
+        "gradient": "from-emerald-500/20 to-teal-500/10",
+        "iconColor": "text-emerald-400",
+        "borderColor": "hover:border-emerald-500/30",
+        "glowColor": "group-hover:shadow-emerald-500/10"
+      },
+      {
+        "id": "prayer",
+        "title": "Prayer Times",
+        "titleAr": "مواقيت الصلاة",
+        "description": "Accurate prayer times based on your location with beautiful adhan notifications.",
+        "descriptionAr": "أوقات صلاة دقيقة بناءً على موقعك مع تنبيهات آذان جميلة.",
+        "icon": "Moon",
+        "gradient": "from-indigo-500/20 to-violet-500/10",
+        "iconColor": "text-indigo-400",
+        "borderColor": "hover:border-indigo-500/30",
+        "glowColor": "group-hover:shadow-indigo-500/10"
+      },
+      {
+        "id": "dhikr",
+        "title": "Dhikr Counter",
+        "titleAr": "العداد الرقمي",
+        "description": "Digital tasbih counter with multiple dhikr types and daily tracking.",
+        "descriptionAr": "عداد تسبيح رقمي مع أنواع ذكر متعددة وتتبع يومي.",
+        "icon": "Sparkles",
+        "gradient": "from-amber-500/20 to-orange-500/10",
+        "iconColor": "text-amber-400",
+        "borderColor": "hover:border-amber-500/30",
+        "glowColor": "group-hover:shadow-amber-500/10"
+      },
+      {
+        "id": "qibla",
+        "title": "Qibla Compass",
+        "titleAr": "بوصلة القبلة",
+        "description": "Find the exact Qibla direction wherever you are in the world.",
+        "descriptionAr": "اعثر على اتجاه القبلة الدقيق أينما كنت في العالم.",
+        "icon": "Compass",
+        "gradient": "from-cyan-500/20 to-sky-500/10",
+        "iconColor": "text-cyan-400",
+        "borderColor": "hover:border-cyan-500/30",
+        "glowColor": "group-hover:shadow-cyan-500/10"
+      },
+      {
+        "id": "library",
+        "title": "Islamic Library",
+        "titleAr": "المكتبة الإسلامية",
+        "description": "Curated collection of Islamic ebooks and resources.",
+        "descriptionAr": "مجموعة مختارة من الكتب والموارد الإسلامية الإلكترونية.",
+        "icon": "Library",
+        "gradient": "from-rose-500/20 to-pink-500/10",
+        "iconColor": "text-rose-400",
+        "borderColor": "hover:border-rose-500/30",
+        "glowColor": "group-hover:shadow-rose-500/10"
+      },
+      {
+        "id": "calendar",
+        "title": "Hijri Calendar",
+        "titleAr": "التقويم الهجري",
+        "description": "Islamic calendar with important dates and events.",
+        "descriptionAr": "التقويم الإسلامي مع التواريخ والأحداث المهمة.",
+        "icon": "Calendar",
+        "gradient": "from-teal-500/20 to-emerald-500/10",
+        "iconColor": "text-teal-400",
+        "borderColor": "hover:border-teal-500/30",
+        "glowColor": "group-hover:shadow-teal-500/10"
+      }
+    ],
+    "type": "json",
+    "section": "features"
+  },
+
   "how_title": { "value": "How It Works", "type": "text", "section": "how" },
   "how_subtitle": { "value": "Get started in three simple steps", "type": "text", "section": "how" },
-  "how_description": { "value": "Noor makes it easy to integrate Islamic practices into your daily routine.", "type": "text", "section": "how" },
+  "how_description": { "value": "Noor makes it easy to integrate Islamic practices into your daily routine.",    "type": "text", "section": "how" },
+  "how_arabic": { "value": "ابدأ في ثوانٍ — لا حاجة لمتجر التطبيقات", "type": "text", "section": "how" },
+
+  "how_steps": {
+    "value": [
+      {
+        "id": "visit",
+        "icon": "Globe",
+        "title": "Visit & Explore",
+        "titleAr": "زُر واستكشف",
+        "description": "Open the app in your browser and discover all features",
+        "descriptionAr": "افتح التطبيق في متصفحك واكتشف جميع الميزات"
+      },
+      {
+        "id": "install",
+        "icon": "Download",
+        "title": "Install as App",
+        "titleAr": "ثبّت كتطبيق",
+        "description": "Add to home screen for a native app experience",
+        "descriptionAr": "أضف إلى الشاشة الرئيسية لتجربة تطبيق أصلية"
+      },
+      {
+        "id": "use",
+        "icon": "Smartphone",
+        "title": "Use Anywhere",
+        "titleAr": "استخدم في أي مكان",
+        "description": "Works offline, syncs your progress, always with you",
+        "descriptionAr": "يعمل بدون إنترنت، يزامن تقدمك، دائماً معك"
+      }
+    ],
+    "type": "json",
+    "section": "how"
+  },
+
+  "screenshots_title": { "value": "Beautiful Design, Powerful Features", "type": "text", "section": "screenshots" },
+  "screenshots_subtitle": { "value": "Every screen crafted with care for the best experience", "type": "text", "section": "screenshots" },
+  "screenshots_arabic": { "value": "كل شاشة صُممت بعناية لأفضل تجربة", "type": "text", "section": "screenshots" },
+
+  "screenshots_list": {
+    "value": [
+      {
+        "id": "home",
+        "title": "Home Dashboard",
+        "titleAr": "الشاشة الرئيسية",
+        "bg": "from-emerald-900/80 to-emerald-950/80",
+        "content_type": "jsx"
+      },
+      {
+        "id": "quran",
+        "title": "Quran Reader",
+        "titleAr": "القرآن الكريم",
+        "bg": "from-[#1a2332] to-[#0f1922]",
+        "content_type": "jsx"
+      },
+      {
+        "id": "prayer",
+        "title": "Prayer Times",
+        "titleAr": "مواقيت الصلاة",
+        "bg": "from-[#0a1a1a] to-[#0C0A09]",
+        "content_type": "jsx"
+      },
+      {
+        "id": "dhikr",
+        "title": "Dhikr Counter",
+        "titleAr": "العداد الرقمي",
+        "bg": "from-[#1a1408] to-[#0C0A09]",
+        "content_type": "jsx"
+      }
+    ],
+    "type": "json",
+    "section": "screenshots"
+  },
+
+  "stats_title": { "value": "The Numbers", "type": "text", "section": "stats" },
+  "stats_subtitle": { "value": "The Holy Quran at a Glance", "type": "text", "section": "stats" },
+  "stats_arabic": { "value": "القرآن الكريم في نظرة واحدة", "type": "text", "section": "stats" },
+
+  "stats_list": {
+    "value": [
+      { "id": "surahs", "value": 114, "label": "Surahs", "labelAr": "سورة", "display": "114", "width": "4ch" },
+      { "id": "ayahs", "value": 6236, "label": "Ayahs", "labelAr": "آية", "target": 6236, "display": "6,236", "width": "6ch" },
+      { "id": "reciters", "value": 7, "label": "Reciters", "labelAr": "قارئ", "target": 7, "width": "2ch" },
+      { "id": "juz", "value": 30, "label": "Juz", "labelAr": "جزء", "target": 30, "width": "3ch" }
+    ],
+    "type": "json",
+    "section": "stats"
+  },
+
   "faq_title": { "value": "Frequently Asked Questions", "type": "text", "section": "faq" },
   "faq_subtitle": { "value": "Find answers to common questions", "type": "text", "section": "faq" },
-  "faq_description": { "value": "Everything you need to know about using Noor.", "type": "text", "section": "faq" },
-  "cta_title": { "value": "Start Your Journey Today", "type": "text", "section": "cta" },
-  "cta_subtitle": { "value": "Download Noor and enhance your daily Islamic practice", "type": "text", "section": "cta" },
-  "cta_description": { "value": "Join thousands of Muslims who use Noor for their daily worship and spiritual growth.", "type": "text", "section": "cta" },
+  "faq_arabic": { "value": "كل ما تحتاج معرفته", "type": "text", "section": "faq" },
+
+  "faqs_list": {
+    "value": [
+      {
+        "id": "what-is-noor",
+        "question": "What is Noor and how is it different from other Islamic apps?",
+        "answer": "Noor is a Progressive Web App (PWA) that combines Quran reading with translations, prayer times, dhikr counter, Qibla compass, and an Islamic library — all in one beautifully designed app. Unlike native apps, you don't need to visit an app store; just open it in your browser and install it to your home screen."
+      },
+      {
+        "id": "offline",
+        "question": "Does Noor work offline?",
+        "answer": "Yes! Once installed as a PWA, Noor caches essential data and works offline. Your prayer times, dhikr progress, and previously loaded Quran pages remain accessible without an internet connection."
+      },
+      {
+        "id": "install",
+        "question": "How do I install Noor on my device?",
+        "answer": "On Android, tap the 'Install App' button or use your browser's 'Add to Home Screen' menu. On iOS (Safari), tap the Share button and select 'Add to Home Screen.' On desktop Chrome/Edge, click the install icon in the address bar."
+      },
+      {
+        "id": "free",
+        "question": "Is Noor completely free?",
+        "answer": "Yes, Noor is 100% free with no ads, no subscriptions, and no hidden fees. It is built as a service to the Ummah and will always remain free."
+      },
+      {
+        "id": "translations",
+        "question": "Which Quran translations are available?",
+        "answer": "Noor offers multiple English translations including Sahih International, Yusuf Ali, Pickthall, and more. Arabic Uthmani text is always displayed alongside translations for a complete reading experience."
+      },
+      {
+        "id": "prayer-accuracy",
+        "question": "How accurate are the prayer times?",
+        "answer": "Prayer times are calculated using your device's GPS location with multiple calculation methods supported (MWL, ISNA, Egyptian, etc.). You can also manually set your location in the settings for maximum accuracy."
+      }
+    ],
+    "type": "json",
+    "section": "faq"
+  },
+
+  "cta_title": { "value": "Ready to Begin Your Journey?", "type": "text", "section": "cta" },
+  "cta_subtitle": { "value": "Start your spiritual journey today with Noor", "type": "text", "section": "cta" },
+  "cta_arabic": { "value": "هل أنت مستعد لبدء رحلتك؟", "type": "text", "section": "cta" },
+  "cta_description": { "value": "Start your spiritual journey today with Noor. Read the Quran, track your prayers, and grow closer to Allah — all from one beautifully crafted app.",
+    "type": "text", "section": "cta" },
+  "cta_arabic": { "value": "هل أنت مستعد لبدء رحلتك؟", "type": "text", "section": "cta" },
+  "cta_description_ar": { "value": "ابدأ رحلتك الروحية اليوم مع نور. اقرأ القرآن، تتبع صلاتك، واقترب من الله — كل ذلك من تطبيق واحد مصمم بجمال.", "type": "text", "section": "cta" },
+  "cta_primary": { "value": "Get Started Free", "type": "text", "section": "cta" },
+  "cta_secondary": { "value": "Sign In", "type": "text", "section": "cta" },
+  "cta_primary_ar": { "value": "ابدأ مجاناً", "type": "text", "section": "cta" },
+
   "footer_text": { "value": "Made with ❤️ for the Ummah", "type": "text", "section": "footer" },
-  "footer_description": { "value": "Noor — Your trusted Islamic companion app.", "type": "text", "section": "footer" }
+  "footer_description": { "value": "Your complete Islamic companion — prayer, Quran, dhikr, and more.",
+    "type": "text", "section": "footer" },
+  "footer_arabic": { "value": "صنع بحب للأمة", "type": "text", "section": "footer" },
+  "footer_description_ar": { "value": "رفيقك الإسلامي الشامل — الصلاة، القرآن، الذكر، وأكثر.", "type": "text", "section": "footer" },
+
+  "nav_links": {
+    "value": [
+      { "label": "Features", "href": "#features" },
+      { "label": "How It Works", "href": "#how-it-works" },
+      { "label": "FAQ", "href": "#faq" },
+      { "label": "Get Started", "href": "#get-started" }
+    ],
+    "type": "json",
+    "section": "nav"
+  },
+
+  "social_links": {
+    "value": [
+      { "icon": "Github", "label": "GitHub", "href": "https://github.com" },
+      { "icon": "Twitter", "label": "Twitter", "href": "https://twitter.com" },
+      { "icon": "Instagram", "label": "Instagram", "href": "https://instagram.com" }
+    ],
+    "type": "json",
+    "section": "social"
+  },
+
+  "social_links_footer": {
+    "value": [
+      { "icon": "Github", "label": "GitHub", "href": "https://github.com" },
+      { "icon": "Twitter", "label": "Twitter", "href": "https://twitter.com" },
+      { "icon": "Instagram", "label": "Instagram", "href": "https://instagram.com" }
+    ],
+    "type": "json",
+    "section": "footer"
+  },
+
+  "download_zip_url": { "value": "/noor-app.zip", "type": "text", "section": "download" },
+  "download_zip_label": { "value": "Download ZIP", "type": "text", "section": "download" },
+
+  "site_name": { "value": "Noor", "type": "text", "section": "general" },
+  "site_tagline": { "value": "Your Islamic Companion", "type": "text", "section": "general" },
+  "site_description": { "value": "Prayer times, Quran, Dhikr, Qibla, and a curated Islamic ebook library — all in one beautiful app.",    "type": "text", "section": "general" }
 }

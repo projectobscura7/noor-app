@@ -4,26 +4,33 @@ import { useRef, useMemo } from 'react';
 import { motion, useInView } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import { createSeededRandom, getSeed } from '@/lib/seeded-random';
+import { useTranslations } from 'next-intl';
 
 interface CTASectionProps {
   onOpenApp: () => void;
+  t: any;
+  locale: string;
 }
 
 /* Generate floating particles for CTA */
 function useParticles(count: number) {
-  return useMemo(() =>
-    Array.from({ length: count }, (_, i) => ({
+  const rand = useMemo(() => createSeededRandom(getSeed()), []);
+  return useMemo(() => {
+    return Array.from({ length: count }, (_, i) => ({
       id: i,
-      x: Math.random() * 100,
-      y: Math.random() * 100,
-      size: Math.random() * 2.5 + 0.5,
-      duration: Math.random() * 15 + 10,
-      delay: Math.random() * 8,
-      isGold: Math.random() > 0.5,
-    })), [count]);
+      x: rand() * 100,
+      y: rand() * 100,
+      size: rand() * 2.5 + 0.5,
+      duration: rand() * 15 + 10,
+      delay: rand() * 8,
+      isGold: rand() > 0.5,
+    }));
+  }, [count, rand]);
 }
 
-export function CTASection({ onOpenApp }: CTASectionProps) {
+export function CTASection({ onOpenApp, t = {}, locale }: CTASectionProps) {
   const ref = useRef<HTMLElement>(null);
   const isInView = useInView(ref, { once: true, margin: '-80px' });
   const particles = useParticles(25);
@@ -118,12 +125,12 @@ export function CTASection({ onOpenApp }: CTASectionProps) {
             animate={isInView ? { opacity: 1, letterSpacing: '0.3em' } : {}}
             transition={{ duration: 0.8, delay: 0.2 }}
           >
-            Get Started
+            {t.title || 'Get Started'}
           </motion.span>
 
           {/* Main heading with gradient */}
           <h2 className="text-4xl sm:text-5xl md:text-6xl font-black text-white mb-4 leading-tight">
-            Ready to Begin{' '}
+            {t.title || 'Ready to Begin'}{' '}
             <span
               className="bg-clip-text text-transparent"
               style={{
@@ -131,7 +138,7 @@ export function CTASection({ onOpenApp }: CTASectionProps) {
                 backgroundSize: '200% 100%',
               }}
             >
-              Your Journey?
+              {t.subtitle || 'Your Journey?'}
             </span>
           </h2>
 
@@ -142,8 +149,7 @@ export function CTASection({ onOpenApp }: CTASectionProps) {
 
           {/* Description */}
           <p className="text-white/35 text-base sm:text-lg leading-relaxed mb-12 max-w-lg mx-auto">
-            Start your spiritual journey today with Noor. Read the Quran, track your prayers,
-            and grow closer to Allah — all from one beautifully crafted app.
+            {t.description || 'Start your spiritual journey today with Noor. Read the Quran, track your prayers, and grow closer to Allah — all from one beautifully crafted app.'}
           </p>
 
           {/* CTA Button with pulsing glow */}
@@ -164,10 +170,9 @@ export function CTASection({ onOpenApp }: CTASectionProps) {
                 transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
               />
             )}
-            <Button
-              size="lg"
-              onClick={onOpenApp}
-              className="relative h-16 px-12 text-lg font-semibold text-white rounded-2xl overflow-hidden transition-all duration-500 group"
+            <Link
+              href={`/${locale}/account`}
+              className="relative inline-flex items-center justify-center gap-2 h-16 px-12 text-lg font-semibold text-white whitespace-nowrap rounded-2xl overflow-hidden transition-all duration-500 group no-underline hover:brightness-110"
               style={{
                 background: 'linear-gradient(135deg, #059669, #047857)',
                 boxShadow: '0 0 30px rgba(5,150,105,0.3), 0 0 60px rgba(5,150,105,0.1)',
@@ -175,9 +180,9 @@ export function CTASection({ onOpenApp }: CTASectionProps) {
             >
               {/* Shimmer sweep on hover */}
               <span className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000" />
-              <Sparkles className="w-5 h-5 mr-2 relative z-10" />
-              <span className="relative z-10">Get Started Now</span>
-            </Button>
+              <Sparkles className="w-5 h-5 relative z-10" />
+              <span className="relative z-10">{t.button || 'Get Started Now'}</span>
+            </Link>
           </motion.div>
         </motion.div>
       </div>

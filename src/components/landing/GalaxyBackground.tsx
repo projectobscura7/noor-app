@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useMemo } from 'react';
 import { useMotionValue, useSpring } from 'framer-motion';
+import { createSeededRandom, getSeed } from '@/lib/seeded-random';
 
 /* ── Real-galaxy background with animated star field ────────
    Base layer: NASA Hubble photo of two spiral galaxies
@@ -54,6 +55,7 @@ export function GalaxyBackground() {
   const shootingStarsRef = useRef<ShootingStar[]>([]);
   const mouseRef = useRef({ x: 0, y: 0 });
   const rafRef = useRef<number>(0);
+  const rand = useMemo(() => createSeededRandom(getSeed()), []);
 
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
@@ -65,18 +67,18 @@ export function GalaxyBackground() {
     const count = Math.min(Math.floor((width * height) / 3200), 420);
     for (let i = 0; i < count; i++) {
       stars.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        size: Math.random() * 1.8 + 0.3,
-        opacity: Math.random() * 0.8 + 0.2,
-        speed: Math.random() * 0.15 + 0.02,
-        twinkleSpeed: Math.random() * 0.02 + 0.005,
-        twinklePhase: Math.random() * Math.PI * 2,
-        hue: Math.random() > 0.7 ? 35 + Math.random() * 20 : 160 + Math.random() * 30,
+        x: rand() * width,
+        y: rand() * height,
+        size: rand() * 1.8 + 0.3,
+        opacity: rand() * 0.8 + 0.2,
+        speed: rand() * 0.15 + 0.02,
+        twinkleSpeed: rand() * 0.02 + 0.005,
+        twinklePhase: rand() * Math.PI * 2,
+        hue: rand() > 0.7 ? 35 + rand() * 20 : 160 + rand() * 30,
       });
     }
     starsRef.current = stars;
-  }, []);
+  }, [rand]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -143,21 +145,21 @@ export function GalaxyBackground() {
         star.y -= star.speed;
         if (star.y < -5) {
           star.y = h + 5;
-          star.x = Math.random() * w;
+          star.x = rand() * w;
         }
       });
 
       // Shooting stars
-      if (Math.random() < 0.003) {
+      if (rand() < 0.003) {
         shootingStarsRef.current.push({
-          x: Math.random() * w * 0.8,
-          y: Math.random() * h * 0.3,
-          length: 80 + Math.random() * 120,
-          speed: 8 + Math.random() * 6,
-          angle: Math.PI / 4 + (Math.random() - 0.5) * 0.3,
+          x: rand() * w * 0.8,
+          y: rand() * h * 0.3,
+          length: 80 + rand() * 120,
+          speed: 8 + rand() * 6,
+          angle: Math.PI / 4 + (rand() - 0.5) * 0.3,
           opacity: 1,
           life: 0,
-          maxLife: 40 + Math.random() * 30,
+          maxLife: 40 + rand() * 30,
         });
       }
 

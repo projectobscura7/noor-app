@@ -1,5 +1,5 @@
 {
-  "errors": 104,
-  "recordedAt": "2026-09-22T08:00:46.025Z",
+  "errors": 93,
+  "recordedAt": "2026-09-27T19:11:30.775Z",
   "note": "Count of pre-existing TypeScript errors. Reduce over time; never increase."
 }

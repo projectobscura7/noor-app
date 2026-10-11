@@ -50,6 +50,10 @@ export function createDbMock() {
     db: {
       $connect: vi.fn(async () => undefined),
       $queryRaw: vi.fn(async () => [{ '1': 1 }]),
+      $transaction: vi.fn(async (fn: (tx: any) => any) => fn({
+        user: createModelMock(),
+        emailVerificationToken: createModelMock(),
+      })),
       user: createModelMock(),
       bookmark: createModelMock(),
       bookmarkCollection: createModelMock(),
@@ -62,6 +66,11 @@ export function createDbMock() {
       siteContent: createModelMock(),
       edition: createModelMock(),
       verseOfTheDay: createModelMock(),
+      prayerMethod: createModelMock(),
+      reciter: createModelMock(),
+      tajweedRule: createModelMock(),
+      islamicEvent: createModelMock(),
+      appConfig: createModelMock(),
     },
   };
 }

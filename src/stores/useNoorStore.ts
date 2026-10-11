@@ -30,6 +30,11 @@ interface NoorState {
   // Method (calculation method for prayer times)
   calculationMethod: number;
   setCalculationMethod: (method: number) => void;
+
+  // User
+  userId: string | null;
+  setUserId: (id: string | null) => void;
+  clearUserId: () => void;
 }
 
 export const useNoorStore = create<NoorState>()(
@@ -67,15 +72,21 @@ export const useNoorStore = create<NoorState>()(
       // Method
       calculationMethod: 3, // Muslim World League
       setCalculationMethod: (method) => set({ calculationMethod: method }),
+
+      // User
+      userId: null,
+      setUserId: (id) => set({ userId: id }),
+      clearUserId: () => set({ userId: null }),
     }),
     {
       name: 'noor-app-storage',
-      version: 1,
+      version: 2,
       partialize: (state) => ({
         tasbeehCount: state.tasbeehCount,
         tasbeehTarget: state.tasbeehTarget,
         tasbeehDhikr: state.tasbeehDhikr,
         calculationMethod: state.calculationMethod,
+        userId: state.userId,
       }),
     }
   )

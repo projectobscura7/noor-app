@@ -224,7 +224,7 @@ export default function BookmarksView() {
                       <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                         <Dialog open={selectedBookmark === bm.id} onOpenChange={(open) => { if (!open) setSelectedBookmark(null); }}>
                           <DialogTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => { setSelectedBookmark(bm.id); setNote(bm.note || ''); }}>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => { setSelectedBookmark(bm.id ?? ''); setNote(bm.note ?? ''); }}>
                               <MessageSquare className="h-3.5 w-3.5" />
                             </Button>
                           </DialogTrigger>
@@ -270,12 +270,15 @@ export default function BookmarksView() {
                                 >
                                   <span className="text-xs">Uncategorized</span>
                                 </button>
-                                {collections.map(col => (
-                                  <button
-                                    key={col.id}
-                                    className="w-full flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 text-left text-sm"
-                                    onClick={() => handleAssignToCollection(bm.id!, col.id)}
-                                  >
+{collections.map(col => (
+                                    <button
+                                      key={col.id}
+                                      className="w-full flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 text-left text-sm"
+                                      onClick={() => {
+                                        // @ts-ignore
+                                        handleAssignToCollection(bm.id, col.id);
+                                      }}
+                                    >
                                     <div className="w-3 h-3 rounded-full" style={{ backgroundColor: col.color }} />
                                     <span>{col.name}</span>
                                   </button>

@@ -133,14 +133,18 @@ export interface CalendarDay {
 }
 
 export interface IslamicEvent {
+  id?: string;
+  hijriMonth?: number;
+  hijriDay?: number;
   name: string;
+  nameAr?: string | null;
   type: 'eid' | 'holy' | 'notable' | 'fasting';
   color: string;
   description: string;
 }
 
 // Islamic events database - based on Hijri month/day
-const ISLAMIC_EVENTS: Record<string, Omit<IslamicEvent, 'color'>> = {
+export const ISLAMIC_EVENTS: Record<string, Omit<IslamicEvent, 'color'>> = {
   '1-1': { name: 'Islamic New Year', type: 'holy', description: '1st Muharram - Beginning of the Hijri calendar year' },
   '1-10': { name: 'Day of Ashura', type: 'holy', description: '10th Muharram - Commemorates the martyrdom of Husayn ibn Ali' },
   '1-9': { name: "Day of Tasu'a", type: 'notable', description: "9th Muharram - Eve of Ashura" },
@@ -161,7 +165,7 @@ const ISLAMIC_EVENTS: Record<string, Omit<IslamicEvent, 'color'>> = {
   '12-12': { name: 'Eid al-Adha Day 4', type: 'eid', description: '12th Dhul Hijjah - Final day of Tashreeq' },
 };
 
-function getEventColor(type: IslamicEvent['type']): string {
+export function getEventColor(type: IslamicEvent['type']): string {
   switch (type) {
     case 'eid': return 'bg-emerald-500';
     case 'holy': return 'bg-amber-500';
@@ -200,7 +204,13 @@ export function getAllIslamicEvents(hijriYear: number): IslamicEvent[] {
 }
 
 // Generate calendar grid data for a month
-export function generateCalendarGrid(year: number, month: number, prayerLogs: Record<string, { fajr: boolean; dhuhr: boolean; asr: boolean; maghrib: boolean; isha: boolean }>, hijriDayOffset: number = 0): CalendarDay[] {
+export function generateCalendarGrid(
+  year: number,
+  month: number,
+  prayerLogs: Record<string, { fajr: boolean; dhuhr: boolean; asr: boolean; maghrib: boolean; isha: boolean }>,
+  hijriDayOffset: number = 0,
+  events?: IslamicEvent[] // optional dynamic events from DB
+): CalendarDay[] {
   const days: CalendarDay[] = [];
 
   const firstDay = new Date(year, month, 1);
@@ -212,6 +222,30 @@ export function generateCalendarGrid(year: number, month: number, prayerLogs: Re
   const todayYear = today.getFullYear();
   const todayMonth = today.getMonth();
   const todayDate = today.getDate();
+
+  // Build event lookup map for fast access
+  const eventMap = new Map<string, IslamicEvent>();
+  if (events && events.length > 0) {
+    for (const ev of events) {
+      const key = `${ev.hijriMonth}-${ev.hijriDay}`;
+      eventMap.set(key, ev);
+    }
+  } else {
+    // Fallback to static events
+    for (const [key, def] of Object.entries(ISLAMIC_EVENTS)) {
+      const [monthStr, dayStr] = key.split('-');
+      eventMap.set(key, {
+        id: `event-${key}`,
+        hijriMonth: parseInt(monthStr, 10),
+        hijriDay: parseInt(dayStr, 10),
+        name: def.name,
+        nameAr: def.nameAr ?? null,
+        type: def.type,
+        color: getEventColor(def.type),
+        description: def.description,
+      });
+    }
+  }
 
   // Helper: get offset-adjusted Hijri info for a date
   const getHijri = (date: Date) => {
@@ -235,7 +269,7 @@ export function generateCalendarGrid(year: number, month: number, prayerLogs: Re
     const date = new Date(year, month - 1, day);
     const hijri = getHijri(date);
     const key = `${hijri.month}-${hijri.day}`;
-    const eventDef = ISLAMIC_EVENTS[key];
+    const eventDef = eventMap.get(key);
 
     days.push({
       date, dayOfMonth: day,
@@ -243,7 +277,7 @@ export function generateCalendarGrid(year: number, month: number, prayerLogs: Re
       hijriYear: hijri.year, hijriMonthName: hijri.monthName,
       isCurrentMonth: false, isToday: false,
       isFriday: date.getDay() === 5,
-      events: eventDef ? [{ ...eventDef, color: getEventColor(eventDef.type) }] : [],
+      events: eventDef ? [{ ...eventDef }] : [],
     });
   }
 
@@ -252,14 +286,14 @@ export function generateCalendarGrid(year: number, month: number, prayerLogs: Re
     const date = new Date(year, month, d);
     const hijri = getHijri(date);
     const key = `${hijri.month}-${hijri.day}`;
-    const eventDef = ISLAMIC_EVENTS[key];
+    const eventDef = eventMap.get(key);
     days.push({
       date, dayOfMonth: d,
       hijriDay: hijri.day, hijriMonth: hijri.month,
       hijriYear: hijri.year, hijriMonthName: hijri.monthName,
       isCurrentMonth: true, isToday: date.getFullYear() === todayYear && date.getMonth() === todayMonth && date.getDate() === todayDate,
       isFriday: date.getDay() === 5,
-      events: eventDef ? [{ ...eventDef, color: getEventColor(eventDef.type) }] : [],
+      events: eventDef ? [{ ...eventDef }] : [],
     });
   }
 
@@ -269,7 +303,7 @@ export function generateCalendarGrid(year: number, month: number, prayerLogs: Re
     const date = new Date(year, month + 1, d);
     const hijri = getHijri(date);
     const key = `${hijri.month}-${hijri.day}`;
-    const eventDef = ISLAMIC_EVENTS[key];
+    const eventDef = eventMap.get(key);
 
     days.push({
       date, dayOfMonth: d,
@@ -277,7 +311,7 @@ export function generateCalendarGrid(year: number, month: number, prayerLogs: Re
       hijriYear: hijri.year, hijriMonthName: hijri.monthName,
       isCurrentMonth: false, isToday: false,
       isFriday: date.getDay() === 5,
-      events: eventDef ? [{ ...eventDef, color: getEventColor(eventDef.type) }] : [],
+      events: eventDef ? [{ ...eventDef }] : [],
     });
   }
 

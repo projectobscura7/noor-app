@@ -129,10 +129,10 @@ const screenVariants = {
     transition: {
       delay: i * 0.2,
       duration: 0.9,
-      ease: [0.22, 1, 0.36, 1],
+      ease: [0.22, 1, 0.36, 1] as any,
     },
   }),
-};
+} as any;
 
 export function ScreenshotsSection() {
   const ref = useRef<HTMLElement>(null);

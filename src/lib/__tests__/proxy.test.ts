@@ -17,21 +17,21 @@ describe('api request-id proxy', () => {
     expect(config.matcher).toBe('/api/:path*');
   });
 
-  it('generates a request id when the client did not send one', () => {
-    const res = proxy(makeRequest());
+  it('generates a request id when the client did not send one', async () => {
+    const res = await proxy(makeRequest());
     const requestId = res.headers.get('x-request-id');
     expect(requestId).toBeTruthy();
     expect(requestId).toMatch(/^[a-z0-9]{6,}/);
   });
 
-  it('preserves a client/proxy-supplied request id', () => {
-    const res = proxy(makeRequest({ 'x-request-id': 'trace-123' }));
+  it('preserves a client/proxy-supplied request id', async () => {
+    const res = await proxy(makeRequest({ 'x-request-id': 'trace-123' }));
     expect(res.headers.get('x-request-id')).toBe('trace-123');
   });
 
-  it('logs at debug level without throwing', () => {
+  it('logs at debug level without throwing', async () => {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    proxy(makeRequest({ 'x-forwarded-for': '203.0.113.9' }));
+    await proxy(makeRequest({ 'x-forwarded-for': '203.0.113.9' }));
     // LOG_LEVEL=error in tests → debug is suppressed; nothing should be logged
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();

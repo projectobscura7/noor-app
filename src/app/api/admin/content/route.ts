@@ -9,7 +9,9 @@ const log = createLogger('admin/content');
 // D6: DB CRUD is fast; 30s is ample
 export const maxDuration = 30;
 
-const DEFAULT_CONTENT: Record<string, { value: string; type: string; section: string }> = defaultContent;
+type ContentValue = string | unknown[];
+
+const DEFAULT_CONTENT: Record<string, { value: ContentValue; type: string; section: string }> = defaultContent;
 
 export async function GET(request: NextRequest) {
   if (!checkAdminAuth(request)) {

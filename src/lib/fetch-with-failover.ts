@@ -105,3 +105,28 @@ export async function fetchStreamWithFailover(
   return null;
 }
 
+/**
+ * Simple fetch with basic caching for cache warming jobs.
+ * Uses the same failover logic but returns the response as JSON/text.
+ */
+export async function fetchWithCache(url: string): Promise<Response | null> {
+  const urls = [url]; // Single URL for now, could be extended for failover
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': 'NoorApp/1.0' },
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    clearTimeout(timer);
+    if (response.ok) return response;
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+

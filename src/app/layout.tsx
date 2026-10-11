@@ -1,9 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Amiri, Amiri_Quran } from "next/font/google";
 import { ThemeProvider } from "next-themes";
+import { SessionProviderWrapper } from "@/components/auth/SessionProviderWrapper";
 import { PwaRegister } from "@/components/pwa-register";
 import { InstallPrompt } from "@/components/install-prompt";
 import { HtmlDirSync } from "@/components/html-dir-sync";
+import { AnalyticsProvider } from "@/components/analytics-provider";
+import { Analytics } from "@vercel/analytics/react";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -39,6 +42,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
   title: "Noor — Your Islamic Companion",
   description: "Prayer times, Quran, Dhikr counter, Qibla compass, and a curated Islamic ebook library — all in one beautiful app.",
   keywords: ["prayer times", "quran", "dhikr", "tasbih", "qibla", "islamic app", "hijri calendar", "islamic ebooks"],
@@ -62,12 +66,14 @@ export const metadata: Metadata = {
     title: "Noor — Your Islamic Companion",
     description: "Prayer times, Quran, Dhikr counter, Qibla compass, and Islamic ebooks — all in one beautiful app.",
     siteName: "Noor",
-    icons: {
-      url: "/icons/icon-512.png",
-      width: 512,
-      height: 512,
-      type: "image/png",
-    },
+    images: [
+      {
+        url: "/icons/icon-512.png",
+        width: 512,
+        height: 512,
+        type: "image/png",
+      },
+    ],
   },
   twitter: {
     card: "summary",
@@ -88,9 +94,12 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-start-url" content="/en/prayer-times" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${amiri.variable} ${amiriQuran.variable} antialiased bg-background text-foreground`}
+        suppressHydrationWarning
       >
         {/* JSON-LD Structured Data for SEO */}
         <script
@@ -113,11 +122,16 @@ export default function RootLayout({
           }}
         />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <PwaRegister />
-          <InstallPrompt />
-          <HtmlDirSync />
-          {children}
-          <Toaster />
+          <SessionProviderWrapper>
+            <AnalyticsProvider>
+              <PwaRegister />
+              <InstallPrompt />
+              <HtmlDirSync />
+              {children}
+              <Toaster />
+            </AnalyticsProvider>
+            <Analytics />
+          </SessionProviderWrapper>
         </ThemeProvider>
       </body>
     </html>

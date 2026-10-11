@@ -21,6 +21,18 @@ function resolveInsidePublic(relPath: string): string | null {
   return full;
 }
 
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+      'Access-Control-Allow-Headers': 'Range',
+      'Access-Control-Max-Age': '86400',
+    },
+  });
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -78,6 +90,10 @@ export async function GET(
         'Accept-Ranges': 'bytes',
         'Content-Length': String(end - start + 1),
         'Cache-Control': 'public, max-age=3600',
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+        'Access-Control-Allow-Headers': 'Range',
+        'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges',
       };
       if (status === 206) {
         headers['Content-Range'] = `bytes ${start}-${end}/${total}`;
@@ -104,6 +120,10 @@ export async function GET(
     headers.set('Content-Type', ebook.mimeType || 'application/pdf');
     headers.set('Accept-Ranges', 'bytes');
     headers.set('Cache-Control', 'public, max-age=3600');
+    headers.set('Access-Control-Allow-Origin', '*');
+    headers.set('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    headers.set('Access-Control-Allow-Headers', 'Range');
+    headers.set('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
     const cr = upstreamRes.headers.get('content-range'); const cl = upstreamRes.headers.get('content-length');
     if (cr) headers.set('Content-Range', cr); if (cl) headers.set('Content-Length', cl);
     // D2: pass the upstream body through unbuffered

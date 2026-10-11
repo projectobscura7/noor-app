@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
-import { PRAYER_METHODS, DEFAULT_METHOD_ID, DEFAULT_ASR_METHOD, type AsrMethod } from '@/lib/prayer-times';
+import { PRAYER_METHODS, DEFAULT_METHOD_ID, DEFAULT_ASR_METHOD, type AsrMethod, type PrayerCalcMethod } from '@/lib/prayer-times';
 import { reverseGeocodeCached } from '@/lib/geocode';
 
 // ─── Settings Shape ─────────────────────────────────────────────────
@@ -71,17 +71,42 @@ interface SettingsContextValue {
   settings: AppSettings;
   updateSettings: (partial: Partial<AppSettings>) => void;
   resetSettings: () => void;
-  currentMethod: typeof PRAYER_METHODS[number] | undefined;
+  prayerMethods: PrayerCalcMethod[];
+  currentMethod: PrayerCalcMethod | undefined;
   detecting: boolean;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
+async function fetchPrayerMethods(): Promise<PrayerCalcMethod[]> {
+  try {
+    const res = await fetch('/api/prayer-methods', {
+      headers: { 'Cache-Control': 'no-cache' },
+    });
+    if (!res.ok) throw new Error('Failed to fetch');
+    const data = await res.json();
+    if (data.methods && data.methods.length > 0) {
+      return data.methods;
+    }
+  } catch { /* ignore */ }
+  return PRAYER_METHODS;
+}
+
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [mounted, setMounted] = useState(false);
   const [detecting, setDetecting] = useState(false);
+  const [prayerMethods, setPrayerMethods] = useState<PrayerCalcMethod[]>(PRAYER_METHODS);
   const detectDoneRef = useRef(false);
+
+  // Load prayer methods on mount
+  useEffect(() => {
+    let cancelled = false;
+    fetchPrayerMethods().then(methods => {
+      if (!cancelled) setPrayerMethods(methods);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   // Load from localStorage on mount
   useEffect(() => {
@@ -137,10 +162,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings(DEFAULT_SETTINGS);
   }, []);
 
-  const currentMethod = PRAYER_METHODS.find(m => m.id === settings.methodId);
+  const currentMethod = prayerMethods.find(m => m.id === settings.methodId);
 
   return (
-    <SettingsContext.Provider value={{ settings, updateSettings, resetSettings, currentMethod, detecting }}>
+    <SettingsContext.Provider value={{ settings, updateSettings, resetSettings, prayerMethods, currentMethod, detecting }}>
       {children}
     </SettingsContext.Provider>
   );

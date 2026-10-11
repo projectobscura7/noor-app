@@ -88,7 +88,7 @@ export function usePrayerTimes(): PrayerTimesResult {
     if (isOnline && source === 'local') {
       refresh();
     }
-  }, [isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOnline]);
 
   // Build fetch URL from settings
   const apiUrl = useMemo(() => {
@@ -171,7 +171,7 @@ export function usePrayerTimes(): PrayerTimesResult {
             const localHijri = gregorianToHijri(new Date());
             hijriData = {
               day: String(localHijri.day),
-              month: localHijri.month,
+              month: String(localHijri.month),
               year: String(localHijri.year),
               formatted: localHijri.formatted,
             };

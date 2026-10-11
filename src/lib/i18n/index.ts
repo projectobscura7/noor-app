@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Locale, TranslationDict, InterpolationParams } from './types';
+import type { Locale, LocaleInfo, TranslationDict, InterpolationParams } from './types';
 import { detectLocale, DEFAULT_LOCALE, LOCALES } from './types';
 import en from './locales/en';
 import az from './locales/az';

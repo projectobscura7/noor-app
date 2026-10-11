@@ -60,3 +60,9 @@ prompt
 server.log
 # Skills directory
 /skills/
+
+# local backup / scratch files — never commit
+*.bak
+*.bak2
+ers*
+rev-objects.txt

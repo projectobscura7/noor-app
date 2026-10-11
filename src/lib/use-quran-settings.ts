@@ -1,11 +1,12 @@
 'use client';
 
 import { useRef, useCallback } from 'react';
-import { useAppSettings, type AppSettings } from '@/lib/app-settings';
+import { useQuranStore } from '@/stores/useQuranStore';
+import type { AppSettings } from '@/lib/quran-types';
 
 /**
- * Bridge hook that extracts Quran-related settings from Noor's global
- * AppSettings context. Provides the same API shape that Quran components
+ * Bridge hook that extracts Quran-related settings from Noor's Zustand
+ * store (useQuranStore). Provides the same API shape that Quran components
  * expect (settings object + updateSettings function).
  *
  * Also exposes getQuranSettings() — a stable ref-based getter for use
@@ -28,7 +29,7 @@ export interface QuranSettings {
 }
 
 export function useQuranSettings() {
-  const { settings, updateSettings } = useAppSettings();
+  const { settings, updateSettings } = useQuranStore();
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 

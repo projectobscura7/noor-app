@@ -6,14 +6,17 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
+import {
+  captureInstallPrompt,
+  clearInstallPrompt,
+  hasInstallPrompt,
+  installPwa,
+  isIOS,
+  isStandalone,
+  type InstallPromptEvent,
+} from '@/lib/pwa-install';
 
 export function InstallPrompt() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [showIOSDialog, setShowIOSDialog] = useState(false);
@@ -21,9 +24,10 @@ export function InstallPrompt() {
   useEffect(() => {
     const handler = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      // Store the prompt where the hero/CTA "Install App" buttons can reach it
+      captureInstallPrompt(e as InstallPromptEvent);
       // Check if already installed as PWA
-      if (window.matchMedia('(display-mode: standalone)').matches) return;
+      if (isStandalone()) return;
       if (localStorage.getItem('noor-install-dismissed')) return;
       // Show after a short delay so the page loads first
       setTimeout(() => setShowPrompt(true), 2000);
@@ -33,35 +37,42 @@ export function InstallPrompt() {
 
     const installed = () => {
       setShowPrompt(false);
+      clearInstallPrompt();
       localStorage.setItem('noor-installed', 'true');
     };
     window.addEventListener('appinstalled', installed);
 
+    // The hero/CTA install buttons dispatch this on iOS (no native prompt)
+    const showInstructions = () => {
+      if (isIOS()) setShowIOSDialog(true);
+    };
+    window.addEventListener('noor:show-install-instructions', showInstructions);
+
     return () => {
       window.removeEventListener('beforeinstallprompt', handler);
       window.removeEventListener('appinstalled', installed);
+      window.removeEventListener('noor:show-install-instructions', showInstructions);
     };
   }, []);
 
   // Also show on iOS (no beforeinstallprompt event)
   useEffect(() => {
-    const isIOS = /iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase());
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
-    if (isIOS && !isStandalone && !localStorage.getItem('noor-install-dismissed')) {
+    const onIOS = isIOS();
+    if (onIOS && !isStandalone() && !localStorage.getItem('noor-install-dismissed')) {
       setTimeout(() => setShowPrompt(true), 3000);
     }
   }, []);
 
   const handleInstall = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      if (outcome === 'accepted') {
-        setShowPrompt(false);
-      }
-    } else {
-      // iOS fallback — open instructions dialog
+    const outcome = await installPwa();
+    if (outcome === 'installed') {
+      setShowPrompt(false);
+    } else if (outcome === 'unavailable' && isIOS()) {
+      // iOS has no install prompt — open step-by-step instructions
       setShowIOSDialog(true);
+    } else if (outcome === 'unavailable' && !hasInstallPrompt()) {
+      // Browser offers no install API (e.g. Firefox/Safari desktop) — nothing to do
+      setShowPrompt(false);
     }
     setDismissed(true);
   };
@@ -74,7 +85,7 @@ export function InstallPrompt() {
 
   if (!showPrompt || dismissed) return null;
 
-  const isIOS = typeof navigator !== 'undefined' && /iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase());
+  const onIOS = isIOS();
 
   return (
     <>
@@ -86,7 +97,7 @@ export function InstallPrompt() {
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold">Install Noor App</p>
             <p className="text-xs text-muted-foreground">
-              {isIOS
+              {onIOS
                 ? 'Tap Install for step-by-step instructions'
                 : 'Get quick access on your device'}
             </p>

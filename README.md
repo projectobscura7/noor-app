@@ -1,0 +1,107 @@
+# Noor — Your Complete Islamic Companion
+
+A production-grade Islamic web app + marketing **landing page** in one Next.js project:
+prayer times, Quran reader (audio, tajheed, tafsir, word-by-word), dhikr counter,
+Qibla compass, Hijri calendar, Islamic ebook library, blog/knowledge hub, user
+accounts, and a full admin panel. Installable as a PWA.
+
+- **Landing page** — `/` (`src/components/landing/*`, rendered by `src/app/LandingPageClient.tsx`)
+- **Main app (PWA)** — `src/app/(app)/*` + locale routes `src/app/[locale]/*`
+- **Admin panel** — `src/app/(app)/admin/*` (password + secret token gated)
+- **Auth** — next-auth v4 (email/password, optional Google/GitHub OAuth, email verification, password reset)
+
+Deep docs live in [`public/ARCHITECTURE.md`](public/ARCHITECTURE.md) (full map of the codebase)
+and [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md) (API-by-API security/perf audit).
+
+## Stack
+
+| Layer      | Tech |
+|------------|------|
+| Framework  | Next.js 15 (App Router, `output: "standalone"`), React 19, TypeScript 5.8 |
+| Styling    | Tailwind CSS v4 + Radix UI + shadcn-style components, framer-motion |
+| Data       | PostgreSQL + Prisma 6 (`prisma/schema.prisma`), optional Upstash Redis (L2 cache/rate limit) |
+| Auth       | next-auth v4 + @auth/prisma-adapter |
+| i18n       | Custom zustand i18n (`src/lib/i18n`) + next-intl for `[locale]` routes — locales: `en, az, tr, ka, ar, ru` |
+| State      | Zustand stores (`src/stores/`), TanStack Query |
+| Email      | Resend |
+| Observability | Sentry (`src/instrumentation*.ts`) |
+| Tests      | Vitest (91 unit tests, pure backend logic) |
+| CI         | GitHub Actions (`.github/workflows/ci.yml`) — lint, typecheck, test, build, Vercel deploy |
+
+## Quick start (local)
+
+Requirements: **Node 22+** (or Bun), **Docker** (for Postgres/Redis) or a managed Postgres (Neon/Supabase).
+
+```bash
+# 1. Install dependencies (postinstall runs `prisma generate`)
+npm install            # or: bun install
+
+# 2. Environment
+cp .env.example .env   # then edit values (see below)
+
+# 3. Database
+docker compose up -d postgres redis     # skip if using a managed DB
+npm run db:migrate                      # apply prisma/migrations
+npm run db:seed                         # optional: seed static content
+
+# 4. Run
+npm run dev            # http://localhost:3000
+```
+
+### Required environment variables (`.env`)
+
+| Var | Purpose |
+|-----|---------|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `NEXTAUTH_SECRET` | next-auth session secret — `openssl rand -base64 32` |
+| `NEXTAUTH_URL` | `http://localhost:3000` in dev, your prod URL in prod |
+| `ADMIN_PASSWORD`, `ADMIN_SECRET` | Admin panel login (never use defaults in prod) |
+
+Optional: `RESEND_API_KEY` + `EMAIL_FROM` (email verification/reset), `GOOGLE_*`/`GITHUB_*`
+(OAuth), `UPSTASH_REDIS_REST_URL/TOKEN` (caching + rate limiting), `SENTRY_*`, storage vars.
+See `.env.example` for the full annotated list.
+
+> ⚠️ `.env` is gitignored and must never be committed. `.env.example` is the template.
+
+## Scripts
+
+| Command | What it does |
+|---------|--------------|
+| `npm run dev` | Dev server on :3000 |
+| `npm run build` | Production build (standalone output) |
+| `npm run start` | Run the standalone production server |
+| `npm run lint` / `lint:fix` | ESLint |
+| `npm run typecheck` | `tsc --noEmit` (has a baseline: `scripts/typecheck-baseline.json` — reduce, never increase) |
+| `npm test` / `test:watch` | Vitest unit tests |
+| `npm run db:migrate` | Create/apply dev migrations |
+| `npm run db:migrate:deploy` | Apply migrations in production/CI |
+| `npm run db:push` | Push schema without migration files |
+| `npm run db:seed` | Seed content (`src/lib/postgres-migration.ts`) |
+| `npm run db:reset` | Reset DB (destroys data) |
+
+## Deployment
+
+Any target works; two are pre-configured:
+
+1. **Vercel** — zero-config; `vercel.json` sets security headers/CSP. Connect the repo and set the env vars above.
+2. **Self-hosted standalone** — `npm run build` produces `.next/standalone/server.js`:
+   ```bash
+   npm run build && node .next/standalone/server.js
+   ```
+   The included `Caddyfile` reverse-proxies :81 → :3000 with caching + compression headers.
+   `docker-compose.yml` provides Postgres 16 + Redis 7 for the server.
+
+CI (GitHub Actions) runs lint → typecheck → tests → build on every push/PR to
+`main`/`develop`, then deploys to Vercel (needs `VERCEL_TOKEN/ORG_ID/PROJECT_ID` secrets).
+
+## Notes for maintainers / AI assistants
+
+- **Read `AGENTS.md` first** — conventions, gotchas, and the "never do this" list.
+- `public/noor-app.zip` is a *served asset* (landing-page "Download ZIP" button + `/api/download-zip`).
+  Regenerate it with `python3 scripts/create-zip.py` after major changes; it must never contain `.env`.
+- Lint/typecheck have JSON baselines (`scripts/*.baseline.json`) to track pre-existing issues —
+  new code must not increase the counts.
+- SQLite `*.db` files are gitignored on purpose (they once leaked password hashes — see BACKEND-AUDIT §15).
+  Postgres is the only supported database.
+- The [locale] route tree contains Windows-artifact directories like `[slug` (unbalanced brackets);
+  they are empty and ignored by Next.js — don't "fix" by adding files there.

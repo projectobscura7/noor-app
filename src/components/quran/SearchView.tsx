@@ -15,6 +15,7 @@ import { getSurahByNumber, surahs } from '@/data/surahs';
 interface SurahNameMatch {
   surahNumber: number;
   englishName: string;
+  englishNameTranslation: string;
   arabicName: string;
   ayahs: number;
   revelationType: 'Meccan' | 'Medinan';
@@ -52,13 +53,14 @@ export default function SearchView() {
       s.englishNameTranslation.toLowerCase().includes(q) ||
       s.name.includes(debouncedQuery) ||
       s.number.toString() === q
-    ).map(s => ({
-      surahNumber: s.number,
-      englishName: s.englishName,
-      arabicName: s.name,
-      ayahs: s.numberOfAyahs,
-      revelationType: s.revelationType,
-    }));
+).map(s => ({
+        surahNumber: s.number,
+        englishName: s.englishName,
+        englishNameTranslation: s.englishNameTranslation,
+        arabicName: s.name,
+        ayahs: s.numberOfAyahs,
+        revelationType: s.revelationType,
+      }));
   }, [debouncedQuery]);
 
   const { data, isLoading } = useQuery({

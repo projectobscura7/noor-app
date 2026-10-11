@@ -1,180 +1,94 @@
-'use client';
+import type { Metadata, Viewport } from 'next';
+import LandingPageClient from './LandingPageClient';
 
-import { useState, useEffect, useCallback, Component, type ReactNode } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { MoonStar, AlertTriangle, RefreshCw } from 'lucide-react';
-import dynamic from 'next/dynamic';
-import { SettingsProvider } from '@/lib/app-settings';
-import LandingPage from '@/components/landing/LandingPage';
-import { Button } from '@/components/ui/button';
+export const dynamic = 'force-dynamic';
 
-// Error boundary for dynamic import failures
-class DynamicImportErrorBoundary extends Component<
-  { children: ReactNode; fallback?: ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: { children: ReactNode; fallback?: ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-  render() {
-    if (this.state.hasError) {
-      return this.props.fallback || (
-        <div className="min-h-screen flex items-center justify-center bg-background">
-          <div className="flex flex-col items-center gap-3 text-center px-4">
-            <AlertTriangle className="w-10 h-10 text-amber-500" />
-            <p className="text-muted-foreground text-sm">Failed to load page. Please check your connection.</p>
-            <Button variant="outline" size="sm" onClick={() => { this.setState({ hasError: false }); window.location.reload(); }}>
-              <RefreshCw className="w-4 h-4 mr-2" /> Retry
-            </Button>
-          </div>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
+export const viewport: Viewport = {
+  themeColor: '#059669',
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+  userScalable: true,
+};
 
-// Lazy-load heavy views — only compiled when user navigates to them
-const NoorApp = dynamic(
-  () => import('@/components/noor/NoorAppLoader'),
-  { loading: () => <AppLoadingScreen />, ssr: false }
-);
-
-const AdminPanel = dynamic(
-  () => import('@/components/admin/AdminPanel'),
-  { loading: () => <AppLoadingScreen />, ssr: false }
-);
-
-const SetupExportView = dynamic(
-  () => import('@/components/setup/SetupExportView'),
-  { loading: () => <AppLoadingScreen />, ssr: false }
-);
-
-function AppLoadingScreen() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="flex flex-col items-center gap-3">
-        <MoonStar className="w-10 h-10 text-primary animate-pulse" />
-        <p className="text-muted-foreground text-sm">Loading Noor...</p>
-      </div>
-    </div>
-  );
-}
-
-type AppView = 'website' | 'app' | 'admin' | 'setup';
+export const metadata: Metadata = {
+  title: {
+    default: 'Noor — Your Complete Islamic Companion',
+    template: '%s | Noor',
+  },
+  description: 'Prayer times, Quran reading, dhikr counter, Qibla compass, Hijri calendar, and curated Islamic library — all in one beautifully crafted free app.',
+  keywords: [
+    'prayer times',
+    'quran',
+    'dhikr',
+    'tasbih',
+    'qibla',
+    'islamic app',
+    'hijri calendar',
+    'islamic ebooks',
+    'qibla compass',
+    'prayer notifications',
+  ],
+  authors: [{ name: 'Noor Team' }],
+  creator: 'Noor',
+  publisher: 'Noor',
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-video-preview': -1,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    url: 'https://noor.app',
+    siteName: 'Noor',
+    title: 'Noor — Your Complete Islamic Companion',
+    description: 'Prayer times, Quran reading, dhikr counter, Qibla compass, Hijri calendar, and curated Islamic library — all in one beautifully crafted free app.',
+    images: [
+      {
+        url: '/og-image.png',
+        width: 1200,
+        height: 630,
+        alt: 'Noor Islamic Companion App Preview',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Noor — Your Complete Islamic Companion',
+    description: 'Prayer times, Quran, Dhikr, Qibla, and Islamic ebooks — all in one beautiful free app.',
+    images: ['/og-image.png'],
+    creator: '@noor_app',
+  },
+  icons: {
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    shortcut: '/icons/icon-192.png',
+    apple: '/icons/icon-192.png',
+  },
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Noor',
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  category: 'lifestyle',
+  verification: {
+    google: 'google-site-verification-code',
+  },
+};
 
 export default function Page() {
-  const [view, setView] = useState<AppView>('website');
-  const [mounted, setMounted] = useState(false);
-
-  // Hash-based routing for deep linking
-  useEffect(() => {
-    const handleHash = () => {
-      const hash = window.location.hash.replace('#', '');
-      if (hash === 'app') setView('app');
-      else if (hash === 'admin') setView('admin');
-      else if (hash === 'setup') setView('setup');
-      else setView('website');
-    };
-
-    handleHash();
-    window.addEventListener('hashchange', handleHash);
-    return () => window.removeEventListener('hashchange', handleHash);
-  }, []);
-
-  // Scroll to top on view change
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [view]);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const navigateToApp = useCallback(() => {
-    window.location.hash = '#app';
-    setView('app');
-  }, []);
-
-  const navigateToWebsite = useCallback(() => {
-    window.location.hash = '';
-    setView('website');
-  }, []);
-
-  const navigateToAdmin = useCallback(() => {
-    window.location.hash = '#admin';
-    setView('admin');
-  }, []);
-
-  if (!mounted) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0C0A09]">
-        <div className="flex flex-col items-center gap-3">
-          <MoonStar className="w-10 h-10 text-emerald-500 animate-pulse" />
-          <p className="text-white/50 text-sm">Loading Noor...</p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <SettingsProvider>
-      <AnimatePresence mode="wait">
-        {view === 'website' && (
-          <motion.div
-            key="website"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <LandingPage onOpenApp={navigateToApp} />
-          </motion.div>
-        )}
-        {view === 'app' && (
-          <motion.div
-            key="app"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <DynamicImportErrorBoundary>
-              <NoorApp onBackToWebsite={navigateToWebsite} />
-            </DynamicImportErrorBoundary>
-          </motion.div>
-        )}
-        {view === 'admin' && (
-          <motion.div
-            key="admin"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <DynamicImportErrorBoundary>
-              <AdminPanel onBack={navigateToWebsite} />
-            </DynamicImportErrorBoundary>
-          </motion.div>
-        )}
-        {view === 'setup' && (
-          <motion.div
-            key="setup"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <DynamicImportErrorBoundary>
-              <SetupExportView />
-            </DynamicImportErrorBoundary>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </SettingsProvider>
-  );
+  return <LandingPageClient locale="en" />;
 }

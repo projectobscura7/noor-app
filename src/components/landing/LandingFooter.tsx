@@ -2,21 +2,32 @@
 
 import { motion } from 'framer-motion';
 import { MoonStar, Github, Twitter, Instagram } from 'lucide-react';
+import { NewsletterSignup } from '@/components/newsletter/NewsletterSignup';
+import { useTranslations } from 'next-intl';
+import { Reveal } from './Reveal';
 
-const links = [
-  { label: 'Features', href: '#features' },
-  { label: 'How It Works', href: '#how-it-works' },
-  { label: 'FAQ', href: '#faq' },
-  { label: 'Get Started', href: '#get-started' },
-];
+interface LandingFooterProps {
+  t: any;
+  locale: string;
+}
 
-const socialLinks = [
-  { icon: Github, label: 'GitHub', href: '#' },
-  { icon: Twitter, label: 'Twitter', href: '#' },
-  { icon: Instagram, label: 'Instagram', href: '#' },
-];
+export function LandingFooter({ t, locale }: LandingFooterProps) {
+  const tNav = useTranslations('nav');
+  const links = [
+    { label: tNav('features'), href: '#features' },
+    { label: tNav('howItWorks'), href: '#how-it-works' },
+    { label: tNav('faq'), href: '#faq' },
+    { label: tNav('contact'), href: `/${locale}/contact` },
+    { label: tNav('blog'), href: `/${locale}/blog` },
+    { label: tNav('guides'), href: `/${locale}/guides` },
+  ];
 
-export function LandingFooter() {
+  const socialLinks = [
+    { icon: Github, label: 'GitHub', href: '#' },
+    { icon: Twitter, label: 'Twitter', href: '#' },
+    { icon: Instagram, label: 'Instagram', href: '#' },
+  ];
+
   return (
     <footer className="relative bg-[#030208] overflow-hidden" aria-label="Footer">
       {/* Animated gradient line at top */}
@@ -44,6 +55,7 @@ export function LandingFooter() {
       </div>
 
       <div className="max-w-6xl mx-auto px-6 py-14 sm:py-18">
+        <Reveal>
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-10">
           {/* Logo & description */}
           <div className="flex flex-col gap-3">
@@ -64,7 +76,7 @@ export function LandingFooter() {
               </span>
             </div>
             <p className="text-sm text-white/25 max-w-xs leading-relaxed">
-              Your complete Islamic companion — prayer, Quran, dhikr, and more.
+              {t.tagline || 'Your complete Islamic companion — prayer, Quran, dhikr, and more.'}
             </p>
           </div>
 
@@ -83,6 +95,11 @@ export function LandingFooter() {
             ))}
           </nav>
 
+          {/* Newsletter */}
+          <div className="w-full md:w-1/3">
+            <NewsletterSignup variant="card" />
+          </div>
+
           {/* Social */}
           <div className="flex items-center gap-3">
             {socialLinks.map((social) => {
@@ -100,12 +117,14 @@ export function LandingFooter() {
             })}
           </div>
         </div>
+        </Reveal>
 
         {/* Bottom bar */}
+        <Reveal delay={0.1}>
         <div className="mt-12 pt-8 border-t border-white/[0.04] flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex flex-col items-center sm:items-start gap-0.5">
             <p className="text-xs text-white/20">
-              Made with ❤️ for the Ummah
+              {t.madeWithLove || 'Made with ❤️ for the Ummah'}
             </p>
             <p className="font-[family-name:var(--font-amiri)] text-xs text-[#D4A574]/25">
               صنع بحب للأمة
@@ -115,6 +134,7 @@ export function LandingFooter() {
             © {new Date().getFullYear()} Noor. All rights reserved.
           </p>
         </div>
+        </Reveal>
       </div>
     </footer>
   );

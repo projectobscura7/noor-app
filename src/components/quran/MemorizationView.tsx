@@ -51,7 +51,7 @@ function getHiddenIndices(wordCount: number, ayahNum: number, difficulty: Diffic
 
   const indices = new Set<number>();
   // Never hide the first word (Bismillah or first word of ayah)
-  const candidates = [];
+  const candidates: number[] = [];
   for (let i = 1; i < wordCount; i++) {
     candidates.push(i);
   }

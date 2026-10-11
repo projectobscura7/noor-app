@@ -1,5 +1,5 @@
 /**
- * D4 — request correlation ids (docs/BACKEND-AUDIT.md §10 Phase D).
+ * D4 — request correlation ids + app initialization (docs/BACKEND-AUDIT.md §10 Phase D).
  *
  * Next.js 16 file convention: `proxy.ts` (formerly `middleware.ts`). Runs on
  * every `/api/*` request and:
@@ -9,20 +9,29 @@
  *      logs,
  *   3. emits one structured `api_request` line per request (debug level, so it
  *      stays silent unless LOG_LEVEL=debug).
+ *   4. initializes background job queue and scheduled tasks on first request.
  *
  * The id is what `lib/logger.ts` scopes are expected to bind as `requestId`
  * when logging inside a handler.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { createLogger, newRequestId } from '@/lib/logger';
+import { ensureInitialized } from '@/lib/app-init';
 
 const log = createLogger('api');
+let initPromise: Promise<void> | null = null;
 
 export const config = {
   matcher: '/api/:path*',
 };
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
+  // Initialize app on first API request
+  if (!initPromise) {
+    initPromise = ensureInitialized();
+  }
+  await initPromise;
+
   const requestId = request.headers.get('x-request-id') || newRequestId();
 
   const requestHeaders = new Headers(request.headers);

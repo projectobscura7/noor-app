@@ -73,7 +73,7 @@ export default function TranslationPicker() {
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const activeTranslations = settings.activeTranslations || [settings.selectedTranslation];
+  const activeTranslations = settings.activeTranslations || settings.selectedTranslations;
 
   // Get downloaded editions
   const downloadedEditions = useMemo(() => {

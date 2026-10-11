@@ -1,0 +1,213 @@
+'use client';
+
+import { useState } from 'react';
+import { motion } from 'framer-motion';
+import { Mail, Lock, Eye, EyeOff, Chrome, Github } from 'lucide-react';
+import { signIn } from 'next-auth/react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { toast } from 'sonner';
+import { trackFormSubmit, trackAuthEvent } from '@/lib/analytics';
+import AuthLayout from '@/components/auth/AuthLayout';
+
+export default function LoginForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackUrl = searchParams.get('callbackUrl') || '/#app';
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const res = await signIn('credentials', {
+        email,
+        password,
+        rememberMe: rememberMe.toString(),
+        redirect: false,
+      });
+
+      if (res?.error) {
+        if (res.error === 'RATE_LIMIT') {
+          setError('Too many login attempts. Please wait a moment.');
+        } else if (res.error === 'EMAIL_NOT_VERIFIED') {
+          setError('Please verify your email before signing in. Check your inbox.');
+        } else {
+          setError('Invalid email or password');
+        }
+        trackFormSubmit('login', false);
+      } else if (res?.ok) {
+        trackFormSubmit('login', true);
+        trackAuthEvent('login', 'email');
+        toast.success('Welcome back!');
+        router.push(callbackUrl);
+        router.refresh();
+      }
+    } catch (err) {
+      trackFormSubmit('login', false);
+      setError('Something went wrong. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSocialLogin = (provider: 'google' | 'github') => {
+    trackAuthEvent('login', provider);
+    signIn(provider, { callbackUrl });
+  };
+
+  return (
+    <AuthLayout 
+      title="Welcome Back" 
+      subtitle="Sign in to your Noor account" 
+      variant="login"
+    >
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <div className="space-y-2">
+          <Label htmlFor="email" className="text-sm font-medium text-white/80">
+            Email
+          </Label>
+          <div className="relative">
+            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <Input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              autoComplete="email"
+              required
+              disabled={isLoading}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password" className="text-sm font-medium text-white/80">
+              Password
+            </Label>
+            <Link
+              href="/forgot-password"
+              className="text-xs text-emerald-400 hover:text-emerald-300 transition-colors"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <Input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="pl-10 pr-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              autoComplete="current-password"
+              required
+              disabled={isLoading}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <Label className="flex items-center gap-2 cursor-pointer">
+            <Checkbox
+              checked={rememberMe}
+              onCheckedChange={(checked) => setRememberMe(checked === true)}
+              className="data-[state=checked]:bg-emerald-500 data-[state=checked]:border-emerald-500"
+            />
+            <span className="text-sm text-white/70">Remember me (30 days)</span>
+          </Label>
+        </div>
+
+        {error && (
+          <motion.p
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3 flex items-center gap-2"
+            role="alert"
+          >
+            {error}
+          </motion.p>
+        )}
+
+        <Button
+          type="submit"
+          className="w-full h-12 text-base font-medium bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:opacity-50 transition-all"
+          disabled={isLoading}
+        >
+          {isLoading ? (
+            <span className="flex items-center justify-center gap-2">
+              <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+              </svg>
+              Signing in...
+            </span>
+          ) : (
+            'Sign In'
+          )}
+        </Button>
+      </form>
+
+      <div className="relative py-4">
+        <div className="absolute inset-0 flex items-center">
+          <span className="w-full border-t border-white/10" />
+        </div>
+        <div className="relative flex justify-center text-sm">
+          <span className="px-4 bg-[#0A0A0F]/80 text-white/30">Or continue with</span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Button
+          variant="outline"
+          onClick={() => handleSocialLogin('google')}
+          disabled={isLoading}
+          className="h-11 bg-white/5 border-white/10 hover:bg-white/10 text-white"
+        >
+          <Chrome className="w-5 h-5 mr-2" />
+          Google
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => handleSocialLogin('github')}
+          disabled={isLoading}
+          className="h-11 bg-white/5 border-white/10 hover:bg-white/10 text-white"
+        >
+          <Github className="w-5 h-5 mr-2" />
+          GitHub
+        </Button>
+      </div>
+
+      <p className="text-center text-sm text-white/50 mt-6">
+        Don&apos;t have an account?{' '}
+        <Link href="/register" className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors">
+          Create one
+        </Link>
+      </p>
+    </AuthLayout>
+  );
+}

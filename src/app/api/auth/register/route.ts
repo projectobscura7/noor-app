@@ -3,19 +3,13 @@ import { db, isDbAvailable } from '@/lib/db';
 import { hashPassword } from '@/lib/password';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
+import { generateToken, hashToken, TOKEN_EXPIRY } from '@/lib/tokens';
+import { sendVerificationEmail } from '@/lib/email';
 
 const log = createLogger('auth/register');
 
-// D6: scrypt hashing + one insert; 30s is ample
 export const maxDuration = 30;
 
-/**
- * POST /api/auth/register — create a user account (Phase B1).
- * Body: { email, password, name? }
- * - Email normalized + format-checked; password min 8 chars.
- * - scrypt-hashed (N=16384); never stores plaintext.
- * - Rate limited: 5 registrations / minute / IP.
- */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export async function POST(request: NextRequest) {
@@ -40,20 +34,55 @@ export async function POST(request: NextRequest) {
     }
 
     const existing = await db.user.findUnique({ where: { email } });
+    
     if (existing) {
-      // Do not reveal whether the account exists (enumeration resistance)
-      return NextResponse.json(
-        { error: 'Unable to create account with this email' },
-        { status: 409 }
-      );
+      if (existing.emailVerified) {
+        return NextResponse.json(
+          { error: 'An account with this email already exists' },
+          { status: 409 }
+        );
+      }
+      
+      // Account exists but not verified - resend verification email
+      const plainToken = generateToken();
+      const tokenHash = hashToken(plainToken);
+      const expires = new Date(Date.now() + TOKEN_EXPIRY.EMAIL_VERIFICATION);
+
+      await db.emailVerificationToken.deleteMany({ where: { userId: existing.id } });
+      await db.emailVerificationToken.create({
+        data: { token: tokenHash, email, userId: existing.id, expires },
+      });
+
+      await sendVerificationEmail(existing.email, existing.name ?? 'User', plainToken);
+
+      return NextResponse.json({ 
+        user: { id: existing.id, email: existing.email, name: existing.name },
+        message: 'Verification email resent. Please check your inbox.'
+      }, { status: 200 });
     }
 
-    const user = await db.user.create({
-      data: { email, name, passwordHash: hashPassword(password) },
-      select: { id: true, email: true, name: true, createdAt: true },
+    const passwordHash = await hashPassword(password);
+
+    const user = await db.$transaction(async (tx) => {
+      const newUser = await tx.user.create({
+        data: { email, name, passwordHash },
+        select: { id: true, email: true, name: true, createdAt: true },
+      });
+
+      const plainToken = generateToken();
+      const tokenHash = hashToken(plainToken);
+      const expires = new Date(Date.now() + TOKEN_EXPIRY.EMAIL_VERIFICATION);
+
+      await tx.emailVerificationToken.create({
+        data: { token: tokenHash, email, userId: newUser.id, expires },
+      });
+
+      return { user: newUser, token: plainToken };
     });
 
-    return NextResponse.json({ user }, { status: 201 });
+    await sendVerificationEmail(user.user.email, user.user.name ?? 'User', user.token);
+
+    return NextResponse.json({ user: user.user }, { status: 201 });
   } catch (error) {
     log.error('registration failed', { error });
     return NextResponse.json({ error: 'Registration failed' }, { status: 500 });

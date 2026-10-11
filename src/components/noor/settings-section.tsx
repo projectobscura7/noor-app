@@ -17,7 +17,7 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useAppSettings } from '@/lib/app-settings';
 import { useQuranStore } from '@/stores/useQuranStore';
-import { PRAYER_METHODS, type AsrMethod } from '@/lib/prayer-times';
+import { type AsrMethod } from '@/lib/prayer-times';
 import { toast } from 'sonner';
 import { LocationPicker, type LocationResult } from '@/components/noor/location-picker';
 import { Slider } from '@/components/ui/slider';
@@ -63,7 +63,7 @@ const ASR_OPTIONS: { value: AsrMethod; label: string; description: string }[] = 
 ];
 
 export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarget?: string | null; isOnline?: boolean }) {
-  const { settings, updateSettings, resetSettings, currentMethod } = useAppSettings();
+  const { settings, updateSettings, resetSettings, currentMethod, prayerMethods } = useAppSettings();
   const quranSettings = useQuranStore((s) => s.settings);
   const updateQuranSettings = useQuranStore((s) => s.updateSettings);
   const { locale: currentLocale, setLocale } = useI18nStore();
@@ -220,15 +220,15 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
             </p>
           </div>
         </div>
-        {isDownloadingAudio && (
-          <div className="space-y-1.5 px-1">
-            <div className="flex justify-between text-[10px] text-muted-foreground">
-              <span>{t('common.download')}... {audioProgress.completedSurahs}/{audioProgress.totalSurahs}</span>
-              <span>{audioPct}%</span>
+{isDownloadingAudio && audioProgress && (
+            <div className="space-y-1.5 px-1">
+              <div className="flex justify-between text-[10px] text-muted-foreground">
+                <span>{t('common.download')}... {audioProgress.completedSurahs}/{audioProgress.totalSurahs}</span>
+                <span>{audioPct}%</span>
+              </div>
+              <Progress value={audioPct} className="h-1.5" />
             </div>
-            <Progress value={audioPct} className="h-1.5" />
-          </div>
-        )}
+          )}
         <div className="flex gap-2">
           <Button
             variant="outline"
@@ -262,7 +262,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
     );
   };
 
-  const filteredMethods = PRAYER_METHODS.filter(m =>
+  const filteredMethods = prayerMethods.filter(m =>
     m.name.toLowerCase().includes(methodSearch.toLowerCase()) ||
     m.shortName.toLowerCase().includes(methodSearch.toLowerCase()) ||
     m.id.toLowerCase().includes(methodSearch.toLowerCase())
@@ -554,7 +554,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
               <p className="text-[11px] text-muted-foreground leading-relaxed">
                 <span className="font-medium text-foreground">{currentMethod?.name}</span>
                 {' — '}Fajr angle: {currentMethod?.fajrAngle}°,
-                Isha: {currentMethod?.ishaAngle !== null ? `${currentMethod.ishaAngle}°` : `${currentMethod?.ishaMinutes} min after Maghrib`}.
+                Isha: {currentMethod?.ishaAngle !== null ? `${currentMethod?.ishaAngle}°` : `${currentMethod?.ishaMinutes} min after Maghrib`}.
                 Asr: {settings.asrMethod} method.
               </p>
               <p className="text-[11px] text-muted-foreground mt-1">

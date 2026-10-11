@@ -76,12 +76,25 @@ interface QuranState {
   setDailyGoal: (goal: number) => void;
   getTodayReadCount: () => number;
   getDailyGoalProgress: () => { read: number; goal: number; percent: number };
+
+  // Tafsir
+  downloadedTafsir: string[];
+  selectedTafsir: string | null;
+  downloadTafsir: (id: string) => void;
+  removeTafsir: (id: string) => void;
+  setSelectedTafsir: (id: string) => void;
+
+  // Translations
+  downloadedTranslations: string[];
+  toggleActiveTranslation: (id: string) => void;
+  setActiveTranslations: (ids: string[]) => void;
 }
 
 const defaultSettings: AppSettings = {
   arabicFontSize: 28,
   translationFontSize: 16,
   selectedTranslations: ['en.sahih'],
+  activeTranslations: ['en.sahih'],
   selectedReciter: 'ar.alafasy',
   showTranslations: true,
   showWordByWord: false,
@@ -197,6 +210,35 @@ export const useQuranStore = create<QuranState>()(
         return { read, goal, percent: Math.min(100, Math.round((read / goal) * 100)) };
       },
 
+      // Tafsir
+      downloadedTafsir: [],
+      selectedTafsir: null,
+      downloadTafsir: (id) => set((state) => ({
+        downloadedTafsir: state.downloadedTafsir.includes(id) ? state.downloadedTafsir : [...state.downloadedTafsir, id],
+      })),
+      removeTafsir: (id) => set((state) => ({
+        downloadedTafsir: state.downloadedTafsir.filter(t => t !== id),
+      })),
+      setSelectedTafsir: (id) => set({ selectedTafsir: id }),
+
+      // Translations
+      downloadedTranslations: [],
+      toggleActiveTranslation: (id) => set((state) => {
+        const active = state.settings.activeTranslations || [];
+        const isActive = active.includes(id);
+        return {
+          settings: {
+            ...state.settings,
+            activeTranslations: isActive
+              ? active.filter(t => t !== id)
+              : [...active, id],
+          },
+        };
+      }),
+      setActiveTranslations: (ids) => set((state) => ({
+        settings: { ...state.settings, activeTranslations: ids },
+      })),
+
       // Reading streak
       readDates: [],
       markTodayRead: () => {
@@ -271,6 +313,8 @@ export const useQuranStore = create<QuranState>()(
         lastReadSurah: state.lastReadSurah,
         lastReadAyah: state.lastReadAyah,
         settings: state.settings,
+        downloadedTafsir: state.downloadedTafsir,
+        downloadedTranslations: state.downloadedTranslations,
       }),
     }
   )

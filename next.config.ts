@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs";
+import createNextIntlPlugin from "next-intl/plugin";
 
 /**
  * Security headers (Phase A8, docs/BACKEND-AUDIT.md §6 finding #8).
@@ -20,6 +22,8 @@ const securityHeaders = [
   },
 ];
 
+const withNextIntl = createNextIntlPlugin('./src/i18n/config.ts');
+
 const nextConfig: NextConfig = {
   output: "standalone",
   /* D6: never advertise the framework; gzip/brotli compression for responses
@@ -28,10 +32,10 @@ const nextConfig: NextConfig = {
   compress: true,
   /* config options here */
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
-  reactStrictMode: false,
-  allowedDevOrigins: ["*.space-z.ai", "*.chatglm.cn"],
+  reactStrictMode: true,
+  allowedDevOrigins: ["127.0.0.1:3000", "localhost:3000", "*.space-z.ai", "*.chatglm.cn"],
   async headers() {
     return [
       {
@@ -40,6 +44,33 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  experimental: {
+    optimizePackageImports: [
+      "lucide-react",
+      "@radix-ui/react-icons",
+      "framer-motion",
+      "recharts",
+    ],
+  },
+  images: {
+    formats: ["image/avif", "image/webp"],
+    remotePatterns: [
+      { protocol: "https", hostname: "*.supabase.co" },
+      { protocol: "https", hostname: "*.vercel-storage.com" },
+      { protocol: "https", hostname: "lh3.googleusercontent.com" },
+      { protocol: "https", hostname: "avatars.githubusercontent.com" },
+    ],
+  },
 };
 
-export default nextConfig;
+const sentryWebpackPluginOptions = {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.SENTRY_AUTH_TOKEN,
+  hideSourceMaps: true,
+  disableLogger: true,
+  automaticVercelMonitors: true,
+};
+
+export default withSentryConfig(withNextIntl(nextConfig), sentryWebpackPluginOptions);

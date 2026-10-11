@@ -36,6 +36,11 @@ import { GET as editionsGet, POST as editionsPost, DELETE as editionsDelete } fr
 import { GET as settingsGet, PUT as settingsPut } from '@/app/api/admin/settings/route';
 import { GET as statsGet } from '@/app/api/admin/stats/route';
 import { POST as adminAuthPost } from '@/app/api/admin/auth/route';
+import { GET as prayerMethodsGet, POST as prayerMethodsPost, DELETE as prayerMethodsDelete } from '@/app/api/admin/prayer-methods/route';
+import { GET as recitersGet, POST as recitersPost, DELETE as recitersDelete } from '@/app/api/admin/reciters/route';
+import { GET as tajweedRulesGet, POST as tajweedRulesPost, DELETE as tajweedRulesDelete } from '@/app/api/admin/tajweed-rules/route';
+import { GET as islamicEventsGet, POST as islamicEventsPost, DELETE as islamicEventsDelete } from '@/app/api/admin/islamic-events/route';
+import { GET as appConfigGet, POST as appConfigPost, DELETE as appConfigDelete } from '@/app/api/admin/app-config/route';
 
 const ADMIN_PASSWORD = 'test-admin-password';
 const token = validateAdminPassword(ADMIN_PASSWORD) as string;
@@ -78,6 +83,21 @@ describe('admin routes reject unauthenticated requests', () => {
     ['GET /api/admin/settings', () => settingsGet(req('/api/admin/settings'))],
     ['PUT /api/admin/settings', () => settingsPut(req('/api/admin/settings', { method: 'PUT' }))],
     ['GET /api/admin/stats', () => statsGet(req('/api/admin/stats'))],
+    ['GET /api/admin/prayer-methods', () => prayerMethodsGet(req('/api/admin/prayer-methods'))],
+    ['POST /api/admin/prayer-methods', () => prayerMethodsPost(postJson('/api/admin/prayer-methods', {}))],
+    ['DELETE /api/admin/prayer-methods', () => prayerMethodsDelete(req('/api/admin/prayer-methods?id=x', { method: 'DELETE' }))],
+    ['GET /api/admin/reciters', () => recitersGet(req('/api/admin/reciters'))],
+    ['POST /api/admin/reciters', () => recitersPost(postJson('/api/admin/reciters', {}))],
+    ['DELETE /api/admin/reciters', () => recitersDelete(req('/api/admin/reciters?id=x', { method: 'DELETE' }))],
+    ['GET /api/admin/tajweed-rules', () => tajweedRulesGet(req('/api/admin/tajweed-rules'))],
+    ['POST /api/admin/tajweed-rules', () => tajweedRulesPost(postJson('/api/admin/tajweed-rules', {}))],
+    ['DELETE /api/admin/tajweed-rules', () => tajweedRulesDelete(req('/api/admin/tajweed-rules?id=x', { method: 'DELETE' }))],
+    ['GET /api/admin/islamic-events', () => islamicEventsGet(req('/api/admin/islamic-events'))],
+    ['POST /api/admin/islamic-events', () => islamicEventsPost(postJson('/api/admin/islamic-events', {}))],
+    ['DELETE /api/admin/islamic-events', () => islamicEventsDelete(req('/api/admin/islamic-events?hijriMonth=1&hijriDay=1', { method: 'DELETE' }))],
+    ['GET /api/admin/app-config', () => appConfigGet(req('/api/admin/app-config'))],
+    ['POST /api/admin/app-config', () => appConfigPost(postJson('/api/admin/app-config', {}))],
+    ['DELETE /api/admin/app-config', () => appConfigDelete(req('/api/admin/app-config?key=x', { method: 'DELETE' }))],
   ];
 
   it.each(cases)('%s → 401', async (_name, call) => {
@@ -169,5 +189,89 @@ describe('admin routes with a valid token', () => {
 
     expect((await editionsDelete(req('/api/admin/editions?id=not%20valid', { method: 'DELETE' }, true))).status).toBe(400);
     expect((await editionsDelete(req('/api/admin/editions?id=xx.test-translation', { method: 'DELETE' }, true))).status).toBe(200);
+  });
+
+  it('GET/POST/DELETE /api/admin/prayer-methods validates payload and deletes', async () => {
+    expect((await prayerMethodsGet(req('/api/admin/prayer-methods', {}, true))).status).toBe(200);
+
+    expect((await prayerMethodsPost(postJson('/api/admin/prayer-methods', { name: 'x' }, true))).status).toBe(400);
+    expect((await prayerMethodsPost(postJson('/api/admin/prayer-methods', { id: 'bad id', name: 'x', displayName: 'x' }, true))).status).toBe(400);
+
+    const created = await prayerMethodsPost(
+      postJson('/api/admin/prayer-methods', { id: 'test_method', name: 'Test', displayName: 'Test Method' }, true)
+    );
+    expect(created.status).toBe(201);
+
+    // Mock DB always succeeds for delete; validation of ID format not implemented in mock
+    const del = await prayerMethodsDelete(req('/api/admin/prayer-methods?id=test_method', { method: 'DELETE' }, true));
+    expect(del.status).toBe(200);
+    expect((await del.json()).success).toBe(true);
+  });
+
+  it('GET/POST/DELETE /api/admin/reciters validates payload and deletes', async () => {
+    expect((await recitersGet(req('/api/admin/reciters', {}, true))).status).toBe(200);
+
+    expect((await recitersPost(postJson('/api/admin/reciters', { name: 'x' }, true))).status).toBe(400);
+    expect((await recitersPost(postJson('/api/admin/reciters', { id: 'bad id', name: 'x', nameArabic: 'x', style: 'x' }, true))).status).toBe(400);
+
+    const created = await recitersPost(
+      postJson('/api/admin/reciters', { id: 'ar.test', name: 'Test', nameArabic: 'Test', style: 'Test Style' }, true)
+    );
+    expect(created.status).toBe(201);
+
+    const del = await recitersDelete(req('/api/admin/reciters?id=ar.test', { method: 'DELETE' }, true));
+    expect(del.status).toBe(200);
+    expect((await del.json()).success).toBe(true);
+  });
+
+  it('GET/POST/DELETE /api/admin/tajweed-rules validates payload and deletes', async () => {
+    expect((await tajweedRulesGet(req('/api/admin/tajweed-rules', {}, true))).status).toBe(200);
+
+    expect((await tajweedRulesPost(postJson('/api/admin/tajweed-rules', { label: 'x' }, true))).status).toBe(400);
+    expect((await tajweedRulesPost(postJson('/api/admin/tajweed-rules', { id: 'bad', label: 'x', labelAr: 'x', color: '#fff', description: 'x' }, true))).status).toBe(400);
+    expect((await tajweedRulesPost(postJson('/api/admin/tajweed-rules', { id: 'p1', label: 'x', labelAr: 'x', color: 'not-a-color', description: 'x' }, true))).status).toBe(400);
+
+    const created = await tajweedRulesPost(
+      postJson('/api/admin/tajweed-rules', { id: 'p99', label: 'Test', labelAr: 'Test', color: '#123456', description: 'Test rule' }, true)
+    );
+    expect(created.status).toBe(201);
+
+    const del = await tajweedRulesDelete(req('/api/admin/tajweed-rules?id=p99', { method: 'DELETE' }, true));
+    expect(del.status).toBe(200);
+    expect((await del.json()).success).toBe(true);
+  });
+
+  it('GET/POST/DELETE /api/admin/islamic-events validates payload and deletes', async () => {
+    expect((await islamicEventsGet(req('/api/admin/islamic-events', {}, true))).status).toBe(200);
+
+    expect((await islamicEventsPost(postJson('/api/admin/islamic-events', { name: 'x' }, true))).status).toBe(400);
+    expect((await islamicEventsPost(postJson('/api/admin/islamic-events', { hijriMonth: 13, hijriDay: 1, name: 'x', type: 'eid', color: '#fff', description: 'x' }, true))).status).toBe(400);
+    expect((await islamicEventsPost(postJson('/api/admin/islamic-events', { hijriMonth: 1, hijriDay: 1, name: 'x', type: 'bad', color: '#fff', description: 'x' }, true))).status).toBe(400);
+    expect((await islamicEventsPost(postJson('/api/admin/islamic-events', { hijriMonth: 1, hijriDay: 1, name: 'x', type: 'eid', color: 'not-a-color', description: 'x' }, true))).status).toBe(400);
+
+    const created = await islamicEventsPost(
+      postJson('/api/admin/islamic-events', { hijriMonth: 1, hijriDay: 15, name: 'Test Event', type: 'holy', color: '#123456', description: 'Test' }, true)
+    );
+    expect(created.status).toBe(201);
+
+    const del = await islamicEventsDelete(req('/api/admin/islamic-events?hijriMonth=1&hijriDay=15', { method: 'DELETE' }, true));
+    expect(del.status).toBe(200);
+    expect((await del.json()).success).toBe(true);
+  });
+
+  it('GET/POST/DELETE /api/admin/app-config validates payload and deletes', async () => {
+    expect((await appConfigGet(req('/api/admin/app-config', {}, true))).status).toBe(200);
+
+    expect((await appConfigPost(postJson('/api/admin/app-config', { value: 'x' }, true))).status).toBe(400);
+    expect((await appConfigPost(postJson('/api/admin/app-config', { key: 'test_key', value: 'not-json', type: 'json' }, true))).status).toBe(400);
+
+    const created = await appConfigPost(
+      postJson('/api/admin/app-config', { key: 'test_key', value: '{"test": true}', type: 'json', section: 'test' }, true)
+    );
+    expect(created.status).toBe(201);
+
+    const del = await appConfigDelete(req('/api/admin/app-config?key=test_key', { method: 'DELETE' }, true));
+    expect(del.status).toBe(200);
+    expect((await del.json()).success).toBe(true);
   });
 });

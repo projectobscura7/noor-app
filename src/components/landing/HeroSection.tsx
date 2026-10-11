@@ -4,27 +4,37 @@ import { useRef, useMemo } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { ChevronDown, Sparkles, Download, Star, Moon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { createSeededRandom, getSeed } from '@/lib/seeded-random';
+import Link from 'next/link';
 
 interface HeroSectionProps {
   onOpenApp: () => void;
   onInstallApp: () => void;
+  title: string;
+  description: string;
+  getStarted: string;
+  installApp: string;
+  scrollIndicator: string;
+  locale: string;
 }
 
 /* Generate floating particles once */
 function useParticles(count: number) {
-  return useMemo(() =>
-    Array.from({ length: count }, (_, i) => ({
+  const rand = useMemo(() => createSeededRandom(getSeed()), []);
+  return useMemo(() => {
+    return Array.from({ length: count }, (_, i) => ({
       id: i,
-      x: Math.random() * 100,
-      y: Math.random() * 100,
-      size: Math.random() * 3 + 1,
-      duration: Math.random() * 20 + 15,
-      delay: Math.random() * 10,
-      isGold: Math.random() > 0.6,
-    })), [count]);
+      x: rand() * 100,
+      y: rand() * 100,
+      size: rand() * 3 + 1,
+      duration: rand() * 20 + 15,
+      delay: rand() * 10,
+      isGold: rand() > 0.6,
+    }));
+  }, [count, rand]);
 }
 
-export function HeroSection({ onOpenApp, onInstallApp }: HeroSectionProps) {
+export function HeroSection({ onOpenApp, onInstallApp, title, description, getStarted, installApp, scrollIndicator, locale }: HeroSectionProps) {
   const ref = useRef<HTMLElement>(null);
   const particles = useParticles(40);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
@@ -170,7 +180,7 @@ export function HeroSection({ onOpenApp, onInstallApp }: HeroSectionProps) {
           }}
           initial={{ opacity: 0, y: 30, filter: 'blur(10px)' }}
           animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-          transition={{ duration: 1.2, delay: 0.3 }}
+          transition={{ duration: 0.8, delay: 0.1 }}
         >
           بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ
         </motion.p>
@@ -180,10 +190,10 @@ export function HeroSection({ onOpenApp, onInstallApp }: HeroSectionProps) {
           className="text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-black mb-6 tracking-tighter leading-none"
           initial={{ opacity: 0, y: 40, scale: 0.9 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 1, delay: 0.5, type: 'spring', stiffness: 80 }}
+          transition={{ duration: 0.8, delay: 0.2, type: 'spring', stiffness: 80 }}
         >
           <span
-            className="bg-clip-text text-transparent animate-[shimmer_3s_ease-in-out_infinite]"
+            className="bg-clip-text text-transparent animate-[shimmer_3s_ease_in_out_infinite]"
             style={{
               backgroundImage: 'linear-gradient(110deg, #D4A574 0%, #F5DEB3 20%, #fff 40%, #F5DEB3 60%, #D4A574 80%, #F5DEB3 100%)',
               backgroundSize: '200% 100%',
@@ -202,7 +212,7 @@ export function HeroSection({ onOpenApp, onInstallApp }: HeroSectionProps) {
           }}
           initial={{ scaleX: 0, opacity: 0 }}
           animate={{ scaleX: 1, opacity: 1 }}
-          transition={{ duration: 1.2, delay: 0.8 }}
+          transition={{ duration: 0.9, delay: 0.4 }}
         />
 
         {/* Tagline */}
@@ -210,9 +220,9 @@ export function HeroSection({ onOpenApp, onInstallApp }: HeroSectionProps) {
           className="text-2xl sm:text-3xl md:text-4xl text-white/90 font-light mb-3 tracking-wide"
           initial={{ opacity: 0, y: 25 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 0.9 }}
+          transition={{ duration: 0.7, delay: 0.5 }}
         >
-          Your Complete Islamic Companion
+          {title}
         </motion.p>
 
         {/* Arabic tagline */}
@@ -220,7 +230,7 @@ export function HeroSection({ onOpenApp, onInstallApp }: HeroSectionProps) {
           className="font-[family-name:var(--font-amiri)] text-[#D4A574]/50 text-base sm:text-lg mb-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 1, delay: 1.0 }}
+          transition={{ duration: 0.8, delay: 0.6 }}
         >
           رفيقك الإسلامي الشامل
         </motion.p>
@@ -230,11 +240,9 @@ export function HeroSection({ onOpenApp, onInstallApp }: HeroSectionProps) {
           className="text-sm sm:text-base text-white/40 max-w-xl mx-auto mb-12 leading-relaxed"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 1.1 }}
+          transition={{ duration: 0.7, delay: 0.7 }}
         >
-          Quran reading with translations, prayer times, dhikr counter,
-          Qibla compass, Hijri calendar, and a curated Islamic library —
-          all in one beautifully crafted app.
+          {description}
         </motion.p>
 
         {/* CTA Buttons */}
@@ -242,33 +250,36 @@ export function HeroSection({ onOpenApp, onInstallApp }: HeroSectionProps) {
           className="flex flex-col sm:flex-row items-center justify-center gap-4"
           initial={{ opacity: 0, y: 25 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 1.3 }}
+          transition={{ duration: 0.7, delay: 0.85 }}
         >
           <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.97 }}>
-            <Button
-              size="lg"
-              onClick={onOpenApp}
-              className="relative h-14 px-10 text-base font-medium text-white rounded-2xl overflow-hidden transition-all duration-500 group"
+            <Link
+              href={`/${locale}/account`}
+              className="relative inline-flex items-center justify-center gap-2 h-14 px-10 text-base font-medium text-white whitespace-nowrap rounded-2xl overflow-hidden transition-all duration-500 group no-underline hover:brightness-110"
               style={{
                 background: 'linear-gradient(135deg, #059669, #047857)',
                 boxShadow: '0 0 30px rgba(5,150,105,0.3), 0 0 60px rgba(5,150,105,0.1)',
               }}
             >
               <span className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000" />
-              <Sparkles className="w-5 h-5 mr-2 relative z-10" />
-              <span className="relative z-10">Open App</span>
-            </Button>
+              <Sparkles className="w-5 h-5 relative z-10" />
+              <span className="relative z-10">{getStarted}</span>
+            </Link>
           </motion.div>
           <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.97 }}>
             <Button
               size="lg"
               variant="outline"
               onClick={onInstallApp}
-              className="relative h-14 px-10 text-base font-medium rounded-2xl overflow-hidden transition-all duration-500 group border-[#D4A574]/30 text-[#D4A574] hover:text-[#F5DEB3] hover:border-[#D4A574]/60 bg-white/[0.02] backdrop-blur-sm"
+              className="relative inline-flex items-center justify-center gap-2 h-14 px-10 text-base font-semibold rounded-2xl overflow-hidden transition-all duration-500 group whitespace-nowrap border-0 text-[#0C0A09] hover:text-[#0C0A09] hover:brightness-110"
+              style={{
+                background: 'linear-gradient(135deg, #D4A574, #F5DEB3, #D4A574)',
+                boxShadow: '0 0 30px rgba(212,165,116,0.3), 0 0 60px rgba(212,165,116,0.1)',
+              }}
             >
-              <span className="absolute inset-0 bg-gradient-to-r from-[#D4A574]/0 via-[#D4A574]/5 to-[#D4A574]/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000" />
-              <Download className="w-5 h-5 mr-2 relative z-10" />
-              <span className="relative z-10">Install App</span>
+              <span className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/40 to-white/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000" />
+              <Download className="w-5 h-5 relative z-10" />
+              <span className="relative z-10">{installApp}</span>
             </Button>
           </motion.div>
         </motion.div>
@@ -279,9 +290,9 @@ export function HeroSection({ onOpenApp, onInstallApp }: HeroSectionProps) {
         className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-10"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ delay: 2, duration: 1 }}
+        transition={{ delay: 1.3, duration: 0.8 }}
       >
-        <span className="text-white/20 text-[10px] tracking-[0.3em] uppercase font-light">Explore</span>
+        <span className="text-white/20 text-[10px] tracking-[0.3em] uppercase font-light">{scrollIndicator}</span>
         <motion.div
           className="w-5 h-8 rounded-full border border-white/10 flex items-start justify-center p-1.5"
           animate={{ opacity: [0.5, 1, 0.5] }}
