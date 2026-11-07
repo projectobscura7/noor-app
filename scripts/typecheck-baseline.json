@@ -1,5 +1,5 @@
 {
-  "errors": 93,
-  "recordedAt": "2026-09-27T19:11:30.775Z",
-  "note": "Count of pre-existing TypeScript errors. Reduce over time; never increase."
+  "errors": 0,
+  "recordedAt": "2026-11-07",
+  "note": "Count of pre-existing TypeScript errors. Reduce over time; never increase. Verified 2026-11-07: tsc --noEmit --incremental false exits 0."
 }
