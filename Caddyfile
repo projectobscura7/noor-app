@@ -1,17 +1,9 @@
+# NOTE: the legacy `?XTransformPort=` open reverse-proxy block was removed
+# (docs/BACKEND-AUDIT-2026-11.md, critic finding C1) — it let any request be
+# proxied to an arbitrary localhost port (SSRF into Postgres/Redis).
+# This file serves plaintext HTTP for local/self-host use; terminate TLS at a
+# front proxy/CDN in production and keep this port bound to localhost.
 :81 {
-	@transform_port_query {
-		query XTransformPort=*
-	}
-
-	handle @transform_port_query {
-		reverse_proxy localhost:{query.XTransformPort} {
-			header_up Host {host}
-			header_up X-Forwarded-For {remote_host}
-			header_up X-Forwarded-Proto {scheme}
-			header_up X-Real-IP {remote_host}
-		}
-	}
-
 	handle {
 		# ── Security headers ──
 		header {

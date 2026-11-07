@@ -8,8 +8,10 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: noor
+    # Bound to loopback only — never expose the DB to the network.
+    # Default creds are for local dev; change POSTGRES_USER/PASSWORD for any shared host.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -21,8 +23,9 @@ services:
   redis:
     image: redis:7-alpine
     container_name: noor-redis
+    # Bound to loopback only — unauthenticated Redis must never be reachable externally.
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:

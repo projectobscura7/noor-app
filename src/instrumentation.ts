@@ -6,6 +6,10 @@ import * as Sentry from '@sentry/nextjs';
  * which must have their content inside `register()` for the SDK to be
  * initialized in the right runtime.
  *
+ * NOTE: this file MUST stay edge-safe (it is bundled for both runtimes) —
+ * app initialization (job queue / Prisma) lives in the nodejs middleware
+ * (src/middleware.ts) instead.
+ *
  * Note: no `debug` option — enabling `debug` in a non-debug (production)
  * bundle makes Sentry refuse to initialize.
  */

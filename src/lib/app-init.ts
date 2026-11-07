@@ -1,40 +1,53 @@
 /**
- * App Initialization (runs on server startup)
+ * App Initialization (runs on server startup via instrumentation.ts register()).
  *
- * Initializes background job queue with default handlers and scheduled jobs.
+ * Initializes the background job queue with default handlers and scheduled jobs.
  * Runs once per process in production, or on each hot-reload in development.
  */
 
 import { getJobQueue, initializeJobHandlers, scheduleDailyCacheWarm } from '@/lib/job-queue';
+import { createLogger } from '@/lib/logger';
 
-let initialized = false;
+const log = createLogger('app-init');
 
-export async function initializeApp() {
-  if (initialized) return;
-  initialized = true;
+let initPromise: Promise<void> | null = null;
 
-  const queue = getJobQueue();
-  await initializeJobHandlers(queue);
+export async function initializeApp(): Promise<void> {
+  if (initPromise) return initPromise;
 
-  // Start the queue processor
-  queue.start();
+  initPromise = (async () => {
+    const queue = getJobQueue();
+    await initializeJobHandlers(queue);
 
-  // Schedule daily cache warming at 3 AM
-  scheduleDailyCacheWarm(queue);
+    // Start the queue processor
+    queue.start();
 
-  // Schedule daily DB cleanup at 4 AM
-  const queue2 = getJobQueue();
-  queue2.scheduleRecurring('cleanup-db', {}, 24 * 60 * 60 * 1000, { priority: 'low' });
+    // Schedule daily cache warming at 3 AM
+    scheduleDailyCacheWarm(queue);
 
-  // Schedule daily analytics flush every 6 hours
-  queue.scheduleRecurring('flush-analytics', { events: [] }, 6 * 60 * 60 * 1000, { priority: 'low' });
+    // Schedule daily DB cleanup at 4 AM
+    const cleanupQueue = getJobQueue();
+    cleanupQueue.scheduleRecurring('cleanup-db', {}, 24 * 60 * 60 * 1000, { priority: 'low' });
 
-  console.log('[init] Background job queue started with scheduled tasks');
+    // Schedule daily analytics flush every 6 hours
+    queue.scheduleRecurring('flush-analytics', { events: [] }, 6 * 60 * 60 * 1000, { priority: 'low' });
+
+    log.info('background job queue started with scheduled tasks');
+  })().catch((err) => {
+    // A failed init must be retryable, not cached as a rejected promise (F055).
+    initPromise = null;
+    log.error('app init failed', { error: err });
+    throw err;
+  });
+
+  return initPromise;
 }
 
 /** For use in API routes that need to ensure initialization */
-export async function ensureInitialized() {
-  if (!initialized) {
+export async function ensureInitialized(): Promise<void> {
+  if (!initPromise) {
     await initializeApp();
+  } else {
+    await initPromise;
   }
 }

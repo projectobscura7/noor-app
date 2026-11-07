@@ -71,6 +71,9 @@ class JobQueue {
     maxAttempts?: number;
     scheduledAt?: number; // Delay execution
   } = {}): Promise<string> {
+    const maxAttempts = Number.isFinite(options.maxAttempts) && (options.maxAttempts as number) > 0
+      ? (options.maxAttempts as number)
+      : this.config.defaultMaxAttempts;
     const job: Job<T> = {
       id: `job_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
       type,
@@ -78,16 +81,19 @@ class JobQueue {
       priority: options.priority ?? 'normal',
       status: options.scheduledAt && options.scheduledAt > Date.now() ? 'scheduled' : 'pending',
       attempts: 0,
-      maxAttempts: options.maxAttempts ?? this.config.defaultMaxAttempts,
+      maxAttempts,
       scheduledAt: options.scheduledAt,
       createdAt: Date.now(),
     };
 
+    // The in-memory queue is ALWAYS the processing source of truth.
+    // When Redis is enabled the job is additionally persisted as a backup
+    // record — previously jobs were persisted to Redis and never processed
+    // (docs/BACKEND-AUDIT-2026-11.md F002), orphaning all scheduled work.
+    this.memoryQueue.push(job);
+    this.memoryQueue.sort((a, b) => this.compareJobs(a, b));
     if (kvEnabled()) {
       await this.persistJob(job);
-    } else {
-      this.memoryQueue.push(job);
-      this.memoryQueue.sort((a, b) => this.compareJobs(a, b));
     }
 
     this.scheduleProcessing();
@@ -147,13 +153,9 @@ class JobQueue {
     failed: number;
     scheduled: number;
   }> {
-    let jobs: Job[] = [];
-    if (kvEnabled()) {
-      // In a real implementation, you'd use Redis SCAN
-      // For now, return basic stats
-      return { pending: 0, running: this.running, completed: 0, failed: 0, scheduled: 0 };
-    }
-    jobs = this.memoryQueue;
+    // Memory queue is the source of truth in both modes; Redis is a backup
+    // mirror of job records (see enqueue()).
+    const jobs = this.memoryQueue;
     return {
       pending: jobs.filter(j => j.status === 'pending').length,
       running: jobs.filter(j => j.status === 'running').length,
@@ -190,12 +192,6 @@ class JobQueue {
     if (!this.processing || this.running >= this.config.concurrency) return;
 
     let job: Job | null = null;
-
-    if (kvEnabled()) {
-      // In a real implementation, use Redis Lua script for atomic pop
-      // For now, skip Redis processing
-      return;
-    }
 
     // Find next job (respecting priority and scheduled time)
     const now = Date.now();
@@ -327,6 +323,17 @@ export async function initializeJobHandlers(queue: JobQueue) {
   });
 }
 
+/** Resolve an app-relative path to an absolute URL for server-side fetches. */
+export function resolveAppUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const base =
+    process.env.APP_URL ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ||
+    'http://localhost:3000';
+  return `${base.replace(/\/+$/, '')}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 /** Helper to schedule daily cache warming at 3 AM */
 export function scheduleDailyCacheWarm(queue: JobQueue) {
   const now = new Date();
@@ -335,18 +342,16 @@ export function scheduleDailyCacheWarm(queue: JobQueue) {
   if (next3am <= now) next3am.setDate(next3am.getDate() + 1);
   const delay = next3am.getTime() - now.getTime();
 
-  queue.enqueue('warm-cache', { urls: [
+  // Absolute URLs — fetch() throws on relative URLs in Node (F049).
+  const urls = [
     '/api/prayer-times',
     '/api/quran/surah',
     '/api/editions',
     '/api/verse-of-the-day',
-  ] }, { scheduledAt: Date.now() + delay, priority: 'low' });
+  ].map(resolveAppUrl);
+
+  queue.enqueue('warm-cache', { urls }, { scheduledAt: Date.now() + delay, priority: 'low' });
 
   // Schedule recurring daily
-  queue.scheduleRecurring('warm-cache', { urls: [
-    '/api/prayer-times',
-    '/api/quran/surah',
-    '/api/editions',
-    '/api/verse-of-the-day',
-  ] }, 24 * 60 * 60 * 1000, { priority: 'low' });
+  queue.scheduleRecurring('warm-cache', { urls }, 24 * 60 * 60 * 1000, { priority: 'low' });
 }

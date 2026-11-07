@@ -110,12 +110,16 @@ export async function fetchStreamWithFailover(
  * Uses the same failover logic but returns the response as JSON/text.
  */
 export async function fetchWithCache(url: string): Promise<Response | null> {
-  const urls = [url]; // Single URL for now, could be extended for failover
+  // Relative URLs throw in Node — warm-cache payloads should be absolute
+  // (job-queue.ts resolveAppUrl), but resolve here as defense in depth.
+  const absolute = /^https?:\/\//i.test(url)
+    ? url
+    : `${(process.env.APP_URL || `http://localhost:3000`).replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
 
   try {
-    const response = await fetch(url, {
+    const response = await fetch(absolute, {
       headers: { 'User-Agent': 'NoorApp/1.0' },
       signal: controller.signal,
       cache: 'no-store',
