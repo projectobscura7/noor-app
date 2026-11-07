@@ -3,7 +3,7 @@
  * Offline-first caching for the Noor Islamic companion app.
  */
 
-const SW_VERSION = "noor-v1.1.0";
+const SW_VERSION = "noor-v1.2.0";
 const APP_SHELL_CACHE = `${SW_VERSION}-app-shell`;
 const QURAN_TEXT_CACHE = `${SW_VERSION}-quran-text`;
 const QURAN_AUDIO_CACHE = `${SW_VERSION}-quran-audio`;
@@ -105,6 +105,12 @@ async function handleNavigation(request) {
     if (networkResponse && networkResponse.ok) cache.put(request, networkResponse.clone());
     return networkResponse;
   } catch (err) {
+    // While the browser believes it is ONLINE, a failed navigation means a
+    // server hiccup (restart, dev recompile, transient error) — masking it as
+    // "You're offline" is misleading. Rethrow so the browser shows its
+    // standard unreachable page; only serve the offline shell when actually
+    // offline.
+    if (navigator.onLine) throw err;
     const cached = await cache.match(request);
     if (cached) return cached;
     const offline = await cache.match("/offline.html");
@@ -142,11 +148,48 @@ async function handleQuranApi(request) {
   }
 }
 
+// Public, URL-keyed, safe-to-cache API paths (catalog/proxy reads).
+// Everything else — auth/*, admin/*, bookmarks, collections, progress,
+// prayer-log, dhikr, newsletter, contact, feedback, health — is user data or
+// state-changing and must NEVER be cached by the service worker, even when the
+// route forgets no-store (docs/BACKEND-AUDIT-2026-11.md, critic finding).
+const CACHEABLE_API_PATHS = [
+  /^\/api\/prayer-times$/,
+  /^\/api\/quran\//,
+  /^\/api\/editions$/,
+  /^\/api\/verse-of-the-day$/,
+  /^\/api\/reciters$/,
+  /^\/api\/islamic-events$/,
+  /^\/api\/tajweed-rules$/,
+  /^\/api\/prayer-methods$/,
+  /^\/api\/ebooks$/, // catalog list only — stream/download are sub-paths
+];
+
+function isCacheableApi(url) {
+  return CACHEABLE_API_PATHS.some((re) => re.test(url.pathname));
+}
+
 async function handleApi(request) {
+  const url = new URL(request.url);
+  // Network-only for user data / admin / auth — never store PII in the Cache API.
+  if (!isCacheableApi(url)) {
+    try {
+      return await fetch(request);
+    } catch {
+      return new Response(JSON.stringify({ error: "offline" }), { status: 503, headers: { "Content-Type": "application/json" } });
+    }
+  }
+
   const cache = await caches.open(API_CACHE);
   try {
     const networkResponse = await fetch(request);
-    if (networkResponse && networkResponse.ok && networkResponse.status !== 204) cache.put(request, networkResponse.clone());
+    // Respect no-store/private and skip empty responses.
+    const cacheControl = networkResponse.headers.get("cache-control") || "";
+    const cacheable = networkResponse.ok &&
+      networkResponse.status !== 204 &&
+      !cacheControl.includes("no-store") &&
+      !cacheControl.includes("private");
+    if (cacheable) cache.put(request, networkResponse.clone());
     return networkResponse;
   } catch (err) {
     const cached = await cache.match(request);
