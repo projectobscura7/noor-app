@@ -41,7 +41,7 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
 
   if (status === 'loading') {
     return (
-      <div className="h-8 w-8 md:h-9 md:w-9 rounded-full bg-white/10 animate-pulse" />
+      <div className="h-8 w-8 md:h-9 md:w-9 rounded-full bg-muted animate-pulse" />
     );
   }
 
@@ -60,7 +60,7 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
         >
           <Avatar className="h-8 w-8 md:h-9 md:w-9">
             <AvatarImage src={user.image ?? undefined} alt={user.name ?? 'User'} />
-            <AvatarFallback className="bg-emerald-500/20 text-emerald-400 text-xs font-semibold">
+            <AvatarFallback className="bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
               {initials}
             </AvatarFallback>
           </Avatar>
@@ -72,23 +72,23 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.95 }}
               transition={{ duration: 0.15 }}
-              className="absolute right-0 mt-2 w-48 md:w-56 bg-[#151210] border border-white/10 rounded-xl shadow-xl overflow-hidden z-50"
+              className="absolute right-0 mt-2 w-48 md:w-56 bg-[#151210] border border-border rounded-xl shadow-xl overflow-hidden z-50"
             >
-              <div className="p-3 border-b border-white/10">
-                <p className="text-sm font-medium text-white truncate">{user.name}</p>
-                <p className="text-xs text-white/50 truncate">{user.email}</p>
+              <div className="p-3 border-b border-border">
+                <p className="text-sm font-medium text-foreground truncate">{user.name}</p>
+                <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                 {user.emailVerified && (
-                  <p className="text-[10px] text-emerald-400 mt-1 flex items-center gap-1">
+                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
                     <MoonStar className="w-2.5 h-2.5" />
                     Email verified
                   </p>
                 )}
               </div>
-              <Separator className="mx-2 border-white/10" />
+              <Separator className="mx-2 border-border" />
               <Link
                 href="/account"
                 onClick={() => setIsOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+                className="flex items-center gap-2 px-3 py-2 text-sm text-foreground/80 hover:text-foreground hover:bg-accent/60 rounded-lg transition-colors"
               >
                 <User className="w-4 h-4" />
                 My Account
@@ -96,15 +96,15 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
               <Link
                 href="/account?tab=preferences"
                 onClick={() => setIsOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+                className="flex items-center gap-2 px-3 py-2 text-sm text-foreground/80 hover:text-foreground hover:bg-accent/60 rounded-lg transition-colors"
               >
                 <Settings className="w-4 h-4" />
                 Preferences
               </Link>
-              <Separator className="mx-2 border-white/10" />
+              <Separator className="mx-2 border-border" />
               <button
                 onClick={handleSignOut}
-                className="flex items-center gap-2 w-full px-3 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors"
+                className="flex items-center gap-2 w-full px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:text-red-700 dark:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors"
               >
                 <LogOut className="w-4 h-4" />
                 Sign Out
@@ -127,14 +127,14 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
       >
         <Avatar className="h-8 w-8">
           <AvatarImage src={user.image ?? undefined} alt={user.name ?? 'User'} />
-          <AvatarFallback className="bg-emerald-500/20 text-emerald-400 text-xs font-semibold">
+          <AvatarFallback className="bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
             {initials}
           </AvatarFallback>
         </Avatar>
-        <span className="hidden sm:block text-sm font-medium text-white truncate max-w-[120px]">
+        <span className="hidden sm:block text-sm font-medium text-foreground truncate max-w-[120px]">
           {user.name}
         </span>
-        <ChevronDown className="w-4 h-4 text-white/50 hidden sm:block" />
+        <ChevronDown className="w-4 h-4 text-muted-foreground hidden sm:block" />
       </Button>
       <AnimatePresence>
         {isOpen && (
@@ -143,23 +143,23 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 mt-2 w-56 bg-[#151210] border border-white/10 rounded-xl shadow-xl overflow-hidden z-50"
+            className="absolute right-0 mt-2 w-56 bg-[#151210] border border-border rounded-xl shadow-xl overflow-hidden z-50"
           >
-            <div className="p-3 border-b border-white/10">
-              <p className="text-sm font-medium text-white truncate">{user.name}</p>
-              <p className="text-xs text-white/50 truncate">{user.email}</p>
+            <div className="p-3 border-b border-border">
+              <p className="text-sm font-medium text-foreground truncate">{user.name}</p>
+              <p className="text-xs text-muted-foreground truncate">{user.email}</p>
               {user.emailVerified && (
-                <p className="text-[10px] text-emerald-400 mt-1 flex items-center gap-1">
+                <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
                   <MoonStar className="w-2.5 h-2.5" />
                   Email verified
                 </p>
               )}
             </div>
-            <Separator className="mx-2 border-white/10" />
+            <Separator className="mx-2 border-border" />
             <Link
               href="/account"
               onClick={() => setIsOpen(false)}
-              className="flex items-center gap-2 px-3 py-2 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+              className="flex items-center gap-2 px-3 py-2 text-sm text-foreground/80 hover:text-foreground hover:bg-accent/60 rounded-lg transition-colors"
             >
               <User className="w-4 h-4" />
               My Account
@@ -167,7 +167,7 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
 <Link
               href="/account?tab=security"
               onClick={() => setIsOpen(false)}
-              className="flex items-center gap-2 px-3 py-2 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+              className="flex items-center gap-2 px-3 py-2 text-sm text-foreground/80 hover:text-foreground hover:bg-accent/60 rounded-lg transition-colors"
             >
               <MoonStar className="w-4 h-4" />
               Security
@@ -175,15 +175,15 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
             <Link
               href="/account/preferences"
               onClick={() => setIsOpen(false)}
-              className="flex items-center gap-2 px-3 py-2 text-sm text-white/80 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+              className="flex items-center gap-2 px-3 py-2 text-sm text-foreground/80 hover:text-foreground hover:bg-accent/60 rounded-lg transition-colors"
             >
               <Settings className="w-4 h-4" />
               Preferences
             </Link>
-            <Separator className="mx-2 border-white/10" />
+            <Separator className="mx-2 border-border" />
             <button
               onClick={handleSignOut}
-              className="flex items-center gap-2 w-full px-3 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors"
+              className="flex items-center gap-2 w-full px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:text-red-700 dark:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors"
             >
               <LogOut className="w-4 h-4" />
               Sign Out

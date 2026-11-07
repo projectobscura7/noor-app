@@ -119,7 +119,7 @@ function SessionManagerCard({ userId }: { userId: string }) {
 
   if (loading) {
     return (
-      <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+      <Card className="bg-card/70 border-border backdrop-blur-sm">
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
             <Shield className="w-5 h-5" />
@@ -130,11 +130,11 @@ function SessionManagerCard({ userId }: { userId: string }) {
         <CardContent>
           <div className="space-y-3">
             {[1, 2, 3].map(i => (
-              <div key={i} className="flex items-center gap-4 p-4 bg-white/5 rounded-lg animate-pulse">
-                <div className="w-10 h-10 rounded-lg bg-white/10" />
+              <div key={i} className="flex items-center gap-4 p-4 bg-muted/40 rounded-lg animate-pulse">
+                <div className="w-10 h-10 rounded-lg bg-muted" />
                 <div className="flex-1 space-y-2">
-                  <div className="h-4 w-3/4 bg-white/10 rounded" />
-                  <div className="h-3 w-1/2 bg-white/10 rounded" />
+                  <div className="h-4 w-3/4 bg-muted rounded" />
+                  <div className="h-3 w-1/2 bg-muted rounded" />
                 </div>
               </div>
             ))}
@@ -148,7 +148,7 @@ function SessionManagerCard({ userId }: { userId: string }) {
   const revokedSessions = sessions.filter(s => s.revokedAt);
 
   return (
-    <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+    <Card className="bg-card/70 border-border backdrop-blur-sm">
       <CardHeader>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -174,33 +174,33 @@ function SessionManagerCard({ userId }: { userId: string }) {
       </CardHeader>
       <CardContent>
         {activeSessions.length === 0 ? (
-          <p className="text-white/50 text-center py-4">No active sessions</p>
+          <p className="text-muted-foreground text-center py-4">No active sessions</p>
         ) : (
           <div className="space-y-3">
             {activeSessions.map((session) => (
               <div
                 key={session.id}
-                className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 bg-white/5 rounded-lg border ${
-                  session.id === currentSessionId ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-white/10'
+                className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 bg-muted/40 rounded-lg border ${
+                  session.id === currentSessionId ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-border'
                 }`}
               >
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-lg bg-emerald-500/20 flex items-center justify-center text-emerald-400">
+                  <div className="w-12 h-12 rounded-lg bg-emerald-500/10 dark:bg-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                     {getDeviceIcon(session.deviceInfo)}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <p className="font-medium text-white">{session.deviceInfo || 'Unknown Device'}</p>
+                      <p className="font-medium text-foreground">{session.deviceInfo || 'Unknown Device'}</p>
                       {session.id === currentSessionId && (
-                        <span className="px-2 py-0.5 text-xs bg-emerald-500/20 text-emerald-400 rounded-full">Current</span>
+                        <span className="px-2 py-0.5 text-xs bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-full">Current</span>
                       )}
                     </div>
-                    <p className="text-xs text-white/50 flex items-center gap-1">
+                    <p className="text-xs text-muted-foreground flex items-center gap-1">
                       <Globe className="w-3 h-3" />
                       {session.ip && session.ip !== 'oauth' ? session.ip : 'OAuth Login'}
                       {session.location && ` · ${session.location}`}
                     </p>
-                    <p className="text-xs text-white/40">
+                    <p className="text-xs text-muted-foreground/80">
                       Last active: {formatDate(session.lastActive)}
                       {session.createdAt && ` · Created: ${formatDate(session.createdAt)}`}
                     </p>
@@ -212,7 +212,7 @@ function SessionManagerCard({ userId }: { userId: string }) {
                     size="sm"
                     onClick={() => handleRevoke(session.id)}
                     disabled={revoking === session.id}
-                    className="text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                    className="text-red-600 dark:text-red-400 hover:text-red-700 dark:text-red-300 hover:bg-red-500/10"
                   >
                     {revoking === session.id ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -228,26 +228,26 @@ function SessionManagerCard({ userId }: { userId: string }) {
 
         {revokedSessions.length > 0 && (
           <details className="mt-6">
-            <summary className="text-white/50 text-sm cursor-pointer flex items-center gap-2">
+            <summary className="text-muted-foreground text-sm cursor-pointer flex items-center gap-2">
               <X className="w-4 h-4" />
               Revoked Sessions ({revokedSessions.length})
             </summary>
             <div className="mt-3 space-y-2 max-h-48 overflow-y-auto">
               {revokedSessions.slice(0, 10).map((session) => (
-                <div key={session.id} className="flex items-center justify-between p-3 bg-white/5 rounded-lg border border-white/10 opacity-50">
+                <div key={session.id} className="flex items-center justify-between p-3 bg-muted/40 rounded-lg border border-border opacity-50">
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
-                      <X className="w-4 h-4 text-white/30" />
+                    <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center">
+                      <X className="w-4 h-4 text-muted-foreground/70" />
                     </div>
                     <div>
-                      <p className="text-sm text-white/60">{session.deviceInfo || 'Unknown Device'}</p>
-                      <p className="text-xs text-white/40">Revoked: {formatDate(session.revokedAt!)}</p>
+                      <p className="text-sm text-muted-foreground">{session.deviceInfo || 'Unknown Device'}</p>
+                      <p className="text-xs text-muted-foreground/80">Revoked: {formatDate(session.revokedAt!)}</p>
                     </div>
                   </div>
                 </div>
               ))}
               {revokedSessions.length > 10 && (
-                <p className="text-xs text-white/40 text-center py-2">+ {revokedSessions.length - 10} more revoked sessions</p>
+                <p className="text-xs text-muted-foreground/80 text-center py-2">+ {revokedSessions.length - 10} more revoked sessions</p>
               )}
             </div>
           </details>
@@ -347,7 +347,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
 
   if (!mounted || status === 'loading') {
     return (
-      <div className="min-h-screen bg-[#030208] flex items-center justify-center">
+      <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -355,8 +355,8 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-[#030208] flex items-center justify-center">
-        <p className="text-white/50">Please sign in to access your account.</p>
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <p className="text-muted-foreground">Please sign in to access your account.</p>
       </div>
     );
   }
@@ -467,34 +467,34 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       {/* User Header */}
-      <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+      <Card className="bg-card/70 border-border backdrop-blur-sm">
         <CardContent className="pt-6">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
             <Avatar className="h-24 w-24">
               <AvatarImage src={user?.image ?? undefined} alt={user?.name ?? 'User'} />
-              <AvatarFallback className="bg-emerald-500/20 text-emerald-400 text-2xl font-bold">
+              <AvatarFallback className="bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-2xl font-bold">
                 {initials}
               </AvatarFallback>
             </Avatar>
             <div className="flex-1 text-center sm:text-left">
-              <h1 className="text-2xl font-bold bg-gradient-to-r from-[#D4A574] to-[#F5DEB3] bg-clip-text text-transparent">
+              <h1 className="text-2xl font-bold bg-gradient-to-r from-amber-700 dark:from-[#D4A574] to-amber-500 dark:to-[#F5DEB3] bg-clip-text text-transparent">
                 {user?.name ?? 'User'}
               </h1>
-              <p className="text-white/50 mt-1">{user?.email}</p>
+              <p className="text-muted-foreground mt-1">{user?.email}</p>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-3">
                 {user?.emailVerified && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs bg-emerald-500/15 text-emerald-400 rounded-full border border-emerald-500/30">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-full border border-emerald-500/30">
                     <BadgeCheck className="w-3.5 h-3.5" />
                     Email verified
                   </span>
                 )}
                 {user?.provider && user.provider !== 'credentials' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs bg-emerald-500/15 text-emerald-400 rounded-full border border-emerald-500/30">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-full border border-emerald-500/30">
                     <KeyRound className="w-3.5 h-3.5" />
                     {user.provider.charAt(0).toUpperCase() + user.provider.slice(1)} account
                   </span>
                 )}
-                <span className="px-2.5 py-1 text-xs bg-white/10 text-white/70 rounded-full border border-white/10">
+                <span className="px-2.5 py-1 text-xs bg-muted text-foreground/80 rounded-full border border-border">
                   Member
                 </span>
               </div>
@@ -505,41 +505,41 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
 
       {/* Quick stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-sm p-4 flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-emerald-500/15 flex items-center justify-center shrink-0">
-            <CalendarDays className="w-5 h-5 text-emerald-400" />
+        <div className="rounded-2xl border border-border bg-card/70 backdrop-blur-sm p-4 flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15 flex items-center justify-center shrink-0">
+            <CalendarDays className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div className="min-w-0">
-            <p className="text-base font-semibold text-white leading-tight truncate">
+            <p className="text-base font-semibold text-foreground leading-tight truncate">
               {user?.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '—'}
             </p>
-            <p className="text-xs text-white/50">Member since</p>
+            <p className="text-xs text-muted-foreground">Member since</p>
           </div>
         </div>
-        <div className="rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-sm p-4 flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/15 flex items-center justify-center shrink-0">
-            <KeyRound className="w-5 h-5 text-amber-400" />
+        <div className="rounded-2xl border border-border bg-card/70 backdrop-blur-sm p-4 flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-amber-500/10 dark:bg-amber-500/15 flex items-center justify-center shrink-0">
+            <KeyRound className="w-5 h-5 text-amber-600 dark:text-amber-400" />
           </div>
           <div className="min-w-0">
-            <p className="text-base font-semibold text-white leading-tight truncate">
+            <p className="text-base font-semibold text-foreground leading-tight truncate">
               {user?.provider && user.provider !== 'credentials'
                 ? user.provider.charAt(0).toUpperCase() + user.provider.slice(1)
                 : 'Email & Password'}
             </p>
-            <p className="text-xs text-white/50">Sign-in method</p>
+            <p className="text-xs text-muted-foreground">Sign-in method</p>
           </div>
         </div>
-        <div className="rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-sm p-4 flex items-center gap-3">
-          <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${user?.emailVerified ? 'bg-emerald-500/15' : 'bg-red-500/15'}`}>
+        <div className="rounded-2xl border border-border bg-card/70 backdrop-blur-sm p-4 flex items-center gap-3">
+          <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${user?.emailVerified ? 'bg-emerald-500/10 dark:bg-emerald-500/15' : 'bg-red-500/10 dark:bg-red-500/15'}`}>
             {user?.emailVerified
-              ? <BadgeCheck className="w-5 h-5 text-emerald-400" />
-              : <BadgeAlert className="w-5 h-5 text-red-400" />}
+              ? <BadgeCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              : <BadgeAlert className="w-5 h-5 text-red-600 dark:text-red-400" />}
           </div>
           <div className="min-w-0">
-            <p className={`text-base font-semibold leading-tight truncate ${user?.emailVerified ? 'text-white' : 'text-red-300'}`}>
+            <p className={`text-base font-semibold leading-tight truncate ${user?.emailVerified ? 'text-foreground' : 'text-red-700 dark:text-red-300'}`}>
               {user?.emailVerified ? 'Verified' : 'Unverified'}
             </p>
-            <p className="text-xs text-white/50">Email status</p>
+            <p className="text-xs text-muted-foreground">Email status</p>
           </div>
         </div>
       </div>
@@ -550,7 +550,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <nav
           aria-label="Account sections"
-          className="flex shrink-0 flex-row gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-white/5 p-1.5 lg:w-56 lg:flex-col lg:overflow-visible lg:p-2"
+          className="flex shrink-0 flex-row gap-1 overflow-x-auto rounded-2xl border border-border bg-muted/40 p-1.5 lg:w-56 lg:flex-col lg:overflow-visible lg:p-2"
         >
           {TABS.map(({ id, label, icon: Icon }) => (
             <Link
@@ -559,8 +559,8 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
               aria-current={activeTab === id ? 'page' : undefined}
               className={`flex items-center gap-3 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
                 activeTab === id
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-white/60 hover:bg-white/5 hover:text-white'
+                  ? 'bg-emerald-600 text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" />
@@ -572,7 +572,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
         <div className="min-w-0 flex-1 space-y-6">
       {activeTab === 'profile' && (
         <motion.div className="space-y-6 animate-in fade-in-0 zoom-in-95 duration-200">
-          <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+          <Card className="bg-card/70 border-border backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-lg">Profile Information</CardTitle>
               <CardDescription>Update your personal information</CardDescription>
@@ -585,7 +585,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                   value={profile.name}
                   onChange={(e) => setProfile({ ...profile, name: e.target.value })}
                   disabled={isSaving}
-                  className="bg-white/5 border-white/10"
+                  className="bg-muted/40 border-border"
                 />
               </div>
               <div className="space-y-2">
@@ -595,9 +595,9 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                   type="email"
                   value={profile.email}
                   disabled
-                  className="bg-white/5 border-white/10 cursor-not-allowed"
+                  className="bg-muted/40 border-border cursor-not-allowed"
                 />
-                <p className="text-xs text-white/40">Email cannot be changed. Contact support if needed.</p>
+                <p className="text-xs text-muted-foreground/80">Email cannot be changed. Contact support if needed.</p>
               </div>
               <Button onClick={handleProfileSave} disabled={isSaving} className="w-full sm:w-auto">
                 {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}Save Changes
@@ -606,28 +606,28 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
           </Card>
 
           {/* Connected Accounts */}
-          <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+          <Card className="bg-card/70 border-border backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-lg">Connected Accounts</CardTitle>
               <CardDescription>Manage your linked social accounts</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="flex items-center justify-between p-4 bg-white/5 rounded-lg border border-white/10">
+              <div className="flex items-center justify-between p-4 bg-muted/40 rounded-lg border border-border">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-emerald-500/20 flex items-center justify-center">
-                    <MoonStar className="w-5 h-5 text-emerald-400" />
+                  <div className="w-10 h-10 rounded-lg bg-emerald-500/10 dark:bg-emerald-500/20 flex items-center justify-center">
+                    <MoonStar className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                   </div>
                   <div>
                     <p className="font-medium">Email & Password</p>
-                    <p className="text-xs text-white/50">Primary authentication method</p>
+                    <p className="text-xs text-muted-foreground">Primary authentication method</p>
                   </div>
                 </div>
-                <span className="px-2 py-1 text-xs bg-emerald-500/20 text-emerald-400 rounded-full">Active</span>
+                <span className="px-2 py-1 text-xs bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-full">Active</span>
               </div>
               {user?.provider && user.provider !== 'credentials' && (
-                <div className="flex items-center justify-between p-4 bg-white/5 rounded-lg border border-white/10">
+                <div className="flex items-center justify-between p-4 bg-muted/40 rounded-lg border border-border">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-emerald-500/20 flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-lg bg-emerald-500/10 dark:bg-emerald-500/20 flex items-center justify-center">
                       {user.provider === 'google' ? (
                         <svg className="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
                       ) : (
@@ -636,10 +636,10 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                     </div>
                     <div>
                       <p className="font-medium">{user.provider.charAt(0).toUpperCase() + user.provider.slice(1)}</p>
-                      <p className="text-xs text-white/50">Connected</p>
+                      <p className="text-xs text-muted-foreground">Connected</p>
                     </div>
                   </div>
-                  <span className="px-2 py-1 text-xs bg-emerald-500/20 text-emerald-400 rounded-full">Linked</span>
+                  <span className="px-2 py-1 text-xs bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-full">Linked</span>
                 </div>
               )}
             </CardContent>
@@ -649,7 +649,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
 
       {activeTab === 'preferences' && (
         <motion.div className="space-y-6 animate-in fade-in-0 zoom-in-95 duration-200">
-          <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+          <Card className="bg-card/70 border-border backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-lg">Appearance</CardTitle>
               <CardDescription>Customize how Noor looks</CardDescription>
@@ -668,7 +668,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                       className={`p-4 rounded-lg border-2 transition-all ${
                         preferences.theme === t
                           ? 'border-emerald-500 bg-emerald-500/10'
-                          : 'border-white/10 hover:border-white/20'
+                          : 'border-border hover:border-border'
                       }`}
                     >
                       <span className="capitalize">{t}</span>
@@ -681,7 +681,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                 <select
                   value={preferences.language}
                   onChange={(e) => setPreferences({ ...preferences, language: e.target.value })}
-                  className="w-full bg-white/5 border-white/10 rounded-lg px-4 py-2 text-white focus:border-emerald-500/50 focus:outline-none [&>option]:bg-white [&>option]:text-zinc-900"
+                  className="w-full bg-muted/40 border-border rounded-lg px-4 py-2 text-foreground focus:border-emerald-500/50 focus:outline-none [&>option]:bg-white [&>option]:text-zinc-900"
                 >
                   <option value="en">English</option>
                   <option value="ar">العربية</option>
@@ -693,7 +693,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
             </CardContent>
           </Card>
 
-          <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+          <Card className="bg-card/70 border-border backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-lg">Notifications</CardTitle>
               <CardDescription>Choose what notifications you receive</CardDescription>
@@ -702,26 +702,26 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
               <label className="flex items-center justify-between cursor-pointer">
                 <div>
                   <p className="font-medium">Email Notifications</p>
-                  <p className="text-sm text-white/50">Receive updates via email</p>
+                  <p className="text-sm text-muted-foreground">Receive updates via email</p>
                 </div>
                 <input
                   type="checkbox"
                   checked={preferences.emailNotifications}
                   onChange={(e) => setPreferences({ ...preferences, emailNotifications: e.target.checked })}
-                  className="w-5 h-5 rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-emerald-500"
+                  className="w-5 h-5 rounded border-border bg-muted/40 text-emerald-500 focus:ring-emerald-500"
                 />
               </label>
-              <Separator className="border-white/10" />
+              <Separator className="border-border" />
               <label className="flex items-center justify-between cursor-pointer">
                 <div>
                   <p className="font-medium">Prayer Time Notifications</p>
-                  <p className="text-sm text-white/50">Get notified for prayer times</p>
+                  <p className="text-sm text-muted-foreground">Get notified for prayer times</p>
                 </div>
                 <input
                   type="checkbox"
                   checked={preferences.prayerNotifications}
                   onChange={(e) => setPreferences({ ...preferences, prayerNotifications: e.target.checked })}
-                  className="w-5 h-5 rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-emerald-500"
+                  className="w-5 h-5 rounded border-border bg-muted/40 text-emerald-500 focus:ring-emerald-500"
                 />
               </label>
             </CardContent>
@@ -737,7 +737,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
         <motion.div className="space-y-6 animate-in fade-in-0 zoom-in-95 duration-200">
           {hasPassword ? (
             <>
-              <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+              <Card className="bg-card/70 border-border backdrop-blur-sm">
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
                     <Key className="w-5 h-5" />
@@ -755,12 +755,12 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                         value={security.currentPassword}
                         onChange={(e) => setSecurity({ ...security, currentPassword: e.target.value })}
                         placeholder="Enter current password"
-                        className="bg-white/5 border-white/10 pr-10"
+                        className="bg-muted/40 border-border pr-10"
                       />
                       <button
                         type="button"
                         onClick={() => setSecurity({ ...security, showCurrent: !security.showCurrent })}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-muted-foreground"
                       >
                         {security.showCurrent ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
@@ -775,12 +775,12 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                         value={security.newPassword}
                         onChange={(e) => setSecurity({ ...security, newPassword: e.target.value })}
                         placeholder="At least 8 characters"
-                        className="bg-white/5 border-white/10 pr-10"
+                        className="bg-muted/40 border-border pr-10"
                       />
                       <button
                         type="button"
                         onClick={() => setSecurity({ ...security, showNew: !security.showNew })}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-muted-foreground"
                       >
                         {security.showNew ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
@@ -795,12 +795,12 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                         value={security.confirmPassword}
                         onChange={(e) => setSecurity({ ...security, confirmPassword: e.target.value })}
                         placeholder="Confirm new password"
-                        className="bg-white/5 border-white/10 pr-10"
+                        className="bg-muted/40 border-border pr-10"
                       />
                       <button
                         type="button"
                         onClick={() => setSecurity({ ...security, showConfirm: !security.showConfirm })}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-muted-foreground"
                       >
                         {security.showConfirm ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
@@ -815,7 +815,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
               <SessionManagerCard userId={user.id} />
             </>
           ) : (
-            <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+            <Card className="bg-card/70 border-border backdrop-blur-sm">
               <CardHeader>
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Shield className="w-5 h-5" />
@@ -824,15 +824,15 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                 <CardDescription>You signed up with {user?.provider}. Password management is handled by your provider.</CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="text-white/60 text-sm">To change your password, please visit your {user?.provider} account settings.</p>
+                <p className="text-muted-foreground text-sm">To change your password, please visit your {user?.provider} account settings.</p>
               </CardContent>
             </Card>
           )}
 
           {/* Danger Zone */}
-          <Card className="bg-white/5 border-red-500/20 backdrop-blur-sm">
+          <Card className="bg-muted/40 border-red-500/20 backdrop-blur-sm">
             <CardHeader>
-              <CardTitle className="text-lg text-red-400 flex items-center gap-2">
+              <CardTitle className="text-lg text-red-600 dark:text-red-400 flex items-center gap-2">
                 <Shield className="w-5 h-5" />
                 Danger Zone
               </CardTitle>
