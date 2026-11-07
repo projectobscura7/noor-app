@@ -19,18 +19,27 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const cacheKey = `tajweed:${id}`;
+  const surahNum = Number(id);
+  if (!Number.isInteger(surahNum) || surahNum < 1 || surahNum > 114) {
+    return NextResponse.json({ code: 400, status: 'Invalid surah number' }, { status: 400 });
+  }
+
+  const cacheKey = `tajweed:${surahNum}`;
 
   try {
     const payload = await cachedJson<{ code: number; status: string; data?: unknown; notFound?: boolean }>(
       cacheKey,
       CACHE_TTL_SEC,
       async () => {
-        const res = await fetch(`${API_BASE}/surah/${id}/quran-tajweed`, {
+        const res = await fetch(`${API_BASE}/surah/${surahNum}/quran-tajweed`, {
           next: { revalidate: 86400 },
         });
-        if (!res.ok) return { code: 404, status: 'Not Found' };
-        return res.json();
+        // Throw on upstream failure so errors are never cached (F051):
+        // a transient outage previously became a 24-hour 404 lock-in.
+        if (!res.ok) throw new Error(`upstream tajweed ${res.status}`);
+        const json = await res.json();
+        if (json.code !== 200) throw new Error(`upstream tajweed body code ${json.code}`);
+        return json;
       }
     );
 
@@ -39,7 +48,7 @@ export async function GET(
       headers: payload.code === 404 ? undefined : cdnCacheHeaders(CACHE_TTL_SEC),
     });
   } catch (error) {
-    log.error('tajweed failed', { id, error });
-    return NextResponse.json({ code: 500, status: 'Error' }, { status: 500 });
+    log.error('tajweed failed', { id: surahNum, error });
+    return NextResponse.json({ code: 502, status: 'Error' }, { status: 502 });
   }
 }

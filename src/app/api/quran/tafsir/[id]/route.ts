@@ -19,27 +19,39 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const surahNum = Number(id);
+  if (!Number.isInteger(surahNum) || surahNum < 1 || surahNum > 114) {
+    return NextResponse.json({ code: 400, status: 'Invalid surah number' }, { status: 400 });
+  }
+
   const { searchParams } = new URL(request.url);
   const ayah = searchParams.get('ayah');
+  if (ayah !== null && (!/^\d+$/.test(ayah) || Number(ayah) < 1 || Number(ayah) > 286)) {
+    return NextResponse.json({ code: 400, status: 'Invalid ayah number' }, { status: 400 });
+  }
   // Sanitize tafsir edition against known pattern to prevent cache-key abuse
   const rawEdition = searchParams.get('edition');
   const edition = rawEdition && /^(ar\.muyassar|[a-z]{2}\.tafsir\.[a-z]+)$/.test(rawEdition)
     ? rawEdition
     : 'en.tafsir.saadi';
 
-  const cacheKey = `tafsir:${id}:${ayah || 'all'}:${edition}`;
+  const cacheKey = `tafsir:${surahNum}:${ayah || 'all'}:${edition}`;
 
   try {
     const payload = await cachedJson<{ code: number; status: string; data?: any; filtered?: unknown; notFound?: boolean }>(
       cacheKey,
       CACHE_TTL_SEC,
       async () => {
-        const res = await fetch(`${API_BASE}/surah/${id}/${edition}`, {
+        const res = await fetch(`${API_BASE}/surah/${surahNum}/${edition}`, {
           next: { revalidate: 3600 },
         });
-        if (!res.ok) return { code: 404, status: 'Not Found' };
+        // Throw on upstream failure so the error is NOT cached (F051):
+        // a transient upstream outage previously became a 30-min 404 lock-in.
+        if (!res.ok) throw new Error(`upstream tafsir ${res.status}`);
 
         const result = await res.json();
+        // alquran.cloud reports missing resources as HTTP 200 + body code 404
+        if (result.code !== 200) throw new Error(`upstream tafsir body code ${result.code}`);
 
         if (ayah) {
           // Return only the specific ayah's tafsir
@@ -73,7 +85,7 @@ export async function GET(
       headers: payload.code === 404 ? undefined : cdnCacheHeaders(CACHE_TTL_SEC),
     });
   } catch (error) {
-    log.error('tafsir failed', { id, error });
-    return NextResponse.json({ code: 500, status: 'Error' }, { status: 500 });
+    log.error('tafsir failed', { id: surahNum, error });
+    return NextResponse.json({ code: 502, status: 'Error' }, { status: 502 });
   }
 }

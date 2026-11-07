@@ -25,19 +25,36 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const lat = parseFloat(searchParams.get('latitude') || '41.7');
   const lon = parseFloat(searchParams.get('longitude') || '44.8');
-  const method = searchParams.get('method') || 'mwl';
+  const methodParam = searchParams.get('method') || 'mwl';
   const asrMethod = searchParams.get('asrMethod') || "Shafi'i";
   const date = searchParams.get('date') || '';
 
-  const cacheKey = `prayer-times:${lat.toFixed(2)}:${lon.toFixed(2)}:${method}:${asrMethod}:${date || 'current'}`;
+  // Validate inputs before they reach the cache key or the upstream URL
+  if (isNaN(lat) || lat < -90 || lat > 90) {
+    return NextResponse.json({ error: 'Invalid latitude' }, { status: 400 });
+  }
+  if (isNaN(lon) || lon < -180 || lon > 180) {
+    return NextResponse.json({ error: 'Invalid longitude' }, { status: 400 });
+  }
+  // Accept method slugs ('mwl', 'isna', ...) or raw Aladhan numeric codes (the
+  // client store sends the numeric code, e.g. 3 = MWL).
+  const numericMethod = Number(methodParam);
+  const aladhanMethod =
+    METHOD_MAP[methodParam] ??
+    (Number.isInteger(numericMethod) && numericMethod >= 1 && numericMethod <= 23 ? numericMethod : 3);
+  if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isRealDate(date))) {
+    return NextResponse.json({ error: 'Invalid date (expected YYYY-MM-DD)' }, { status: 400 });
+  }
+  const school = asrSchool(asrMethod);
+
+  // JSON-encoded key: raw strings joined by ':' previously allowed collisions
+  // (e.g. method=x&asrMethod=Hanafi&date=z:q vs method=x&asrMethod=Hanafi:z&date=q).
+  const cacheKey = `prayer-times:${JSON.stringify({ lat: lat.toFixed(2), lon: lon.toFixed(2), method: aladhanMethod, school, date: date || 'current' })}`;
 
   // Cache hit (shared across instances when Redis is configured)
   const cached = await getCachedJson<unknown>(cacheKey);
   if (cached) return NextResponse.json(cached, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
 
-
-  const aladhanMethod = METHOD_MAP[method] ?? 3;
-  const school = asrSchool(asrMethod);
   const dateParam = date ? `/${date}` : '/current';
   const url = `${PRAYER_API_URL}/timings${dateParam}?latitude=${lat}&longitude=${lon}&method=${aladhanMethod}&school=${school}&shafaq=general`;
 
@@ -68,6 +85,8 @@ export async function GET(request: NextRequest) {
       hijri: hijri ? {
         day: hijri.day, month: hijri.month?.en || '', year: hijri.year,
         formatted: `${hijri.day} ${hijri.month?.en || ''} ${hijri.year} AH`,
+        full: `${hijri.day} ${hijri.month?.en || ''} ${hijri.year}`,
+        fullAr: `${hijri.day} ${hijri.month?.ar || ''} ${hijri.year} هـ`,
       } : null,
       meta: { method: meta?.method?.name || '', timezone: meta?.timezone || '' },
       source: 'aladhan',
@@ -79,6 +98,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(result, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
   } catch (error) {
     log.error('upstream failed', { error });
-    return NextResponse.json({ error: 'Failed to fetch prayer times', details: String(error) }, { status: 502 });
+    return NextResponse.json({ error: 'Failed to fetch prayer times' }, { status: 502 });
   }
+}
+
+function isRealDate(value: string): boolean {
+  const [y, m, d] = value.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }

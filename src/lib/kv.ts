@@ -113,10 +113,9 @@ export async function getCachedJson<T>(key: string): Promise<T | null> {
 /** Write a JSON value to L1 + L2 with a TTL (seconds). Never throws. */
 export async function setCachedJson(key: string, value: unknown, ttlSec: number): Promise<void> {
   l1Set(key, value, ttlSec);
-  await pipeline([
-    ['SET', key, JSON.stringify(value)],
-    ['EXPIRE', key, ttlSec],
-  ]);
+  // Single SET ... EX command: no separate EXPIRE that could fail and leave
+  // a TTL-less key behind (docs/BACKEND-AUDIT-2026-11.md F050).
+  await pipeline([['SET', key, JSON.stringify(value), 'EX', ttlSec]]);
 }
 
 // In-flight origin loads — collapses stampedes on the same key.
@@ -168,15 +167,19 @@ export async function kvDelete(keys: string[]): Promise<void> {
  * Returns null when Redis is unavailable — callers must fall back locally.
  */
 export async function incrWithWindow(key: string, windowSec: number): Promise<number | null> {
-  const results = await pipeline([['INCR', key]]);
+  // Atomic window setup: `SET NX EX` creates the key WITH its TTL only when
+  // it does not exist; `INCR` then counts. Previously INCR ran first and a
+  // failed EXPIRE left the key without a TTL — permanently locking the
+  // rate-limited action for that IP (docs/BACKEND-AUDIT-2026-11.md F050).
+  const results = await pipeline([
+    ['SET', key, 0, 'NX', 'EX', windowSec],
+    ['INCR', key],
+  ]);
   if (!results) return null;
 
-  const count = results[0];
+  const count = results[1];
   if (typeof count !== 'number') return null;
 
-  if (count === 1) {
-    await pipeline([['EXPIRE', key, windowSec]]);
-  }
   return count;
 }
 

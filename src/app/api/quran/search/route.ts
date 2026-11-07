@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const size = Math.min(50, Math.max(1, parseInt(searchParams.get('size') || '20', 10) || 20));
 
   if (!query) {
-    return NextResponse.json({ code: 200, status: 'OK', data: [] });
+    return NextResponse.json({ code: 200, status: 'OK', data: [] }, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
   }
 
   const cacheKey = `quran-search:${query}|${lang}|${size}`;
@@ -37,11 +37,17 @@ export async function GET(request: NextRequest) {
       headers: { 'Accept': 'application/json' },
     });
 
+    // F058: an upstream outage is not "no results" — surface it accurately.
     if (!response.ok) {
-      return NextResponse.json({ code: 200, status: 'OK', data: [] });
+      log.warn('upstream search failed', { status: response.status });
+      return NextResponse.json({ code: response.status, status: 'Error' }, { status: 502 });
     }
 
     const data = await response.json();
+    if (data.code !== 200) {
+      log.warn('upstream search body error', { code: data.code });
+      return NextResponse.json({ code: data.code, status: 'Error' }, { status: 502 });
+    }
     // Limit results
     if (data.data?.matches) {
       data.data.matches = data.data.matches.slice(0, size);
@@ -50,6 +56,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(data, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
   } catch (error) {
     log.error('search failed', { query, error });
-    return NextResponse.json({ code: 200, status: 'OK', data: [] });
+    return NextResponse.json({ code: 500, status: 'Error' }, { status: 502 });
   }
 }

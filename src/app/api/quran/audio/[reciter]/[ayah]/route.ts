@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AUDIO_CDN_BASE, EVERYAYAH_BASE } from '@/lib/api-config';
 import { fetchStreamWithFailover } from '@/lib/fetch-with-failover';
-import { reciters } from '@/data/surahs';
 import { getSurahAndAyah } from '@/lib/audio-cache';
 
 // D6: allow long-lived responses on Vercel (bytes stream for as long as needed)
@@ -40,13 +39,16 @@ export async function GET(
 ) {
   const { reciter, ayah: ayahStr } = await params;
 
-  const ayahNum = parseInt(ayahStr, 10);
-  if (!ayahNum || ayahNum < 1 || ayahNum > 6236) {
+  const ayahNum = Number(ayahStr);
+  if (!Number.isInteger(ayahNum) || ayahNum < 1 || ayahNum > 6236) {
     return NextResponse.json({ error: 'Invalid ayah number' }, { status: 400 });
   }
 
-  if (!/^ar\.[a-z0-9_-]+$/.test(reciter)) {
-    return NextResponse.json({ error: 'Invalid reciter format' }, { status: 400 });
+  // Reciter allowlist (F054): only known ar.* ids with a configured upstream
+  // (plus everyayah failover) are proxied. Previously any `ar.<junk>` was
+  // forwarded to the CDN. To add a reciter, extend ISLAMIC_TO_EVERYAYAH.
+  if (!Object.prototype.hasOwnProperty.call(ISLAMIC_TO_EVERYAYAH, reciter)) {
+    return NextResponse.json({ error: 'Unknown reciter' }, { status: 400 });
   }
 
   const { searchParams } = new URL(request.url);
@@ -76,6 +78,12 @@ export async function GET(
 
   if (!result || !result.body) {
     return NextResponse.json({ error: 'All audio sources failed' }, { status: 502 });
+  }
+
+  // Only serve real audio: anything else (HTML/JS from a compromised or
+  // mistyped upstream) would be edge-cached immutable for 7 days (F054).
+  if (!result.contentType || !result.contentType.toLowerCase().startsWith('audio/')) {
+    return NextResponse.json({ error: 'Upstream returned non-audio content' }, { status: 502 });
   }
 
   const headers: Record<string, string> = {

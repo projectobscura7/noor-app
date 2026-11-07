@@ -19,37 +19,36 @@ import { reverseGeocodeCached } from '@/lib/geocode';
 
 interface PrayerTimeData {
   timings: {
-    Fajr: string;
-    Sunrise: string;
-    Dhuhr: string;
-    Asr: string;
-    Maghrib: string;
-    Isha: string;
+    fajr: string;
+    sunrise: string;
+    dhuhr: string;
+    asr: string;
+    maghrib: string;
+    isha: string;
   };
   hijri: {
     day: string;
     month: string;
-    monthAr: string;
-    monthNumber: number;
     year: string;
-    weekday: string;
+    formatted: string;
     full: string;
     fullAr: string;
-  };
-  gregorian: {
-    day: string;
-    month: string;
-    year: string;
-    weekday: string;
-    full: string;
-  };
+  } | null;
+  meta?: { method?: string; timezone?: string };
 }
 
-function timeToMinutes(timeStr: string): number {
+const PRAYER_LABELS: Record<string, string> = {
+  fajr: 'Fajr', sunrise: 'Sunrise', dhuhr: 'Dhuhr',
+  asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha',
+};
+
+function timeToMinutes(timeStr: string | undefined): number {
+  if (!timeStr) return 0;
   const parts = timeStr.split(' ');
   const time = parts[0];
   const period = parts[1] || '';
   const [h, m] = time.split(':').map(Number);
+  if (isNaN(h) || isNaN(m)) return 0;
   let hours = h;
   if (period === 'PM' || period === 'م') hours += 12;
   if ((period === 'AM' || period === 'ص') && hours === 12) hours = 0;
@@ -57,12 +56,12 @@ function timeToMinutes(timeStr: string): number {
 }
 
 const prayerIcons: Record<string, { icon: typeof Sun; gradient: string }> = {
-  Fajr: { icon: Moon, gradient: 'from-slate-600 to-indigo-800' },
-  Sunrise: { icon: Sunrise, gradient: 'from-orange-400 to-amber-600' },
-  Dhuhr: { icon: Sun, gradient: 'from-amber-400 to-yellow-600' },
-  Asr: { icon: Clock, gradient: 'from-orange-400 to-orange-700' },
-  Maghrib: { icon: Sunset, gradient: 'from-rose-500 to-pink-700' },
-  Isha: { icon: Moon, gradient: 'from-violet-600 to-purple-800' },
+  fajr: { icon: Moon, gradient: 'from-slate-600 to-indigo-800' },
+  sunrise: { icon: Sunrise, gradient: 'from-orange-400 to-amber-600' },
+  dhuhr: { icon: Sun, gradient: 'from-amber-400 to-yellow-600' },
+  asr: { icon: Clock, gradient: 'from-orange-400 to-orange-700' },
+  maghrib: { icon: Sunset, gradient: 'from-rose-500 to-pink-700' },
+  isha: { icon: Moon, gradient: 'from-violet-600 to-purple-800' },
 };
 
 const fadeUp = {
@@ -87,6 +86,7 @@ export default function PrayerHome() {
   const [error, setError] = useState<string | null>(null);
   const [countdown, setCountdown] = useState('');
   const [nextPrayer, setNextPrayer] = useState<string>('');
+  const [nextPrayerTomorrow, setNextPrayerTomorrow] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
   
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -142,7 +142,7 @@ export default function PrayerHome() {
       setCurrentTime(now);
       const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
-      const prayerOrder = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+      const prayerOrder = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
       let found = false;
       for (const prayer of prayerOrder) {
         const prayerMinutes = timeToMinutes(data.timings[prayer as keyof typeof data.timings]);
@@ -158,12 +158,15 @@ export default function PrayerHome() {
         }
       }
       if (!found) {
-        const fajrMinutes = timeToMinutes(data.timings.Fajr);
+        const fajrMinutes = timeToMinutes(data.timings.fajr);
         const diff = (24 * 60 - currentMinutes) + fajrMinutes;
         const hours = Math.floor(diff / 60);
         const mins = diff % 60;
         setCountdown(`${hours}h ${mins}m`);
-        setNextPrayer('Fajr (tomorrow)');
+        setNextPrayer('fajr');
+        setNextPrayerTomorrow(true);
+      } else {
+        setNextPrayerTomorrow(false);
       }
     };
 
@@ -242,7 +245,7 @@ export default function PrayerHome() {
             )}
 
             {/* ── Hijri Date ── */}
-            {data && (
+            {data?.hijri && (
               <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
                 <Card className="border-0 shadow-sm">
                   <div className="p-4 text-center">
@@ -298,7 +301,9 @@ export default function PrayerHome() {
                     </div>
                     <div className="flex items-end justify-between">
                       <div>
-                        <p className="text-3xl sm:text-4xl font-bold text-white leading-tight">{nextPrayer}</p>
+                        <p className="text-3xl sm:text-4xl font-bold text-white leading-tight">
+                          {PRAYER_LABELS[nextPrayer] ? PRAYER_LABELS[nextPrayer] + (nextPrayerTomorrow ? ' (tomorrow)' : '') : nextPrayer}
+                        </p>
                         <p className="text-2xl sm:text-3xl font-light text-white/80 mt-1 tabular-nums">
                           {data.timings[nextPrayer as keyof typeof data.timings] || ''}
                         </p>
@@ -332,7 +337,7 @@ export default function PrayerHome() {
                         const isNext = name === nextPrayer;
                         const prayerMins = timeToMinutes(time);
                         const nowMins = currentTime.getHours() * 60 + currentTime.getMinutes();
-                        const isPassed = !isNext && (name === 'Fajr' && nowMins > 12 * 60 ? false : prayerMins < nowMins);
+                        const isPassed = !isNext && (name === 'fajr' && nowMins > 12 * 60 ? false : prayerMins < nowMins);
 
                         return (
                           <motion.div
@@ -356,7 +361,7 @@ export default function PrayerHome() {
                                 <Icon className="h-4 w-4 text-white" />
                               </div>
                               <div className="min-w-0">
-                                <p className="text-xs font-semibold text-foreground">{name}</p>
+                                <p className="text-xs font-semibold text-foreground">{PRAYER_LABELS[name] || name}</p>
                               </div>
                             </div>
                             <p className={`text-lg font-bold tabular-nums ${isNext ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
