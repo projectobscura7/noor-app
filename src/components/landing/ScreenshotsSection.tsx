@@ -142,12 +142,9 @@ export function ScreenshotsSection() {
     <section
       ref={ref}
       id="screenshots"
-      className="relative py-28 sm:py-36 bg-[#0C0A09]/65 overflow-hidden"
+      className="relative py-28 sm:py-36 overflow-hidden"
       aria-label="App screenshots"
     >
-      {/* Section divider - top */}
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-emerald-500/20 to-transparent" />
-
       {/* Background glow behind phone grid */}
       <div className="absolute inset-0 flex items-center justify-center overflow-hidden pointer-events-none">
         <div className="w-[700px] h-[500px] rounded-full bg-emerald-600/[0.04] blur-[150px]" />
@@ -257,9 +254,6 @@ export function ScreenshotsSection() {
           })}
         </div>
       </div>
-
-      {/* Section divider - bottom */}
-      <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#D4A574]/10 to-transparent" />
     </section>
   );
 }

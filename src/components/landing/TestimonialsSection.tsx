@@ -95,9 +95,6 @@ export function TestimonialsSection() {
 
   return (
     <section id="testimonials" className="relative py-24 sm:py-32" aria-label="Testimonials">
-      {/* Section dividers — same treatment as the neighboring sections */}
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-emerald-500/20 to-transparent" />
-
       <div className="relative z-10 max-w-6xl mx-auto px-6">
         <Reveal className="text-center mb-16">
           <span className="inline-block px-4 py-1.5 text-xs font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full mb-5 tracking-wide">
@@ -188,9 +185,6 @@ export function TestimonialsSection() {
           </div>
         </Reveal>
       </div>
-
-      {/* Section divider - bottom */}
-      <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#D4A574]/10 to-transparent" />
     </section>
   );
 }

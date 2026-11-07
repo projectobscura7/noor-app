@@ -68,12 +68,9 @@ export function HowItWorksSection() {
     <section
       ref={ref}
       id="how-it-works"
-      className="relative py-28 sm:py-36 bg-[#030208]/65 overflow-hidden"
+      className="relative py-28 sm:py-36 overflow-hidden"
       aria-label="How it works"
     >
-      {/* Section divider - top */}
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-emerald-500/20 to-transparent" />
-
       {/* Cosmic background gradients */}
       <div className="absolute inset-0 overflow-hidden">
         <div className="absolute top-1/3 left-1/4 w-[500px] h-[500px] rounded-full bg-emerald-600/[0.03] blur-[120px]" />
@@ -218,9 +215,6 @@ export function HowItWorksSection() {
           </div>
         </div>
       </div>
-
-      {/* Section divider - bottom */}
-      <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#D4A574]/10 to-transparent" />
     </section>
   );
 }

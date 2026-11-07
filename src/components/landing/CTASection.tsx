@@ -39,12 +39,9 @@ export function CTASection({ onOpenApp, t = {}, locale }: CTASectionProps) {
     <section
       ref={ref}
       id="get-started"
-      className="relative py-32 sm:py-40 bg-[#030208]/65 overflow-hidden"
+      className="relative py-32 sm:py-40 overflow-hidden"
       aria-label="Get started"
     >
-      {/* Section divider - top */}
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-emerald-500/20 to-transparent" />
-
       {/* Dramatic radial gradient background with animated mesh */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         {/* Main radial glow */}

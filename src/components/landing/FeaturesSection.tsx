@@ -159,12 +159,9 @@ export function FeaturesSection({ t }: { t: any }) {
     <section
       ref={ref}
       id="features"
-      className="relative py-28 sm:py-36 bg-[#0C0A09]/65 overflow-hidden"
+      className="relative py-28 sm:py-36 overflow-hidden"
       aria-label="Features"
     >
-      {/* Section divider - top */}
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-emerald-500/20 to-transparent" />
-
       {/* Background accent */}
       <div className="absolute inset-0">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[600px] rounded-full bg-emerald-600/[0.03] blur-[120px]" />
@@ -201,9 +198,6 @@ export function FeaturesSection({ t }: { t: any }) {
           ))}
         </div>
       </div>
-
-      {/* Section divider - bottom */}
-      <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#D4A574]/10 to-transparent" />
     </section>
   );
 }

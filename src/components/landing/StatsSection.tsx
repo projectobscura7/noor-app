@@ -107,12 +107,9 @@ export function StatsSection() {
     <section
       ref={ref}
       id="stats"
-      className="relative py-24 sm:py-32 bg-[#030208]/65 overflow-hidden"
+      className="relative py-24 sm:py-32 overflow-hidden"
       aria-label="Quran statistics"
     >
-      {/* Section divider - top */}
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-emerald-500/20 to-transparent" />
-
       {/* Animated gradient mesh background */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <motion.div
@@ -207,9 +204,6 @@ export function StatsSection() {
           ))}
         </div>
       </div>
-
-      {/* Section divider - bottom */}
-      <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#D4A574]/10 to-transparent" />
     </section>
   );
 }

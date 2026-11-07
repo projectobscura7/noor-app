@@ -29,7 +29,7 @@ export function LandingFooter({ t, locale }: LandingFooterProps) {
   ];
 
   return (
-    <footer className="relative bg-[#030208] overflow-hidden" aria-label="Footer">
+    <footer className="relative bg-[#030208]/80 backdrop-blur-md overflow-hidden" aria-label="Footer">
       {/* Animated gradient line at top */}
       <div className="relative h-px">
         <motion.div

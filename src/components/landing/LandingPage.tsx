@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { motion, useScroll, useSpring } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import { useSession, signOut } from 'next-auth/react';
 import { HeroSection } from './HeroSection';
@@ -122,9 +123,14 @@ export default function LandingPage({ onOpenApp, locale }: LandingPageProps) {
       
       <GalaxyBackground />
 
+      {/* Scroll progress tracker — slim emerald→gold line pinned to the top */}
+      <ScrollProgressBar />
+
       <LandingNav scrolled={scrolled} t={tNav} tCommon={tCommon} locale={locale} />
 
-      <main className="relative z-10">
+      {/* Single uniform veil across ALL sections — no per-section backgrounds,
+          so the galaxy reads as one continuous canvas while scrolling */}
+      <main className="relative z-10 bg-[#030208]/50">
         <HeroSection 
           onOpenApp={onOpenApp} 
           onInstallApp={handleInstallApp} 
@@ -157,6 +163,18 @@ export default function LandingPage({ onOpenApp, locale }: LandingPageProps) {
         </button>
       )}
     </div>
+  );
+}
+
+function ScrollProgressBar() {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 30, restDelta: 0.001 });
+  return (
+    <motion.div
+      aria-hidden="true"
+      style={{ scaleX }}
+      className="fixed top-0 inset-x-0 h-[2px] z-[60] origin-left rtl:origin-right pointer-events-none bg-gradient-to-r from-emerald-500 via-teal-400 to-[#D4A574]"
+    />
   );
 }
 
@@ -207,7 +225,13 @@ function LandingNav({ scrolled, t, tCommon, locale }: { scrolled: boolean; t: an
     'U';
 
   return (
-    <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 border-b ${scrolled ? 'scrolled' : ''}`}>
+    <header
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
+        scrolled
+          ? 'bg-[#030208]/75 backdrop-blur-xl border-b border-white/[0.05] shadow-[0_8px_30px_rgba(0,0,0,0.35)]'
+          : 'bg-transparent border-b border-transparent'
+      }`}
+    >
       <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
         {/* Logo Area */}
         <Link href="/" className="flex items-center gap-3 group" aria-label="Noor home">

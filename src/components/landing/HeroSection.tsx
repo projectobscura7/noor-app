@@ -49,9 +49,6 @@ export function HeroSection({ onOpenApp, onInstallApp, title, description, getSt
       className="relative min-h-screen flex items-center justify-center overflow-hidden"
       aria-label="Hero section"
     >
-      {/* Deep space base — translucent so the real galaxy shows through */}
-      <div className="absolute inset-0 bg-[#030208]/55" />
-
       {/* Nebula clouds — animated */}
       <div className="absolute inset-0 overflow-hidden">
         {/* Emerald nebula - top left */}
@@ -305,9 +302,6 @@ export function HeroSection({ onOpenApp, onInstallApp, title, description, getSt
           />
         </motion.div>
       </motion.div>
-
-      {/* Bottom nebula fade */}
-      <div className="absolute bottom-0 left-0 right-0 h-40 bg-gradient-to-t from-[#0C0A09] via-[#0C0A09]/80 to-transparent" />
     </section>
   );
 }
