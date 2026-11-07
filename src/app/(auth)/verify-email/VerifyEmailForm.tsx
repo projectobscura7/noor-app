@@ -103,12 +103,13 @@ export default function VerifyEmailForm() {
   }, [resendCooldown]);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-      className="space-y-6"
-    >
+    <div className="min-h-screen w-full flex items-center justify-center px-4 py-12">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="w-full max-w-md mx-auto rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-xl p-6 sm:p-8 space-y-6 shadow-2xl shadow-black/40"
+      >
       <div className="text-center mb-8">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-6"
           style={{
@@ -236,17 +237,18 @@ export default function VerifyEmailForm() {
         >
           <p className="text-red-300 text-sm">{error}</p>
           <div className="flex flex-col gap-2">
-            <Link href="/forgot-password" className="text-center text-emerald-400 hover:underline text-sm">
-              Need a new verification link?
-            </Link>
-            <Link href="/login" className="text-center text-white/50 hover:text-white text-sm">
+            <Link href="/login" className="text-center text-emerald-400 hover:underline text-sm">
               Back to sign in
+            </Link>
+            <Link href="/register" className="text-center text-white/50 hover:text-white text-sm">
+              Register with a new email
             </Link>
           </div>
         </motion.div>
       )}
 
       <Toaster position="top-center" richColors />
-    </motion.div>
+      </motion.div>
+    </div>
   );
 }

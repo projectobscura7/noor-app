@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { MoonStar, Mail, Lock, User, Bell, Moon, Palette, Save, Loader2, Eye, EyeOff, Shield, Key, LogOut, Globe, Smartphone, Monitor, X, Sun } from 'lucide-react';
+import { MoonStar, Mail, Lock, User, Bell, Moon, Palette, Save, Loader2, Eye, EyeOff, Shield, Key, LogOut, Globe, Smartphone, Monitor, X, Sun, CalendarDays, KeyRound, BadgeCheck, BadgeAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import Link from 'next/link';
 
@@ -465,7 +465,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
   };
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-5xl space-y-6">
       {/* User Header */}
       <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
         <CardContent className="pt-6">
@@ -481,24 +481,68 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                 {user?.name ?? 'User'}
               </h1>
               <p className="text-white/50 mt-1">{user?.email}</p>
-              {user?.emailVerified && (
-                <div className="flex items-center justify-center sm:justify-start gap-1.5 mt-2 text-emerald-400 text-sm">
-                  <MoonStar className="w-4 h-4" />
-                  <span>Email verified</span>
-                </div>
-              )}
-              <p className="text-xs text-white/30 mt-2">
-                Member since {user?.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'recently'}
-              </p>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-3">
+                {user?.emailVerified && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs bg-emerald-500/15 text-emerald-400 rounded-full border border-emerald-500/30">
+                    <BadgeCheck className="w-3.5 h-3.5" />
+                    Email verified
+                  </span>
+                )}
+                {user?.provider && user.provider !== 'credentials' && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs bg-emerald-500/15 text-emerald-400 rounded-full border border-emerald-500/30">
+                    <KeyRound className="w-3.5 h-3.5" />
+                    {user.provider.charAt(0).toUpperCase() + user.provider.slice(1)} account
+                  </span>
+                )}
+                <span className="px-2.5 py-1 text-xs bg-white/10 text-white/70 rounded-full border border-white/10">
+                  Member
+                </span>
+              </div>
             </div>
-            {user?.provider && user.provider !== 'credentials' && (
-              <span className="px-3 py-1 text-xs bg-emerald-500/20 text-emerald-400 rounded-full border border-emerald-500/30">
-                {user.provider} account
-              </span>
-            )}
           </div>
         </CardContent>
       </Card>
+
+      {/* Quick stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-sm p-4 flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-emerald-500/15 flex items-center justify-center shrink-0">
+            <CalendarDays className="w-5 h-5 text-emerald-400" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-base font-semibold text-white leading-tight truncate">
+              {user?.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '—'}
+            </p>
+            <p className="text-xs text-white/50">Member since</p>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-sm p-4 flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-amber-500/15 flex items-center justify-center shrink-0">
+            <KeyRound className="w-5 h-5 text-amber-400" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-base font-semibold text-white leading-tight truncate">
+              {user?.provider && user.provider !== 'credentials'
+                ? user.provider.charAt(0).toUpperCase() + user.provider.slice(1)
+                : 'Email & Password'}
+            </p>
+            <p className="text-xs text-white/50">Sign-in method</p>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-sm p-4 flex items-center gap-3">
+          <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${user?.emailVerified ? 'bg-emerald-500/15' : 'bg-red-500/15'}`}>
+            {user?.emailVerified
+              ? <BadgeCheck className="w-5 h-5 text-emerald-400" />
+              : <BadgeAlert className="w-5 h-5 text-red-400" />}
+          </div>
+          <div className="min-w-0">
+            <p className={`text-base font-semibold leading-tight truncate ${user?.emailVerified ? 'text-white' : 'text-red-300'}`}>
+              {user?.emailVerified ? 'Verified' : 'Unverified'}
+            </p>
+            <p className="text-xs text-white/50">Email status</p>
+          </div>
+        </div>
+      </div>
 
       {/* Sidebar nav (left) + active section content (right).
           Tabs are route links, so this is a plain nav with aria-current —
