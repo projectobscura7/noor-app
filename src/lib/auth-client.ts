@@ -18,7 +18,7 @@ export function useSignIn() {
   const router = useRouter();
   return useCallback(
     (provider?: 'credentials' | 'google' | 'github', options?: { callbackUrl?: string }) => {
-      const callbackUrl = options?.callbackUrl || '/#app';
+      const callbackUrl = options?.callbackUrl || '/account';
       if (provider === 'credentials') {
         return signIn('credentials', { redirect: false, callbackUrl });
       }

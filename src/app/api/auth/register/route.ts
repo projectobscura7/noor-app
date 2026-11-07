@@ -83,10 +83,16 @@ export async function POST(request: NextRequest) {
     });
 
     // Best-effort: the account is created even if mail fails (L2).
+    // Dev fallback: print the verification link so local signups can always
+    // be completed even when the email provider is misconfigured.
     try {
       await sendVerificationEmail(user.user.email, user.user.name ?? 'User', user.token);
     } catch (error) {
+      const appUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
       log.warn('verification email failed after successful registration', { error });
+      log.info('verification link (email failed)', {
+        url: `${appUrl}/verify-email?token=${encodeURIComponent(user.token)}`,
+      });
     }
 
     return NextResponse.json({ user: user.user }, { status: 201 });

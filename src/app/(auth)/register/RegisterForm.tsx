@@ -17,7 +17,7 @@ import AuthLayout from '@/components/auth/AuthLayout';
 export default function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get('callbackUrl') || '/#app';
+  const callbackUrl = searchParams.get('callbackUrl') || '/login';
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');

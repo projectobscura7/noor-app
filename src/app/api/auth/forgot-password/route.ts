@@ -43,7 +43,15 @@ export async function POST(req: NextRequest) {
       data: { token: tokenHash, email: user.email, userId: user.id, expires },
     });
 
-    await sendPasswordResetEmail(user.email, user.name ?? 'User', plainToken);
+    try {
+      await sendPasswordResetEmail(user.email, user.name ?? 'User', plainToken);
+    } catch (error) {
+      const appUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+      log.warn('reset email failed', { error });
+      log.info('password reset link (email failed)', {
+        url: `${appUrl}/reset-password?token=${encodeURIComponent(plainToken)}`,
+      });
+    }
 
     return NextResponse.json({ success: true });
   } catch (err) {

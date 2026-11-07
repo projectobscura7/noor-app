@@ -102,7 +102,7 @@ export async function sendPasswordResetEmail(email: string, name: string, token:
 }
 
 export async function sendWelcomeEmail(email: string, name: string): Promise<void> {
-  const appLink = `${appUrl}/#app`;
+  const appLink = `${appUrl}/en/quran`;
   const html = baseTemplate(
     `
     <h1 style="margin: 0 0 16px; color: #F5F0E8; font-size: 24px;">Welcome to Noor, ${name}!</h1>

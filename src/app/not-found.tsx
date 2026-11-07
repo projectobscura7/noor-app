@@ -26,7 +26,7 @@ export default function NotFound() {
             Back to Home
           </a>
           <a
-            href="/#app"
+            href="/en"
             className="border-[#D4A574]/30 text-[#D4A574] hover:text-[#F5DEB3] hover:border-[#D4A574]/60 px-6 py-3 rounded-xl font-medium inline-flex items-center gap-2"
           >
             Open App

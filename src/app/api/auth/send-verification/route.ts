@@ -3,6 +3,10 @@ import { getDb } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { generateToken, hashToken, TOKEN_EXPIRY } from '@/lib/tokens';
 import { sendVerificationEmail } from '@/lib/email';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('auth/send-verification');
+export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   try {
@@ -41,8 +45,16 @@ export async function POST(req: NextRequest) {
         where: { id: verificationToken.id },
         data: { token: newTokenHash, expires },
       });
-      
-      await sendVerificationEmail(userEmail, userName, plainToken);
+
+      try {
+        await sendVerificationEmail(userEmail, userName, plainToken);
+      } catch (error) {
+        const appUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+        log.warn('verification email failed (resend)', { error });
+        log.info('verification link (email failed)', {
+          url: `${appUrl}/verify-email?token=${encodeURIComponent(plainToken)}`,
+        });
+      }
     } else if (email) {
       // Original flow: resend by email
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -70,7 +82,15 @@ export async function POST(req: NextRequest) {
         data: { token: tokenHash, email: user.email, userId: user.id, expires },
       });
 
-      await sendVerificationEmail(userEmail, userName, plainToken);
+      try {
+        await sendVerificationEmail(userEmail, userName, plainToken);
+      } catch (error) {
+        const appUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+        log.warn('verification email failed (resend by email)', { error });
+        log.info('verification link (email failed)', {
+          url: `${appUrl}/verify-email?token=${encodeURIComponent(plainToken)}`,
+        });
+      }
     } else {
       return NextResponse.json({ error: 'Email or token required' }, { status: 400 });
     }

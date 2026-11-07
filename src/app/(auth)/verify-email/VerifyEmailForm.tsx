@@ -223,7 +223,7 @@ export default function VerifyEmailForm() {
             </Button>
           </div>
           <p className="text-center text-sm text-white/40">
-            Or <Link href="/#app" className="text-emerald-400 hover:underline">continue to app</Link> (will redirect to login)
+            Or <Link href="/login" className="text-emerald-400 hover:underline">continue to app</Link> (will redirect to login)
           </p>
         </motion.div>
       )}
