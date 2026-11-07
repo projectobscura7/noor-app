@@ -684,10 +684,8 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                   className="w-full bg-muted/40 border-border rounded-lg px-4 py-2 text-foreground focus:border-emerald-500/50 focus:outline-none [&>option]:bg-white [&>option]:text-zinc-900"
                 >
                   <option value="en">English</option>
+                  <option value="ru">Русский</option>
                   <option value="ar">العربية</option>
-                  <option value="ur">اردو</option>
-                  <option value="id">Indonesian</option>
-                  <option value="tr">Turkish</option>
                 </select>
               </div>
             </CardContent>

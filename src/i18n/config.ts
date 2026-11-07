@@ -1,6 +1,8 @@
+import { routing } from './routing';
+
 export default async function getRequestConfig({ locale }: { locale: string }) {
-  if (!['en', 'az', 'tr', 'ka', 'ar', 'ru'].includes(locale)) {
-    locale = 'en';
+  if (!(routing.locales as readonly string[]).includes(locale)) {
+    locale = routing.defaultLocale;
   }
   return {
     locale,

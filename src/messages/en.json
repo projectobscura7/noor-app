@@ -1,5 +1,5 @@
 {
-"common": {
+  "common": {
     "appName": "Noor",
     "tagline": "Your trusted Islamic companion",
     "description": "Prayer times, Quran, Dhikr counter, Qibla compass, and a curated Islamic ebook library — all in one beautiful app.",
@@ -63,7 +63,8 @@
     "welcome": "Welcome",
     "feedback": "Feedback",
     "openApp": "Open App",
-    "madeWithLove": "Made with ❤️ for the Ummah"
+    "madeWithLove": "Made with ❤️ for the Ummah",
+    "minRead": "min read"
   },
   "nav": {
     "home": "Home",
@@ -89,7 +90,6 @@
       "subtitle": "Prayer times, Quran, Dhikr, Qibla & more",
       "description": "Noor brings together essential Islamic tools in one beautiful, privacy-focused app. Stay connected to your faith wherever you are.",
       "getStarted": "Get Started",
-
       "installApp": "Install App",
       "scrollIndicator": "Explore"
     },
@@ -121,12 +121,12 @@
         "description": "Track Islamic dates, events, and special occasions"
       }
     },
-"cta": {
-    "title": "Ready to begin?",
-    "subtitle": "Start your spiritual journey today",
-    "description": "Join thousands of Muslims using Noor daily",
-    "button": "Start Your Journey"
-  }
+    "cta": {
+      "title": "Ready to begin?",
+      "subtitle": "Start your spiritual journey today",
+      "description": "Join thousands of Muslims using Noor daily",
+      "button": "Start Your Journey"
+    }
   },
   "blog": {
     "title": "Blog",
@@ -184,7 +184,7 @@
       "articles": "Articles"
     }
   },
-"contact": {
+  "contact": {
     "title": "Contact Us",
     "subtitle": "We'd love to hear from you",
     "description": "Get in touch with the Noor team for support, feedback, or partnerships.",
@@ -216,10 +216,6 @@
     "messageLabel": "Message",
     "messagePlaceholder": "Tell us more...",
     "minChars": "Minimum 10 characters",
-    "send": "Send Message",
-    "sending": "Sending...",
-    "success": "Message sent successfully!",
-    "error": "Failed to send message. Please try again.",
     "otherWays": "Other ways to reach us",
     "helpText": "For quick answers, check our",
     "emailTitle": "Email Us Directly",
@@ -339,7 +335,7 @@
   "ebooks": {
     "title": "Islamic Library",
     "subtitle": "Curated Islamic books and resources",
-    "description": "Curated collection of authentic Islamic books and resources.",
+    "description": "Description",
     "categories": "Categories",
     "languages": "Languages",
     "featured": "Featured",
@@ -350,7 +346,6 @@
     "pages": "pages",
     "size": "Size",
     "author": "Author",
-    "description": "Description",
     "category": "Category",
     "language": "Language",
     "noBooks": "No books found",
