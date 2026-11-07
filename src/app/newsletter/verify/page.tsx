@@ -95,13 +95,9 @@ export default async function NewsletterVerifyPage({ searchParams }: NewsletterV
 function getErrorMessage(error?: string) {
   switch (error) {
     case 'invalid_link':
-      return 'This verification link is invalid. Please request a new one.';
-    case 'invalid_or_verified':
-      return 'This email is already verified or the link is invalid.';
-    case 'invalid_token':
-      return 'The verification token is incorrect. Please check the link.';
-    case 'expired':
-      return 'This verification link has expired. Please request a new one.';
+      return 'This verification link is invalid or has expired. Please request a new one.';
+    case 'too_many':
+      return 'Too many attempts. Please wait a minute and try again.';
     case 'unavailable':
       return 'Service is temporarily unavailable. Please try again later.';
     default:

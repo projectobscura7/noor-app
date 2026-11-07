@@ -315,10 +315,10 @@ describe('user-data routes (anonymous bucket)', () => {
     expect((await collectionsPost(postJson('/api/collections', { name: '   ' }))).status).toBe(400);
     expect((await collectionsPost(postJson('/api/collections', { name: 'Favourites' }))).status).toBe(201);
 
-    // Deleting without an id is a no-op success (offline-first client)
+    // Deleting without an id is a validation error (F185 — was a misleading
+    // 200 no-op success that the client could not distinguish from a real delete)
     const res = await collectionsDelete(req('/api/collections', { method: 'DELETE' }));
-    expect(res.status).toBe(200);
-    expect((await res.json()).persisted).toBe(false);
+    expect(res.status).toBe(400);
   });
 
   it('progress: read + write contract', async () => {

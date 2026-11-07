@@ -1,18 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
 import { createLogger } from '@/lib/logger';
+import { NO_STORE } from '@/lib/cache-headers';
 
 const log = createLogger('progress');
 
 // D6: DB lookups are fast; 30s is ample
 export const maxDuration = 30;
 
+const createSchema = z.object({
+  surahNumber: z.coerce.number().int().min(1).max(114),
+  ayahNumber: z.coerce.number().int().min(1),
+});
+
 /** Phase B4: progress is scoped to the session user (null bucket = legacy). */
 export async function GET() {
   if (!(await isDbAvailable())) {
-    return NextResponse.json([]);
+    return NextResponse.json([], { headers: NO_STORE });
   }
   const userId = await getSessionUserId();
   try {
@@ -20,9 +27,10 @@ export async function GET() {
       where: { userId: userId ?? null },
       orderBy: { readAt: 'desc' },
     });
-    return NextResponse.json(progress);
-  } catch {
-    return NextResponse.json([], { status: 200 });
+    return NextResponse.json(progress, { headers: NO_STORE });
+  } catch (error) {
+    log.error('list failed', { error });
+    return NextResponse.json({ error: 'Failed to load progress' }, { status: 500 });
   }
 }
 
@@ -32,12 +40,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ success: true, persisted: false });
+    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
   const userId = await getSessionUserId();
   try {
-    const body = await request.json();
-    const { surahNumber, ayahNumber } = body;
+    const parsed = createSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
+        { status: 400 }
+      );
+    }
+    const { surahNumber, ayahNumber } = parsed.data;
 
     // findFirst + update/create: SQLite compound-unique cannot upsert on NULL userId
     const existing = await db.readingProgress.findFirst({
@@ -65,6 +79,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     log.error('progress write failed', { error });
-    return NextResponse.json({ success: true, persisted: false });
+    return NextResponse.json({ error: 'Failed to save progress' }, { status: 500 });
   }
 }

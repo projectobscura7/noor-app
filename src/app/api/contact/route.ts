@@ -1,40 +1,42 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { sendEmail } from '@/lib/email';
-import { checkRateLimit } from '@/lib/rate-limit';
-import { getDb } from '@/lib/db';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { getDb, isDbAvailable } from '@/lib/db';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('contact');
+export const maxDuration = 30;
+
+const schema = z.object({
+  name: z.string().trim().min(1).max(100),
+  email: z.string().trim().toLowerCase().email().max(254),
+  subject: z.string().trim().min(1).max(200),
+  message: z.string().trim().min(10).max(5000),
+  honeypot: z.string().optional(),
+});
 
 export async function POST(request: NextRequest) {
   try {
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 
-               request.headers.get('x-real-ip') || 
-               'unknown';
-    
-    if (!await checkRateLimit(`contact:${ip}`, { limit: 3, windowMs: 60_000 })) {
+    if (!(await checkRateLimit(`contact:${getClientIp(request)}`, { limit: 3, windowMs: 60_000 }))) {
       return NextResponse.json({ error: 'Too many requests. Please try again later.' }, { status: 429 });
     }
 
-    const body = await request.json();
-    const { name, email, subject, message, honeypot } = body;
+    const parsed = schema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'All fields are required and valid' },
+        { status: 400 }
+      );
+    }
+    const { name, email, subject, message, honeypot } = parsed.data;
 
     // Honeypot spam protection
     if (honeypot) {
       return NextResponse.json({ message: 'Message sent successfully' }, { status: 200 });
     }
 
-    if (!name || !email || !subject || !message) {
-      return NextResponse.json({ error: 'All fields are required' }, { status: 400 });
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });
-    }
-
-    if (message.length < 10 || message.length > 5000) {
-      return NextResponse.json({ error: 'Message must be between 10 and 5000 characters' }, { status: 400 });
-    }
-
-    const db = getDb();
-    if (!(await (await import('@/lib/db')).isDbAvailable())) {
+    if (!(await isDbAvailable())) {
       // Still try to send email even if DB is unavailable
       await sendContactEmail(name, email, subject, message);
       return NextResponse.json({ message: 'Message sent successfully' });
@@ -51,22 +53,23 @@ export async function POST(request: NextRequest) {
           email,
         },
       });
-    } catch {
-      // Ignore DB errors, still send email
+    } catch (error) {
+      // Email still goes out even if the DB write failed — but log it.
+      log.warn('contact DB write failed', { error });
     }
 
     await sendContactEmail(name, email, subject, message);
-    
+
     return NextResponse.json({ message: 'Message sent successfully. We\'ll get back to you soon!' });
   } catch (error) {
-    console.error('Contact form error:', error);
+    log.error('contact form failed', { error });
     return NextResponse.json({ error: 'Failed to send message. Please try again later.' }, { status: 500 });
   }
 }
 
 async function sendContactEmail(name: string, email: string, subject: string, message: string) {
   const appUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
-  
+
   await sendEmail('noreply@noor.app', `Contact Form: ${subject}`, `
     <p><strong>From:</strong> ${name} (${email})</p>
     <p><strong>Subject:</strong> ${subject}</p>

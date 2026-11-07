@@ -55,8 +55,10 @@ export async function GET(request: NextRequest) {
     });
     // Per-user data — never cache at the CDN
     return NextResponse.json({ types: DHIKR_TYPES, sessions }, { headers: NO_STORE });
-  } catch {
-    return NextResponse.json({ types: DHIKR_TYPES }, { headers: cdnCacheHeaders(DHIKR_TYPES_TTL_SEC) });
+  } catch (error) {
+    // A DB error must not become a silently cacheable types-only response.
+    log.error('sessions fetch failed', { error });
+    return NextResponse.json({ error: 'Failed to load dhikr sessions' }, { status: 500 });
   }
 }
 
@@ -88,12 +90,19 @@ export async function POST(request: NextRequest) {
     }
 
     const session = await db.dhikrSession.create({
-      data: { userId, type, count: Math.floor(countNum), target: Number(target) || 33, date },
+      data: { userId, type, count: Math.floor(countNum), target: clampTarget(target), date },
     });
 
     return NextResponse.json(session, { status: 201 });
   } catch (error) {
     log.error('session write failed', { error });
-    return NextResponse.json({ success: true, persisted: false });
+    return NextResponse.json({ error: 'Failed to save dhikr session' }, { status: 500 });
   }
+}
+
+/** Clamp the session target to a sane range (was unbounded: target 1e9 persisted). */
+function clampTarget(target: unknown): number {
+  const n = Number(target);
+  if (!Number.isFinite(n)) return 33;
+  return Math.min(10_000, Math.max(1, Math.floor(n)));
 }

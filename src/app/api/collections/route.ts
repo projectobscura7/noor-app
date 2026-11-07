@@ -1,18 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
 import { createLogger } from '@/lib/logger';
+import { NO_STORE } from '@/lib/cache-headers';
 
 const log = createLogger('collections');
 
 // D6: DB lookups are fast; 30s is ample
 export const maxDuration = 30;
 
+const createSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  description: z.string().max(1000).optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).max(7).optional(),
+});
+
 /** Phase B4: collections are scoped to the session user (null bucket = legacy). */
 export async function GET() {
   if (!(await isDbAvailable())) {
-    return NextResponse.json([]);
+    return NextResponse.json([], { headers: NO_STORE });
   }
   const userId = await getSessionUserId();
   try {
@@ -21,9 +29,10 @@ export async function GET() {
       orderBy: { createdAt: 'desc' },
       include: { bookmarks: true },
     });
-    return NextResponse.json(collections);
-  } catch {
-    return NextResponse.json([], { status: 200 });
+    return NextResponse.json(collections, { headers: NO_STORE });
+  } catch (error) {
+    log.error('list failed', { error });
+    return NextResponse.json({ error: 'Failed to load collections' }, { status: 500 });
   }
 }
 
@@ -33,17 +42,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
   if (!(await isDbAvailable())) {
-    const body = await request.json();
-    return NextResponse.json({ success: true, persisted: false, id: `local-${Date.now()}`, name: body.name, description: body.description, color: body.color || '#059669' }, { status: 200 });
+    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
   const userId = await getSessionUserId();
   try {
-    const body = await request.json();
-    const { name, description, color } = body;
-
-    if (!name || typeof name !== 'string' || !name.trim()) {
-      return NextResponse.json({ error: 'Collection name is required' }, { status: 400 });
+    const parsed = createSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
+        { status: 400 }
+      );
     }
+    const { name, description, color } = parsed.data;
 
     const collection = await db.bookmarkCollection.create({
       data: { userId, name, description, color: color || '#059669' },
@@ -52,21 +62,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(collection, { status: 201 });
   } catch (error) {
     log.error('create failed', { error });
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return NextResponse.json({ error: 'Failed to create collection' }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
+  // F160: public write without a rate limit
+  if (!(await checkRateLimit(`collections-del:${getClientIp(request)}`, { limit: 20, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ success: true, persisted: false });
+    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
   const userId = await getSessionUserId();
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
-    if (!id) {
-      return NextResponse.json({ success: true, persisted: false });
+    if (!id || id.length > 64) {
+      // F185: missing id previously "succeeded"
+      return NextResponse.json({ error: 'id is required' }, { status: 400 });
     }
 
     // B4: ownership check — 404 (not 403) to avoid resource enumeration
@@ -80,7 +95,9 @@ export async function DELETE(request: NextRequest) {
     });
 
     return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ success: true, persisted: false });
+  } catch (error) {
+    // F161: DB failures previously reported as success
+    log.error('delete failed', { error });
+    return NextResponse.json({ error: 'Failed to delete collection' }, { status: 500 });
   }
 }
