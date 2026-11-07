@@ -1,6 +1,40 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs";
-import createNextIntlPlugin from "next-intl/plugin";
+
+/**
+ * Module shim for next-intl's dev plugin (loaded because its `require` export
+ * always resolves to the development CJS build). That build top-level-requires
+ * `@swc/core` and `@parcel/watcher` (message extraction / watch mode), which
+ * pull their own native addons and fail inside Next's config loader
+ * ("Failed to load native binding"). Map them onto Next's bundled SWC and a
+ * no-op watcher — neither is used during a production build.
+ *
+ * NOTE: the shim must be installed BEFORE next-intl/plugin is required, so the
+ * plugin is loaded with a lazy require below (a static import would hoist
+ * above this block in the transpiled output).
+ */
+const NodeModule = require("module") as typeof import("module") & {
+  _load: (request: string, parent: unknown, isMain: boolean) => unknown;
+};
+const shims: Record<string, unknown> = {
+  "@swc/core": require("next/dist/build/swc"),
+  "@parcel/watcher": {
+    subscribe: async () => ({ unsubscribe: async () => undefined }),
+    getEventsSince: async () => [],
+    writeSnapshot: async () => undefined,
+  },
+};
+const originalLoad = NodeModule._load;
+NodeModule._load = function (request: string, parent: unknown, isMain: boolean) {
+  if (Object.prototype.hasOwnProperty.call(shims, request)) return shims[request];
+  return originalLoad.call(this, request, parent, isMain);
+};
+
+const createNextIntlPlugin = (require("next-intl/plugin") as
+  | { default: (configPath: string) => (config: NextConfig) => NextConfig }
+  | ((configPath: string) => (config: NextConfig) => NextConfig)) as
+  | ((configPath: string) => (config: NextConfig) => NextConfig);
+
 
 /**
  * Security headers (Phase A8, docs/BACKEND-AUDIT.md §6 finding #8).
