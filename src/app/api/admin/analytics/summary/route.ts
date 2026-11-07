@@ -1,32 +1,45 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkAdminAuth } from '@/lib/admin-auth';
 import { analyticsConfig } from '@/lib/analytics-config';
+import { getDb, isDbAvailable } from '@/lib/db';
 
-const MOCK_EVENTS = [
-  { eventName: 'page_view', count: 1247, timestamp: new Date().toISOString() },
-  { eventName: 'cta_click', count: 342, timestamp: new Date().toISOString() },
-  { eventName: 'form_submit', count: 156, timestamp: new Date().toISOString() },
-  { eventName: 'feature_interaction', count: 89, timestamp: new Date().toISOString() },
-  { eventName: 'auth_event', count: 67, timestamp: new Date().toISOString() },
-  { eventName: 'scroll_depth', count: 523, timestamp: new Date().toISOString() },
-  { eventName: 'app_engagement', count: 234, timestamp: new Date().toISOString() },
-  { eventName: 'session_event', count: 45, timestamp: new Date().toISOString() },
-];
+export const maxDuration = 30;
 
+/**
+ * F005: the dashboard previously served hardcoded invented numbers as real
+ * traffic. There is no event-ingestion pipeline yet, so return REAL aggregate
+ * signals we do have (user count, recent signups, feedback volume) and
+ * explicitly mark the summary as `source: 'limited'` — the UI must not
+ * present these numbers as full analytics.
+ */
 export async function GET(request: NextRequest) {
   if (!checkAdminAuth(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const totalEvents = MOCK_EVENTS.reduce((sum, e) => sum + e.count, 0);
-  const eventsToday = Math.floor(totalEvents * 0.15);
-  const totalUsers = Math.floor(totalEvents / 12);
+  let totalUsers = 0;
+  let signupsLast7d = 0;
+  let openFeedback = 0;
+
+  if (await isDbAvailable()) {
+    try {
+      const db = getDb();
+      const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      [totalUsers, signupsLast7d, openFeedback] = await Promise.all([
+        db.user.count(),
+        db.user.count({ where: { createdAt: { gte: weekAgo } } }),
+        db.feedback.count({ where: { status: 'OPEN' } }),
+      ]);
+    } catch {
+      // DB hiccup — report zeros with source 'limited' rather than failing.
+    }
+  }
 
   return NextResponse.json({
-    totalEvents,
+    source: 'limited', // no event pipeline yet; UI must label these accordingly
     totalUsers,
-    eventsToday,
-    topEvents: MOCK_EVENTS,
+    signupsLast7d,
+    openFeedback,
     providerStatus: {
       ga: analyticsConfig.ga.enabled,
       posthog: analyticsConfig.posthog.enabled,

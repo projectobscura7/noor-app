@@ -62,10 +62,10 @@ interface AnalyticsEvent {
 }
 
 interface AnalyticsSummary {
-  totalEvents: number;
+  source: 'limited';
   totalUsers: number;
-  eventsToday: number;
-  topEvents: AnalyticsEvent[];
+  signupsLast7d: number;
+  openFeedback: number;
   providerStatus: {
     ga: boolean;
     posthog: boolean;
@@ -154,22 +154,22 @@ export default function DashboardView() {
 
   const analyticsCards = [
     {
-      title: 'Total Events',
-      value: analytics?.totalEvents ?? 0,
+      title: 'Registered Users',
+      value: analytics?.totalUsers ?? 0,
       icon: BarChart3,
       color: 'text-blue-600 bg-blue-50',
       darkColor: 'dark:text-blue-400 dark:bg-blue-500/10',
     },
     {
-      title: 'Active Users',
-      value: analytics?.totalUsers ?? 0,
+      title: 'Signups (7 days)',
+      value: analytics?.signupsLast7d ?? 0,
       icon: Activity,
       color: 'text-purple-600 bg-purple-50',
       darkColor: 'dark:text-purple-400 dark:bg-purple-500/10',
     },
     {
-      title: 'Events Today',
-      value: analytics?.eventsToday ?? 0,
+      title: 'Open Feedback',
+      value: analytics?.openFeedback ?? 0,
       icon: TrendingUp,
       color: 'text-orange-600 bg-orange-50',
       darkColor: 'dark:text-orange-400 dark:bg-orange-500/10',
@@ -427,31 +427,13 @@ export default function DashboardView() {
                 })}
               </div>
 
-              {/* Top Events Chart */}
-              {analytics?.topEvents && analytics.topEvents.length > 0 && (
-                <div className="space-y-3">
-                  <h4 className="text-sm font-medium text-stone-700 dark:text-stone-300">Top Events</h4>
-                  <div className="h-48">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={analytics.topEvents.slice(0, 8).reverse()}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                        <XAxis dataKey="eventName" type="category" tick={{ fontSize: 11, fill: '#6b7280' }} />
-                        <YAxis tick={{ fontSize: 11, fill: '#6b7280' }} />
-                        <Tooltip
-                          contentStyle={{
-                            backgroundColor: '#1f2937',
-                            border: 'none',
-                            borderRadius: '8px',
-                            color: '#f9fafb',
-                          }}
-                          labelStyle={{ color: '#9ca3af' }}
-                        />
-                        <Bar dataKey="count" fill="#059669" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              )}
+              {/* Event pipeline not implemented yet — the summary endpoint
+                  returns real DB aggregates marked source: 'limited' (F005). */}
+              <div className="text-xs text-stone-500 dark:text-stone-400 pt-1">
+                {analytics?.source === 'limited'
+                  ? 'Analytics shown are real user/signup/feedback counts from the database. Event-level analytics (page views, clicks) require an event pipeline.'
+                  : null}
+              </div>
 
               {/* Test Event Buttons */}
               <div className="flex flex-wrap gap-2 pt-2 border-t border-stone-200 dark:border-stone-700">
