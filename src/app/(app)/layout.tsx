@@ -34,7 +34,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#030208] text-white relative overflow-hidden">
+    // `dark` is scoped on purpose: the app shell (account/admin) is a
+    // dark-designed surface. Without it, shadcn theme tokens (CardTitle,
+    // Label, Input, …) resolve to LIGHT values when the site theme is light
+    // and render dark text on this hardcoded dark background — invisible.
+    <div className="dark min-h-screen bg-[#030208] text-white relative overflow-hidden">
       <GalaxyBackgroundClient />
       <header className="relative z-20 border-b border-white/10 bg-[#030208]/60 backdrop-blur-2xl sticky top-0">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">

@@ -681,7 +681,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                 <select
                   value={preferences.language}
                   onChange={(e) => setPreferences({ ...preferences, language: e.target.value })}
-                  className="w-full bg-white/5 border-white/10 rounded-lg px-4 py-2 text-white focus:border-emerald-500/50 focus:outline-none"
+                  className="w-full bg-white/5 border-white/10 rounded-lg px-4 py-2 text-white focus:border-emerald-500/50 focus:outline-none [&>option]:bg-white [&>option]:text-zinc-900"
                 >
                   <option value="en">English</option>
                   <option value="ar">العربية</option>
