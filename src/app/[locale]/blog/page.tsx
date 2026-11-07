@@ -3,8 +3,7 @@ import { notFound } from 'next/navigation';
 import { routing } from '@/i18n/routing';
 import { getTranslations } from '@/i18n/server';
 import BlogIndexClient from './BlogIndexClient';
-import { getPublishedPosts } from '@/app/blog/page';
-import { getAllTags } from '@/app/blog/page';
+import { getPublishedPosts, getAllTags } from '@/lib/cms';
 
 const POSTS_PER_PAGE = 9;
 

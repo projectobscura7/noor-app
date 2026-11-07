@@ -8,72 +8,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Pagination } from '@/components/ui/pagination';
+import { getPublishedPosts, getAllTags } from '@/lib/cms';
 
 interface BlogIndexPageProps {
   searchParams: Promise<{ page?: string; tag?: string; search?: string }>;
-}
-
-export async function getPublishedPosts(tag?: string, search?: string) {
-  const { getDb } = await import('@/lib/db');
-  const db = getDb();
-  try {
-    const where: any = {
-      status: 'PUBLISHED',
-      publishedAt: { lte: new Date() },
-    };
-    
-    if (tag) {
-      where.tags = { has: tag };
-    }
-    
-    if (search) {
-      where.OR = [
-        { title: { contains: search, mode: 'insensitive' } },
-        { excerpt: { contains: search, mode: 'insensitive' } },
-        { content: { contains: search, mode: 'insensitive' } },
-        { tags: { has: search } },
-      ];
-    }
-    
-    const posts = await db.blogPost.findMany({
-      where,
-      orderBy: { publishedAt: 'desc' },
-      select: {
-        id: true,
-        slug: true,
-        title: true,
-        excerpt: true,
-        coverImage: true,
-        authorId: true,
-        publishedAt: true,
-        tags: true,
-        readingTime: true,
-        author: { select: { id: true, name: true, image: true } },
-      },
-    });
-    return posts;
-  } catch {
-    return [];
-  }
-}
-
-export async function getAllTags() {
-  const { getDb } = await import('@/lib/db');
-  const db = getDb();
-  try {
-    const posts = await db.blogPost.findMany({
-      where: {
-        status: 'PUBLISHED',
-        publishedAt: { lte: new Date() },
-      },
-      select: { tags: true },
-    });
-    const allTags = new Set<string>();
-    posts.forEach(post => post.tags.forEach(tag => allTags.add(tag)));
-    return Array.from(allTags).sort();
-  } catch {
-    return [];
-  }
 }
 
 const POSTS_PER_PAGE = 9;

@@ -3,8 +3,7 @@ import { notFound } from 'next/navigation';
 import { routing } from '@/i18n/routing';
 import { getTranslations } from '@/i18n/server';
 import GuidesClient from './GuidesClient';
-import { getGuides } from '@/app/guides/page';
-import { getAllTags } from '@/app/guides/page';
+import { getGuides, getAllTags } from '@/lib/cms';
 
 const POSTS_PER_PAGE = 9;
 
