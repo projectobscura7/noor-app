@@ -1,0 +1,53 @@
+name: Deploy to Hostinger VPS
+
+# Optional SSH-based deployment to a Hostinger VPS (docs/DEPLOY-HOSTINGER.md).
+# The job is skipped silently until these repository secrets are configured:
+#   VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_APP_DIR
+# Deploys on every push to main/master; the deploy script runs migrations,
+# builds, stages the standalone bundle and restarts the systemd service.
+
+on:
+  push:
+    branches: [main, master]
+
+jobs:
+  deploy-vps:
+    name: Deploy to VPS
+    runs-on: ubuntu-latest
+    if: ${{ secrets.VPS_HOST != '' }}
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            cd ${{ secrets.VPS_APP_DIR }}
+            git fetch origin
+            git checkout master
+            git pull --ff-only origin master
+            npm ci
+            npx prisma generate
+            npx prisma migrate deploy
+            npm run build
+            rm -rf standalone
+            cp -r .next/standalone standalone
+            cp -r public standalone/
+            mkdir -p standalone/.next
+            cp -r .next/static standalone/.next/static
+            if [ -d node_modules/.prisma ]; then
+              mkdir -p standalone/node_modules
+              cp -r node_modules/.prisma standalone/node_modules/
+            fi
+            sudo systemctl restart noor
+            for i in $(seq 1 15); do
+              curl -fsS http://127.0.0.1:3000/api/health >/dev/null && exit 0
+              sleep 2
+            done
+            echo "Health check failed" >&2
+            exit 1

@@ -1,9 +1,23 @@
-# NOTE: the legacy `?XTransformPort=` open reverse-proxy block was removed
+# Noor app reverse proxy (Caddy 2)
+#
+# The legacy `?XTransformPort=` open reverse-proxy block was removed
 # (docs/BACKEND-AUDIT-2026-11.md, critic finding C1) — it let any request be
 # proxied to an arbitrary localhost port (SSRF into Postgres/Redis).
-# This file serves plaintext HTTP for local/self-host use; terminate TLS at a
-# front proxy/CDN in production and keep this port bound to localhost.
-:81 {
+#
+# Usage:
+#   Local dev / HTTP-only:   caddy run            → serves :81 plaintext
+#   Production (Hostinger):  set the SITE_ADDRESS env var to your domain:
+#       SITE_ADDRESS=noor.example.com caddy run
+#     Caddy then provisions Let's Encrypt HTTPS on :443 automatically and
+#     redirects :80 → :443. Point your domain's A record at the VPS IP first.
+#
+# Install Caddy on Ubuntu:
+#   sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
+#   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+#   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+#   sudo apt update && sudo apt install caddy
+
+{$SITE_ADDRESS:localhost:81} {
 	handle {
 		# ── Security headers ──
 		header {
@@ -13,6 +27,8 @@
 			Referrer-Policy "strict-origin-when-cross-origin"
 			Permissions-Policy "camera=(), microphone=(), geolocation=self"
 		}
+		# HSTS only over HTTPS (harmless but meaningless on plaintext HTTP)
+		header @tls Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
 
 		# ── Compression ──
 		encode zstd gzip
@@ -23,7 +39,7 @@
 		}
 		handle @static_assets {
 			header Cache-Control "public, max-age=31536000, immutable"
-			reverse_proxy localhost:3000
+			reverse_proxy 127.0.0.1:3000
 		}
 
 		# ── Audio/text API: 7-day browser cache (routes already set immutable) ──
@@ -32,12 +48,12 @@
 		}
 		handle @audio_api {
 			header Cache-Control "public, max-age=604800"
-			reverse_proxy localhost:3000
+			reverse_proxy 127.0.0.1:3000
 		}
 
 		# ── Everything else: normal proxy with upstream headers ──
 		handle {
-			reverse_proxy localhost:3000 {
+			reverse_proxy 127.0.0.1:3000 {
 				header_up Host {host}
 				header_up X-Forwarded-For {remote_host}
 				header_up X-Forwarded-Proto {scheme}
