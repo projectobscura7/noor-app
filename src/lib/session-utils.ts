@@ -78,11 +78,11 @@ export async function createUserSession(
 ): Promise<string> {
   const db = getDb();
   const token = generateSessionToken();
-  
+
   // Session expires in 30 days if rememberMe, otherwise 7 days
   const expiresAt = new Date(Date.now() + (rememberMe ? 30 : 7) * 24 * 60 * 60 * 1000);
-  
-  await db.userSession.create({
+
+  const created = await db.userSession.create({
     data: {
       userId,
       token,
@@ -93,8 +93,10 @@ export async function createUserSession(
       expiresAt,
     },
   });
-  
-  return token;
+
+  // The session id travels inside the next-auth JWT (lib/auth.ts jwt callback)
+  // so revocation can be enforced per device.
+  return created.id;
 }
 
 export async function revokeUserSession(sessionId: string, userId: string): Promise<boolean> {

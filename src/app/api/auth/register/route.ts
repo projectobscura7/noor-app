@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { hashPassword } from '@/lib/password';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -10,7 +11,11 @@ const log = createLogger('auth/register');
 
 export const maxDuration = 30;
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const schema = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  password: z.string().min(8).max(128),
+  name: z.string().trim().min(1).max(100).optional(),
+});
 
 export async function POST(request: NextRequest) {
   if (!(await checkRateLimit(`register:${getClientIp(request)}`, { limit: 5 }))) {
@@ -21,20 +26,17 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
-    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-    const password = typeof body.password === 'string' ? body.password : '';
-    const name = typeof body.name === 'string' ? body.name.trim() : null;
-
-    if (!EMAIL_RE.test(email) || email.length > 254) {
-      return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });
+    const parsed = schema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
+        { status: 400 }
+      );
     }
-    if (password.length < 8 || password.length > 128) {
-      return NextResponse.json({ error: 'Password must be 8-128 characters' }, { status: 400 });
-    }
+    const { email, password, name } = parsed.data;
 
     const existing = await db.user.findUnique({ where: { email } });
-    
+
     if (existing) {
       if (existing.emailVerified) {
         return NextResponse.json(
@@ -42,7 +44,7 @@ export async function POST(request: NextRequest) {
           { status: 409 }
         );
       }
-      
+
       // Account exists but not verified - resend verification email
       const plainToken = generateToken();
       const tokenHash = hashToken(plainToken);
@@ -55,7 +57,7 @@ export async function POST(request: NextRequest) {
 
       await sendVerificationEmail(existing.email, existing.name ?? 'User', plainToken);
 
-      return NextResponse.json({ 
+      return NextResponse.json({
         user: { id: existing.id, email: existing.email, name: existing.name },
         message: 'Verification email resent. Please check your inbox.'
       }, { status: 200 });
@@ -80,7 +82,12 @@ export async function POST(request: NextRequest) {
       return { user: newUser, token: plainToken };
     });
 
-    await sendVerificationEmail(user.user.email, user.user.name ?? 'User', user.token);
+    // Best-effort: the account is created even if mail fails (L2).
+    try {
+      await sendVerificationEmail(user.user.email, user.user.name ?? 'User', user.token);
+    } catch (error) {
+      log.warn('verification email failed after successful registration', { error });
+    }
 
     return NextResponse.json({ user: user.user }, { status: 201 });
   } catch (error) {

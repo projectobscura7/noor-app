@@ -1,20 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
+import { z } from 'zod';
 import { authOptions } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { hashPassword, verifyPassword } from '@/lib/password';
-import { sendVerificationEmail } from '@/lib/email';
-import { generateToken, hashToken, TOKEN_EXPIRY } from '@/lib/tokens';
+import { createLogger } from '@/lib/logger';
+import { NO_STORE } from '@/lib/cache-headers';
 
-async function getUserId(req: NextRequest): Promise<string | null> {
-  const session = await getServerSession(authOptions);
-  return (session?.user as { id?: string } | undefined)?.id ?? null;
+const log = createLogger('auth/user');
+export const maxDuration = 30;
+
+const patchSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  image: z.url().optional(),
+  preferences: z.record(z.string(), z.unknown()).optional().refine(
+    (p) => JSON.stringify(p).length <= 32_000,
+    { message: 'preferences too large' }
+  ),
+  currentPassword: z.string().min(1).max(128).optional(),
+  newPassword: z.string().min(8).max(128).optional(),
+}).refine(
+  (v) => (v.currentPassword === undefined) === (v.newPassword === undefined),
+  { message: 'currentPassword and newPassword must be provided together' }
+);
+
+const deleteSchema = z.object({
+  password: z.string().max(128).optional(),
+  confirm: z.boolean(),
+});
+
+async function getSession(req: NextRequest) {
+  return getServerSession(authOptions);
 }
 
 export async function GET(req: NextRequest) {
   try {
-    const userId = await getUserId(req);
+    const session = await getSession(req);
+    const userId = session?.user?.id;
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -41,16 +64,17 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ user });
+    return NextResponse.json({ user }, { headers: NO_STORE });
   } catch (err) {
-    console.error('[user GET] error:', err);
+    log.error('user GET failed', { error: err });
     return NextResponse.json({ error: 'Failed to fetch profile' }, { status: 500 });
   }
 }
 
 export async function PATCH(req: NextRequest) {
   try {
-    const userId = await getUserId(req);
+    const session = await getSession(req);
+    const userId = session?.user?.id;
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -60,8 +84,11 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
 
-    const body = await req.json();
-    const { name, image, preferences, currentPassword, newPassword } = body;
+    const parsed = patchSchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid request', details: parsed.error.issues.map(i => i.message) }, { status: 400 });
+    }
+    const { name, image, preferences, currentPassword, newPassword } = parsed.data;
 
     const db = getDb();
     const user = await db.user.findUnique({ where: { id: userId } });
@@ -71,27 +98,24 @@ export async function PATCH(req: NextRequest) {
 
     const updateData: Record<string, unknown> = {};
 
-    if (name !== undefined && name.trim()) {
-      updateData.name = name.trim();
+    if (name !== undefined) {
+      updateData.name = name;
     }
 
     if (image !== undefined) {
       updateData.image = image;
     }
 
-    if (preferences !== undefined && typeof preferences === 'object') {
+    if (preferences !== undefined) {
       updateData.preferences = { ...(user.preferences as Record<string, unknown> || {}), ...preferences };
     }
 
-    if (currentPassword && newPassword) {
+    if (currentPassword !== undefined && newPassword !== undefined) {
       if (!user.passwordHash) {
         return NextResponse.json({ error: 'Cannot change password for social login accounts' }, { status: 400 });
       }
-      if (!verifyPassword(currentPassword, user.passwordHash)) {
+      if (!(await verifyPassword(currentPassword, user.passwordHash))) {
         return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 });
-      }
-      if (newPassword.length < 8) {
-        return NextResponse.json({ error: 'New password must be at least 8 characters' }, { status: 400 });
       }
       updateData.passwordHash = await hashPassword(newPassword);
     }
@@ -114,16 +138,26 @@ export async function PATCH(req: NextRequest) {
       },
     });
 
+    // Password change invalidates every other device (F040): the jwt callback
+    // in lib/auth.ts enforces revokedAt on the next session read.
+    if (updateData.passwordHash) {
+      await db.userSession.updateMany({
+        where: { userId, revokedAt: null, id: { not: session?.user?.currentSessionId ?? '' } },
+        data: { revokedAt: new Date() },
+      });
+    }
+
     return NextResponse.json({ user: updatedUser });
   } catch (err) {
-    console.error('[user PATCH] error:', err);
+    log.error('user PATCH failed', { error: err });
     return NextResponse.json({ error: 'Failed to update profile' }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
   try {
-    const userId = await getUserId(req);
+    const session = await getSession(req);
+    const userId = session?.user?.id;
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -133,7 +167,11 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
 
-    const { password, confirm } = await req.json();
+    const parsed = deleteSchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid request', details: parsed.error.issues.map(i => i.message) }, { status: 400 });
+    }
+    const { password, confirm } = parsed.data;
     if (!confirm) {
       return NextResponse.json({ error: 'Please confirm account deletion' }, { status: 400 });
     }
@@ -148,7 +186,7 @@ export async function DELETE(req: NextRequest) {
       if (!password) {
         return NextResponse.json({ error: 'Password required for deletion' }, { status: 400 });
       }
-      if (!verifyPassword(password, user.passwordHash)) {
+      if (!(await verifyPassword(password, user.passwordHash))) {
         return NextResponse.json({ error: 'Incorrect password' }, { status: 400 });
       }
     }
@@ -157,7 +195,7 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json({ success: true, message: 'Account deleted' });
   } catch (err) {
-    console.error('[user DELETE] error:', err);
+    log.error('user DELETE failed', { error: err });
     return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
   }
 }

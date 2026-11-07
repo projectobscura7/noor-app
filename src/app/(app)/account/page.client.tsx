@@ -43,9 +43,11 @@ function SessionManagerCard({ userId }: { userId: string }) {
       if (!res.ok) throw new Error('Failed to fetch sessions');
       const data = await res.json();
       setSessions(data.sessions);
-      
-      // Identify current session (most recent)
-      if (data.sessions.length > 0) {
+
+      // The server reports which session is the current one (from the JWT).
+      if (data.currentSessionId) {
+        setCurrentSessionId(data.currentSessionId);
+      } else if (data.sessions.length > 0) {
         setCurrentSessionId(data.sessions[0].id);
       }
     } catch (err) {
@@ -59,10 +61,9 @@ function SessionManagerCard({ userId }: { userId: string }) {
   const handleRevoke = async (sessionId: string) => {
     setRevoking(sessionId);
     try {
-      const res = await fetch('/api/auth/sessions', {
+      // Single-session revoke lives on the [id] route (F033).
+      const res = await fetch(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -81,10 +82,10 @@ function SessionManagerCard({ userId }: { userId: string }) {
     if (!confirm('Revoke all other sessions? You will stay logged in on this device.')) return;
     setRevokingAll(true);
     try {
+      // DELETE on the collection = revoke all others; the current session is
+      // identified server-side from the JWT, no spoofable header needed.
       const res = await fetch('/api/auth/sessions', {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ revokeAll: true }),
       });
       if (!res.ok) {
         const data = await res.json();

@@ -12,6 +12,7 @@ declare module 'next-auth' {
       preferences?: Record<string, unknown> | null;
       provider?: string | null;
       createdAt?: Date | null;
+      currentSessionId?: string | null;
     };
   }
 
@@ -25,6 +26,7 @@ declare module 'next-auth' {
     provider?: string | null;
     providerAccountId?: string | null;
     rememberMe?: boolean;
+    sessionId?: string;
   }
 }
 
@@ -40,5 +42,7 @@ declare module 'next-auth/jwt' {
     providerAccountId?: string | null;
     rememberMe?: boolean;
     createdAt?: Date | null;
+    sessionId?: string | null;
+    lastRevCheck?: number;
   }
 }

@@ -18,25 +18,27 @@
  *   NEXTAUTH_URL
  */
 import type { NextAuthOptions } from 'next-auth';
-import { PrismaAdapter } from '@auth/prisma-adapter';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import GoogleProvider from 'next-auth/providers/google';
 import GitHubProvider from 'next-auth/providers/github';
 import { getDb } from '@/lib/db';
-import { verifyPassword, hashPassword } from '@/lib/password';
+import { verifyPassword, getDummyPasswordHash } from '@/lib/password';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
-import { sendVerificationEmail, sendPasswordResetEmail } from '@/lib/email';
-import { generateToken, hashToken } from '@/lib/tokens';
 import { getClientInfo, createUserSession } from '@/lib/session-utils';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
+/**
+ * NOTE: PrismaAdapter was removed (docs/BACKEND-AUDIT-2026-11.md F262).
+ * With `session.strategy = 'jwt'` the adapter is never called, but the schema
+ * lacks the NextAuth Account/Session/VerificationToken models it expects —
+ * account linking is handled manually in the signIn callback instead.
+ */
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
-  adapter: PrismaAdapter(getDb()) as NextAuthOptions['adapter'],
   session: {
     strategy: 'jwt',
-    maxAge: 7 * 24 * 60 * 60, // default 7 days; extended in jwt callback if rememberMe
+    maxAge: 7 * 24 * 60 * 60, // 7 days (v4 derives cookie expiry from this static value)
   },
   pages: {
     signIn: '/login',
@@ -66,8 +68,11 @@ export const authOptions: NextAuthOptions = {
 
           const db = getDb();
           const user = await db.user.findUnique({ where: { email } });
-          if (!user?.passwordHash) return null;
-          if (!verifyPassword(password, user.passwordHash)) return null;
+
+          // Always run scrypt (dummy hash when the account is missing) so
+          // response timing does not reveal account existence.
+          const passwordOk = await verifyPassword(password, user?.passwordHash ?? (await getDummyPasswordHash()));
+          if (!user?.passwordHash || !passwordOk) return null;
           if (!user.emailVerified) {
             throw new Error('EMAIL_NOT_VERIFIED');
           }
@@ -77,9 +82,10 @@ export const authOptions: NextAuthOptions = {
             data: { lastLoginAt: new Date(), rememberMe },
           });
 
-          // Create session in database
+          // Create session in database; its id goes into the JWT so the jwt
+          // callback can enforce revocation (docs/BACKEND-AUDIT-2026-11.md F032).
           const clientInfo = getClientInfo(req as unknown as Request);
-          await createUserSession(user.id, clientInfo, rememberMe);
+          const sessionId = await createUserSession(user.id, clientInfo, rememberMe);
 
           return {
             id: user.id,
@@ -90,11 +96,13 @@ export const authOptions: NextAuthOptions = {
             provider: user.provider,
             providerAccountId: user.providerAccountId,
             rememberMe,
+            sessionId,
           };
         } catch (err) {
-          const msg = String(err).slice(0, 100);
-          if (msg === 'RATE_LIMIT' || msg === 'EMAIL_NOT_VERIFIED') throw err;
-          console.error('[auth] authorize failed:', msg);
+          // Re-throw sentinel errors so next-auth surfaces the code to the UI;
+          // everything else becomes a generic "invalid credentials".
+          if (err instanceof Error && (err.message === 'RATE_LIMIT' || err.message === 'EMAIL_NOT_VERIFIED')) throw err;
+          console.error('[auth] authorize failed:', String(err).slice(0, 100));
           return null;
         }
       },
@@ -158,11 +166,12 @@ export const authOptions: NextAuthOptions = {
           },
         });
         // Create session for OAuth login
-        await createUserSession(existingUser.id, { 
-          ip: 'oauth', 
-          userAgent: 'oauth', 
-          deviceInfo: 'OAuth Login' 
+        const oauthSessionId = await createUserSession(existingUser.id, {
+          ip: 'oauth',
+          userAgent: 'oauth',
+          deviceInfo: 'OAuth Login'
         }, true);
+        (user as { sessionId?: string }).sessionId = oauthSessionId;
         return true;
       }
 
@@ -171,18 +180,21 @@ export const authOptions: NextAuthOptions = {
           email: user.email!,
           name: user.name,
           image: user.image,
-          emailVerified: user.emailVerified ?? new Date(),
+          // GitHub does not attest email ownership — only auto-verify when the
+          // provider actually attests it (F041).
+          emailVerified: user.emailVerified ?? null,
           provider: account?.provider,
           providerAccountId: account?.providerAccountId,
         },
       });
       (user as { id: string }).id = newUser.id;
       // Create session for OAuth login
-      await createUserSession(newUser.id, { 
-        ip: 'oauth', 
-        userAgent: 'oauth', 
-        deviceInfo: 'OAuth Login' 
+      const newSessionId = await createUserSession(newUser.id, {
+        ip: 'oauth',
+        userAgent: 'oauth',
+        deviceInfo: 'OAuth Login'
       }, true);
+      (user as { sessionId?: string }).sessionId = newSessionId;
       return true;
     },
     async jwt({ token, user, account, trigger, session }) {
@@ -197,6 +209,7 @@ export const authOptions: NextAuthOptions = {
         token.providerAccountId = (user as { providerAccountId?: string | null }).providerAccountId ?? null;
         token.rememberMe = (user as { rememberMe?: boolean }).rememberMe ?? false;
         token.createdAt = (user as { createdAt?: Date | null }).createdAt ?? null;
+        token.sessionId = (user as { sessionId?: string | null }).sessionId ?? token.sessionId ?? null;
       }
       if (account) {
         token.provider = account.provider;
@@ -206,6 +219,27 @@ export const authOptions: NextAuthOptions = {
         token.name = session.name ?? token.name;
         token.image = session.image ?? token.image;
         token.preferences = session.preferences ?? token.preferences;
+      }
+
+      // Session revocation enforcement (F032): the DB UserSession row is the
+      // source of truth. Returning null destroys the session cookie.
+      // Throttled to at most one DB check per minute per session.
+      if (token.sessionId) {
+        const now = Date.now();
+        const lastCheck = (token.lastRevCheck as number | undefined) ?? 0;
+        if (now - lastCheck > 60_000) {
+          try {
+            const db = getDb();
+            const sess = await db.userSession.findUnique({
+              where: { id: token.sessionId as string },
+              select: { revokedAt: true, expiresAt: true },
+            });
+            if (!sess || sess.revokedAt || sess.expiresAt < new Date(now)) return null as unknown as typeof token;
+            token.lastRevCheck = now;
+          } catch {
+            // DB hiccup: fail open rather than logging everyone out.
+          }
+        }
       }
       return token;
     },
@@ -219,31 +253,15 @@ export const authOptions: NextAuthOptions = {
         session.user.preferences = token.preferences as Record<string, unknown> | null;
         session.user.provider = token.provider as string | null;
         session.user.createdAt = token.createdAt as Date | null;
+        session.user.currentSessionId = token.sessionId as string | null;
       }
       return session;
     },
   },
   events: {
-    async createUser({ user }) {
-      if (user.provider === 'credentials' && !user.emailVerified) {
-        const db = getDb();
-        const plainToken = generateToken();
-        const tokenHash = hashToken(plainToken);
-        const expires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
-
-        await db.emailVerificationToken.create({
-          data: { token: tokenHash, email: user.email!, userId: user.id, expires },
-        });
-        await sendVerificationEmail(user.email!, user.name ?? 'User', plainToken);
-      }
-    },
-    async linkAccount({ user }) {
-      const db = getDb();
-      await db.user.update({
-        where: { id: user.id },
-        data: { emailVerified: new Date() },
-      });
-    },
+    // NOTE: the createUser / linkAccount handlers were removed with the
+    // adapter (F046 dead code): registration sends its own verification email
+    // (register route), and linkAccount should not force emailVerified (F041).
   },
   debug: !isProduction,
 };
