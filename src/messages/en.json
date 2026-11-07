@@ -64,7 +64,8 @@
     "feedback": "Feedback",
     "openApp": "Open App",
     "madeWithLove": "Made with ❤️ for the Ummah",
-    "minRead": "min read"
+    "minRead": "min read",
+    "subscribe": "Subscribe"
   },
   "nav": {
     "home": "Home",
@@ -139,7 +140,16 @@
     "tags": "Tags",
     "relatedPosts": "Related Posts",
     "noPosts": "No posts found",
-    "categories": "Categories"
+    "categories": "Categories",
+    "searchPlaceholder": "Search articles...",
+    "allTopics": "All Topics",
+    "noArticles": "No articles found",
+    "noArticlesSearch": "No articles matching \"{search}\"",
+    "noArticlesTag": "No articles tagged \"{tag}\"",
+    "noArticlesYet": "No published articles yet",
+    "clearFilters": "Clear filters",
+    "stayUpdated": "Stay Updated",
+    "newsletterDescription": "Get the latest articles, guides, and app updates delivered to your inbox."
   },
   "guides": {
     "title": "Guides",
@@ -232,7 +242,10 @@
     "browseGuides": "Browse our guides",
     "forTutorials": "for tutorials",
     "checkBlog": "Check our blog",
-    "forUpdates": "for updates"
+    "forUpdates": "for updates",
+    "successModalTitle": "Message Sent!",
+    "successModalDesc": "Thank you for reaching out. We'll get back to you soon.",
+    "close": "Close"
   },
   "prayerTimes": {
     "title": "Prayer Times",

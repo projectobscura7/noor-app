@@ -139,7 +139,16 @@
     "tags": "Tags",
     "relatedPosts": "Related Posts",
     "noPosts": "No posts found",
-    "categories": "Categories"
+    "categories": "Categories",
+    "searchPlaceholder": "Поиск статей...",
+    "allTopics": "Все темы",
+    "noArticles": "Статьи не найдены",
+    "noArticlesSearch": "Нет статей по запросу \"{search}\"",
+    "noArticlesTag": "Нет статей с тегом \"{tag}\"",
+    "noArticlesYet": "Пока нет опубликованных статей",
+    "clearFilters": "Сбросить фильтры",
+    "stayUpdated": "Будьте в курсе",
+    "newsletterDescription": "Получайте свежие статьи, руководства и обновления приложения на свою почту."
   },
   "guides": {
     "title": "Guides",
@@ -229,6 +238,9 @@
     "forTutorials": "for tutorials",
     "checkBlog": "Check our blog",
     "forUpdates": "for updates",
+    "successModalTitle": "Сообщение отправлено!",
+    "successModalDesc": "Спасибо, что написали нам. Мы скоро ответим.",
+    "close": "Закрыть",
     "name": "Имя",
     "email": "Эл. почта",
     "subject": "Тема",

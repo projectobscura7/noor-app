@@ -140,7 +140,16 @@
     "tags": "الوسوم",
     "relatedPosts": "مقالات ذات صلة",
     "noPosts": "لا توجد مقالات",
-    "categories": "الأقسام"
+    "categories": "الأقسام",
+    "searchPlaceholder": "ابحث عن المقالات...",
+    "allTopics": "جميع المواضيع",
+    "noArticles": "لا توجد مقالات",
+    "noArticlesSearch": "لا توجد مقالات تطابق \"{search}\"",
+    "noArticlesTag": "لا توجد مقالات بوسم \"{tag}\"",
+    "noArticlesYet": "لا توجد مقالات منشورة بعد",
+    "clearFilters": "مسح عوامل التصفية",
+    "stayUpdated": "ابقَ على اطلاع",
+    "newsletterDescription": "احصل على أحدث المقالات والأدلة وتحديثات التطبيق في بريدك."
   },
   "guides": {
     "title": "الأدلة",
@@ -230,6 +239,9 @@
     "forTutorials": "للدروس",
     "checkBlog": "تحقق من مدونتنا",
     "forUpdates": "للتحديثات",
+    "successModalTitle": "تم إرسال الرسالة!",
+    "successModalDesc": "شكراً لتواصلك معنا. سنرد عليك قريباً.",
+    "close": "إغلاق",
     "name": "الاسم",
     "email": "البريد الإلكتروني",
     "subject": "الموضوع",
