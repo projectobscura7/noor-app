@@ -3,6 +3,7 @@ import { db, isDbAvailable } from '@/lib/db';
 import { checkAdminAuth } from '@/lib/admin-auth';
 import { putObject } from '@/lib/storage';
 import { createLogger } from '@/lib/logger';
+import { sanitizeRichHtml } from '@/lib/sanitize-html';
 
 const log = createLogger('admin/ebooks');
 
@@ -50,7 +51,9 @@ export async function POST(request: NextRequest) {
     const title = formData.get('title') as string;
     const author = (formData.get('author') as string) || null;
     const description = (formData.get('description') as string) || null;
-    const content = (formData.get('content') as string) || null;
+    // F003: sanitize rich HTML before it is stored — it is rendered with
+    // dangerouslySetInnerHTML in the public reader.
+    const content = sanitizeRichHtml(formData.get('content') as string);
     const category = (formData.get('category') as string) || 'General';
     const language = (formData.get('language') as string) || 'English';
     const pages = formData.get('pages') ? parseInt(formData.get('pages') as string, 10) : null;
@@ -82,6 +85,18 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      // MIME type derived from the extension allowlist — never trust the
+      // client-supplied file.type (M6/F012): it is stored and served back as
+      // the response Content-Type, so a forged value enables same-origin XSS.
+      const MIME_BY_EXT: Record<string, string> = {
+        '.pdf': 'application/pdf',
+        '.epub': 'application/epub+zip',
+        '.txt': 'text/plain',
+        '.doc': 'application/msword',
+        '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      };
+      mimeType = MIME_BY_EXT[ext];
+
       const bytes = await file.arrayBuffer();
       const buffer = Buffer.from(bytes);
 
@@ -94,12 +109,11 @@ export async function POST(request: NextRequest) {
         folder: STORAGE_FOLDER,
         filename: fileName,
         body: buffer,
-        contentType: file.type || 'application/octet-stream',
+        contentType: mimeType,
       });
 
       fileUrl = stored.url;
       fileSize = file.size;
-      mimeType = file.type || 'application/octet-stream';
     } else if (!content) {
       return NextResponse.json(
         { error: 'Either a file or content is required' },
