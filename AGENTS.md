@@ -4,7 +4,7 @@ Instructions for AI coding agents (Cline, Claude Code, Codex, Copilot, etc.) wor
 
 ## What this repo is
 
-Next.js 15 (App Router) Islamic super-app: landing page at `/`, PWA app + admin panel + REST-ish API.
+Next.js 16 (App Router) Islamic super-app: landing page at `/`, PWA app + admin panel + REST-ish API.
 Full architecture map: `public/ARCHITECTURE.md`. Security/perf audit of every API route: `docs/BACKEND-AUDIT.md`.
 Setup, env vars, scripts: `README.md`.
 
@@ -29,6 +29,8 @@ Setup, env vars, scripts: `README.md`.
 ## Known quirks
 
 - `typescript.ignoreBuildErrors` is `false` — the build fails on type errors. Good; keep it that way.
+- **Next 16:** middleware is now `src/proxy.ts` (Node.js runtime by default). Next 16 re-runs the proxy on the internal target of a rewrite — `src/proxy.ts` marks requests with `x-noor-internal-rewrite` and no-ops the second pass, otherwise localized URLs (`/ru/блог`) loop with 307. Keep that marker when changing proxy/rewrite logic.
+- **Standalone staging:** `next build` does not copy `.next/static` into `.next/standalone`. `scripts/deploy-hostinger.sh` stages `public/` and `.next/static` before restarting; running the standalone server locally without that copy 404s JS/CSS.
 - `src/app/[locale]/` has Windows-artifact dirs (`[slug`, `[slug\]`) that are empty. Ignore them; don't move files into them.
 - `public/noor-app.zip` is intentionally served (landing "Download ZIP" button + `/api/download-zip`). Regenerate with `python3 scripts/create-zip.py`; never include `.env` in it.
 - `messages/*.json` (repo root) is a legacy next-intl copy; the live locale files are `src/messages/*.json` and `src/lib/i18n/locales/*.ts`. When in doubt, change both.
@@ -41,3 +43,13 @@ Setup, env vars, scripts: `README.md`.
 - Default branch: `master` locally; CI triggers on `main` and `develop` (push to `main` for CI/deploy).
 - Style: imperative-mood, scoped commit messages, e.g. `feat(quran): add word-by-word highlight`, `fix(auth): rate-limit reset endpoint`.
 - Before pushing a large refactor, run the full check suite (rule 4).
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

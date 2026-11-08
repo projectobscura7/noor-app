@@ -17,7 +17,7 @@ and [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md) (API-by-API security/perf a
 
 | Layer      | Tech |
 |------------|------|
-| Framework  | Next.js 15 (App Router, `output: "standalone"`), React 19, TypeScript 5.8 |
+| Framework  | Next.js 16 (App Router, Turbopack, `output: "standalone"`), React 19, TypeScript 5.8 |
 | Styling    | Tailwind CSS v4 + Radix UI + shadcn-style components, framer-motion |
 | Data       | PostgreSQL + Prisma 6 (`prisma/schema.prisma`), optional Upstash Redis (L2 cache/rate limit) |
 | Auth       | next-auth v4 + @auth/prisma-adapter |

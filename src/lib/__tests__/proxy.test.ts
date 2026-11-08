@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { proxy, config } from '@/proxy';
+import { proxy, config } from '@/lib/request-proxy';
 
 function makeRequest(headers: Record<string, string> = {}): NextRequest {
   return new NextRequest('http://localhost:3000/api/health', { headers });

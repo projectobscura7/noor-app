@@ -21,13 +21,13 @@
 
 ## 1. What Noor is
 
-Noor is a Next.js 15 App Router Islamic super-app: a marketing landing page at `/`, a localized public website (English, Russian, Arabic), an installable PWA with prayer times, a Quran reader, dhikr, qibla, an ebook library and a Hijri calendar, plus a password-gated admin panel and a 56-route API. PostgreSQL behind Prisma is the system of record; NextAuth JWT sessions are revocable per device through a database `UserSession` row; Quran text and audio are proxied through server routes with CDN failover; Upstash Redis fronts a two-layer cache; the app deploys either to Vercel or to a Hostinger VPS as a standalone Node server behind Caddy.
+Noor is a Next.js 16 App Router Islamic super-app: a marketing landing page at `/`, a localized public website (English, Russian, Arabic), an installable PWA with prayer times, a Quran reader, dhikr, qibla, an ebook library and a Hijri calendar, plus a password-gated admin panel and a 56-route API. PostgreSQL behind Prisma is the system of record; NextAuth JWT sessions are revocable per device through a database `UserSession` row; Quran text and audio are proxied through server routes with CDN failover; Upstash Redis fronts a two-layer cache; the app deploys either to Vercel or to a Hostinger VPS as a standalone Node server behind Caddy.
 
 ## 2. Tech stack
 
 | Layer | Technology | Notes |
 |---|---|---|
-| Framework | **Next.js 15.5.29** (App Router) | `next ^15.5.29`; `output: "standalone"`; type errors fail the build |
+| Framework | **Next.js 16.4.5** (App Router, Turbopack) | `next ^16.4.5`; `output: "standalone"`; type errors fail the build |
 | UI runtime | React 19.2.8 | `react`/`react-dom` `^19.0.0` |
 | Language and runtime | TypeScript; Node >= 20.9.0 (Bun >= 1.3.0 declared) | `typescript.ignoreBuildErrors: false`; engines in `package.json` |
 | Styling | Tailwind CSS v4 | Tokens in `src/app/globals.css` via `@theme inline` and `@custom-variant dark` |
@@ -61,7 +61,7 @@ noor-app/
 │   ├── lib/                      # auth, session-utils, password, admin-auth, db, kv, rate-limit, cache-headers, i18n/
 │   ├── i18n/                     # next-intl routing.ts, request.ts, config.ts
 │   ├── messages/                 # en, ru, ar, az, tr, ka next-intl catalogs
-│   ├── middleware.ts             # Node-runtime middleware: init + request id + next-intl
+│   ├── proxy.ts                  # Next 16 proxy (was middleware): init + request id + next-intl
 │   └── instrumentation.ts
 ├── prisma/                       # schema.prisma (PostgreSQL, 23 live models) + migrations/
 ├── public/                       # sw.js, manifest.json, offline.html, icons, noor-app.zip
@@ -84,7 +84,7 @@ noor-app/
 
 - `src/i18n/routing.ts` is the live routing table: locales **en, ru, ar** only (default `en`), `localePrefix: 'always'`, and 21 pathname keys (20 localized + `/`, which stays `'/'` in every locale). Examples: `/quran` → `/القرآن` / `/куран`, `/prayer-times` → `/أوقات-الصلاة` / `/время-намаза`, `/account` → `/الحساب` / `/аккаунт`, and `/admin` → `/الإدارة` / `/админ`.
 - Because the prefix is always present, an unprefixed URL is redirected to a locale-prefixed one. Do not assume `/` serves `src/app/page.tsx` under normal traffic.
-- `src/middleware.ts` runs on the **Node.js runtime** (`config.runtime = 'nodejs'`) with matcher `['/((?!_next|_vercel|.*\\..*).*)', '/api/:path*']`. It lazily runs `ensureInitialized()` once per process (a rejected init promise is cleared; init failures never block traffic), routes `/api/*` through `src/proxy.ts` for `x-request-id` correlation and structured request logging, and delegates everything else to `createMiddleware(routing)`.
+- `src/proxy.ts` is the Next 16 proxy (renamed from middleware; Node.js runtime by default) with matcher `['/((?!_next|_vercel|.*\\..*).*)', '/api/:path*']`. It lazily runs `ensureInitialized()` once per process (a rejected init promise is cleared; init failures never block traffic), routes `/api/*` through `src/lib/request-proxy.ts` for `x-request-id` correlation and structured request logging, and delegates everything else to `createMiddleware(routing)`. **Important:** Next 16 re-runs the proxy on the internal target of a rewrite; the proxy marks requests with `x-noor-internal-rewrite` so the second pass serves the localized route instead of redirecting back (otherwise localized URLs loop with 307).
 
 ### 4.2 Rendering model
 
@@ -352,16 +352,18 @@ Required (uncommented) in `.env.example`: `DATABASE_URL` (PostgreSQL), `ADMIN_PA
 3. **POSIX env syntax in `start`.** `NODE_ENV=production node .next/standalone/server.js` does not set the variable in Windows PowerShell. Use the systemd unit on the VPS or set the env explicitly on Windows.
 4. **Two routing definitions.** `src/i18n/routing.ts` (en/ru/ar with pathnames) versus `src/i18n/request.ts` (six locales, no pathnames). Client navigation helpers can accept locales the middleware never routes.
 5. **Root `lang` is always `en`.** Arabic and Russian `lang`/`dir` are applied client-side by `HtmlDirSync`; SSR output is monolingual.
-6. **Admin 404 and headerless account.** `/en/admin` currently 404s (admin only exists under `(app)`), and `/en/account` renders without the app-shell header because `AppLayout` is imported but unused (section 4.4).
+6. **Headerless account page.** `/en/account` renders without the app-shell header because `AppLayout` is imported but unused (section 4.4). Admin is reachable at `/{locale}/admin` (fixed).
 7. **No CSP on the VPS.** CSP lives only in `vercel.json`; Caddy adds the other headers but not CSP.
-8. **`/sw.js` cache conflict.** Caddy marks it immutable for a year while Vercel marks it no-store. `updateViaCache: 'none'` mitigates; fix the Caddy rule if you rely on prompt SW updates.
-9. **NULL uniqueness gap.** `ReadingProgress` and `PrayerLog` composite uniques do not guard anonymous rows in Postgres. Fix with partial unique indexes plus device-id scoping in one migration.
+8. **Service-worker caching is deliberately narrow.** `/sw.js` revalidates (Caddy + Vercel agree) and user-data APIs are network-only; any new public catalog route must be added to `CACHEABLE_API_PATHS` in `public/sw.js`, and per-user routes must never be.
+9. **Anonymous ownership is device-scoped.** Bookmark/collection/progress/prayer-log/dhikr rows written before the `anonymousId` migration have `anonymousId = NULL` and are no longer visible to any visitor (they were previously shared by everyone). The signed `noor_anon` cookie is the identity; `ANON_ID_SECRET` is optional (derived from `NEXTAUTH_SECRET` when unset).
 10. **JWT versus rememberMe.** The cookie is statically 7 days; `rememberMe` only extends the DB `UserSession` row to 30 days. A user who chose "remember me" is still signed out by the cookie after 7 days.
 11. **Route-level inconsistencies.** `/api/auth/reset-password/validate` has no `maxDuration`; `/api/quran/surah/[id]` lacks the numeric `id` validation its siblings have; cache-header style varies across public catalogs.
-12. **Stale comments and dead code.** `src/proxy.ts` claims app init moved to `instrumentation.ts`, but `middleware.ts` still calls `ensureInitialized()`. `useLandingContent` has no importers. `[locale]/page.tsx` declares a `viewport` that is never exported, and the root layout and root page export conflicting `userScalable`/`maximumScale` values.
+12. **Minor stale declarations.** `[locale]/page.tsx` declares a `viewport` that is never exported, and the root layout and root page export conflicting `userScalable`/`maximumScale` values.
 13. **Hardcoded JSON-LD rating.** The root layout emits `aggregateRating` 4.8 with 1250 ratings regardless of real data. Update or remove it before claiming it is real.
 14. **Resend testing mode.** The Resend account is in testing mode, so mail only delivers to the account owner's address. Use the verified owner inbox when testing verification, reset, contact, and newsletter flows.
 15. **Service-worker allowlist drift and legacy copy.** Any new public catalog route must be added to `public/sw.js`; any new per-user route must not be. `messages/*.json` at the repo root (ar, bn, en, fr, id, ms, tr, ur) is a legacy next-intl copy; live catalogs are `src/messages/*.json` and `src/lib/i18n/locales`. AGENTS.md says change both when in doubt.
+16. **Next 16 runs the proxy on internal rewrites.** next-intl rewrites `/ru/блог` → `/ru/blog`; Next 16 invokes the proxy again for that target, and next-intl would redirect back to the localized URL (infinite 307). `src/proxy.ts` marks requests with `x-noor-internal-rewrite` and no-ops on the second pass. Any new rewrite-returning proxy logic must respect the same marker.
+17. **Standalone deployment staging.** `next build` does not copy `.next/static` into `.next/standalone`; `scripts/deploy-hostinger.sh` copies `public/` and `.next/static` before restarting. Running `node .next/standalone/server.js` locally without that copy serves 404s for JS/CSS.
 
 ## 12. How to modify common things
 
