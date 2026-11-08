@@ -1,54 +1,99 @@
 #!/usr/bin/env python3
-"""Create noor-app.zip for download — excludes node_modules, .next, .git, etc."""
+"""Create public/noor-app.zip for the landing "Download ZIP" button.
+
+Safety rules (do not relax):
+  - NEVER include .env* files (except .env.example). The zip is served publicly
+    from public/noor-app.zip via /api/download-zip, so a stray .env leaks every
+    secret in it.
+  - NEVER include SQLite files (*.db) — they historically leaked password
+    hashes into git.
+  - Paths are derived from this script's location, so it works on any machine.
+"""
 import os
+import sys
 import zipfile
 from pathlib import Path
 
-PROJECT_DIR = "/home/z/my-project"
-OUTPUT_ZIP = os.path.join(PROJECT_DIR, "public", "noor-app.zip")
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+OUTPUT_ZIP = PROJECT_DIR / "public" / "noor-app.zip"
 
 EXCLUDE_DIRS = {
     'node_modules', '.next', '.git', '.zscripts', 'db',
     'upload', 'tool-results', 'mini-services', 'examples',
-    'skills', '.turbo', '__pycache__',
+    'skills', '.turbo', '__pycache__', 'coverage', '.tmp-test',
+    '.claude', '.idea', '.vscode',
 }
 
 EXCLUDE_FILES = {
     'bun.lock', 'dev.log', 'server.log', 'noor-app.zip',
-    'next-env.d.ts',
+    'next-env.d.ts', '.DS_Store',
 }
 
+# Exact allowlist entry for env templates; everything else .env* is excluded.
+ENV_TEMPLATE = '.env.example'
+
+EXCLUDE_SUFFIXES = (
+    '.db', '.db-journal', '.log', '.bak', '.bak2', '.tsbuildinfo', '.zip',
+)
+
+
+def is_env_secret(path: Path) -> bool:
+    name = path.name
+    if not (name == '.env' or name.startswith('.env.')):
+        return False
+    return name != ENV_TEMPLATE
+
+
 def should_exclude(path: Path) -> bool:
-    parts = path.parts
-    for part in parts:
-        if part in EXCLUDE_DIRS:
-            return True
+    if is_env_secret(path):
+        return True
     if path.name in EXCLUDE_FILES:
         return True
-    if path.name.endswith('.db') or path.name.endswith('.db-journal'):
+    if path.name.endswith(EXCLUDE_SUFFIXES):
         return True
     return False
 
-def main():
+
+def main() -> int:
+    if not PROJECT_DIR.is_dir():
+        print(f"Project directory not found: {PROJECT_DIR}", file=sys.stderr)
+        return 1
+
+    OUTPUT_ZIP.parent.mkdir(parents=True, exist_ok=True)
     print(f"Creating {OUTPUT_ZIP}...")
+
     file_count = 0
+    excluded_env = 0
     with zipfile.ZipFile(OUTPUT_ZIP, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for root, dirs, files in os.walk(PROJECT_DIR):
-            # Filter out excluded dirs in-place
             dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
             for filename in files:
                 filepath = Path(root) / filename
                 relpath = filepath.relative_to(PROJECT_DIR)
+                if relpath.as_posix() == 'public/noor-app.zip':
+                    continue
                 if should_exclude(filepath):
+                    if is_env_secret(filepath):
+                        excluded_env += 1
                     continue
-                # Skip the zip itself
-                if str(relpath) == 'public/noor-app.zip':
-                    continue
-                zf.write(filepath, relpath)
+                zf.write(filepath, relpath.as_posix())
                 file_count += 1
 
-    size_mb = os.path.getsize(OUTPUT_ZIP) / (1024 * 1024)
-    print(f"✓ Created noor-app.zip with {file_count} files ({size_mb:.1f} MB)")
+    # Hard guarantee: verify no secret env file slipped into the archive.
+    with zipfile.ZipFile(OUTPUT_ZIP) as zf:
+        leaked = [n for n in zf.namelist()
+                  if Path(n).name == '.env' or
+                  (Path(n).name.startswith('.env.') and Path(n).name != ENV_TEMPLATE)]
+    if leaked:
+        OUTPUT_ZIP.unlink(missing_ok=True)
+        print(f"REFUSING: archive contained env files: {leaked}", file=sys.stderr)
+        return 2
+
+    size_mb = OUTPUT_ZIP.stat().st_size / (1024 * 1024)
+    print(f"✓ Created {OUTPUT_ZIP.name} with {file_count} files ({size_mb:.1f} MB); "
+          f"excluded {excluded_env} env secret file(s)")
+    return 0
+
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

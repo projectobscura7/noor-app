@@ -22,8 +22,8 @@ Setup, env vars, scripts: `README.md`.
    - API routes: validate with zod, use `withAuth`/admin token helpers in `src/lib/`, return typed `NextResponse`, log via `src/lib/` logger.
    - UI: Tailwind v4 + Radix primitives in `src/components/ui/`; feature components beside their feature (`src/components/quran/`, `.../landing/`, `.../admin/`).
    - State: zustand stores in `src/stores/`; server fetching via TanStack Query hooks in `src/hooks/`.
-   - i18n: user-facing strings go through `src/lib/i18n` (locales `en, az, tr, ka, ar, ru`) AND `src/messages/*.json` (next-intl, `[locale]` routes). Add keys to all locales.
-6. Migrations: edit `prisma/schema.prisma`, then `npm run db:migrate` (creates a timestamped folder under `prisma/migrations/`). Never edit an applied migration. Commit the generated migration files.
+   - i18n: **website** languages are English, Russian, Arabic only (`src/messages/{en,ru,ar}.json`, next-intl `[locale]` routes, `src/i18n/routing.ts`). Add keys to all three. The in-app Noor shell still uses its own store in `src/lib/i18n` with `en, az, tr, ka, ar, ru` — alignment with the website set is a pending task; don't add new app-side locales.
+6. Migrations: edit `prisma/schema.prisma`, then create the migration (`npx prisma migrate dev --create-only --skip-generate --name <name>`), review the SQL, apply with `npx prisma migrate deploy`, and regenerate the client (`npx prisma generate` — stop the dev server first, it locks the Windows query engine DLL). Never edit an applied migration. Commit the migration files.
 7. Security posture (keep it): security headers in `next.config.ts`; CSP in `vercel.json`; rate limiting on auth/contact/newsletter routes; admin routes require `ADMIN_PASSWORD`/`ADMIN_SECRET` or a next-auth session with admin role.
 
 ## Known quirks

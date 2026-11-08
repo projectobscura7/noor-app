@@ -5,13 +5,13 @@
  * server and asserts status codes, streaming/cache headers and the D4 request
  * id. Usage:
  *
- *   node scripts/verify-phase-d.js            (default http://localhost:3001)
+ *   node scripts/verify-phase-d.js            (default http://localhost:3000)
  *   node scripts/verify-phase-d.js <baseUrl>
  */
 const fs = require('fs');
 const path = require('path');
 
-const BASE = process.argv[2] || process.env.BASE_URL || 'http://localhost:3001';
+const BASE = process.argv[2] || process.env.BASE_URL || 'http://localhost:3000';
 
 // Load ADMIN_PASSWORD from .env for the authed admin checks.
 let adminPassword = process.env.ADMIN_PASSWORD || '';
@@ -55,7 +55,7 @@ const checks = [
   { name: 'GET /api/prayer-log', url: '/api/prayer-log', expect: 200 },
   { name: 'GET /api/ebooks/unknown/stream → 404', url: '/api/ebooks/unknown-id/stream', expect: 404 },
   { name: 'GET /api/ebooks/unknown/download → 404', url: '/api/ebooks/unknown-id/download', expect: 404 },
-  { name: 'GET /api/download-zip → 404 (no archive)', url: '/api/download-zip', expect: 404 },
+  { name: 'GET /api/download-zip', url: '/api/download-zip', expect: 200, binary: true },
   { name: 'GET /api/admin/stats (no token) → 401', url: '/api/admin/stats', expect: 401 },
   { name: 'GET /api/admin/content (no token) → 401', url: '/api/admin/content', expect: 401 },
   { name: 'GET /api/admin/ebooks (no token) → 401', url: '/api/admin/ebooks', expect: 401 },

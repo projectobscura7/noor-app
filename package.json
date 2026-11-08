@@ -22,7 +22,10 @@
     "db:migrate:status": "prisma migrate status",
     "db:seed": "tsx src/lib/postgres-migration.ts",
     "db:reset": "prisma migrate reset",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "lint:baseline": "node scripts/lint-baseline.mjs",
+    "typecheck:baseline": "node scripts/typecheck-baseline.mjs",
+    "verify:live": "node scripts/verify-phase-d.js"
   },
   "overrides": {
     "tinypool": "2.1.2",

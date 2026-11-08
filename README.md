@@ -73,6 +73,8 @@ See `.env.example` for the full annotated list.
 | `npm run lint` / `lint:fix` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` (has a baseline: `scripts/typecheck-baseline.json` — reduce, never increase) |
 | `npm test` / `test:watch` | Vitest unit tests |
+| `npm run lint:baseline` / `typecheck:baseline` | Regression gates against the recorded baselines (both at 0) |
+| `npm run verify:live` | Live route sweep against a running server (default `http://localhost:3000`) |
 | `npm run db:migrate` | Create/apply dev migrations |
 | `npm run db:migrate:deploy` | Apply migrations in production/CI |
 | `npm run db:push` | Push schema without migration files |
