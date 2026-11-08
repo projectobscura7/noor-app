@@ -153,16 +153,16 @@ export const ISLAMIC_EVENTS: Record<string, Omit<IslamicEvent, 'color'>> = {
   '7-1': { name: 'Start of Rajab', type: 'notable', description: '1st Rajab - One of the sacred months' },
   '8-1': { name: "Start of Sha'ban", type: 'notable', description: "1st Sha'ban - Month of preparation for Ramadan" },
   '8-15': { name: 'Shab-e-Barat', type: 'holy', description: '15th Sha\'ban - Night of Forgiveness' },
-  '9-1': { name: 'Start of Ramadan', type: 'eid', description: '1st Ramadan - Beginning of the holy month of fasting' },
-  '9-27': { name: 'Laylat al-Qadr', type: 'eid', description: '27th Ramadan (approx) - Night of Power' },
+  '9-1': { name: 'Start of Ramadan', type: 'holy', description: '1st Ramadan - Beginning of the holy month of fasting' },
+  '9-27': { name: 'Laylat al-Qadr', type: 'holy', description: '27th Ramadan (approx) - Night of Power' },
   '10-1': { name: 'Eid al-Fitr', type: 'eid', description: '1st Shawwal - Festival of Breaking the Fast' },
   '10-2': { name: 'Eid al-Fitr Day 2', type: 'eid', description: '2nd Shawwal - Continued celebration' },
   '10-3': { name: 'Eid al-Fitr Day 3', type: 'eid', description: '3rd Shawwal - Final day of Eid' },
-  '12-8': { name: 'Day of Arafah', type: 'holy', description: '8th Dhul Hijjah - Day of standing at Arafat' },
-  '12-9': { name: 'Eid al-Adha', type: 'eid', description: '9th Dhul Hijjah - Festival of Sacrifice' },
-  '12-10': { name: 'Eid al-Adha Day 2', type: 'eid', description: '10th Dhul Hijjah - Days of Tashreeq' },
-  '12-11': { name: 'Eid al-Adha Day 3', type: 'eid', description: '11th Dhul Hijjah - Days of Tashreeq' },
-  '12-12': { name: 'Eid al-Adha Day 4', type: 'eid', description: '12th Dhul Hijjah - Final day of Tashreeq' },
+  '12-9': { name: 'Day of Arafah', type: 'holy', description: '9th Dhul Hijjah - Day of standing at Arafat' },
+  '12-10': { name: 'Eid al-Adha', type: 'eid', description: '10th Dhul Hijjah - Festival of Sacrifice' },
+  '12-11': { name: 'Eid al-Adha Day 2', type: 'eid', description: '11th Dhul Hijjah - Days of Tashreeq' },
+  '12-12': { name: 'Eid al-Adha Day 3', type: 'eid', description: '12th Dhul Hijjah - Days of Tashreeq' },
+  '12-13': { name: 'Eid al-Adha Day 4', type: 'eid', description: '13th Dhul Hijjah - Final day of Tashreeq' },
 };
 
 export function getEventColor(type: IslamicEvent['type']): string {
@@ -203,6 +203,26 @@ export function getAllIslamicEvents(hijriYear: number): IslamicEvent[] {
   return events;
 }
 
+/**
+ * Hijri date for a Gregorian date, optionally calibrated by a day offset
+ * (the upstream prayer API can differ ±1 day from the local algorithm).
+ */
+export function getHijriForDate(date: Date, hijriDayOffset = 0): HijriDate {
+  const h = gregorianToHijri(date);
+  if (hijriDayOffset === 0) return h;
+
+  const adjusted = addHijriDays(h.day, h.month, h.year, hijriDayOffset);
+  return {
+    ...h,
+    day: adjusted.day,
+    month: adjusted.month,
+    year: adjusted.year,
+    monthName: HIJRI_MONTHS_EN[adjusted.month - 1] || 'Unknown',
+    monthNameAr: HIJRI_MONTHS_AR[adjusted.month - 1] || '',
+    formatted: `${adjusted.day} ${HIJRI_MONTHS_EN[adjusted.month - 1]} ${adjusted.year} AH`,
+  };
+}
+
 // Generate calendar grid data for a month
 export function generateCalendarGrid(
   year: number,
@@ -223,18 +243,25 @@ export function generateCalendarGrid(
   const todayMonth = today.getMonth();
   const todayDate = today.getDate();
 
-  // Build event lookup map for fast access
-  const eventMap = new Map<string, IslamicEvent>();
+  // Build event lookup map for fast access. A Hijri day can carry more than
+  // one event (e.g. a start-of-month note plus a holiday), so keep a list.
+  const eventMap = new Map<string, IslamicEvent[]>();
+  const addEvent = (key: string, event: IslamicEvent) => {
+    const existing = eventMap.get(key);
+    if (existing) existing.push(event);
+    else eventMap.set(key, [event]);
+  };
+
   if (events && events.length > 0) {
     for (const ev of events) {
-      const key = `${ev.hijriMonth}-${ev.hijriDay}`;
-      eventMap.set(key, ev);
+      if (ev.hijriMonth == null || ev.hijriDay == null) continue;
+      addEvent(`${ev.hijriMonth}-${ev.hijriDay}`, ev);
     }
   } else {
     // Fallback to static events
     for (const [key, def] of Object.entries(ISLAMIC_EVENTS)) {
       const [monthStr, dayStr] = key.split('-');
-      eventMap.set(key, {
+      addEvent(key, {
         id: `event-${key}`,
         hijriMonth: parseInt(monthStr, 10),
         hijriDay: parseInt(dayStr, 10),
@@ -248,20 +275,7 @@ export function generateCalendarGrid(
   }
 
   // Helper: get offset-adjusted Hijri info for a date
-  const getHijri = (date: Date) => {
-    const h = gregorianToHijri(date);
-    if (hijriDayOffset === 0) return h;
-    const adjusted = addHijriDays(h.day, h.month, h.year, hijriDayOffset);
-    return {
-      ...h,
-      day: adjusted.day,
-      month: adjusted.month,
-      year: adjusted.year,
-      monthName: HIJRI_MONTHS_EN[adjusted.month - 1] || 'Unknown',
-      monthNameAr: HIJRI_MONTHS_AR[adjusted.month - 1] || '',
-      formatted: `${adjusted.day} ${HIJRI_MONTHS_EN[adjusted.month - 1]} ${adjusted.year} AH`,
-    };
-  };
+  const getHijri = (date: Date) => getHijriForDate(date, hijriDayOffset);
 
   // Pre-fill from previous month
   for (let i = startDayOfWeek - 1; i >= 0; i--) {
@@ -269,15 +283,16 @@ export function generateCalendarGrid(
     const date = new Date(year, month - 1, day);
     const hijri = getHijri(date);
     const key = `${hijri.month}-${hijri.day}`;
-    const eventDef = eventMap.get(key);
+    const eventDefs = eventMap.get(key) ?? [];
 
     days.push({
       date, dayOfMonth: day,
       hijriDay: hijri.day, hijriMonth: hijri.month,
       hijriYear: hijri.year, hijriMonthName: hijri.monthName,
-      isCurrentMonth: false, isToday: false,
+      isCurrentMonth: false,
+      isToday: date.getFullYear() === todayYear && date.getMonth() === todayMonth && date.getDate() === todayDate,
       isFriday: date.getDay() === 5,
-      events: eventDef ? [{ ...eventDef }] : [],
+      events: eventDefs.map((event) => ({ ...event })),
     });
   }
 
@@ -286,14 +301,14 @@ export function generateCalendarGrid(
     const date = new Date(year, month, d);
     const hijri = getHijri(date);
     const key = `${hijri.month}-${hijri.day}`;
-    const eventDef = eventMap.get(key);
+    const eventDefs = eventMap.get(key) ?? [];
     days.push({
       date, dayOfMonth: d,
       hijriDay: hijri.day, hijriMonth: hijri.month,
       hijriYear: hijri.year, hijriMonthName: hijri.monthName,
       isCurrentMonth: true, isToday: date.getFullYear() === todayYear && date.getMonth() === todayMonth && date.getDate() === todayDate,
       isFriday: date.getDay() === 5,
-      events: eventDef ? [{ ...eventDef }] : [],
+      events: eventDefs.map((event) => ({ ...event })),
     });
   }
 
@@ -303,15 +318,16 @@ export function generateCalendarGrid(
     const date = new Date(year, month + 1, d);
     const hijri = getHijri(date);
     const key = `${hijri.month}-${hijri.day}`;
-    const eventDef = eventMap.get(key);
+    const eventDefs = eventMap.get(key) ?? [];
 
     days.push({
       date, dayOfMonth: d,
       hijriDay: hijri.day, hijriMonth: hijri.month,
       hijriYear: hijri.year, hijriMonthName: hijri.monthName,
-      isCurrentMonth: false, isToday: false,
+      isCurrentMonth: false,
+      isToday: date.getFullYear() === todayYear && date.getMonth() === todayMonth && date.getDate() === todayDate,
       isFriday: date.getDay() === 5,
-      events: eventDef ? [{ ...eventDef }] : [],
+      events: eventDefs.map((event) => ({ ...event })),
     });
   }
 

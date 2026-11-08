@@ -14,7 +14,7 @@ const routeToView: Record<AppViewType, NoorViewType> = {
   'dhikr': 'tasbeeh',
   'qibla': 'qibla',
   'ebooks': 'home', // Ebooks are in the 'more' menu
-  'calendar': 'home', // Calendar is in prayer section
+  'calendar': 'calendar',
 };
 
 export default function NoorAppWrapper({

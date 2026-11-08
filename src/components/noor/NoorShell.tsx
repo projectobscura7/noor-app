@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Star, BookOpen, Hand, Compass, ChevronLeft, Settings, Moon, Sun, Loader2,
+  Star, BookOpen, Hand, Compass, ChevronLeft, Settings, Moon, Sun, Loader2, CalendarDays,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTheme } from 'next-themes';
@@ -13,6 +13,7 @@ import { useQuranStore } from '@/stores/useQuranStore';
 import PrayerHome from '@/components/noor/PrayerHome';
 import TasbeehCounter from '@/components/noor/TasbeehCounter';
 import QiblaDirection from '@/components/noor/QiblaDirection';
+import CalendarView from '@/components/noor/calendar-view';
 import QuranApp from '@/components/quran/QuranApp';
 import { Toaster } from 'sonner';
 import { useOnlineStatus } from '@/lib/use-online-status';
@@ -40,6 +41,7 @@ const navKeys: { id: NoorViewType; labelKey: string; icon: typeof Star }[] = [
   { id: 'quran', labelKey: 'nav.quran', icon: BookOpen },
   { id: 'tasbeeh', labelKey: 'nav.dhikr', icon: Hand },
   { id: 'qibla', labelKey: 'nav.qibla', icon: Compass },
+  { id: 'calendar', labelKey: 'nav.calendar', icon: CalendarDays },
   { id: 'more', labelKey: 'nav.settings', icon: Settings },
 ];
 
@@ -132,6 +134,7 @@ export default function NoorShell() {
       case 'home': return <PrayerHome />;
       case 'tasbeeh': return <TasbeehCounter />;
       case 'qibla': return <QiblaDirection />;
+      case 'calendar': return <CalendarView />;
       case 'more':
         return (
           <div className="h-full overflow-y-auto reader-scroll">
@@ -190,6 +193,7 @@ export default function NoorShell() {
               <button
                 key={item.id}
                 onClick={() => handleNav(item.id)}
+                aria-current={isActive ? 'page' : undefined}
                 className={`w-full flex items-center gap-3 rounded-xl transition-all duration-200 group ${
                   desktopSidebarOpen ? 'px-3 py-2.5' : 'px-0 py-2.5 justify-center'
                 } ${
@@ -255,7 +259,8 @@ export default function NoorShell() {
                   <Button
                     key={item.id}
                     variant="ghost"
-                    className={`flex-1 flex-col gap-0.5 h-auto py-2 px-1 rounded-xl relative transition-all duration-200 ${
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`flex-1 min-w-0 shrink flex-col gap-0.5 h-auto py-2 px-1 rounded-xl relative transition-all duration-200 ${
                       isActive
                         ? 'text-amber-600 dark:text-amber-400'
                         : 'text-muted-foreground hover:text-foreground'
@@ -271,7 +276,7 @@ export default function NoorShell() {
                     <div className="relative">
                       <Icon className="h-5 w-5" strokeWidth={isActive ? 2.2 : 1.8} />
                     </div>
-                    <span className="text-[10px] font-medium">{item.label}</span>
+                    <span className="w-full min-w-0 truncate text-[10px] font-medium">{item.label}</span>
                   </Button>
                 );
               })}

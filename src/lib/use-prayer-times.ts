@@ -25,6 +25,8 @@ interface PrayerTimesResult {
   timings: PrayerTimes | null;
   nextPrayer: { name: string; time: string; timeUntil: string } | null;
   hijri: ApiHijri | null;
+  /** Local `YYYY-MM-DD` the upstream Hijri date belongs to. */
+  hijriDate: string | null;
   loading: boolean;
   source: 'api' | 'local' | 'cache';
   error: string | null;
@@ -82,6 +84,7 @@ export function usePrayerTimes(): PrayerTimesResult {
   const [timings, setTimings] = useState<PrayerTimes | null>(null);
   const [nextPrayer, setNextPrayer] = useState<PrayerTimesResult['nextPrayer']>(null);
   const [hijri, setHijri] = useState<ApiHijri | null>(null);
+  const [hijriDate, setHijriDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [source, setSource] = useState<'api' | 'local' | 'cache'>('local');
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +92,22 @@ export function usePrayerTimes(): PrayerTimesResult {
   const [isOnline, setIsOnline] = useState(true);
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
+
+  // Roll the date key, timings and Hijri date over just after local midnight.
+  // Without this, a tab left open overnight keeps showing yesterday's data.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      const now = new Date();
+      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5);
+      timer = setTimeout(() => {
+        refresh();
+        schedule();
+      }, Math.max(1000, next.getTime() - now.getTime()));
+    };
+    schedule();
+    return () => clearTimeout(timer);
+  }, [refresh]);
 
   // Track online status
   useEffect(() => {
@@ -113,11 +132,7 @@ export function usePrayerTimes(): PrayerTimesResult {
   }, [latitude, longitude, methodId, asrMethod]);
 
   /** Cache key includes location + method; v2 avoids cross-city collisions. */
-  const cacheKey = useMemo(
-    () =>
-      `v2:${todayKey()}:${latitude.toFixed(2)}:${longitude.toFixed(2)}:${methodId}:${asrMethod}`,
-    [latitude, longitude, methodId, asrMethod]
-  );
+  const cacheKey = `v2:${todayKey()}:${latitude.toFixed(2)}:${longitude.toFixed(2)}:${methodId}:${asrMethod}`;
 
   const lastKeyRef = useRef<string | null>(null);
 
@@ -136,6 +151,7 @@ export function usePrayerTimes(): PrayerTimesResult {
       setTimings(null);
       setNextPrayer(null);
       setHijri(null);
+      setHijriDate(null);
       setSource('local');
     }
 
@@ -151,6 +167,7 @@ export function usePrayerTimes(): PrayerTimesResult {
         setTimings(cached.timings);
         setNextPrayer(getNextPrayer(cached.timings));
         setHijri(cached.hijri);
+        setHijriDate(cached.date || null);
         setSource('cache');
       }
 
@@ -166,6 +183,7 @@ export function usePrayerTimes(): PrayerTimesResult {
         setTimings(local);
         setNextPrayer(getNextPrayer(local));
         setHijri(localHijri());
+        setHijriDate(todayKey());
         setSource('local');
       };
 
@@ -196,13 +214,15 @@ export function usePrayerTimes(): PrayerTimesResult {
         setError(null);
 
         const hijriData: ApiHijri = data.hijri ?? localHijri();
+        const fetchedFor = todayKey();
         setHijri(hijriData);
+        setHijriDate(fetchedFor);
 
         const newCache = loadCache();
         newCache[cacheKey] = {
           timings: data.timings,
           hijri: hijriData,
-          date: todayKey(),
+          date: fetchedFor,
           timestamp: Date.now(),
         };
         saveCache(newCache);
@@ -226,5 +246,5 @@ export function usePrayerTimes(): PrayerTimesResult {
     };
   }, [hydrated, apiUrl, cacheKey, latitude, longitude, timezone, methodId, asrMethod, refreshKey, isOnline]);
 
-  return { timings, nextPrayer, hijri, loading, source, error, refresh, isOnline };
+  return { timings, nextPrayer, hijri, hijriDate, loading, source, error, refresh, isOnline };
 }

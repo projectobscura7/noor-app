@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
   Settings, MapPin, Globe, Clock, Info,
   ChevronRight, RotateCcw, Check, Search, Star,
-  GraduationCap, Building2, Landmark, Calendar, Moon, Sun, Monitor,
+  GraduationCap, Building2, Landmark, CalendarDays, Moon, Sun, Monitor,
   BookOpen, Type, Eye, Palette, Mic, Languages, Repeat, X,
   Download, Headphones, Loader2, Trash2, HardDrive, CircleCheck, WifiOff,
 } from 'lucide-react';
@@ -18,8 +18,11 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useAppSettings } from '@/lib/app-settings';
 import { LOCATION_ERROR_KEYS } from '@/lib/geolocation';
+import { gregorianToHijri } from '@/lib/hijri-date';
 import { useQuranStore } from '@/stores/useQuranStore';
+import { useNoorStore } from '@/stores/useNoorStore';
 import { type AsrMethod } from '@/lib/prayer-times';
+import { usePrayerTimes } from '@/lib/use-prayer-times';
 import { toast } from 'sonner';
 import { LocationPicker, type LocationResult } from '@/components/noor/location-picker';
 import { Slider } from '@/components/ui/slider';
@@ -73,7 +76,13 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
   const quranSettings = useQuranStore((s) => s.settings);
   const updateQuranSettings = useQuranStore((s) => s.updateSettings);
   const { locale: currentLocale, setLocale } = useI18nStore();
+  const setCurrentView = useNoorStore((s) => s.setCurrentView);
   const t = useT();
+  const { hijri: apiHijri } = usePrayerTimes();
+  const todayHijriLabel = useMemo(
+    () => apiHijri?.formatted ?? gregorianToHijri(new Date()).formatted,
+    [apiHijri]
+  );
   const [methodSearch, setMethodSearch] = useState('');
   const [showMethodList, setShowMethodList] = useState(false);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
@@ -474,6 +483,29 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
               />
             </div>
           )}
+        </Card>
+      </motion.div>
+
+      {/* ── Islamic Calendar shortcut ────────────────────────── */}
+      <motion.div {...item(3.6)}>
+        <Card className="overflow-hidden">
+          <button
+            onClick={() => setCurrentView('calendar')}
+            className="w-full text-left"
+          >
+            <CardContent className="p-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-sm">
+                  <CalendarDays className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">{t('calendar.title')}</p>
+                  <p className="text-xs text-muted-foreground truncate">{todayHijriLabel}</p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+            </CardContent>
+          </button>
         </Card>
       </motion.div>
 

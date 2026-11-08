@@ -225,6 +225,21 @@ function formatTime(hours: number): string {
   return `${h12}:${m.toString().padStart(2, '0')} ${ampm}`;
 }
 
+/**
+ * Reformat an upstream `h:mm AM/PM` value for the 12/24-hour preference.
+ * Returns the input untouched when it is already 12-hour or malformed.
+ */
+export function formatPrayerTime(time: string, use24h: boolean): string {
+  if (!use24h || !time) return time;
+  const [clock, period] = time.split(' ');
+  const [rawHour, minute] = clock.split(':').map(Number);
+  if (!Number.isFinite(rawHour) || !Number.isFinite(minute)) return time;
+  let hours = rawHour;
+  if (period === 'PM' && hours < 12) hours += 12;
+  if (period === 'AM' && hours === 12) hours = 0;
+  return `${String(hours).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
 // ─── Core Calculation ───────────────────────────────────────────────
 
 export interface PrayerCalcOptions {

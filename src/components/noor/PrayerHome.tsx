@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
   Sun, Moon, Sunrise, Sunset, Clock, MapPin, RefreshCw,
@@ -17,25 +17,16 @@ import { useT, useLocale } from '@/lib/i18n';
 import { useVerseOfTheDay } from '@/lib/use-verse-of-the-day';
 import { useAppSettings } from '@/lib/app-settings';
 import { usePrayerTimes } from '@/lib/use-prayer-times';
+import { formatPrayerTime } from '@/lib/prayer-times';
+import { getHijriDayOffset, fromLocalDateKey } from '@/lib/calendar';
 import { LOCATION_ERROR_KEYS } from '@/lib/geolocation';
 import { LocationPickerDialog } from '@/components/noor/location-picker-dialog';
+import { MiniCalendar } from '@/components/noor/mini-calendar';
 
 const PRAYER_LABELS: Record<string, string> = {
   fajr: 'Fajr', sunrise: 'Sunrise', dhuhr: 'Dhuhr',
   asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha',
 };
-
-/** Format an upstream `h:mm AM/PM` value for the 12/24-hour setting. */
-function formatPrayerTime(time: string, use24h: boolean): string {
-  if (!use24h || !time) return time;
-  const [clock, period] = time.split(' ');
-  const [rawHour, minute] = clock.split(':').map(Number);
-  if (!Number.isFinite(rawHour) || !Number.isFinite(minute)) return time;
-  let hours = rawHour;
-  if (period === 'PM' && hours < 12) hours += 12;
-  if (period === 'AM' && hours === 12) hours = 0;
-  return `${String(hours).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-}
 
 /** Shown until the persisted settings are loaded, avoiding a wrong-city flash. */
 function PrayerHomeSkeleton() {
@@ -98,13 +89,17 @@ export default function PrayerHome() {
   const openSettings = useNoorStore((s) => s.openSettings);
   const { setCurrentSurah, setCurrentView: setQuranView, setCurrentSurahData, setTranslationData, lastReadSurah, lastReadAyah, getDailyGoalProgress, getReadingStreak } = useQuranStore();
   const { settings, hydrated, detecting, locationError, detectLocation } = useAppSettings();
-  const { timings, hijri, loading, source, refresh } = usePrayerTimes();
+  const { timings, hijri, hijriDate, loading, source, refresh } = usePrayerTimes();
 
   const [countdown, setCountdown] = useState('');
   const [nextPrayer, setNextPrayer] = useState<string>('');
   const [nextPrayerTomorrow, setNextPrayerTomorrow] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [locationOpen, setLocationOpen] = useState(false);
+  const miniHijriOffset = useMemo(() => {
+    const apiDate = hijriDate ? fromLocalDateKey(hijriDate) : null;
+    return getHijriDayOffset(hijri, apiDate ?? undefined);
+  }, [hijri, hijriDate]);
   // Streak / daily goal read the persisted zustand store (localStorage). The
   // server renders defaults, so computing them during render caused a
   // hydration mismatch ("Start your streak!" vs "1 day streak"). Fill them in
@@ -447,6 +442,14 @@ export default function PrayerHome() {
                 </Card>
               </motion.div>
             )}
+
+            {/* ── Islamic Calendar preview ── */}
+            <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
+              <MiniCalendar
+                onOpen={() => setCurrentView('calendar')}
+                hijriDayOffset={miniHijriOffset}
+              />
+            </motion.div>
 
             {/* ── Verse of the Day ── */}
             <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">

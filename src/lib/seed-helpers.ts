@@ -164,7 +164,7 @@ export async function ensurePrayerMethods(): Promise<void> {
         where: { id: method.id },
         update: {
           name: method.name,
-          displayName: method.name,
+          displayName: method.shortName,
           params: method as unknown as object,
           isActive: true,
           sortOrder: PRAYER_METHODS.indexOf(method),
@@ -172,7 +172,7 @@ export async function ensurePrayerMethods(): Promise<void> {
         create: {
           id: method.id,
           name: method.name,
-          displayName: method.name,
+          displayName: method.shortName,
           params: method as unknown as object,
           isActive: true,
           sortOrder: PRAYER_METHODS.indexOf(method),
@@ -292,6 +292,12 @@ export async function ensureIslamicEvents(): Promise<void> {
         },
       });
     }
+    // Remove the obsolete row created by the old Dhul Hijjah definitions
+    // (Arafah was seeded on 8 Dhul Hijjah; it is 9). Only delete it while it
+    // still matches the old seed so admin edits are never destroyed.
+    await db.islamicEvent.deleteMany({
+      where: { id: 'event-12-8', name: 'Day of Arafah' },
+    });
     seeded.islamicEvents = true;
   } catch (error) {
     console.error('[seed] islamic events failed (static fallback active):', String(error).slice(0, 200));
