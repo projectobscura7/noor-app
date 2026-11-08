@@ -412,6 +412,7 @@ const en: TranslationDict = {
       fullQuranDownloaded: 'Full Quran audio downloaded!',
       audioDownloadCancelled: 'Audio download cancelled',
       audioDownloadFailed: 'Audio download failed. Please try again.',
+      storageFull: 'Not enough storage space to download this audio. Free up space and try again.',
       allAudioCacheDeleted: 'All audio cache deleted',
       arabicDownloaded: 'Arabic Uthmani text downloaded successfully!',
       arabicCacheDeleted: 'Arabic text cache deleted',

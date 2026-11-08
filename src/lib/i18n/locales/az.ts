@@ -412,6 +412,7 @@ const az: TranslationDict = {
       fullQuranDownloaded: 'Tam Quran səsi endirildi!',
       audioDownloadCancelled: 'Səs endirməsi ləğv edildi',
       audioDownloadFailed: 'Səs endirməsi uğursuz oldu. Yenidən cəhd edin.',
+      storageFull: 'Bu səsi endirmək üçün kifayət qədər yer yoxdur. Yer boşaldıb yenidən cəhd edin.',
       allAudioCacheDeleted: 'Bütün səs keşi silindi',
       arabicDownloaded: 'Ərəb Üsmani mətni uğurla endirildi!',
       arabicCacheDeleted: 'Ərəb mətni keşi silindi',

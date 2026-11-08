@@ -12,7 +12,7 @@
  *                           never deleted by a version bump)
  */
 
-const SW_VERSION = "noor-v1.3.0";
+const SW_VERSION = "noor-v1.4.0";
 const APP_SHELL_CACHE = `${SW_VERSION}-app-shell`;
 const QURAN_TEXT_CACHE = `${SW_VERSION}-quran-text`;
 const QURAN_AUDIO_CACHE = `${SW_VERSION}-quran-audio`;

@@ -412,6 +412,7 @@ const tr: TranslationDict = {
       fullQuranDownloaded: 'Tam Kur\'an sesi indirildi!',
       audioDownloadCancelled: 'Ses indirme iptal edildi',
       audioDownloadFailed: 'Ses indirme başarısız oldu. Lütfen tekrar deneyin.',
+      storageFull: 'Bu sesi indirmek için yeterli depolama alanı yok. Yer açıp tekrar deneyin.',
       allAudioCacheDeleted: 'Tüm ses önbelleği silindi',
       arabicDownloaded: 'Arapça Osmanlı metni başarıyla indirildi!',
       arabicCacheDeleted: 'Arapça metin önbelleği silindi',

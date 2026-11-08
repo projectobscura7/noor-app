@@ -42,11 +42,11 @@ export function getSurahAyahNumbers(surahNumber: number): number[] {
 }
 
 /**
- * Average ayah MP3 is ~80 KB at 64 kbps (measured from live CDN bundles:
- * 28–147 KB per ayah depending on surah length). The old 50 KB figure was
- * taken from the 128 kbps assumption and understated the download by ~2×.
+ * Average ayah MP3 size, measured from complete full-Quran downloads:
+ * 6,236 ayahs produced ~820 MB on the default CDN quality (~134 KB/ayah).
+ * The old 50 KB figure understated the download by ~2.7×.
  */
-const AVG_AYAH_KB_AT_64KBPS = 80;
+const AVG_AYAH_KB_AT_64KBPS = 134;
 
 /** Nominal bitrate for size estimates: explicit CDN quality or the folder name. */
 export function getReciterBitrate(reciter: { quality?: number; folder?: string }): number {
@@ -73,24 +73,66 @@ function cacheName(reciterId: string) {
   return `quran-audio-${reciterId}`;
 }
 
-/** Max cached ayahs per reciter — full Quran is ~6236, keeps ~80% */
-const MAX_ENTRIES_PER_RECITER = 5000;
+/**
+ * One Cache API entry per ayah is the natural maximum: 6236. Do NOT evict by
+ * entry count — a full-Quran download must be able to keep all 6236 ayahs.
+ * The old 5000-entry cap deleted the oldest ~1200 ayahs after every run, so
+ * "Download Remaining" re-downloaded one window while evicting another and
+ * 114/114 was mathematically unreachable (retries cycled 105 → 102 → 97…).
+ * Storage pressure is handled by the browser quota, surfaced as
+ * AudioStorageError below.
+ */
 
 /**
- * Evict oldest entries when a reciter's cache exceeds the cap.
- * Cache API keys are insertion-ordered, so the oldest are at the front.
+ * Raised when the browser refuses to store more audio (quota exhausted).
+ * Callers must surface this to the user instead of retrying forever.
  */
-export async function pruneAudioCache(reciterId: string): Promise<void> {
-  if (!isCacheAvailable()) return;
+export class AudioStorageError extends Error {
+  constructor(message = 'Audio storage is full') {
+    super(message);
+    this.name = 'AudioStorageError';
+  }
+}
+
+function isQuotaError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as { name?: string; code?: number; message?: string };
+  return (
+    candidate.name === 'QuotaExceededError' ||
+    candidate.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    candidate.code === 22 ||
+    candidate.code === 1014 ||
+    (typeof candidate.message === 'string' && /quota|storage is full/i.test(candidate.message))
+  );
+}
+
+/**
+ * Store one ayah, normalizing failures: quota exhaustion becomes a fatal
+ * AudioStorageError (the UI explains it), anything else stays a normal
+ * per-ayah failure that the caller may retry.
+ *
+ * X-Noor-Bytes lets the Download Center show cache size from response
+ * metadata instead of reading hundreds of MB of blobs back out of the cache.
+ */
+async function putAudioBytes(
+  cache: Cache,
+  cacheKey: string,
+  body: Blob | ArrayBuffer,
+  byteLength: number
+): Promise<void> {
   try {
-    const cache = await caches.open(cacheName(reciterId));
-    const keys = await cache.keys();
-    if (keys.length <= MAX_ENTRIES_PER_RECITER) return;
-    const excess = keys.length - MAX_ENTRIES_PER_RECITER;
-    const toRemove = keys.slice(0, excess);
-    await Promise.all(toRemove.map(k => cache.delete(k)));
-  } catch {
-    // Best effort
+    await cache.put(
+      cacheKey,
+      new Response(body, {
+        headers: {
+          'Content-Type': 'audio/mpeg',
+          'X-Noor-Bytes': String(byteLength),
+        },
+      })
+    );
+  } catch (error) {
+    if (isQuotaError(error)) throw new AudioStorageError();
+    throw error;
   }
 }
 
@@ -165,13 +207,19 @@ async function downloadAyahsPool(
       try {
         const resp = await fetch(fetchUrl(reciterId, ayahNum));
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const cloned = resp.clone();
         const blob = await resp.blob();
-        await cache.put(cacheKey, cloned);
+        if (blob.size === 0) throw new Error('Empty audio response');
+        await putAudioBytes(cache, cacheKey, blob, blob.size);
         knownKeys?.add(cacheKey);
         counters.completed++;
         counters.bytes += blob.size;
-      } catch {
+      } catch (error) {
+        // Storage exhaustion is fatal for the whole download — retrying
+        // individual ayahs cannot succeed.
+        if (error instanceof AudioStorageError) {
+          circuitOpen = true;
+          throw error;
+        }
         counters.failed++;
         if (counters.completed === 0 && counters.failed >= FAILURE_CIRCUIT_THRESHOLD) {
           circuitOpen = true;
@@ -278,12 +326,7 @@ async function downloadSurahBundle(
           const bytes = buffer.subarray(offset + 8, offset + 8 + length);
           const absoluteAyah = getAbsoluteAyahNumber(surahNumber, ayahInSurah);
           const cacheKey = audioUrl(reciterId, absoluteAyah);
-          await cache.put(
-            cacheKey,
-            new Response(bytes.slice().buffer, {
-              headers: { 'Content-Type': 'audio/mpeg' },
-            })
-          );
+          await putAudioBytes(cache, cacheKey, bytes.slice().buffer, length);
           knownKeys?.add(cacheKey);
           counters.completed++;
           counters.bytes += length;
@@ -295,7 +338,9 @@ async function downloadSurahBundle(
       }
       if (offset > 0) buffer = buffer.subarray(offset);
     }
-  } catch {
+  } catch (error) {
+    // Storage exhaustion is fatal and must reach the Download Center.
+    if (error instanceof AudioStorageError) throw error;
     // Network/read failure mid-stream: keep what was cached; the caller
     // fetches the remainder per-ayah.
     return cachedAyahs;
@@ -352,6 +397,8 @@ export interface AudioDownloadProgress {
   currentSurah: number;
   totalSurahs: number;
   completedSurahs: number;
+  /** Surah numbers whose every ayah is cached (live list for the UI). */
+  completedSurahNumbers?: number[];
   isDownloading: boolean;
   bytesDownloaded: number;
 }
@@ -422,20 +469,46 @@ export async function getCachedSurahs(reciterId: string): Promise<number[]> {
   }
 }
 
-/** Get approximate cache size in MB for a reciter */
+/**
+ * Get approximate cache size in MB for a reciter.
+ *
+ * Reads stored byte counts from response metadata (X-Noor-Bytes, or the
+ * upstream Content-Length) instead of materializing every blob. Reading 6,236
+ * blobs (~820 MB) used to take seconds and made the Download Center look
+ * frozen right after a full download. Entries written before this metadata
+ * existed fall back to the measured average ayah size.
+ */
 export async function getAudioCacheSizeMB(reciterId: string): Promise<number> {
   if (!isCacheAvailable()) return 0;
   try {
     const cache = await caches.open(cacheName(reciterId));
     const keys = await cache.keys();
+    const reciter = reciters.find(r => r.id === reciterId);
+    const avgBytesPerAyah =
+      AVG_AYAH_KB_AT_64KBPS * 1024 * (getReciterBitrate(reciter ?? {}) / 64);
+
     let totalBytes = 0;
-    for (const key of keys) {
-      const resp = await cache.match(key);
-      if (resp) {
-        const blob = await resp.blob();
-        totalBytes += blob.size;
+    let unknownEntries = 0;
+    const BATCH_SIZE = 256;
+    for (let i = 0; i < keys.length; i += BATCH_SIZE) {
+      const batch = keys.slice(i, i + BATCH_SIZE);
+      const sizes = await Promise.all(
+        batch.map(async (key): Promise<number | null | undefined> => {
+          const resp = await cache.match(key);
+          if (!resp) return undefined;
+          const raw =
+            resp.headers.get('x-noor-bytes') ?? resp.headers.get('content-length');
+          const bytes = raw ? Number(raw) : NaN;
+          return Number.isFinite(bytes) && bytes > 0 ? bytes : null;
+        })
+      );
+      for (const size of sizes) {
+        if (size === undefined) continue;
+        if (size === null) unknownEntries++;
+        else totalBytes += size;
       }
     }
+    totalBytes += unknownEntries * avgBytesPerAyah;
     return Number((totalBytes / (1024 * 1024)).toFixed(1));
   } catch {
     return 0;
@@ -524,105 +597,149 @@ export async function downloadSurahAudio(
     signal
   );
 
-  // Evict oldest entries if over cap
-  await pruneAudioCache(reciterId);
+  if (signal?.aborted) {
+    throw new DOMException('Download cancelled', 'AbortError');
+  }
 
   report(true);
 }
 
 /**
  * Download audio for the entire Quran (all 114 surahs).
- * Skips already-cached surahs.
+ * Skips ayahs that are already cached; a second pass retries transient
+ * failures so the user does not have to press "Download Remaining" manually.
  */
 export async function downloadFullQuranAudio(
   reciterId: string,
   onProgress?: ProgressCallback,
   signal?: AbortSignal
 ): Promise<void> {
-  const totalSurahs = 114;
+  // Ask the browser to keep this cache under storage pressure. Called before
+  // the first await so the click's user activation is still valid.
+  if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
+    try {
+      await navigator.storage.persist();
+    } catch {
+      // Best effort — persistence is not guaranteed.
+    }
+  }
+
+  const totalSurahs = surahs.length;
   let totalAyahs = 0;
   for (const s of surahs) totalAyahs += s.numberOfAyahs;
 
   const cache = await caches.open(cacheName(reciterId));
   const existingKeys = new Set((await cache.keys()).map(k => k.url));
 
-  let completedAyahs = 0;
-  let failedAyahs = 0;
-  let completedSurahs = 0;
-  let bytesDownloaded = 0;
+  let cachedAyahs = 0;
+  const completedSurahNumbers = new Set<number>();
 
-  // Count already-cached ayahs
+  // Snapshot what is already cached: partial surahs still need their missing
+  // ayahs, fully cached ones are skipped entirely.
   for (const s of surahs) {
     const nums = getSurahAyahNumbers(s.number);
-    const cachedCount = nums.filter(n => existingKeys.has(audioUrl(reciterId, n))).length;
-    if (cachedCount === nums.length) {
-      completedSurahs++;
-      completedAyahs += nums.length;
-    } else {
-      completedAyahs += cachedCount; // partial credit
+    let cachedCount = 0;
+    for (const n of nums) {
+      if (existingKeys.has(audioUrl(reciterId, n))) cachedCount++;
     }
+    cachedAyahs += cachedCount;
+    if (cachedCount === nums.length) completedSurahNumbers.add(s.number);
   }
+
+  let failedAyahs = 0;
+  let bytesDownloaded = 0;
 
   let lastReportAt = 0;
   /** `live` carries the in-flight surah's counters so progress moves smoothly. */
-  const emit = (currentSurah: number, live: PoolCounters | null, force = false) => {
+  const emit = (
+    currentSurah: number,
+    live: PoolCounters | null,
+    force = false,
+    finished = false
+  ) => {
     const now = Date.now();
     if (!force && now - lastReportAt < 250) return;
     lastReportAt = now;
-    const totalCompleted = completedAyahs + (live?.completed ?? 0);
-    const totalFailed = failedAyahs + (live?.failed ?? 0);
-    const totalBytes = bytesDownloaded + (live?.bytes ?? 0);
-    const allDone = completedSurahs + totalFailed >= totalSurahs;
     onProgress?.({
       reciterId,
       totalAyahs,
-      completedAyahs: totalCompleted,
-      failedAyahs: totalFailed,
+      completedAyahs: cachedAyahs + (live?.completed ?? 0),
+      failedAyahs: failedAyahs + (live?.failed ?? 0),
       currentSurah,
       totalSurahs,
-      completedSurahs,
-      isDownloading: !signal?.aborted && !allDone,
-      bytesDownloaded: totalBytes,
+      completedSurahs: completedSurahNumbers.size,
+      completedSurahNumbers: [...completedSurahNumbers],
+      isDownloading:
+        !finished &&
+        !signal?.aborted &&
+        completedSurahNumbers.size < totalSurahs,
+      bytesDownloaded: bytesDownloaded + (live?.bytes ?? 0),
     });
   };
 
   emit(1, null, true);
 
-  // Download surah by surah (per-surah progress stays readable), with a
-  // parallel worker pool inside each surah.
-  for (const surah of surahs) {
+  // Fill surah by surah; a second pass retries whatever failed transiently.
+  // Without any progress in the first pass the upstream is unusable, so a
+  // retry would only waste minutes.
+  const MAX_PASSES = 2;
+  for (let pass = 0; pass < MAX_PASSES; pass++) {
     if (signal?.aborted) break;
 
-    const ayahNumbers = getSurahAyahNumbers(surah.number);
+    for (const surah of surahs) {
+      if (signal?.aborted) break;
+      if (completedSurahNumbers.has(surah.number)) continue;
 
-    // Check if fully cached already
-    const allCached = ayahNumbers.every(n => existingKeys.has(audioUrl(reciterId, n)));
-    if (allCached) continue;
+      const ayahNumbers = getSurahAyahNumbers(surah.number);
+      const missing = ayahNumbers.filter(
+        (n) => !existingKeys.has(audioUrl(reciterId, n))
+      );
 
-    const missing = ayahNumbers.filter(n => !existingKeys.has(audioUrl(reciterId, n)));
-    const counters: PoolCounters = { completed: 0, failed: 0, bytes: 0 };
+      if (missing.length === 0) {
+        completedSurahNumbers.add(surah.number);
+        emit(surah.number, null, true);
+        continue;
+      }
 
-    await downloadSurahResilient(
-      surah.number,
-      reciterId,
-      cache,
-      counters,
-      () => emit(surah.number, counters),
-      signal,
-      existingKeys,
-      missing
-    );
+      const counters: PoolCounters = { completed: 0, failed: 0, bytes: 0 };
+      await downloadSurahResilient(
+        surah.number,
+        reciterId,
+        cache,
+        counters,
+        () => emit(surah.number, counters),
+        signal,
+        existingKeys,
+        missing
+      );
 
-    completedAyahs += counters.completed;
-    failedAyahs += counters.failed;
-    bytesDownloaded += counters.bytes;
+      cachedAyahs += counters.completed;
+      failedAyahs += counters.failed;
+      bytesDownloaded += counters.bytes;
 
-    completedSurahs++;
-    emit(surah.number, null, true);
+      // Only mark the surah complete when every ayah is actually in the
+      // cache — the old code incremented regardless, which hid failures.
+      if (ayahNumbers.every((n) => existingKeys.has(audioUrl(reciterId, n)))) {
+        completedSurahNumbers.add(surah.number);
+      }
+      emit(surah.number, null, true);
+    }
+
+    const allComplete = completedSurahNumbers.size === totalSurahs;
+    if (allComplete || signal?.aborted) break;
+    if (completedSurahNumbers.size === 0) break;
+
+    if (pass < MAX_PASSES - 1) {
+      // Brief pause so a transient upstream hiccup can recover.
+      emit(surahs[0].number, null, true);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      if (signal?.aborted) break;
+    }
   }
 
-  // Evict oldest entries if over cap
-  await pruneAudioCache(reciterId);
+  emit(114, null, true, true);
 
-  emit(114, null, true);
+  if (signal?.aborted) {
+    throw new DOMException('Download cancelled', 'AbortError');
+  }
 }

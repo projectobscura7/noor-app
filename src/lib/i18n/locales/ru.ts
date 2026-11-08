@@ -410,6 +410,7 @@ const ru: TranslationDict = {
       fullQuranDownloaded: 'Аудио всего Корана загружено!',
       audioDownloadCancelled: 'Загрузка аудио отменена',
       audioDownloadFailed: 'Ошибка загрузки аудио. Попробуйте снова.',
+      storageFull: 'Недостаточно места для загрузки аудио. Освободите место и повторите попытку.',
       allAudioCacheDeleted: 'Весь кеш аудио удалён',
       arabicDownloaded: 'Арабский текст (усмани) успешно загружен!',
       arabicCacheDeleted: 'Кеш арабского текста удалён',

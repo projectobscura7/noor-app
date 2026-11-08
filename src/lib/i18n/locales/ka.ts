@@ -410,6 +410,7 @@ const ka: TranslationDict = {
       fullQuranDownloaded: 'სრული ყურანის აუდიო გადმოწერილია!',
       audioDownloadCancelled: 'აუდიოს ჩამოტვირთვა გაუქმებულია',
       audioDownloadFailed: 'აუდიოს ჩამოტვირთვა ვერ მოხერხდა.',
+      storageFull: 'ამ აუდიოს ჩამოსატვირთად საკმარისი ადგილი არ არის. გაათავისუფლეთ ადგილი და სცადეთ ხელახლა.',
       allAudioCacheDeleted: 'აუდიოს მთლიანი კეში წაშლილია',
       arabicDownloaded: 'არაბული უსმანის ტექსტი წარმატებით გადმოწერილია!',
       arabicCacheDeleted: 'არაბული ტექსტის კეში წაშლილია',
