@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { Prisma } from '@prisma/client';
 import { db, isDbAvailable } from '@/lib/db';
 import { STATIC_EBOOKS } from '@/lib/ebooks-static';
 import { ensureCuratedEbooks } from '@/lib/seed-helpers';
 import { cdnCacheHeaders } from '@/lib/cache-headers';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('ebooks');
 
 // D6: DB merge + seeding is fast; 30s is ample
 export const maxDuration = 30;
+
+const downloadSchema = z.object({ id: z.string().trim().min(1).max(64) }).strict();
 
 // Shape matching the static Ebook interface for consistent frontend consumption
 interface NormalizedEbook {
@@ -150,29 +157,33 @@ export async function GET(request: Request) {
 
 export async function POST(request: NextRequest) {
   // Download tracking — no auth required, but rate limited (A6, 30/min per IP)
+  if (!(await checkRateLimit(`ebook-dl:${getClientIp(request)}`, { limit: 30 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
+
+  let parsed: z.infer<typeof downloadSchema>;
   try {
-    if (!(await checkRateLimit(`ebook-dl:${getClientIp(request)}`, { limit: 30 }))) {
-      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
-    }
-    const body = await request.json();
-    const { id } = body as { id?: string };
+    parsed = downloadSchema.parse(await request.json());
+  } catch {
+    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+  }
 
-    if (!id) {
-      return NextResponse.json({ error: 'Ebook ID is required' }, { status: 400 });
-    }
+  if (!(await isDbAvailable())) {
+    // Nothing to track without a DB; the download itself is served elsewhere.
+    return NextResponse.json({ success: true, tracked: false });
+  }
 
-    if (!(await isDbAvailable())) {
-      // Silently succeed — can't track on serverless
-      return NextResponse.json({ success: true });
-    }
-
+  try {
     await db.ebook.update({
-      where: { id },
+      where: { id: parsed.id },
       data: { downloads: { increment: 1 } },
     });
-
     return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ success: true });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+      return NextResponse.json({ error: 'Ebook not found' }, { status: 404 });
+    }
+    log.error('download tracking failed', { error });
+    return NextResponse.json({ error: 'Failed to track download' }, { status: 500 });
   }
 }

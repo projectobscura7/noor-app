@@ -12,6 +12,7 @@ import { registerEdition, unregisterEdition } from '@/lib/quran-editions';
 import { ensureEditions } from '@/lib/seed-helpers';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
+import { NO_STORE } from '@/lib/cache-headers';
 
 const log = createLogger('admin/editions');
 
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
   if (!checkAdminAuth(request)) return unauthorized();
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ editions: [], source: 'none' });
+    return NextResponse.json({ editions: [], source: 'none' }, { headers: NO_STORE });
   }
 
   await ensureEditions();
@@ -45,9 +46,10 @@ export async function GET(request: NextRequest) {
       where: kind ? { kind } : undefined,
       orderBy: [{ kind: 'asc' }, { name: 'asc' }],
     });
-    return NextResponse.json({ editions: rows, source: 'db', total: rows.length });
-  } catch {
-    return NextResponse.json({ editions: [], source: 'none' });
+    return NextResponse.json({ editions: rows, source: 'db', total: rows.length }, { headers: NO_STORE });
+  } catch (error) {
+    log.error('edition list failed', { error });
+    return NextResponse.json({ error: 'Failed to fetch editions' }, { status: 500 });
   }
 }
 

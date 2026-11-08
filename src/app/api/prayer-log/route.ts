@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
 import { createLogger } from '@/lib/logger';
+import { NO_STORE } from '@/lib/cache-headers';
 
 const log = createLogger('prayer-log');
 
@@ -11,11 +13,24 @@ export const maxDuration = 30;
 
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
 
+const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+
+const postSchema = z
+  .object({
+    date: z.string().regex(dateRe, 'Invalid date format (YYYY-MM-DD)'),
+    fajr: z.boolean().optional(),
+    dhuhr: z.boolean().optional(),
+    asr: z.boolean().optional(),
+    maghrib: z.boolean().optional(),
+    isha: z.boolean().optional(),
+  })
+  .strict();
+
 /** GET prayer log for a date range. Query: ?from=YYYY-MM-DD&to=YYYY-MM-DD
  *  Phase B4: scoped to the session user (null bucket = legacy anonymous). */
 export async function GET(request: NextRequest) {
   if (!(await isDbAvailable())) {
-    return NextResponse.json([]);
+    return NextResponse.json([], { headers: NO_STORE });
   }
   const userId = await getSessionUserId();
 
@@ -24,7 +39,6 @@ export async function GET(request: NextRequest) {
   const to = searchParams.get('to');
 
   // Validate date shapes to avoid garbage in the query
-  const dateRe = /^\d{4}-\d{2}-\d{2}$/;
   if ((from && !dateRe.test(from)) || (to && !dateRe.test(to))) {
     return NextResponse.json({ error: 'Invalid date format (YYYY-MM-DD)' }, { status: 400 });
   }
@@ -45,9 +59,10 @@ export async function GET(request: NextRequest) {
       where,
       orderBy: { date: 'desc' },
     });
-    return NextResponse.json(logs);
-  } catch {
-    return NextResponse.json([]);
+    return NextResponse.json(logs, { headers: NO_STORE });
+  } catch (error) {
+    log.error('fetch failed', { error });
+    return NextResponse.json({ error: 'Failed to fetch prayer log' }, { status: 500 });
   }
 }
 
@@ -63,16 +78,19 @@ export async function POST(request: NextRequest) {
   const userId = await getSessionUserId();
 
   try {
-    const body = await request.json();
-    const { date } = body;
-
-    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return NextResponse.json({ error: 'Invalid date format (YYYY-MM-DD)' }, { status: 400 });
+    const parsed = postSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
+        { status: 400 }
+      );
     }
+    const { date } = parsed.data;
 
     const data: Record<string, boolean> = {};
     for (const prayer of PRAYERS) {
-      if (typeof body[prayer] === 'boolean') data[prayer] = body[prayer];
+      const value = parsed.data[prayer];
+      if (typeof value === 'boolean') data[prayer] = value;
     }
 
     // findFirst + update/create: compound-unique (date,userId) can't upsert on NULL
@@ -81,11 +99,11 @@ export async function POST(request: NextRequest) {
     });
 
     if (existing) {
-      const log = await db.prayerLog.update({ where: { id: existing.id }, data });
-      return NextResponse.json(log);
+      const record = await db.prayerLog.update({ where: { id: existing.id }, data });
+      return NextResponse.json(record, { headers: NO_STORE });
     }
 
-    const log = await db.prayerLog.create({
+    const record = await db.prayerLog.create({
       data: {
         userId,
         date,
@@ -94,10 +112,10 @@ export async function POST(request: NextRequest) {
         asr: data.asr ?? false,
         maghrib: data.maghrib ?? false,
         isha: data.isha ?? false,
-      } as { userId: string | null; date: string; fajr: boolean; dhuhr: boolean; asr: boolean; maghrib: boolean; isha: boolean },
+      },
     });
 
-    return NextResponse.json(log);
+    return NextResponse.json(record, { headers: NO_STORE });
   } catch (error) {
     log.error('upsert failed', { error });
     return NextResponse.json({ error: 'Failed to save prayer log' }, { status: 500 });

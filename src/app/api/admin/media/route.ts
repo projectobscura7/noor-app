@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { basename } from 'path';
 import { checkAdminAuth } from '@/lib/admin-auth';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
+import { NO_STORE } from '@/lib/cache-headers';
 import { putObject, deleteObject } from '@/lib/storage';
 
 const log = createLogger('admin/media');
@@ -34,16 +36,17 @@ export async function GET(request: NextRequest) {
   }
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json([]);
+    return NextResponse.json([], { headers: NO_STORE });
   }
 
   try {
     const media = await db.mediaFile.findMany({
       orderBy: { createdAt: 'desc' },
     });
-    return NextResponse.json(media);
-  } catch {
-    return NextResponse.json([]);
+    return NextResponse.json(media, { headers: NO_STORE });
+  } catch (error) {
+    log.error('media list failed', { error });
+    return NextResponse.json({ error: 'Failed to fetch media' }, { status: 500 });
   }
 }
 
@@ -56,11 +59,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'File uploads require a persistent database' }, { status: 503 });
   }
 
-  try {
+  const ip = getClientIp(request);
+  if (!(await checkRateLimit(`admin:media:upload:${ip}`, { limit: 20, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
 
+  try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
-    const alt = formData.get('alt') as string | null;
+    const rawAlt = formData.get('alt');
+    const alt = typeof rawAlt === 'string' ? rawAlt.trim().slice(0, 300) : null;
     const rawFolder = (formData.get('folder') as string) || 'uploads';
 
     if (!file) {
@@ -135,12 +143,16 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'Requires persistent database' }, { status: 503 });
   }
 
-  try {
+  const ip = getClientIp(request);
+  if (!(await checkRateLimit(`admin:media:delete:${ip}`, { limit: 30, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
 
+  try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
-    if (!id) {
+    if (!id || id.length > 64) {
       return NextResponse.json({ error: 'Missing id' }, { status: 400 });
     }
 

@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkAdminAuth } from '@/lib/admin-auth';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
+import { NO_STORE } from '@/lib/cache-headers';
 
 const log = createLogger('admin/settings');
 
 // D6: DB CRUD is fast; 30s is ample
 export const maxDuration = 30;
+
+const SETTINGS_PREFIX = 'settings_';
 
 const DEFAULT_SETTINGS: Record<string, string> = {
   'site_name': 'Noor',
@@ -16,13 +21,22 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   'analytics_enabled': 'false',
 };
 
+// PUT takes a flat map of settings. Bound count, key shape, and value size so
+// a single request can't write thousands of oversized rows.
+const settingsSchema = z
+  .record(
+    z.string().trim().min(1).max(100).regex(/^[a-zA-Z0-9_.-]+$/),
+    z.string().max(10_000)
+  )
+  .refine((obj) => Object.keys(obj).length <= 200, { message: 'Too many settings (max 200)' });
+
 export async function GET(request: NextRequest) {
   if (!checkAdminAuth(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json(DEFAULT_SETTINGS);
+    return NextResponse.json(DEFAULT_SETTINGS, { headers: NO_STORE });
   }
 
   try {
@@ -32,12 +46,18 @@ export async function GET(request: NextRequest) {
 
     const settingsMap: Record<string, string> = { ...DEFAULT_SETTINGS };
     for (const s of settings) {
-      settingsMap[s.key] = s.value;
+      // Rows are stored as `settings_<key>`; strip the prefix so GET returns
+      // exactly the flat map that PUT accepts (round-trip).
+      const key = s.key.startsWith(SETTINGS_PREFIX)
+        ? s.key.slice(SETTINGS_PREFIX.length)
+        : s.key;
+      if (typeof s.value === 'string') settingsMap[key] = s.value;
     }
 
-    return NextResponse.json(settingsMap);
-  } catch {
-    return NextResponse.json(DEFAULT_SETTINGS);
+    return NextResponse.json(settingsMap, { headers: NO_STORE });
+  } catch (error) {
+    log.error('settings fetch failed', { error });
+    return NextResponse.json({ error: 'Failed to fetch settings' }, { status: 500 });
   }
 }
 
@@ -49,25 +69,36 @@ export async function PUT(request: NextRequest) {
   if (!(await isDbAvailable())) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
-  try {
-    const body = await request.json();
-    const settings: Record<string, string> = body;
 
-    const entries = Object.entries(settings);
+  const ip = getClientIp(request);
+  if (!(await checkRateLimit(`admin:settings:put:${ip}`, { limit: 60, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
+
+  try {
+    const parsed = settingsSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
+        { status: 400 }
+      );
+    }
+    const entries = Object.entries(parsed.data);
 
     await Promise.all(
       entries.map(([key, value]) =>
         db.siteContent.upsert({
-          where: { key: `settings_${key}` },
+          where: { key: `${SETTINGS_PREFIX}${key}` },
           update: { value },
-          create: { key: `settings_${key}`, value, type: 'text', section: 'settings' },
+          create: { key: `${SETTINGS_PREFIX}${key}`, value, type: 'text', section: 'settings' },
         })
       )
     );
 
+    log.info('settings updated', { count: entries.length });
     return NextResponse.json({ success: true, count: entries.length });
   } catch (error) {
     log.error('settings update failed', { error });
-    return NextResponse.json({ success: true, persisted: false });
+    return NextResponse.json({ success: false, error: 'Failed to update settings' }, { status: 500 });
   }
 }

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { EVERYAYAH_BASE } from '@/lib/api-config';
 import { fetchStreamWithFailover } from '@/lib/fetch-with-failover';
+import { createLogger } from '@/lib/logger';
+
+const log = createLogger('quran/audio/everyayah');
 
 // D6: allow long-lived responses on Vercel
 export const maxDuration = 60;
@@ -46,6 +49,7 @@ export async function GET(
   });
 
   if (!result || !result.body) {
+    log.error('audio source failed', { folder, file, range: request.headers.get('range') ?? null });
     return NextResponse.json({ error: 'Audio source failed' }, { status: 502 });
   }
 

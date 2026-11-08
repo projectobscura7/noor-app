@@ -17,31 +17,69 @@ const log = createLogger('download-zip');
 export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
+  const zipPath = join(process.cwd(), 'public', 'noor-app.zip');
+
+  let fileStat;
   try {
-    const zipPath = join(process.cwd(), 'public', 'noor-app.zip');
-    const fileStat = await stat(zipPath);
-    const total = fileStat.size;
-
-    let start = 0;
-    let end = total - 1;
-    let status = 200;
-
-    const range = request.headers.get('range');
-    if (range) {
-      const m = range.match(/bytes=(\d*)-(\d*)/);
-      if (m) {
-        if (m[1]) start = parseInt(m[1], 10);
-        if (m[2]) end = Math.min(parseInt(m[2], 10), total - 1);
-        if (start > end || start >= total) {
-          return new NextResponse(null, {
-            status: 416,
-            headers: { 'Content-Range': `bytes */${total}` },
-          });
-        }
-        status = 206;
-      }
+    fileStat = await stat(zipPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      // Archive intentionally absent (e.g. not regenerated) — actionable 404.
+      return NextResponse.json({ error: 'Archive not available' }, { status: 404 });
     }
+    log.error('zip stat failed', { error });
+    return NextResponse.json({ error: 'Failed to read archive' }, { status: 500 });
+  }
 
+  const total = fileStat.size;
+  if (total === 0) {
+    return NextResponse.json({ error: 'Archive is empty' }, { status: 503 });
+  }
+
+  let start = 0;
+  let end = total - 1;
+  let status = 200;
+
+  const range = request.headers.get('range');
+  if (range) {
+    const m = range.match(/^bytes=(\d*)-(\d*)$/);
+    if (!m) {
+      return new NextResponse(null, {
+        status: 416,
+        headers: { 'Content-Range': `bytes */${total}` },
+      });
+    }
+    if (!m[1] && !m[2]) {
+      return new NextResponse(null, {
+        status: 416,
+        headers: { 'Content-Range': `bytes */${total}` },
+      });
+    }
+    if (!m[1]) {
+      // Suffix range: bytes=-N → last N bytes
+      const suffix = parseInt(m[2], 10);
+      if (!Number.isFinite(suffix) || suffix <= 0) {
+        return new NextResponse(null, {
+          status: 416,
+          headers: { 'Content-Range': `bytes */${total}` },
+        });
+      }
+      start = Math.max(0, total - suffix);
+      end = total - 1;
+    } else {
+      start = parseInt(m[1], 10);
+      if (m[2]) end = Math.min(parseInt(m[2], 10), total - 1);
+    }
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= total) {
+      return new NextResponse(null, {
+        status: 416,
+        headers: { 'Content-Range': `bytes */${total}` },
+      });
+    }
+    status = 206;
+  }
+
+  try {
     const nodeStream = createReadStream(zipPath, { start, end });
     const webStream = Readable.toWeb(nodeStream) as ReadableStream;
 
@@ -56,10 +94,7 @@ export async function GET(request: NextRequest) {
 
     return new NextResponse(webStream, { status, headers });
   } catch (error) {
-    log.error('zip download failed', { error });
-    return NextResponse.json(
-      { error: 'File not found' },
-      { status: 404 }
-    );
+    log.error('zip stream failed', { error });
+    return NextResponse.json({ error: 'Failed to stream archive' }, { status: 500 });
   }
 }

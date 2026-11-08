@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkAdminAuth } from '@/lib/admin-auth';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { deleteObject } from '@/lib/storage';
 import { createLogger } from '@/lib/logger';
 import { sanitizeRichHtml } from '@/lib/sanitize-html';
@@ -40,6 +41,14 @@ export async function PUT(
   }
 
   const { id } = await params;
+  if (!id || id.length > 64) {
+    return NextResponse.json({ error: 'Invalid ebook id' }, { status: 400 });
+  }
+
+  const ip = getClientIp(request);
+  if (!(await checkRateLimit(`admin:ebooks:put:${ip}`, { limit: 60, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
 
   try {
     const parsed = updateSchema.safeParse(await request.json());
@@ -96,6 +105,14 @@ export async function DELETE(
   }
 
   const { id } = await params;
+  if (!id || id.length > 64) {
+    return NextResponse.json({ error: 'Invalid ebook id' }, { status: 400 });
+  }
+
+  const ip = getClientIp(request);
+  if (!(await checkRateLimit(`admin:ebooks:delete:${ip}`, { limit: 30, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
 
   try {
     const ebook = await db.ebook.findUnique({ where: { id } });

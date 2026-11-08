@@ -11,17 +11,23 @@ const log = createLogger('quran/surah');
 // D6: upstream Quran API is fast; 30s is ample
 export const maxDuration = 30;
 
-// Allowlist of permitted API path patterns to prevent open proxy abuse
+// Allowlist of permitted API path patterns to prevent open proxy abuse.
+// Keep each pattern anchored and bound — `edition` in particular must not
+// accept arbitrary segments (path traversal / open-proxy).
 const ALLOWED_PATH_PATTERNS = [
-  /^surah\/\d+$/,
-  /^surah\/\d+\/[a-z]{2}\.[\w.-]+$/,
+  /^surah\/\d{1,3}$/,
+  /^surah\/\d{1,3}\/[a-z]{2}\.[\w.-]{1,64}$/,
   /^surah$/,
   /^quran\/uthmani$/,
-  /^edition(\/.*)?$/,
-  /^juz\/\d+\/[a-z]{2}\.[\w.-]+$/,
+  /^edition$/,
+  /^edition\/[a-zA-Z0-9._-]{1,64}$/,
+  /^juz\/\d{1,3}\/[a-z]{2}\.[\w.-]{1,64}$/,
 ];
 
+const MAX_PATH_LENGTH = 200;
+
 function isAllowedPath(path: string): boolean {
+  if (!path || path.length > MAX_PATH_LENGTH) return false;
   return ALLOWED_PATH_PATTERNS.some(pattern => pattern.test(path));
 }
 
@@ -30,7 +36,7 @@ const CACHE_TTL_SEC = 30 * 60;
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const path = searchParams.get('path') || '';
+  const path = (searchParams.get('path') || '').slice(0, MAX_PATH_LENGTH);
 
   // Validate path against allowlist
   if (!isAllowedPath(path)) {

@@ -1,9 +1,35 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { Prisma } from '@prisma/client';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkAdminAuth } from '@/lib/admin-auth';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { createLogger } from '@/lib/logger';
+import { NO_STORE } from '@/lib/cache-headers';
 import { kvDelete } from '@/lib/kv';
 
+const log = createLogger('admin/reciters');
+
 export const maxDuration = 30;
+
+const upsertSchema = z
+  .object({
+    id: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .regex(/^[a-z.]+$/, 'id must be lowercase with dots (e.g., ar.alafasy)'),
+    name: z.string().trim().min(1).max(150),
+    nameArabic: z.string().trim().min(1).max(150),
+    style: z.string().trim().min(1).max(100),
+    quality: z.array(z.number().int().positive().max(320)).max(10).optional(),
+    folder: z.string().trim().max(200).nullable().optional(),
+    surahUrl: z.url().max(2000).nullable().optional(),
+    isActive: z.boolean().optional(),
+    sortOrder: z.number().int().min(-10_000).max(10_000).optional(),
+  })
+  .strict();
 
 async function checkDb() {
   if (!(await isDbAvailable())) {
@@ -26,15 +52,20 @@ export async function GET(request: NextRequest) {
   const dbErr = await checkDb();
   if (dbErr) return dbErr;
 
-  const { searchParams } = new URL(request.url);
-  const includeInactive = searchParams.get('all') === 'true';
+  try {
+    const { searchParams } = new URL(request.url);
+    const includeInactive = searchParams.get('all') === 'true';
 
-  const reciters = await db.reciter.findMany({
-    where: includeInactive ? {} : { isActive: true },
-    orderBy: { sortOrder: 'asc' },
-  });
+    const reciters = await db.reciter.findMany({
+      where: includeInactive ? {} : { isActive: true },
+      orderBy: { sortOrder: 'asc' },
+    });
 
-  return NextResponse.json({ reciters });
+    return NextResponse.json({ reciters }, { headers: NO_STORE });
+  } catch (error) {
+    log.error('reciters fetch failed', { error });
+    return NextResponse.json({ error: 'Failed to fetch reciters' }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -44,31 +75,65 @@ export async function POST(request: NextRequest) {
   const dbErr = await checkDb();
   if (dbErr) return dbErr;
 
+  const ip = getClientIp(request);
+  if (!(await checkRateLimit(`admin:reciters:post:${ip}`, { limit: 60, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
+
   try {
-    const body = await request.json();
-    const { id, name, nameArabic, style, quality = [64, 128], folder, surahUrl, isActive = true, sortOrder = 0 } = body;
-
-    if (!id || !name || !nameArabic || !style) {
-      return NextResponse.json({ error: 'id, name, nameArabic, and style are required' }, { status: 400 });
+    const parsed = upsertSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
+        { status: 400 }
+      );
     }
-
-    if (!/^[a-z.]+$/.test(id)) {
-      return NextResponse.json({ error: 'id must be lowercase with dots (e.g., ar.alafasy)' }, { status: 400 });
-    }
+    const {
+      id,
+      name,
+      nameArabic,
+      style,
+      quality = [64, 128],
+      folder,
+      surahUrl,
+      isActive = true,
+      sortOrder = 0,
+    } = parsed.data;
 
     const reciter = await db.reciter.upsert({
       where: { id },
-      update: { name, nameArabic, style, quality, folder: folder ?? null, surahUrl: surahUrl ?? null, isActive, sortOrder },
-      create: { id, name, nameArabic, style, quality, folder: folder ?? null, surahUrl: surahUrl ?? null, isActive, sortOrder },
+      update: {
+        name,
+        nameArabic,
+        style,
+        quality,
+        folder: folder ?? null,
+        surahUrl: surahUrl ?? null,
+        isActive,
+        sortOrder,
+      },
+      create: {
+        id,
+        name,
+        nameArabic,
+        style,
+        quality,
+        folder: folder ?? null,
+        surahUrl: surahUrl ?? null,
+        isActive,
+        sortOrder,
+      },
     });
 
     await kvDelete(['reciters:public']);
 
+    log.info('reciter upserted', { id });
     return NextResponse.json({ reciter }, { status: 201 });
   } catch (error) {
-    if ((error as any).code === 'P2002') {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       return NextResponse.json({ error: 'Reciter with this id already exists' }, { status: 409 });
     }
+    log.error('reciter upsert failed', { error });
     return NextResponse.json({ error: 'Failed to create/update reciter' }, { status: 500 });
   }
 }
@@ -80,21 +145,28 @@ export async function DELETE(request: NextRequest) {
   const dbErr = await checkDb();
   if (dbErr) return dbErr;
 
+  const ip = getClientIp(request);
+  if (!(await checkRateLimit(`admin:reciters:delete:${ip}`, { limit: 30, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
+
   const { searchParams } = new URL(request.url);
   const id = searchParams.get('id');
 
-  if (!id) {
+  if (!id || id.length > 100) {
     return NextResponse.json({ error: 'id is required' }, { status: 400 });
   }
 
   try {
     await db.reciter.delete({ where: { id } });
     await kvDelete(['reciters:public']);
+    log.info('reciter deleted', { id });
     return NextResponse.json({ success: true });
   } catch (error) {
-    if ((error as any).code === 'P2025') {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
       return NextResponse.json({ error: 'Reciter not found' }, { status: 404 });
     }
+    log.error('reciter delete failed', { error });
     return NextResponse.json({ error: 'Failed to delete reciter' }, { status: 500 });
   }
 }

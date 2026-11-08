@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkAdminAuth } from '@/lib/admin-auth';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { putObject } from '@/lib/storage';
 import { createLogger } from '@/lib/logger';
+import { NO_STORE } from '@/lib/cache-headers';
 import { sanitizeRichHtml } from '@/lib/sanitize-html';
 
 const log = createLogger('admin/ebooks');
@@ -13,6 +15,14 @@ export const maxDuration = 60;
 /** Folder used by the storage driver for ebook binaries. */
 const STORAGE_FOLDER = 'books';
 
+/** P2: bound every text field that lands in the DB. */
+const MAX_TITLE = 300;
+const MAX_AUTHOR = 200;
+const MAX_DESCRIPTION = 5_000;
+const MAX_CONTENT = 2 * 1024 * 1024; // 2 MB of rich HTML
+const MAX_CATEGORY = 100;
+const MAX_LANGUAGE = 50;
+
 export async function GET(request: NextRequest) {
   if (!checkAdminAuth(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -20,16 +30,17 @@ export async function GET(request: NextRequest) {
 
   if (!(await isDbAvailable())) {
     // D3: no filesystem mirror any more — without a DB there is no catalog
-    return NextResponse.json([]);
+    return NextResponse.json([], { headers: NO_STORE });
   }
 
   try {
     const ebooks = await db.ebook.findMany({
       orderBy: { createdAt: 'desc' },
     });
-    return NextResponse.json(ebooks);
-  } catch {
-    return NextResponse.json([]);
+    return NextResponse.json(ebooks, { headers: NO_STORE });
+  } catch (error) {
+    log.error('ebook list failed', { error });
+    return NextResponse.json({ error: 'Failed to fetch ebooks' }, { status: 500 });
   }
 }
 
@@ -45,22 +56,31 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const ip = getClientIp(request);
+  if (!(await checkRateLimit(`admin:ebooks:post:${ip}`, { limit: 20, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
+
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
-    const title = formData.get('title') as string;
-    const author = (formData.get('author') as string) || null;
-    const description = (formData.get('description') as string) || null;
+    const title = ((formData.get('title') as string) || '').trim();
+    const author = ((formData.get('author') as string) || '').trim().slice(0, MAX_AUTHOR) || null;
+    const descriptionRaw = (formData.get('description') as string) || '';
+    const description = descriptionRaw.slice(0, MAX_DESCRIPTION) || null;
     // F003: sanitize rich HTML before it is stored — it is rendered with
-    // dangerouslySetInnerHTML in the public reader.
-    const content = sanitizeRichHtml(formData.get('content') as string);
-    const category = (formData.get('category') as string) || 'General';
-    const language = (formData.get('language') as string) || 'English';
-    const pages = formData.get('pages') ? parseInt(formData.get('pages') as string, 10) : null;
+    // dangerouslySetInnerHTML in the public reader. Bound the raw input first
+    // so the sanitizer never has to walk an unbounded string.
+    const contentRaw = ((formData.get('content') as string) || '').slice(0, MAX_CONTENT);
+    const content = contentRaw ? sanitizeRichHtml(contentRaw) : '';
+    const category = ((formData.get('category') as string) || 'General').trim().slice(0, MAX_CATEGORY);
+    const language = ((formData.get('language') as string) || 'English').trim().slice(0, MAX_LANGUAGE);
+    const pagesRaw = parseInt((formData.get('pages') as string) || '', 10);
+    const pages = Number.isFinite(pagesRaw) && pagesRaw > 0 && pagesRaw <= 100_000 ? pagesRaw : null;
     const featured = formData.get('featured') === 'true';
 
-    if (!title) {
-      return NextResponse.json({ error: 'Title is required' }, { status: 400 });
+    if (!title || title.length > MAX_TITLE) {
+      return NextResponse.json({ error: `Title is required (max ${MAX_TITLE} chars)` }, { status: 400 });
     }
 
     // File is optional if content is provided

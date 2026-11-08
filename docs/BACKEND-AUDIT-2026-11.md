@@ -82,7 +82,7 @@ The backend is **structurally sound** (Postgres, scoped user data, L1/L2 caching
 
 ## 4. Roadmap (execution order)
 
-> **Progress (2026-11-07):** ✅ P0 done · ✅ P1 core done · ⏳ P2–P6 pending.
+> **Progress (2026-11-08):** ✅ P0 done · ✅ P1 core done · ✅ P2 done · ⏳ P3–P6 pending.
 
 ### P0 — Dependency & config security ✅
 1. ✅ `next@15.5.29` (Image RCE), `zod@4.6.7` (DoS), `sharp@0.35.5` (CVEs), `vite` updated (tinypool RCE range fixed by override + transitive updates)
@@ -112,11 +112,16 @@ The backend is **structurally sound** (Postgres, scoped user data, L1/L2 caching
 - ✅ newsletter: email normalization + case collapse (F020); verify oracle eliminated + rate limit (F019/M1)
 - ✅ Gates: `lint` 0/0 · `typecheck` 0 · `vitest` 91/91 · `next build` ✓ (167 pages)
 
-### P2 — Hygiene sweep (zod + rate limits + accurate status + logging + maxDuration + no-store)
-Remaining routes: contact, feedback, dhikr, progress, prayer-log, ebooks POST, admin content/media/settings/ebooks/editions/prayer-methods/reciters/tajweed-rules/islamic-events/app-config/jobs/analytics, register/forgot-password/send-verification enumeration normalization, quran/surah + search masks, everyayah logging. (~35 files, batched, gates after each batch.)
-
-### P2 — Hygiene sweep (zod + rate limits + accurate status + logging + maxDuration + no-store)
+### P2 — Hygiene sweep (zod + rate limits + accurate status + logging + maxDuration + no-store) ✅
 All routes: zod on every write, `checkRateLimit` on every write, no 200-masks, `createLogger`, `maxDuration`, `NO_STORE` on per-user GETs, cache headers on public GETs. (~40 files, batched, gates after each batch.)
+
+- ✅ First batches (2026-11-07): register/forgot-password/send-verification zod + dev console fallback; quran search 502; DashboardView analytics shape.
+- ✅ Admin batch (2026-11-08): content, media, settings, ebooks (+`[id]`), editions, prayer-methods, reciters, tajweed-rules, islamic-events, app-config — zod schemas, per-IP rate limits on every mutation, `NO_STORE` on GETs, `createLogger` on every error path, typed Prisma P2002/P2025 handling, no 200-masks. Settings GET now strips the `settings_` prefix → round-trips with PUT.
+- ✅ Public/misc batch (2026-11-08): `ebooks` POST (zod, P2025→404, honest 5xx), `prayer-log` (zod + NO_STORE + honest 500 + logger-shadow fix), `quran/surah` (path length cap 200 + anchored allowlist; `edition/*` no longer accepts arbitrary segments), `everyayah` failure logging, `download-zip` (ENOENT→404, stream failure→500, empty→503, RFC 7233 suffix-range fix, malformed Range→416).
+- ⏳ Not covered by this sweep: contact/feedback/dhikr/progress were already done in P1; admin jobs/analytics done in P1.
+
+### P2 (duplicate heading retained for history — merged above) ✅
+
 
 ### P3 — Data layer hardening
 Migration: NextAuth `Account`/`Session`/`VerificationToken` models (F262); `NULLS NOT DISTINCT` unique indexes for ReadingProgress/PrayerLog + dedupe (F260/F261); anon device-id cookie scoping (F263); FK/composite indexes (F268/F274/F275/F276/F277); drop dead models (`KnowledgeArticle`, `Testimonial`, `Job`); Feedback.userId FK; SiteContent value type; drop stray `prisma/*.prisma`.
