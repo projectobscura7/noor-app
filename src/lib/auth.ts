@@ -26,8 +26,6 @@ import { verifyPassword, getDummyPasswordHash } from '@/lib/password';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getClientInfo, createUserSession } from '@/lib/session-utils';
 
-const isProduction = process.env.NODE_ENV === 'production';
-
 /**
  * NOTE: PrismaAdapter was removed (docs/BACKEND-AUDIT-2026-11.md F262).
  * With `session.strategy = 'jwt'` the adapter is never called, but the schema
@@ -263,7 +261,9 @@ export const authOptions: NextAuthOptions = {
     // adapter (F046 dead code): registration sends its own verification email
     // (register route), and linkAccount should not force emailVerified (F041).
   },
-  debug: !isProduction,
+  // Opt-in only: next-auth logs a DEBUG_ENABLED warning (and noisy logs) when
+  // this is on. Set NEXTAUTH_DEBUG=true locally when diagnosing auth.
+  debug: process.env.NEXTAUTH_DEBUG === 'true',
 };
 
 /** Extract the authenticated user id from a request (null if anonymous). */
