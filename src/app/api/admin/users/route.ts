@@ -15,10 +15,13 @@ const ORDERS = ['asc', 'desc'] as const;
 // Whitelist only admin-editable, non-auth fields (F001): passwordHash,
 // twoFactorSecret, provider, providerAccountId, lastLoginAt etc. are
 // deliberately NOT here — accepting them allowed account takeover.
+// `email` IS admin-editable (the UI edit dialog sends it); duplicates are
+// rejected with 409 below.
 const patchSchema = z
   .object({
     id: z.string().min(1).max(64),
     name: z.string().trim().max(100).optional(),
+    email: z.email().max(254).optional(),
     image: z.url().max(2000).nullable().optional(),
     emailVerified: z.union([z.string().datetime(), z.null()]).optional(),
     preferences: z.record(z.string(), z.unknown()).optional(),
@@ -127,6 +130,9 @@ export async function PATCH(request: NextRequest) {
       where: { id },
       data: {
         ...data,
+        // Preserve the historical behaviour of normalising e-mail casing so
+        // lookups stay consistent with registration.
+        email: data.email ? data.email.toLowerCase() : undefined,
         preferences: data.preferences as Prisma.InputJsonValue | undefined,
       },
       select: {
@@ -144,8 +150,13 @@ export async function PATCH(request: NextRequest) {
     log.info('admin updated user', { userId: id });
     return NextResponse.json({ user });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2025') {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      }
+      if (error.code === 'P2002') {
+        return NextResponse.json({ error: 'Email already in use' }, { status: 409 });
+      }
     }
     log.error('admin user update failed', { error });
     return NextResponse.json({ error: 'Failed to update user' }, { status: 500 });

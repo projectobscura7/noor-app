@@ -26,6 +26,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
+import { adminFetch } from '@/lib/admin-client';
 
 interface MediaItem {
   id: string;
@@ -54,15 +55,10 @@ export default function MediaLibraryView() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
 
-  const { data: media, isLoading } = useQuery<MediaItem[]>({
+  const { data: media, isLoading, isError, refetch } = useQuery<MediaItem[]>({
     queryKey: ['admin-media'],
     queryFn: async () => {
-      const res = await fetch('/api/admin/media', {
-        headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
-      });
-      // F067: a 401/500 body is an object, not an array — storing it in the
-      // query cache crashed the list render (media.map).
-      if (!res.ok) throw new Error(res.status === 401 ? 'Unauthorized' : 'Failed to load media');
+      const res = await adminFetch('/api/admin/media');
       const data = await res.json();
       return Array.isArray(data) ? data : [];
     },
@@ -71,15 +67,25 @@ export default function MediaLibraryView() {
   const uploadMutation = useMutation({
     mutationFn: async (files: FileList) => {
       const results: Array<{ id: string; url: string; filename: string }> = [];
+      const failures: string[] = [];
       for (const file of Array.from(files)) {
         const formData = new FormData();
         formData.append('file', file);
-        const res = await fetch('/api/admin/media', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
-          body: formData,
-        });
-        if (res.ok) results.push(await res.json());
+        try {
+          const res = await adminFetch('/api/admin/media', {
+            method: 'POST',
+            body: formData,
+          });
+          results.push(await res.json());
+        } catch (error) {
+          failures.push(`${file.name}: ${(error as Error).message}`);
+        }
+      }
+      if (failures.length > 0) {
+        // Surface partial failures instead of claiming everything uploaded.
+        throw new Error(
+          `${results.length} uploaded, ${failures.length} failed — ${failures.slice(0, 3).join('; ')}`
+        );
       }
       return results;
     },
@@ -88,18 +94,17 @@ export default function MediaLibraryView() {
       queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
       toast.success(`${results.length} file${results.length > 1 ? 's' : ''} uploaded`);
     },
-    onError: () => {
-      toast.error('Upload failed');
+    onError: (error) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-media'] });
+      toast.error((error as Error).message || 'Upload failed');
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/admin/media?id=${id}`, {
+      const res = await adminFetch(`/api/admin/media?id=${id}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
       });
-      if (!res.ok) throw new Error('Delete failed');
       return res.json();
     },
     onSuccess: () => {
@@ -158,6 +163,18 @@ export default function MediaLibraryView() {
     );
   }
 
+  if (isError) {
+    return (
+      <div className="rounded-2xl border border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-950/20 p-8 text-center">
+        <h2 className="text-lg font-semibold text-stone-900 dark:text-white mb-1">Failed to load media</h2>
+        <p className="text-sm text-stone-500 dark:text-stone-400 mb-4">
+          An empty gallery here would be misleading — the request failed.
+        </p>
+        <Button variant="outline" onClick={() => void refetch()}>Retry</Button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       {/* Upload Zone */}
@@ -206,7 +223,7 @@ export default function MediaLibraryView() {
         type="file"
         className="hidden"
         multiple
-        accept="image/*,video/*,audio/*,.pdf,.doc,.docx"
+        accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,application/epub+zip"
         onChange={handleFileSelect}
       />
 

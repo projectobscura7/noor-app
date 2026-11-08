@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
+import { adminFetch } from '@/lib/admin-client';
 import { toast } from 'sonner';
 
 const COLOR_OPTIONS = [
@@ -60,14 +61,10 @@ const item = {
 export default function SettingsView() {
   const queryClient = useQueryClient();
 
-  const { data: settings, isLoading } = useQuery<SettingsData>({
+  const { data: settings, isLoading, isError, refetch } = useQuery<SettingsData>({
     queryKey: ['admin-settings'],
     queryFn: async () => {
-      const res = await fetch('/api/admin/settings', {
-        headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
-      });
-      // F077: don't treat a 401/500 error body as settings data.
-      if (!res.ok) throw new Error(res.status === 401 ? 'Unauthorized' : 'Failed to load settings');
+      const res = await adminFetch('/api/admin/settings');
       return res.json();
     },
   });
@@ -85,17 +82,19 @@ export default function SettingsView() {
 
   const saveMutation = useMutation({
     mutationFn: async (data: SettingsData) => {
-      const res = await fetch('/api/admin/settings', {
+      // Never save from the built-in defaults: a failed GET leaves `settings`
+      // undefined and the form would PUT the defaults over stored values.
+      if (!settings) throw new Error('Settings have not loaded yet');
+      const res = await adminFetch('/api/admin/settings', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
-      // F077: surface failures instead of a false "Settings saved" toast.
-      if (!res.ok) throw new Error('Failed to save settings');
-      return res.json();
+      const result = await res.json();
+      if (result?.persisted === false) {
+        throw new Error('Database not available — settings were not saved');
+      }
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-settings'] });
@@ -130,6 +129,18 @@ export default function SettingsView() {
             </CardContent>
           </Card>
         ))}
+      </div>
+    );
+  }
+
+  if (isError || (!isLoading && !settings)) {
+    return (
+      <div className="rounded-2xl border border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-950/20 p-8 text-center">
+        <h2 className="text-lg font-semibold text-stone-900 dark:text-white mb-1">Failed to load settings</h2>
+        <p className="text-sm text-stone-500 dark:text-stone-400 mb-4">
+          Editing is disabled so the built-in defaults can never overwrite your saved settings.
+        </p>
+        <Button variant="outline" onClick={() => void refetch()}>Retry</Button>
       </div>
     );
   }

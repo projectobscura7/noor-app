@@ -1,0 +1,909 @@
+/**
+ * User-data API route integration tests (P5, docs/BACKEND-AUDIT.md §10).
+ *
+ * Covers the five per-user data routes — bookmarks, collections, progress,
+ * prayer-log and dhikr — by importing the handlers and executing the real
+ * request pipeline against mocked `@/lib/db`, `@/lib/auth` and
+ * `@/lib/rate-limit` modules. Hermetic: no DB, no network, no dev server.
+ *
+ * Contract asserted here:
+ *   - session scoping: userId always comes from the session (never the body)
+ *     and anonymous traffic stays in the shared `null` bucket;
+ *   - hardening: 429 when the limiter denies, 400 on invalid input,
+ *     500 (not a fake 200) when the DB fails, 503 only where the route uses it;
+ *   - `NO_STORE` headers on per-user responses, CDN headers on the static catalog.
+ */
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import { createDbMock } from './test-db-mock';
+
+vi.mock('@/lib/db', async () => {
+  const { createDbMock } = await import('./test-db-mock');
+  return createDbMock();
+});
+
+vi.mock('@/lib/auth', () => ({
+  authOptions: {},
+  getSessionUserId: vi.fn(async () => null),
+}));
+
+vi.mock('@/lib/rate-limit', () => ({
+  checkRateLimit: vi.fn(async () => true),
+  getClientIp: vi.fn(() => '127.0.0.1'),
+}));
+
+import { db, isDbAvailable } from '@/lib/db';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { getSessionUserId } from '@/lib/auth';
+import { GET as bookmarksGet, POST as bookmarksPost, DELETE as bookmarksDelete } from '@/app/api/bookmarks/route';
+import { GET as collectionsGet, POST as collectionsPost, DELETE as collectionsDelete } from '@/app/api/collections/route';
+import { GET as progressGet, POST as progressPost } from '@/app/api/progress/route';
+import { GET as prayerLogGet, POST as prayerLogPost } from '@/app/api/prayer-log/route';
+import { GET as dhikrGet, POST as dhikrPost } from '@/app/api/dhikr/route';
+
+/** The mocked `db` object created by `createDbMock` (same instance the routes see). */
+type DbMock = ReturnType<typeof createDbMock>['db'];
+const dbMock = db as unknown as DbMock;
+
+const checkRateLimitMock = vi.mocked(checkRateLimit);
+const getSessionUserIdMock = vi.mocked(getSessionUserId);
+const isDbAvailableMock = vi.mocked(isDbAvailable);
+
+/** Minimal request builder (absolute URL is required by the handlers). */
+type NextInit = ConstructorParameters<typeof NextRequest>[1];
+
+function req(path: string, init: NextInit = {}): NextRequest {
+  return new NextRequest(`http://localhost:3000${path}`, init);
+}
+
+function postJson(path: string, body: unknown): NextRequest {
+  return req(path, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+function del(path: string): NextRequest {
+  return req(path, { method: 'DELETE' });
+}
+
+const IP = '127.0.0.1';
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  // Defaults for every test; individual tests override with *Once mocks.
+  checkRateLimitMock.mockResolvedValue(true);
+  getSessionUserIdMock.mockResolvedValue(null);
+  isDbAvailableMock.mockResolvedValue(true);
+});
+
+// ---------------------------------------------------------------------------
+// bookmarks
+// ---------------------------------------------------------------------------
+
+describe('GET /api/bookmarks', () => {
+  it('returns an empty list with no-store when the DB is unavailable', async () => {
+    isDbAvailableMock.mockResolvedValue(false);
+
+    const res = await bookmarksGet();
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(dbMock.bookmark.findMany).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 (not a fake empty list) when findMany rejects', async () => {
+    dbMock.bookmark.findMany.mockRejectedValueOnce(new Error('db down'));
+
+    const res = await bookmarksGet();
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Failed to load bookmarks' });
+  });
+
+  it('scopes the query to the session user', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+
+    const res = await bookmarksGet();
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(dbMock.bookmark.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 'user-1' } })
+    );
+  });
+
+  it('scopes anonymous reads to the null bucket (no cross-user leak)', async () => {
+    getSessionUserIdMock.mockResolvedValue(null);
+
+    await bookmarksGet();
+
+    expect(dbMock.bookmark.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: null } })
+    );
+  });
+});
+
+describe('POST /api/bookmarks', () => {
+  it('returns 429 when the rate limiter denies the request (limit 30)', async () => {
+    checkRateLimitMock.mockResolvedValueOnce(false);
+
+    const res = await bookmarksPost(postJson('/api/bookmarks', { surahNumber: 1, ayahNumber: 1 }));
+
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'Too many requests' });
+    expect(checkRateLimitMock).toHaveBeenCalledWith(`bookmarks:${IP}`, { limit: 30 });
+    expect(dbMock.bookmark.create).not.toHaveBeenCalled();
+  });
+
+  it('returns 503 when the DB is unavailable', async () => {
+    isDbAvailableMock.mockResolvedValue(false);
+
+    const res = await bookmarksPost(postJson('/api/bookmarks', { surahNumber: 1, ayahNumber: 1 }));
+
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'Database not available' });
+  });
+
+  it('returns 400 for surah 0/115, ayah 0, a note over 2000 chars and a collectionId over 64 chars', async () => {
+    const bodies = [
+      { surahNumber: 0, ayahNumber: 1 },
+      { surahNumber: 115, ayahNumber: 1 },
+      { surahNumber: 1, ayahNumber: 0 },
+      { surahNumber: 1, ayahNumber: 1, note: 'x'.repeat(2001) },
+      { surahNumber: 1, ayahNumber: 1, collectionId: 'c'.repeat(65) },
+    ];
+
+    for (const body of bodies) {
+      expect((await bookmarksPost(postJson('/api/bookmarks', body))).status).toBe(400);
+    }
+    expect(dbMock.bookmark.create).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 for a collectionId the caller does not own, without creating', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmarkCollection.findFirst.mockResolvedValueOnce(null);
+
+    const authed = await bookmarksPost(
+      postJson('/api/bookmarks', { surahNumber: 1, ayahNumber: 1, collectionId: 'col-1' })
+    );
+
+    expect(authed.status).toBe(400);
+    expect(await authed.json()).toEqual({ error: 'Invalid collectionId' });
+    expect(dbMock.bookmarkCollection.findFirst).toHaveBeenLastCalledWith({
+      where: { id: 'col-1', userId: 'user-1' },
+    });
+
+    // Anonymous visitors may only target null-bucket collections — never a
+    // logged-in user's collection.
+    getSessionUserIdMock.mockResolvedValue(null);
+    dbMock.bookmarkCollection.findFirst.mockResolvedValueOnce(null);
+
+    const anon = await bookmarksPost(
+      postJson('/api/bookmarks', { surahNumber: 1, ayahNumber: 1, collectionId: 'user-col' })
+    );
+
+    expect(anon.status).toBe(400);
+    expect(await anon.json()).toEqual({ error: 'Invalid collectionId' });
+    expect(dbMock.bookmarkCollection.findFirst).toHaveBeenLastCalledWith({
+      where: { id: 'user-col', userId: null },
+    });
+    expect(dbMock.bookmark.create).not.toHaveBeenCalled();
+  });
+
+  it('creates with the session userId and coerces surah/ayah from strings', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+
+    const res = await bookmarksPost(
+      postJson('/api/bookmarks', { surahNumber: '2', ayahNumber: '255', note: 'n' })
+    );
+
+    expect(res.status).toBe(201);
+    expect(dbMock.bookmark.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ userId: 'user-1', surahNumber: 2, ayahNumber: 255, note: 'n' }),
+      })
+    );
+
+    // Anonymous creates land in the null bucket (userId never taken from body).
+    getSessionUserIdMock.mockResolvedValue(null);
+
+    const anon = await bookmarksPost(postJson('/api/bookmarks', { surahNumber: 1, ayahNumber: 1 }));
+
+    expect(anon.status).toBe(201);
+    expect(dbMock.bookmark.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ userId: null }) })
+    );
+  });
+
+  it('returns 500 when the create fails', async () => {
+    dbMock.bookmark.create.mockRejectedValueOnce(new Error('boom'));
+
+    const res = await bookmarksPost(postJson('/api/bookmarks', { surahNumber: 1, ayahNumber: 1 }));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Failed to create bookmark' });
+  });
+});
+
+describe('DELETE /api/bookmarks', () => {
+  it('returns 429 when the rate limiter denies the request (limit 30)', async () => {
+    checkRateLimitMock.mockResolvedValueOnce(false);
+
+    const res = await bookmarksDelete(del('/api/bookmarks?id=b1'));
+
+    expect(res.status).toBe(429);
+    expect(checkRateLimitMock).toHaveBeenCalledWith(`bookmarks-del:${IP}`, { limit: 30 });
+  });
+
+  it('returns 503 when the DB is unavailable', async () => {
+    isDbAvailableMock.mockResolvedValue(false);
+
+    expect((await bookmarksDelete(del('/api/bookmarks?id=b1'))).status).toBe(503);
+  });
+
+  it('returns 400 when no id and no valid surah/ayah are supplied', async () => {
+    const paths = [
+      '/api/bookmarks',
+      '/api/bookmarks?surah=0&ayah=1',
+      '/api/bookmarks?surah=1', // missing ayah
+      '/api/bookmarks?surah=115&ayah=1',
+      '/api/bookmarks?surah=x&ayah=1',
+    ];
+
+    for (const path of paths) {
+      expect((await bookmarksDelete(del(path))).status).toBe(400);
+    }
+    expect(dbMock.bookmark.delete).not.toHaveBeenCalled();
+    expect(dbMock.bookmark.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 for an unknown id and for an id owned by another user', async () => {
+    dbMock.bookmark.findUnique.mockResolvedValueOnce(null);
+
+    const unknown = await bookmarksDelete(del('/api/bookmarks?id=b1'));
+    expect(unknown.status).toBe(404);
+    expect(await unknown.json()).toEqual({ error: 'Bookmark not found' });
+
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmark.findUnique.mockResolvedValueOnce({ id: 'b2', userId: 'user-2' });
+
+    // 404 (not 403) so the route does not confirm the resource exists.
+    const foreign = await bookmarksDelete(del('/api/bookmarks?id=b2'));
+    expect(foreign.status).toBe(404);
+    expect(dbMock.bookmark.delete).not.toHaveBeenCalled();
+  });
+
+  it('deletes an owned bookmark by id and returns success', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmark.findUnique.mockResolvedValueOnce({ id: 'b1', userId: 'user-1' });
+
+    const res = await bookmarksDelete(del('/api/bookmarks?id=b1'));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true });
+    expect(dbMock.bookmark.delete).toHaveBeenCalledWith({ where: { id: 'b1' } });
+  });
+
+  it('deletes legacy surah/ayah matches with deleteMany scoped to the user', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+
+    const res = await bookmarksDelete(del('/api/bookmarks?surah=2&ayah=255'));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true });
+    expect(dbMock.bookmark.deleteMany).toHaveBeenCalledWith({
+      where: { surahNumber: 2, ayahNumber: 255, userId: 'user-1' },
+    });
+  });
+
+  it('allows anonymous visitors to delete only from the null bucket', async () => {
+    getSessionUserIdMock.mockResolvedValue(null);
+    dbMock.bookmark.findUnique.mockResolvedValueOnce({ id: 'b-anon', userId: null });
+
+    const res = await bookmarksDelete(del('/api/bookmarks?id=b-anon'));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true });
+  });
+
+  it('returns 500 when the delete fails', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmark.findUnique.mockRejectedValueOnce(new Error('boom'));
+
+    const res = await bookmarksDelete(del('/api/bookmarks?id=b1'));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Failed to delete bookmark' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// collections
+// ---------------------------------------------------------------------------
+
+describe('GET /api/collections', () => {
+  it('returns an empty list with no-store when the DB is unavailable', async () => {
+    isDbAvailableMock.mockResolvedValue(false);
+
+    const res = await collectionsGet();
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(dbMock.bookmarkCollection.findMany).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 when findMany rejects', async () => {
+    dbMock.bookmarkCollection.findMany.mockRejectedValueOnce(new Error('db down'));
+
+    const res = await collectionsGet();
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Failed to load collections' });
+  });
+
+  it('scopes the query to the session user (and the null bucket anonymously)', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+
+    const res = await collectionsGet();
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(dbMock.bookmarkCollection.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 'user-1' } })
+    );
+
+    getSessionUserIdMock.mockResolvedValue(null);
+    await collectionsGet();
+    expect(dbMock.bookmarkCollection.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: { userId: null } })
+    );
+  });
+});
+
+describe('POST /api/collections', () => {
+  it('returns 429 when the rate limiter denies the request (limit 20)', async () => {
+    checkRateLimitMock.mockResolvedValueOnce(false);
+
+    const res = await collectionsPost(postJson('/api/collections', { name: 'Favourites' }));
+
+    expect(res.status).toBe(429);
+    expect(checkRateLimitMock).toHaveBeenCalledWith(`collections:${IP}`, { limit: 20 });
+    expect(dbMock.bookmarkCollection.create).not.toHaveBeenCalled();
+  });
+
+  it('returns 503 when the DB is unavailable', async () => {
+    isDbAvailableMock.mockResolvedValue(false);
+
+    const res = await collectionsPost(postJson('/api/collections', { name: 'Favourites' }));
+
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'Database not available' });
+  });
+
+  it('returns 400 for a blank name, a name over 100 chars and a bad color', async () => {
+    const bodies = [
+      { name: '   ' },
+      { name: 'x'.repeat(101) },
+      { name: 'Favourites', color: 'red' },
+    ];
+
+    for (const body of bodies) {
+      expect((await collectionsPost(postJson('/api/collections', body))).status).toBe(400);
+    }
+    expect(dbMock.bookmarkCollection.create).not.toHaveBeenCalled();
+  });
+
+  it('creates with the session userId and the default color when omitted', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+
+    const res = await collectionsPost(postJson('/api/collections', { name: 'Favourites' }));
+
+    expect(res.status).toBe(201);
+    expect(dbMock.bookmarkCollection.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ userId: 'user-1', name: 'Favourites', color: '#059669' }),
+      })
+    );
+  });
+
+  it('returns 500 when the create fails', async () => {
+    dbMock.bookmarkCollection.create.mockRejectedValueOnce(new Error('boom'));
+
+    const res = await collectionsPost(postJson('/api/collections', { name: 'Favourites' }));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Failed to create collection' });
+  });
+});
+
+describe('DELETE /api/collections', () => {
+  it('returns 429 when the rate limiter denies the request', async () => {
+    checkRateLimitMock.mockResolvedValueOnce(false);
+
+    const res = await collectionsDelete(del('/api/collections?id=col-1'));
+
+    expect(res.status).toBe(429);
+    expect(checkRateLimitMock).toHaveBeenCalledWith(
+      `collections-del:${IP}`,
+      expect.objectContaining({ limit: 20 })
+    );
+  });
+
+  it('returns 503 when the DB is unavailable', async () => {
+    isDbAvailableMock.mockResolvedValue(false);
+
+    expect((await collectionsDelete(del('/api/collections?id=col-1'))).status).toBe(503);
+  });
+
+  it('returns 400 when the id is missing or longer than 64 chars', async () => {
+    expect((await collectionsDelete(del('/api/collections'))).status).toBe(400);
+    expect((await collectionsDelete(del(`/api/collections?id=${'x'.repeat(65)}`))).status).toBe(400);
+    expect(dbMock.bookmarkCollection.delete).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 for an unknown id and for another user\'s collection', async () => {
+    dbMock.bookmarkCollection.findUnique.mockResolvedValueOnce(null);
+
+    const unknown = await collectionsDelete(del('/api/collections?id=missing'));
+    expect(unknown.status).toBe(404);
+    expect(await unknown.json()).toEqual({ error: 'Collection not found' });
+
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmarkCollection.findUnique.mockResolvedValueOnce({ id: 'col-2', userId: 'user-2' });
+
+    const foreign = await collectionsDelete(del('/api/collections?id=col-2'));
+    expect(foreign.status).toBe(404);
+    expect(dbMock.bookmarkCollection.delete).not.toHaveBeenCalled();
+  });
+
+  it('deletes an owned collection and returns success', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmarkCollection.findUnique.mockResolvedValueOnce({ id: 'col-1', userId: 'user-1' });
+
+    const res = await collectionsDelete(del('/api/collections?id=col-1'));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true });
+    expect(dbMock.bookmarkCollection.delete).toHaveBeenCalledWith({ where: { id: 'col-1' } });
+  });
+
+  it('returns 500 when the delete fails', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmarkCollection.findUnique.mockRejectedValueOnce(new Error('boom'));
+
+    const res = await collectionsDelete(del('/api/collections?id=col-1'));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Failed to delete collection' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// progress
+// ---------------------------------------------------------------------------
+
+describe('GET /api/progress', () => {
+  it('returns an empty list with no-store when the DB is unavailable', async () => {
+    isDbAvailableMock.mockResolvedValue(false);
+
+    const res = await progressGet();
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(dbMock.readingProgress.findMany).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 when findMany rejects', async () => {
+    dbMock.readingProgress.findMany.mockRejectedValueOnce(new Error('db down'));
+
+    const res = await progressGet();
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Failed to load progress' });
+  });
+
+  it('scopes the query to the session user (and the null bucket anonymously)', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+
+    const res = await progressGet();
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(dbMock.readingProgress.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 'user-1' } })
+    );
+
+    getSessionUserIdMock.mockResolvedValue(null);
+    await progressGet();
+    expect(dbMock.readingProgress.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: { userId: null } })
+    );
+  });
+});
+
+describe('POST /api/progress', () => {
+  it('returns 429 when the rate limiter denies the request (limit 60)', async () => {
+    checkRateLimitMock.mockResolvedValueOnce(false);
+
+    const res = await progressPost(postJson('/api/progress', { surahNumber: 1, ayahNumber: 1 }));
+
+    expect(res.status).toBe(429);
+    expect(checkRateLimitMock).toHaveBeenCalledWith(`progress:${IP}`, { limit: 60 });
+  });
+
+  it('returns 503 when the DB is unavailable (not a fake success)', async () => {
+    isDbAvailableMock.mockResolvedValue(false);
+
+    const res = await progressPost(postJson('/api/progress', { surahNumber: 2, ayahNumber: 255 }));
+
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'Database not available' });
+  });
+
+  it('returns 400 for surah 0/115 and ayah 0', async () => {
+    const bodies = [
+      { surahNumber: 0, ayahNumber: 1 },
+      { surahNumber: 115, ayahNumber: 1 },
+      { surahNumber: 1, ayahNumber: 0 },
+    ];
+
+    for (const body of bodies) {
+      expect((await progressPost(postJson('/api/progress', body))).status).toBe(400);
+    }
+    expect(dbMock.readingProgress.create).not.toHaveBeenCalled();
+  });
+
+  it('updates an existing row and upserts lastRead as user-<id>', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.readingProgress.findFirst.mockResolvedValueOnce({ id: 'rp-1' });
+
+    const res = await progressPost(postJson('/api/progress', { surahNumber: 2, ayahNumber: 255 }));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true });
+    expect(dbMock.readingProgress.findFirst).toHaveBeenCalledWith({
+      where: { surahNumber: 2, ayahNumber: 255, userId: 'user-1' },
+    });
+    expect(dbMock.readingProgress.update).toHaveBeenCalledWith({
+      where: { id: 'rp-1' },
+      data: { readAt: expect.any(Date) },
+    });
+    expect(dbMock.readingProgress.create).not.toHaveBeenCalled();
+    expect(dbMock.lastRead.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'user-user-1' } })
+    );
+  });
+
+  it('creates a new row when none exists', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.readingProgress.findFirst.mockResolvedValueOnce(null);
+
+    const res = await progressPost(postJson('/api/progress', { surahNumber: 2, ayahNumber: 255 }));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true });
+    expect(dbMock.readingProgress.create).toHaveBeenCalledWith({
+      data: { userId: 'user-1', surahNumber: 2, ayahNumber: 255 },
+    });
+    expect(dbMock.readingProgress.update).not.toHaveBeenCalled();
+    expect(dbMock.lastRead.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'user-user-1' },
+        create: expect.objectContaining({ id: 'user-user-1', userId: 'user-1' }),
+      })
+    );
+  });
+
+  it('upserts the anonymous singleton lastRead as last-read', async () => {
+    getSessionUserIdMock.mockResolvedValue(null);
+    dbMock.readingProgress.findFirst.mockResolvedValueOnce(null);
+
+    const res = await progressPost(postJson('/api/progress', { surahNumber: 1, ayahNumber: 1 }));
+
+    expect(res.status).toBe(200);
+    expect(dbMock.lastRead.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'last-read' },
+        create: expect.objectContaining({ id: 'last-read', userId: null }),
+      })
+    );
+  });
+
+  it('returns 500 when the write fails', async () => {
+    dbMock.readingProgress.findFirst.mockRejectedValueOnce(new Error('boom'));
+
+    const res = await progressPost(postJson('/api/progress', { surahNumber: 1, ayahNumber: 1 }));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Failed to save progress' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// prayer-log
+// ---------------------------------------------------------------------------
+
+describe('GET /api/prayer-log', () => {
+  it('returns 400 for an invalid from/to date format', async () => {
+    expect((await prayerLogGet(req('/api/prayer-log?from=not-a-date'))).status).toBe(400);
+    expect((await prayerLogGet(req('/api/prayer-log?to=01-01-2026'))).status).toBe(400);
+    expect(dbMock.prayerLog.findMany).not.toHaveBeenCalled();
+  });
+
+  it('returns an empty list with no-store when the DB is unavailable', async () => {
+    isDbAvailableMock.mockResolvedValue(false);
+
+    const res = await prayerLogGet(req('/api/prayer-log?from=2026-01-01'));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(dbMock.prayerLog.findMany).not.toHaveBeenCalled();
+  });
+
+  it('turns from/to into date gte/lte and scopes to the session user', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+
+    const res = await prayerLogGet(req('/api/prayer-log?from=2026-01-01&to=2026-01-31'));
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(dbMock.prayerLog.findMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-1',
+        date: { gte: '2026-01-01', lte: '2026-01-31' },
+      },
+      orderBy: { date: 'desc' },
+    });
+  });
+
+  it('scopes anonymous reads to the null bucket', async () => {
+    getSessionUserIdMock.mockResolvedValue(null);
+
+    await prayerLogGet(req('/api/prayer-log'));
+
+    expect(dbMock.prayerLog.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: null } })
+    );
+  });
+
+  it('returns 500 when findMany rejects', async () => {
+    dbMock.prayerLog.findMany.mockRejectedValueOnce(new Error('db down'));
+
+    const res = await prayerLogGet(req('/api/prayer-log'));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Failed to fetch prayer log' });
+  });
+});
+
+describe('POST /api/prayer-log', () => {
+  it('returns 429 when the rate limiter denies the request (limit 30)', async () => {
+    checkRateLimitMock.mockResolvedValueOnce(false);
+
+    const res = await prayerLogPost(postJson('/api/prayer-log', { date: '2026-01-01' }));
+
+    expect(res.status).toBe(429);
+    expect(checkRateLimitMock).toHaveBeenCalledWith(`prayer-log:${IP}`, { limit: 30 });
+  });
+
+  it('returns 200 { success, persisted: false } when the DB is unavailable', async () => {
+    isDbAvailableMock.mockResolvedValue(false);
+
+    const res = await prayerLogPost(postJson('/api/prayer-log', { date: '2026-01-01', fajr: true }));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true, persisted: false });
+  });
+
+  it('returns 400 for a bad date, an unknown prayer key (strict) and a non-boolean value', async () => {
+    const bodies = [
+      { date: 'yesterday' },
+      { date: '2026-01-01', tahajjud: true },
+      { date: '2026-01-01', fajr: 'yes' },
+    ];
+
+    for (const body of bodies) {
+      expect((await prayerLogPost(postJson('/api/prayer-log', body))).status).toBe(400);
+    }
+    expect(dbMock.prayerLog.create).not.toHaveBeenCalled();
+    expect(dbMock.prayerLog.update).not.toHaveBeenCalled();
+  });
+
+  it('updates an existing day and returns the record with no-store', async () => {
+    dbMock.prayerLog.findFirst.mockResolvedValueOnce({ id: 'pl-1' });
+
+    const res = await prayerLogPost(postJson('/api/prayer-log', { date: '2026-01-01', fajr: true }));
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(dbMock.prayerLog.findFirst).toHaveBeenCalledWith({
+      where: { date: '2026-01-01', userId: null },
+    });
+    expect(dbMock.prayerLog.update).toHaveBeenCalledWith({
+      where: { id: 'pl-1' },
+      data: { fajr: true },
+    });
+    expect(dbMock.prayerLog.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a new day with omitted prayers defaulting to false', async () => {
+    dbMock.prayerLog.findFirst.mockResolvedValueOnce(null);
+
+    const res = await prayerLogPost(postJson('/api/prayer-log', { date: '2026-01-01', fajr: true }));
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(dbMock.prayerLog.create).toHaveBeenCalledWith({
+      data: {
+        userId: null,
+        date: '2026-01-01',
+        fajr: true,
+        dhuhr: false,
+        asr: false,
+        maghrib: false,
+        isha: false,
+      },
+    });
+    expect((await res.json()).fajr).toBe(true);
+  });
+
+  it('returns 500 when the write fails', async () => {
+    dbMock.prayerLog.findFirst.mockRejectedValueOnce(new Error('boom'));
+
+    const res = await prayerLogPost(postJson('/api/prayer-log', { date: '2026-01-01' }));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Failed to save prayer log' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// dhikr
+// ---------------------------------------------------------------------------
+
+describe('GET /api/dhikr', () => {
+  it('returns the six-type catalog with CDN cache headers by default', async () => {
+    const res = await dhikrGet(req('/api/dhikr'));
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.types).toHaveLength(6);
+    expect(body.sessions).toBeUndefined();
+    expect(res.headers.get('cache-control')).toContain('s-maxage=86400');
+    expect(dbMock.dhikrSession.findMany).not.toHaveBeenCalled();
+  });
+
+  it('returns the types catalog only when sessions are requested but the DB is unavailable', async () => {
+    isDbAvailableMock.mockResolvedValue(false);
+
+    const res = await dhikrGet(req('/api/dhikr?sessions=1'));
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.types).toHaveLength(6);
+    expect(body.sessions).toBeUndefined();
+    expect(res.headers.get('cache-control')).toContain('s-maxage');
+    expect(dbMock.dhikrSession.findMany).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 for an invalid date when sessions are requested', async () => {
+    const res = await dhikrGet(req('/api/dhikr?sessions=1&date=01-01-2026'));
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Invalid date format (YYYY-MM-DD)' });
+    expect(dbMock.dhikrSession.findMany).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 — never a silent cacheable catalog — when findMany rejects', async () => {
+    dbMock.dhikrSession.findMany.mockRejectedValueOnce(new Error('db down'));
+
+    const res = await dhikrGet(req('/api/dhikr?sessions=1'));
+
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body).toEqual({ error: 'Failed to load dhikr sessions' });
+    expect(body.types).toBeUndefined();
+  });
+
+  it('scopes sessions to { userId, date } and marks the response no-store', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.dhikrSession.findMany.mockResolvedValueOnce([{ id: 's1' }]);
+
+    const res = await dhikrGet(req('/api/dhikr?sessions=1&date=2026-01-01'));
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(dbMock.dhikrSession.findMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', date: '2026-01-01' },
+      orderBy: { createdAt: 'desc' },
+    });
+    const body = await res.json();
+    expect(body.types).toHaveLength(6);
+    expect(body.sessions).toEqual([{ id: 's1' }]);
+  });
+
+  it('scopes anonymous sessions to the null bucket', async () => {
+    getSessionUserIdMock.mockResolvedValue(null);
+
+    await dhikrGet(req('/api/dhikr?sessions=1'));
+
+    expect(dbMock.dhikrSession.findMany).toHaveBeenCalledWith({
+      where: { userId: null },
+      orderBy: { createdAt: 'desc' },
+    });
+  });
+});
+
+describe('POST /api/dhikr', () => {
+  it('returns 429 when the rate limiter denies the request (limit 60)', async () => {
+    checkRateLimitMock.mockResolvedValueOnce(false);
+
+    const res = await dhikrPost(postJson('/api/dhikr', { type: 'subhanallah', count: 33 }));
+
+    expect(res.status).toBe(429);
+    expect(checkRateLimitMock).toHaveBeenCalledWith(`dhikr:${IP}`, { limit: 60 });
+    expect(dbMock.dhikrSession.create).not.toHaveBeenCalled();
+  });
+
+  it('returns 200 { success, persisted: false } when the DB is unavailable', async () => {
+    isDbAvailableMock.mockResolvedValue(false);
+
+    const res = await dhikrPost(postJson('/api/dhikr', { type: 'subhanallah', count: 33 }));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true, persisted: false });
+  });
+
+  it('returns 400 for an invalid type, count 0/10001/non-numeric and a bad date', async () => {
+    const bodies = [
+      { type: 'evil', count: 1 },
+      { type: 'subhanallah', count: 0 },
+      { type: 'subhanallah', count: 10001 },
+      { type: 'subhanallah', count: 'abc' },
+      { type: 'subhanallah', count: 1, date: '01-01-2026' },
+    ];
+
+    for (const body of bodies) {
+      expect((await dhikrPost(postJson('/api/dhikr', body))).status).toBe(400);
+    }
+    expect(dbMock.dhikrSession.create).not.toHaveBeenCalled();
+  });
+
+  it('creates with a numeric count/target, session userId and clamped target', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+
+    const res = await dhikrPost(
+      postJson('/api/dhikr', { type: 'subhanallah', count: '33', target: 1e9, date: '2026-01-01' })
+    );
+
+    expect(res.status).toBe(201);
+    expect(dbMock.dhikrSession.create).toHaveBeenCalledWith({
+      data: { userId: 'user-1', type: 'subhanallah', count: 33, target: 10000, date: '2026-01-01' },
+    });
+
+    // Fractional counts floor; the target is clamped to the 1..10000 range.
+    const clamped = await dhikrPost(
+      postJson('/api/dhikr', { type: 'alhamdulillah', count: 33.9, target: 0, date: '2026-01-01' })
+    );
+
+    expect(clamped.status).toBe(201);
+    expect(dbMock.dhikrSession.create).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({ count: 33, target: 1 }),
+    });
+  });
+
+  it('returns 500 when the create fails', async () => {
+    dbMock.dhikrSession.create.mockRejectedValueOnce(new Error('boom'));
+
+    const res = await dhikrPost(postJson('/api/dhikr', { type: 'subhanallah', count: 33 }));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Failed to save dhikr session' });
+  });
+});

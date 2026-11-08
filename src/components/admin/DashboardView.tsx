@@ -21,6 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { adminFetch } from '@/lib/admin-client';
 import { useAdminStore } from '@/stores/useAdminStore';
 import {
   BarChart,
@@ -86,25 +87,23 @@ export default function DashboardView() {
   const setActiveSection = useAdminStore((s) => s.setActiveSection);
   const queryClient = useQueryClient();
 
-  const { data: stats, isLoading, isError } = useQuery<StatsData>({
+  const { data: stats, isLoading, isError, refetch, error: statsError } = useQuery<StatsData>({
     queryKey: ['admin-stats'],
-    queryFn: () =>
-      fetch('/api/admin/stats', {
-        headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
-      }).then((r) => {
-        if (!r.ok) throw new Error('Failed to load stats');
-        return r.json();
-      }),
+    queryFn: async () => {
+      const res = await adminFetch('/api/admin/stats');
+      return res.json();
+    },
     retry: false,
   });
 
-  const { data: analytics, isLoading: analyticsLoading } = useQuery<AnalyticsSummary>({
+  const {
+    data: analytics,
+    isLoading: analyticsLoading,
+    isError: analyticsError,
+  } = useQuery<AnalyticsSummary>({
     queryKey: ['admin-analytics-summary'],
     queryFn: async () => {
-      const res = await fetch('/api/admin/analytics/summary', {
-        headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
-      });
-      if (!res.ok) throw new Error('Failed to load analytics');
+      const res = await adminFetch('/api/admin/analytics/summary');
       return res.json();
     },
     retry: false,
@@ -218,7 +217,7 @@ export default function DashboardView() {
                     <Icon className="w-5 h-5" />
                   </div>
                   <div className="mt-4">
-                    <p className="text-2xl font-bold text-stone-900 dark:text-white">0</p>
+                    <p className="text-2xl font-bold text-stone-900 dark:text-white">—</p>
                     <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">{card.title}</p>
                   </div>
                 </CardContent>
@@ -226,11 +225,34 @@ export default function DashboardView() {
             );
           })}
         </div>
-        <Card className="border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30">
-          <CardContent className="p-4">
-            <p className="text-sm text-amber-700 dark:text-amber-400">
-              Running in read-only mode — database is not available on this deployment. Content editing and media uploads require a server with persistent storage.
-            </p>
+        <Card className="border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30">
+          <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium text-red-700 dark:text-red-400">
+                Failed to load dashboard statistics
+              </p>
+              <p className="text-xs text-red-600/80 dark:text-red-400/70 mt-0.5">
+                {(statsError as { status?: number } | null)?.status === 401
+                  ? 'Your admin session expired. Sign in again to continue.'
+                  : 'The server may be unavailable. Retry in a moment.'}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => void refetch()}>
+                Retry
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  try {
+                    localStorage.removeItem('noor-admin-token');
+                  } catch {}
+                  window.location.reload();
+                }}
+              >
+                Sign in again
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -239,6 +261,18 @@ export default function DashboardView() {
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-6">
+      {/* Read-only banner — driven by the API's actual no-DB signal (200 with
+          systemInfo.dbAvailable=false), not by request errors. */}
+      {stats.systemInfo?.dbAvailable === false && (
+        <Card className="border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30">
+          <CardContent className="p-4">
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              Running in read-only mode — the database is not available on this deployment. Content editing and media uploads require a server with persistent storage.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {statCards.map((card) => {
@@ -406,26 +440,46 @@ export default function DashboardView() {
               </div>
 
               {/* Analytics Summary Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {analyticsCards.map((card) => {
-                  const Icon = card.icon;
-                  return (
-                    <Card key={card.title} className="hover:shadow-md transition-shadow">
-                      <CardContent className="p-5">
-                        <div className="flex items-start justify-between">
-                          <div className={`p-2.5 rounded-xl ${card.color} ${card.darkColor}`}>
-                            <Icon className="w-5 h-5" />
+              {analyticsError ? (
+                <div className="rounded-xl border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30 p-4">
+                  <p className="text-sm font-medium text-red-700 dark:text-red-400">
+                    Failed to load analytics summary
+                  </p>
+                  <p className="text-xs text-red-600/80 dark:text-red-400/70 mt-0.5">
+                    Counts are hidden rather than shown as zeros.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {analyticsCards.map((card) => {
+                    const Icon = card.icon;
+                    return (
+                      <Card key={card.title} className="hover:shadow-md transition-shadow">
+                        <CardContent className="p-5">
+                          <div className="flex items-start justify-between">
+                            <div className={`p-2.5 rounded-xl ${card.color} ${card.darkColor}`}>
+                              <Icon className="w-5 h-5" />
+                            </div>
                           </div>
-                        </div>
-                        <div className="mt-4">
-                          <p className="text-2xl font-bold text-stone-900 dark:text-white">{card.value}</p>
-                          <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">{card.title}</p>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
+                          <div className="mt-4">
+                            {analyticsLoading ? (
+                              <>
+                                <Skeleton className="h-7 w-16" />
+                                <Skeleton className="h-3.5 w-24 mt-2" />
+                              </>
+                            ) : (
+                              <>
+                                <p className="text-2xl font-bold text-stone-900 dark:text-white">{card.value}</p>
+                                <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">{card.title}</p>
+                              </>
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Event pipeline not implemented yet — the summary endpoint
                   returns real DB aggregates marked source: 'limited' (F005). */}

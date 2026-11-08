@@ -1,750 +1,394 @@
-# Noor — Islamic Companion App
+# Noor — Architecture
 
-## Complete Architecture & Logic Documentation
+> Definitive architecture reference for the Noor repository. Supersedes `public/ARCHITECTURE.md`, which describes the retired SQLite/hash-routing build. Paths are repo-relative. Verified against the codebase on 2026-11-08.
 
-> **Purpose:** This document explains every part of the codebase so any developer (or AI) can understand, modify, and extend the project.
+## Contents
 
----
-
-## Table of Contents
-
-1. [Tech Stack](#1-tech-stack)
-2. [Project Structure](#2-project-structure)
-3. [Routing System](#3-routing-system)
-4. [State Management](#4-state-management)
-5. [Database (Prisma + SQLite)](#5-database-prisma--sqlite)
-6. [Internationalization (i18n)](#6-internationalization-i18n)
-7. [App Sections — Deep Dive](#7-app-sections--deep-dive)
-   - 7.1 [Landing Page (`#website` / default)](#71-landing-page)
-   - 7.2 [Noor App (`#app`)](#72-noor-app--main-pwa)
-   - 7.3 [Quran Reader (`#app` → Quran section)](#73-quran-reader)
-   - 7.4 [Admin Panel (`#admin`)](#74-admin-panel)
-8. [API Routes — Complete Map](#8-api-routes--complete-map)
-9. [External APIs Used](#9-external-apis-used)
-10. [Key Libraries & Custom Hooks](#10-key-libraries--custom-hooks)
-11. [Data Flow Patterns](#11-data-flow-patterns)
-12. [Deployment (Vercel)](#12-deployment-vercel)
-13. [How to Modify Common Things](#13-how-to-modify-common-things)
-14. [Known Quirks & Gotchas](#14-known-quirks--gotchas)
+1. [What Noor is](#1-what-noor-is)
+2. [Tech stack](#2-tech-stack)
+3. [Repository structure](#3-repository-structure)
+4. [Routing and i18n](#4-routing-and-i18n)
+5. [Data layer](#5-data-layer)
+6. [Auth and security](#6-auth-and-security)
+7. [API map](#7-api-map)
+8. [Frontend architecture](#8-frontend-architecture)
+9. [PWA and offline](#9-pwa-and-offline)
+10. [Deployment](#10-deployment)
+11. [Known quirks and gotchas](#11-known-quirks-and-gotchas)
+12. [How to modify common things](#12-how-to-modify-common-things)
 
 ---
 
-## 1. Tech Stack
+## 1. What Noor is
 
-| Layer | Technology | Version |
-|-------|-----------|---------|
-| Framework | Next.js (App Router) | 16.x |
-| Language | TypeScript | 5.x |
-| Styling | Tailwind CSS 4 | 4.x |
-| UI Components | shadcn/ui (New York style) | — |
-| Icons | Lucide React | — |
-| Database ORM | Prisma | 6.x |
-| Database | SQLite (file-based) | — |
-| Client State | Zustand (with persist middleware) | 5.x |
-| Server State | TanStack Query | 5.x |
-| Animations | Framer Motion | 12.x |
-| Theme | next-themes | 0.4.x |
-| Maps | React-Leaflet + Leaflet | — |
-| Charts | Recharts | 2.x |
-| Markdown | react-markdown | 10.x |
-| PWA | Service Worker + Web Manifest | — |
-| Audio | Native HTML5 Audio API (custom engine) | — |
+Noor is a Next.js 15 App Router Islamic super-app: a marketing landing page at `/`, a localized public website (English, Russian, Arabic), an installable PWA with prayer times, a Quran reader, dhikr, qibla, an ebook library and a Hijri calendar, plus a password-gated admin panel and a 56-route API. PostgreSQL behind Prisma is the system of record; NextAuth JWT sessions are revocable per device through a database `UserSession` row; Quran text and audio are proxied through server routes with CDN failover; Upstash Redis fronts a two-layer cache; the app deploys either to Vercel or to a Hostinger VPS as a standalone Node server behind Caddy.
 
----
+## 2. Tech stack
 
-## 2. Project Structure
+| Layer | Technology | Notes |
+|---|---|---|
+| Framework | **Next.js 15.5.29** (App Router) | `next ^15.5.29`; `output: "standalone"`; type errors fail the build |
+| UI runtime | React 19.2.8 | `react`/`react-dom` `^19.0.0` |
+| Language and runtime | TypeScript; Node >= 20.9.0 (Bun >= 1.3.0 declared) | `typescript.ignoreBuildErrors: false`; engines in `package.json` |
+| Styling | Tailwind CSS v4 | Tokens in `src/app/globals.css` via `@theme inline` and `@custom-variant dark` |
+| i18n | next-intl 4.14.9 for the website; custom zustand dictionaries in-app | Six in-app locales; three routable website locales (section 4.3) |
+| Database | PostgreSQL + Prisma (`prisma-client-js`) | Lazy singleton and availability guard in `src/lib/db.ts` |
+| Auth | NextAuth v4 (stateless JWT + DB `UserSession` revocation); custom HMAC admin bearer | `src/lib/auth.ts`, `src/lib/admin-auth.ts` |
+| State | Zustand (persist) for client; TanStack Query for admin and Quran islands | Six stores (section 8.5) |
+| Cache and limits | Upstash Redis REST L2 + in-process L1; Redis fixed-window or in-process sliding-window limits | `src/lib/kv.ts`, `src/lib/rate-limit.ts` |
+| Email | Resend | `RESEND_API_KEY`, `EMAIL_FROM` |
+| PWA | Custom service worker `noor-v1.2.0` + manifest | `public/sw.js`, `public/manifest.json` |
+| UI and motion | Radix primitives, lucide-react, Framer Motion | `src/components/ui/` |
+| Observability | Sentry | `withSentryConfig` in `next.config.ts` |
+| Deployment | Vercel or Hostinger VPS (standalone + Caddy + systemd) | Section 10 |
 
-```
-src/
-├── app/
-│   ├── page.tsx              # SINGLE page — hash-based routing (landing/app/admin/setup)
-│   ├── layout.tsx            # Root layout with Providers (Theme, Settings)
-│   ├── globals.css           # Tailwind CSS 4 theme variables (1769 lines)
-│   └── api/                  # All API routes (server-side)
-│       ├── route.ts          # Health check / root API
-│       ├── prayer-times/     # Prayer calculation
-│       ├── prayer-log/       # Prayer logging
-│       ├── progress/         # Reading progress
-│       ├── bookmarks/        # Bookmark CRUD
-│       ├── collections/      # Bookmark collections
-│       ├── dhikr/            # Dhikr counter persistence
-│       ├── ebooks/           # Public ebook listing + download tracking
-│       ├── download-zip/     # Project zip download
-│       ├── setup-script/     # Self-contained setup script generator
-│       └── admin/
-│           ├── auth/         # Admin login (password: noor2024)
-│           ├── stats/        # Dashboard statistics
-│           ├── content/      # CMS content editor
-│           ├── media/        # Media library
-│           ├── settings/     # App settings management
-│           └── ebooks/       # Ebook upload/management
-│               └── [id]/     # Single ebook update/delete
-├── components/
-│   ├── ui/                   # 47 shadcn/ui components (DO NOT modify manually)
-│   ├── landing/              # Landing page sections
-│   │   ├── LandingPage.tsx   # Main landing orchestrator
-│   │   ├── HeroSection.tsx   # Hero with CTA
-│   │   ├── FeaturesSection.tsx
-│   │   ├── HowItWorksSection.tsx
-│   │   ├── ScreenshotsSection.tsx
-│   │   ├── StatsSection.tsx
-│   │   ├── FAQSection.tsx
-│   │   ├── CTASection.tsx
-│   │   ├── LandingFooter.tsx
-│   │   └── GalaxyBackground.tsx  # Animated star canvas
-│   ├── noor/                 # Noor app (home/prayer/tasbeeh/qibla)
-│   │   ├── NoorShell.tsx     # Main shell with bottom nav
-│   │   ├── NoorAppLoader.tsx # Dynamic import wrapper
-│   │   ├── PrayerHome.tsx    # Prayer times home screen
-│   │   ├── PrayerSection.tsx # Prayer times list
-│   │   ├── PrayerCalendar.tsx # Monthly prayer calendar
-│   │   ├── TasbeehCounter.tsx # Dhikr counter
-│   │   ├── QiblaDirection.tsx # Qibla compass
-│   │   ├── QiblaSection.tsx
-│   │   ├── MapView.tsx       # Location picker (Leaflet)
-│   │   ├── LocationPicker.tsx
-│   │   ├── HomeSection.tsx   # Home dashboard
-│   │   ├── SettingsSection.tsx # Noor settings
-│   │   ├── DhikrSection.tsx
-│   │   ├── BooksSection.tsx  # Ebook library with notes/marks
-│   │   └── LanguageSwitcher.tsx
-│   ├── quran/                # Full Quran reader app
-│   │   ├── QuranApp.tsx      # Main Quran shell with sidebar
-│   │   ├── ReaderView.tsx    # Surah reader (Arabic + translations)
-│   │   ├── SurahList.tsx     # 114 surahs grid
-│   │   ├── JuzList.tsx       # 30 juz index
-│   │   ├── SearchView.tsx    # Quran text search
-│   │   ├── BookmarksView.tsx # Saved verses
-│   │   ├── CollectionsView.tsx # Bookmark folders
-│   │   ├── StatisticsView.tsx # Reading stats/streaks
-│   │   ├── MemorizationView.tsx # Memorization practice
-│   │   ├── TranslationsLibrary.tsx # Browse translations
-│   │   ├── TafsirPanel.tsx   # Tafsir display
-│   │   ├── TafsirLibrary.tsx
-│   │   ├── TajweedLegend.tsx
-│   │   ├── AudioPlayer.tsx   # Floating audio player bar
-│   │   ├── SettingsPanel.tsx # Quran settings
-│   │   ├── ShareSheet.tsx    # Share verse
-│   │   ├── SurahInfoPanel.tsx # Surah details
-│   │   ├── TranslationPicker.tsx
-│   │   ├── CommandPalette.tsx # Cmd+K search
-│   │   ├── OnboardingScreen.tsx # First-time onboarding
-│   │   ├── DownloadCenter.tsx
-│   │   └── DevToolsMenu.tsx  # Debug tools (hidden)
-│   ├── admin/                # Admin panel
-│   │   ├── AdminPanel.tsx    # Main admin orchestrator
-│   │   ├── AdminLogin.tsx    # Password login screen
-│   │   ├── AdminSidebar.tsx  # Admin sidebar navigation
-│   │   ├── DashboardView.tsx # Stats dashboard
-│   │   ├── ContentEditorView.tsx # Markdown content editor
-│   │   ├── MediaLibraryView.tsx # Image upload/management
-│   │   ├── BooksView.tsx     # Ebook upload/management
-│   │   └── SettingsView.tsx  # App settings editor
-│   ├── setup/
-│   │   └── SetupExportView.tsx # Project export page
-│   ├── install-prompt.tsx    # PWA install prompt
-│   └── pwa-register.tsx      # Service worker registration
-├── stores/                   # Zustand stores
-│   ├── useNoorStore.ts       # Noor app state (nav, location, tasbeeh)
-│   ├── useQuranStore.ts      # Quran state (reading, bookmarks, audio, settings)
-│   ├── useAdminStore.ts      # Admin auth state
-│   ├── useBookNotesStore.ts  # Private book notes/marks
-│   └── useDevToolsStore.ts   # Dev tools toggle
-├── lib/                      # Utility libraries
-│   ├── db.ts                 # Prisma client singleton + isDbAvailable()
-│   ├── quran-types.ts        # All TypeScript interfaces + Tajweed rules
-│   ├── prayer-times.ts       # Prayer time calculation (spherical trigonometry)
-│   ├── hijri-date.ts         # Gregorian ↔ Hijri conversion (Kuwaiti algorithm)
-│   ├── use-prayer-times.ts   # React hook for prayer times
-│   ├── use-quran-settings.ts # React hook for Quran settings
-│   ├── audio-cache.ts        # IndexedDB audio caching
-│   ├── translation-cache.ts  # Translation text caching
-│   ├── tajweed-renderer.ts   # Tajweed-colored Arabic rendering
-│   ├── verse-of-the-day.ts   # Random verse picker
-│   ├── app-settings.tsx      # React Context for app-wide settings
-│   ├── ebooks-static.ts      # Fallback ebook data (Vercel static)
-│   ├── use-local-dhikr.ts    # localStorage dhikr persistence
-│   ├── use-local-prayer-log.ts # localStorage prayer log
-│   ├── use-online-status.ts  # Online/offline detection
-│   └── utils.ts              # cn() helper for Tailwind class merging
-├── data/                     # Static reference data
-│   ├── surahs.ts             # All 114 surah metadata
-│   ├── surah-info.ts         # Extended surah info
-│   ├── translation-editions.ts # Available translation list
-│   └── tafsir-editions.ts    # Available tafsir list
-├── hooks/
-│   ├── use-mobile.ts         # Mobile viewport detection
-│   ├── use-toast.ts          # Toast notifications
-│   ├── useAudioEngine.ts     # Full audio playback engine (573 lines)
-│   └── useTranslationDownloader.ts # Download translations for offline
-└── lib/i18n/
-    ├── index.ts              # translate() function + useT() hook
-    ├── types.ts              # Locale type + LOCALES config
-    └── locales/
-        ├── en.ts             # English (primary)
-        ├── az.ts             # Azerbaijani
-        ├── tr.ts             # Turkish
-        ├── ka.ts             # Georgian
-        └── ru.ts             # Russian
+## 3. Repository structure
 
-prisma/
-└── schema.prisma             # Database schema
-
-public/
-├── manifest.json             # PWA manifest
-├── sw.js                     # Service worker
-├── noor-app.zip              # Project export zip
-└── books/                    # Uploaded ebook PDFs
+```text
+noor-app/
+├── src/
+│   ├── app/
+│   │   ├── layout.tsx            # Only <html>/<body>; fonts, providers, metadata, PWA wiring
+│   │   ├── page.tsx              # Non-localized landing, locale="en", force-dynamic
+│   │   ├── (app)/                # Auth-gated shell: account/
+│   │   ├── (auth)/               # login, register, forgot/reset password, verify email (always dark)
+│   │   ├── (main)/               # Empty route group
+│   │   ├── [locale]/             # Localized public site and in-app views (SSG per locale)
+│   │   └── api/                  # 56 route.ts handlers (section 7)
+│   ├── components/               # landing/, noor/, quran/, admin/, ui/, pwa-register.tsx
+│   ├── hooks/                    # Plain fetch/useEffect hooks (no TanStack Query hooks)
+│   ├── stores/                   # useAdminStore, useNoorStore, useQuranStore, useBookNotesStore, ...
+│   ├── lib/                      # auth, session-utils, password, admin-auth, db, kv, rate-limit, cache-headers, i18n/
+│   ├── i18n/                     # next-intl routing.ts, request.ts, config.ts
+│   ├── messages/                 # en, ru, ar, az, tr, ka next-intl catalogs
+│   ├── middleware.ts             # Node-runtime middleware: init + request id + next-intl
+│   └── instrumentation.ts
+├── prisma/                       # schema.prisma (PostgreSQL, 23 live models) + migrations/
+├── public/                       # sw.js, manifest.json, offline.html, icons, noor-app.zip
+├── messages/                     # Legacy next-intl copy (ar, bn, en, fr, id, ms, tr, ur)
+├── scripts/                      # lint/typecheck baselines, deploy-hostinger.sh, create-zip.py
+├── deploy/noor.service           # systemd unit for the VPS
+├── Caddyfile                     # VPS reverse proxy, TLS, cache and security headers
+├── docs/                         # BACKEND-AUDIT*.md, DEPLOY-HOSTINGER.md
+├── .github/workflows/            # ci.yml, deploy-hostinger.yml
+├── next.config.ts                # next-intl plugin, Sentry, SWC shim, security headers
+├── vercel.json                   # CSP and cache headers for Vercel
+└── package.json
 ```
 
----
+**Gates.** `npm run lint && npm run typecheck && npm test && npm run build` must pass. Lint and typecheck are baseline-gated by `scripts/*-baseline.json`; counts may not grow. Tests are Vitest in `src/**/__tests__/*.test.ts` (node env, no real DB or network). `postinstall` runs `prisma generate`, so a fresh install needs a valid `prisma/schema.prisma`.
 
-## 3. Routing System
+## 4. Routing and i18n
 
-**There is only ONE page: `src/app/page.tsx`**
+### 4.1 Website routing (next-intl)
 
-The app uses **hash-based routing** (not file-system routing):
+- `src/i18n/routing.ts` is the live routing table: locales **en, ru, ar** only (default `en`), `localePrefix: 'always'`, and 21 pathname keys (20 localized + `/`, which stays `'/'` in every locale). Examples: `/quran` → `/القرآن` / `/куран`, `/prayer-times` → `/أوقات-الصلاة` / `/время-намаза`, `/account` → `/الحساب` / `/аккаунт`, and `/admin` → `/الإدارة` / `/админ`.
+- Because the prefix is always present, an unprefixed URL is redirected to a locale-prefixed one. Do not assume `/` serves `src/app/page.tsx` under normal traffic.
+- `src/middleware.ts` runs on the **Node.js runtime** (`config.runtime = 'nodejs'`) with matcher `['/((?!_next|_vercel|.*\\..*).*)', '/api/:path*']`. It lazily runs `ensureInitialized()` once per process (a rejected init promise is cleared; init failures never block traffic), routes `/api/*` through `src/proxy.ts` for `x-request-id` correlation and structured request logging, and delegates everything else to `createMiddleware(routing)`.
 
-| Hash | View | Component | Description |
-|------|------|-----------|-------------|
-| `""` (default) | Landing | `LandingPage` | Marketing website |
-| `#app` | Noor App | `NoorAppLoader` → `NoorShell` | Main PWA app |
-| `#admin` | Admin | `AdminPanel` | Admin dashboard |
-| `#setup` | Export | `SetupExportView` | Project export page |
+### 4.2 Rendering model
 
-All heavy views are **dynamically imported** with `next/dynamic` and `ssr: false` to keep the initial bundle small.
+- Localized subpages declare `generateStaticParams()` over `routing.locales` and have no dynamic opt-out: they are statically generated per locale at build time.
+- The landing routes are the exception: `src/app/page.tsx` and `src/app/[locale]/page.tsx` both export `dynamic = 'force-dynamic'`, which overrides prebuilding.
+- `src/app/[locale]/layout.tsx` does not render `<html>/<body>`. It awaits `params`, calls `notFound()` on an unknown locale, loads messages with `getMessages({ locale })`, and wraps children in `NextIntlClientProvider`.
 
-**How it works in `page.tsx`:**
-```tsx
-useEffect(() => {
-  const handleHash = () => {
-    const hash = window.location.hash.replace('#', '');
-    if (hash === 'app') setView('app');
-    else if (hash === 'admin') setView('admin');
-    else if (hash === 'setup') setView('setup');
-    else setView('website');
-  };
-  handleHash();
-  window.addEventListener('hashchange', handleHash);
-}, []);
-```
+### 4.3 The known i18n split
 
-Inside the Noor App and Quran App, **internal navigation** uses Zustand state (not URLs):
-- `useNoorStore.currentView` — `'home' | 'quran' | 'tasbeeh' | 'qibla' | 'more'`
-- `useQuranStore.currentView` — `'surah-list' | 'reader' | 'search' | 'bookmarks' | ...`
+Three locale sources exist and they do not agree:
 
----
+| Source | Locales | Used by |
+|---|---|---|
+| `src/i18n/routing.ts` | en, ru, ar | Middleware and next-intl plugin (the only routable set) |
+| `src/i18n/request.ts` | en, az, tr, ka, ar, ru | Navigation helpers imported by blog/faq/guides/tutorials clients |
+| `src/lib/i18n` + `src/messages` | en, az, tr, ka, ar, ru | In-app shell (`useT`) plus six next-intl JSON catalogs |
 
-## 4. State Management
+- The website is intentionally English/Russian/Arabic; `az`, `tr`, and `ka` message files ship but are not routable by the website middleware.
+- `src/i18n/request.ts` defines a second `defineRouting` with six locales and no `pathnames`, consumed only for `usePathname` in a few client components, so client navigation can accept locales the middleware never routes.
+- The root layout hardcodes `<html lang="en">` for every route; `src/components/html-dir-sync.tsx` fixes `lang`/`dir` client-side from the first URL segment (falling back to the app-shell zustand locale), so SSR HTML is always `lang="en"`.
+- Marketing pages use `useTranslations` (next-intl); `components/noor` and `components/quran` use `useT` from `src/lib/i18n`. Alignment of the two systems is pending.
 
-### 4.1 Zustand Stores (Client-Side, Persisted to localStorage)
+### 4.4 Live reachability caveat
 
-| Store | Key | What it holds |
-|-------|-----|--------------|
-| `useNoorStore` | `noor-app-storage` | Navigation view, GPS lat/lng, tasbeeh count/target/dhikr, prayer calculation method |
-| `useQuranStore` | `quran-app-storage` | Current surah, Arabic/translation data, audio state, bookmarks, collections, read verses, reading streak, daily goal, all Quran settings (font sizes, reciter, reading mode, etc.) |
-| `useAdminStore` | `noor-admin-auth` | Auth state, sidebar toggle, active section |
-| `useBookNotesStore` | `noor-book-notes` | Private per-ebook notes and marks (bookmark/reading/finished) |
-| `useDevToolsStore` | (not persisted) | Dev tools panel open/close |
+`localePrefix: 'always'` redirects unprefixed paths into `/[locale]/...`, so the non-localized duplicates at the app root (`/blog`, `/faq`, `/guides`, `/tutorials`, `/contact`, `/knowledge-hub`, the `(app)` and `(auth)` groups) are likely unreachable in normal traffic — inferred, not verified end to end. Verified against the dev server:
 
-**Migration system:** `useQuranStore` has a `migrate()` function that handles version upgrades:
-- v0→v1: `selectedTranslation` (string) → `selectedTranslations` (string[])
-- v1→v2: Fixed wrong translation IDs
+- `GET /admin` → 307 to `/en/admin`, and `/en/admin` (plus `/ru/админ`, `/ar/الإدارة`) → **200**. The admin page lives at `src/app/[locale]/admin/page.tsx` with a standalone dark wrapper; it is deliberately outside the `(app)` group so the next-auth gate does not block the admin password login.
+- `GET /account` → 307 to `/en/account`, which returns 200. `src/app/[locale]/account/page.tsx` imports `AppLayout` but never renders it, so this route has **no app-shell header**.
 
-### 4.2 App Settings Context
+## 5. Data layer
 
-`src/lib/app-settings.tsx` exports a `SettingsProvider` (React Context) + `useAppSettings()` hook.
+### 5.1 Engine and access pattern
 
-**It is separate from Zustand** and handles:
-- Prayer method, Asr method, GPS coordinates
-- Appearance (hijri date, time format)
-- Quran reading settings (font sizes, modes, translations, reciter)
+- PostgreSQL only, via `DATABASE_URL`; Prisma generator `prisma-client-js`. SQLite and committed `*.db` files are prohibited (a past leak of password hashes).
+- `src/lib/db.ts` exports a lazy Prisma singleton cached on `globalThis` outside production, plus a legacy `db` Proxy that binds methods.
+- `isDbAvailable()` probes with `SELECT 1`, caches healthy for 30s and unhealthy for 5s, and collapses concurrent probes into one promise. Routes use it (or catch Prisma errors) to fall back to static data instead of failing.
 
-**The `useQuranStore.settings` also has Quran settings** — these two can overlap. The SettingsProvider is the "global" context used by the Noor shell; the store settings are specific to the Quran reader.
+### 5.2 Models by purpose (23 live models)
 
-### 4.3 Server State
+| Purpose | Models |
+|---|---|
+| Identity and access | `User`, `UserSession`, `EmailVerificationToken`, `PasswordResetToken` |
+| Quran and reading | `Bookmark`, `BookmarkCollection`, `ReadingProgress`, `LastRead`, `Edition`, `Reciter`, `TajweedRule`, `VerseOfTheDay` |
+| Worship and calendar | `PrayerLog`, `PrayerMethod`, `DhikrSession`, `IslamicEvent` |
+| Content and catalog | `SiteContent`, `MediaFile`, `Ebook`, `BlogPost`, `AppConfig` |
+| Audience and feedback | `NewsletterSubscriber`, `Feedback` |
 
-TanStack Query is available but **minimally used** — most data fetching is done with plain `useEffect` + `fetch()` or custom hooks. The app heavily relies on Zustand's `persist` middleware for offline-first data.
+Enums: `PostStatus` (DRAFT/PUBLISHED/ARCHIVED), `FeedbackType` (BUG/FEATURE/RATING/GENERAL/CONTACT), `FeedbackStatus` (OPEN/IN_PROGRESS/RESOLVED/CLOSED).
 
----
+- `User` holds an optional scrypt `passwordHash`, OAuth `provider`/`providerAccountId`, preferences JSON, 2FA fields, `rememberMe`, and `lastLoginAt`; it is the relation root for all user-owned data.
+- `UserSession` is the revocation record: unique random token, IP/user agent/device/location, `lastActive`, `expiresAt`, `revokedAt`; indexed on userId, token, expiresAt, and lastActive.
+- `SiteContent.value` is **JSON**, not a string, so arrays from `default-content.json` round-trip; indexed by section and `updatedAt`. `Feedback.userId` is a real FK with `onDelete: SetNull`, always derived from the session. `Bookmark.userId` is nullable (deleting the user cascades the bookmark); the `onDelete: SetNull` relation is `Bookmark.collection` on `collectionId`, so deleting a collection only nulls `collectionId`.
+- Known gap: `ReadingProgress` and `PrayerLog` composite uniques include a nullable `userId`, but Postgres treats NULLs as distinct, so they do not prevent duplicate anonymous rows. Partial unique indexes plus anonymous device-id scoping are deferred to one coherent migration.
+- `KnowledgeArticle`, `Testimonial`, and `Job` were removed; background-job state lives in KV/Redis (`src/lib/job-queue.ts`), not Postgres.
 
-## 5. Database (Prisma + SQLite)
+### 5.3 Migration workflow
 
-### Schema (`prisma/schema.prisma`)
+1. Edit `prisma/schema.prisma`; add explicit relations, `onDelete` behavior, and indexes for filtered/sorted columns.
+2. Run `npm run db:migrate` to create a timestamped folder under `prisma/migrations/`, then commit it.
+3. Never edit an applied migration; add a new one. Never commit `*.db` files or local database URLs.
+4. Verify data-preserving changes (such as the `SiteContent.value` string-to-JSONB migration) by reading a row back at runtime — type-checks do not prove values survived.
 
-```prisma
-datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")  // "file:./db/noor.db"
-}
+## 6. Auth and security
 
-model User              { id, email, name, createdAt, updatedAt }
-model Post              { id, title, content, published, authorId, ... }
-model Bookmark          { id, surahNumber, ayahNumber, collectionId?, note?, collection? }
-model BookmarkCollection { id, name, description?, color, bookmarks[] }
-model ReadingProgress   { id, surahNumber, ayahNumber, readAt, @@unique([surahNumber, ayahNumber]) }
-model LastRead          { id, surahNumber, ayahNumber, @@unique([surahNumber, ayahNumber]) }
-model SiteContent       { id, key (unique), value, type, section }
-model MediaFile         { id, filename, url, mimeType, size, alt?, folder }
-model Ebook             { id, title, author?, description?, category, language, pages?, fileName, fileUrl, fileSize, mimeType, coverUrl?, featured, downloads }
-```
+### 6.1 User sessions
 
-### DB Access Pattern
+- NextAuth v4 with **stateless JWT** and a static 7-day cookie `maxAge`. `PrismaAdapter` is not used: the schema has no NextAuth Account/Session models, and account linking is manual.
+- Credentials login creates a DB `UserSession` and embeds its id in the JWT as `sessionId`. DB expiry is 30 days with "remember me", otherwise 7 days; the JWT cookie itself always expires in 7 days, so `rememberMe` only lengthens the DB row.
+- Every `jwt` callback looks up the `UserSession` row, throttled to once per 60s per session. A missing, revoked, or expired row returns `null` and destroys the cookie; DB errors **fail open**. The `session` callback exposes `user.id` and `currentSessionId`, which API routes use to scope data.
+- Helpers in `src/lib/session-utils.ts`: `revokeUserSession` (ownership-checked), `revokeAllUserSessions` (optional exception; used after password reset), `validateSessionToken` (updates `lastActive`), and `cleanupExpiredSessions`.
+- Passwords: Node async scrypt, N=16384, keylen 64, 16-byte salt, stored as `scrypt$<saltHex>$<hashHex>`, compared with `timingSafeEqual`; a precomputed dummy hash equalizes login timing for unknown accounts.
+- Providers: credentials (requires `emailVerified`, 10 attempts/IP/60s), Google, and GitHub. The `signIn` callback performs manual linking: an existing account with a different provider is blocked; otherwise provider fields are updated and a `UserSession` created. GitHub emails are auto-verified only when the provider attests verification.
 
-**Critical:** The app is designed to work **with or without a database** (for Vercel serverless).
+### 6.2 Admin auth
 
-```typescript
-import { db, isDbAvailable } from '@/lib/db';
+- Admin is separate from NextAuth. `src/lib/admin-auth.ts` reads `ADMIN_PASSWORD`/`ADMIN_SECRET`; in production, missing env vars disable admin instead of falling back. Dev-only fallback credentials exist when `NODE_ENV !== 'production'`; never rely on them.
+- Tokens are HMAC-SHA256 in the format `noor.<expMs>.<hexSig>`, with a 24h TTL, verified with `timingSafeEqual`. Routes require `Authorization: Bearer <token>`; login is limited to 5 attempts/min/IP.
+- Every `/api/admin/*` route except `POST /api/admin/auth` calls `checkAdminAuth()` and returns 401 otherwise.
 
-// In every API route:
-if (!(await isDbAvailable())) {
-  // Return fallback data or empty result
-  return NextResponse.json(/* fallback */);
-}
-// Use db normally
-const data = await db.bookmark.findMany();
-```
+### 6.3 Rate limiting and caching primitives
 
-`db` is a **Proxy** that lazily creates a singleton PrismaClient. `isDbAvailable()` tries to connect once and caches the result.
+- `checkRateLimit()` prefers Redis fixed windows (`SET NX EX` + `INCR`) and falls back to an in-process sliding-window Map when Redis is unconfigured or returns null. `rateLimitBackend()` reports `redis` or `memory` on health; `getClientIp()` prefers the first `x-forwarded-for` hop, then `x-real-ip`.
+- `src/lib/kv.ts` uses Upstash REST over plain `fetch` (1500ms timeout; failures return null and never throw). A per-process L1 Map (max 500 entries, TTL, LRU-ish eviction) fronts Redis L2. `cachedJson` is cache-aside with an in-flight map that collapses concurrent producers; `kvDelete` clears both layers; `incrWithWindow` backs distributed limits.
+- `src/lib/cache-headers.ts` centralizes `cdnCacheHeaders(ttl)` (`public, s-maxage=<ttl>, stale-while-revalidate=<ttl*2>`) and `NO_STORE` (`no-store`). Per-user and admin responses use `NO_STORE`.
+
+### 6.4 HTTP headers and CSP
 
-**Environment:** `.env.local` must contain:
-```
-DATABASE_URL="file:./db/noor.db"
-```
+| Layer | Headers |
+|---|---|
+| `next.config.ts` (all deployments) | `X-Frame-Options: SAMEORIGIN`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: strict-origin-when-cross-origin`; `Permissions-Policy` (camera/mic/payment/usb denied, geolocation self); HSTS `max-age=63072000; includeSubDomains; preload` |
+| `vercel.json` (Vercel only) | Adds `Content-Security-Policy` and `X-XSS-Protection`. CSP allows `'unsafe-inline'`/`'unsafe-eval'` scripts, Google Fonts, and connect-src to `api.alquran.cloud`, `cdn.islamic.network`, `everyayah.com`, `api.aladhan.com`, `nominatim.openstreetmap.org`, `archive.org`; `worker-src 'self' blob:` |
+| `Caddyfile` (VPS) | Repeats X-Frame-Options, nosniff, X-XSS-Protection, Referrer-Policy, Permissions-Policy, and TLS-only HSTS; **no CSP** |
+
+- Security gap: CSP exists only on Vercel. The Hostinger standalone deployment serves no CSP.
+- Cache discrepancy: `vercel.json` serves `/sw.js` as `no-cache, no-store, must-revalidate` with `Service-Worker-Allowed: /`; Caddy caches it as `public, max-age=31536000, immutable`. The client uses `updateViaCache: 'none'`, so SW updates still bypass the HTTP cache, but Caddy overrides upstream.
+
+### 6.5 Security invariants
+
+- Validate writes with zod. Documented manual-validation exceptions: `admin/auth` (`typeof password`), `download-zip` (manual Range parsing), `quran/surah` (regex path allowlist), `quran/audio/[reciter]/[ayah]` (numeric checks), `ebooks/[id]/stream` and `/download` (manual id check), `newsletter/verify` (manual token/email), `reset-password/validate`, `send-verification`, `admin/editions`, and `quran/surah/[id]` (no numeric id validation). `health` and `setup-script` take no validated input.
+- Derive user identity from the session, never a request body (`Feedback` is the canonical example). Admin writes of public catalogs must `kvDelete` the matching cache key.
+- Ebook stream enforces path containment and re-checks the SSRF allowlist on every redirect hop (`redirect: 'manual'` + loop); `/api/ebooks/[id]/download` performs a single allowlist check and returns a 302 to the client (the server never follows redirect hops on that path). Only `stream` supports Range/206/416. Auth forms are enumeration-safe, and public forms (`feedback`, `contact`) use honeypots.
+- Every route exports `maxDuration` (30 default, 60 upload/stream, 10 ops) except one (section 7.6).
+
+## 7. API map
+
+There are 56 `route.ts` handlers. There is no `src/app/api` middleware; each handler enforces its own auth and validation. Session guards live in `src/lib/auth.ts`; admin checks in `src/lib/admin-auth.ts`.
+
+### 7.1 Auth (10)
+
+| Route | Methods | Auth and limits | Validation and caching |
+|---|---|---|---|
+| `/api/auth/[...nextauth]` | GET, POST | NextAuth | Delegates the full provider flow; `maxDuration` 30 |
+| `/api/auth/register` | POST | Public; 5/min/IP; 503 if DB down | zod: email <=254, password 8-128, name <=100 |
+| `/api/auth/forgot-password` | POST | Public; 3/hour/IP | zod email; always returns generic success |
+| `/api/auth/reset-password` | POST | Public; 10/min/IP | zod token+password; atomic one-time claim; revokes all sessions |
+| `/api/auth/reset-password/validate` | POST | Public; 10/min/IP | Manual token check; the only route without `maxDuration` |
+| `/api/auth/send-verification` | POST | Public; 3/min/IP | Manual email-regex or token branch (no zod) |
+| `/api/auth/verify-email` | POST | Public; 10/min/IP | zod token; atomic one-time claim |
+| `/api/auth/sessions`, `/api/auth/sessions/[id]` | GET, DELETE; DELETE | Session required (401); ownership (403) | 30/min GET, 5/hour DELETE-all, 20/min single delete; id <=64; GET `NO_STORE` |
+| `/api/auth/user` | GET, PATCH, DELETE | Session required (401) | zod; preferences <=32KB; 20/min PATCH, 2/hour DELETE; GET `NO_STORE` |
+
+### 7.2 User data (6) — optional auth
+
+These use `getSessionUserId()` and fall back to a shared legacy `userId = null` bucket instead of returning 401. Anonymous device scoping is the deferred fix.
+
+| Route | Methods | Validation | Limits and caching |
+|---|---|---|---|
+| `/api/bookmarks` | GET, POST, DELETE | zod surah 1-114, note <=2000; collection ownership; delete-by-id 404 | 30/min writes; GET `NO_STORE` |
+| `/api/collections` | GET, POST, DELETE | zod name <=100, description <=1000, `#RRGGBB` color; ownership 404 | 20/min writes; GET `NO_STORE` |
+| `/api/progress` | GET, POST | zod surah/ayah | 60/min POST; GET `NO_STORE` |
+| `/api/prayer-log` | GET, POST | Strict zod `YYYY-MM-DD` + booleans; regex from/to | 30/min POST; both methods `NO_STORE` |
+| `/api/dhikr` | GET, POST | Manual type allowlist; count 1-10000; date regex | 60/min POST; types GET CDN 24h, sessions GET `NO_STORE` |
+| `/api/feedback` | POST | zod enums, title <=200, content <=10000, rating 1-5, honeypot | 10/min/IP; `userId` from session |
+
+### 7.3 Quran (8) — public proxy and cache
+
+| Route | Methods | Validation | Caching |
+|---|---|---|---|
+| `/api/quran/surah` | GET | `path` <=200 chars against 7 anchored allowlists (`edition/<id>` is one bounded segment) | 30-min KV + `s-maxage=1800`; upstream revalidate 3600 |
+| `/api/quran/surah/[id]` | GET | edition/translations sanitized; **no numeric check on `id`** | 30-min KV + `s-maxage=1800` |
+| `/api/quran/wordbyword/[id]` | GET | surah 1-114; lang `^[a-z]{2}\.word$` | 30-min KV + `s-maxage=1800`; upstream 1800 |
+| `/api/quran/tafsir/[id]` | GET | surah 1-114, ayah 1-286, edition allowlist | 30-min KV + `s-maxage=1800`; 404 uncached; upstream error 502 |
+| `/api/quran/tajweed/[id]` | GET | surah 1-114 | 24h + `s-maxage=86400`; 404 uncached |
+| `/api/quran/audio/[reciter]/[ayah]` | GET, OPTIONS | ayah 1-6236, reciter allowlist, quality 64 or 128 | Range streaming with CDN failover; `public, max-age=604800, immutable`; CORS `*`; `maxDuration` 60 |
+| `/api/quran/audio/everyayah/[folder]/[file]` | GET, OPTIONS | folder `^[a-zA-Z0-9_-]+$`, file `^\d{6}$` | Same failover and Range handling; 7-day immutable |
+| `/api/quran/search` | GET | q trimmed and <=200, lang ar or en, size 1-50 | 5-min KV + `s-maxage=300`; upstream error 502 |
 
----
+### 7.4 Admin (16) — HMAC bearer required
+
+| Route | Methods | Validation | Limits and caching |
+|---|---|---|---|
+| `/api/admin/auth` | POST | Manual typeof check | 5/min/IP; issues a 24h token; the only unauthenticated admin path |
+| `/api/admin/users` | GET, PATCH, DELETE | zod `.strict` whitelist excluding passwordHash/provider/2FA secret | 60/min PATCH, 30/min DELETE |
+| `/api/admin/jobs` | GET, POST, DELETE | zod enum + `superRefine` bounds (warm-cache <=20 URLs, send-email <=254) | 30/min per action |
+| `/api/admin/analytics/summary`, `/api/admin/stats` | GET | none beyond auth | Analytics aggregates labeled `source: 'limited'`; stats fall back to static data on DB outage |
+| `/api/admin/media` | GET, POST, DELETE | Folder/extension/MIME allowlists; 20MB cap | 20/min upload, 30/min delete; GET `NO_STORE`; `maxDuration` 60 |
+| `/api/admin/settings`, `/api/admin/app-config` | GET, PUT; GET, POST, DELETE | zod map <=200 keys/values <=10KB; `.strict` upsert | 60/min writes, 30/min deletes; GET `NO_STORE` |
+| `/api/admin/prayer-methods`, `/api/admin/reciters`, `/api/admin/tajweed-rules`, `/api/admin/islamic-events` | GET, POST, DELETE | zod `.strict` per model | 60/min POST, 30/min DELETE; GET `NO_STORE`; mutations `kvDelete` the matching public key |
+| `/api/admin/editions` | GET, POST, DELETE | Manual regex (id/kind/language, meta <=16KB) | 60/min mutations; GET `NO_STORE` |
+| `/api/admin/ebooks` | GET, POST | Multipart, extension allowlist, 200MB, `sanitizeRichHtml` | 20/min; GET `NO_STORE`; `maxDuration` 60 |
+| `/api/admin/ebooks/[id]` | PUT, DELETE | zod update whitelist + `sanitizeRichHtml` | 60/min PUT, 30/min DELETE; `maxDuration` 60 |
+| `/api/admin/content` | GET, POST, PUT | zod single-item and bulk (<=200 items) | 60/min POST, 30/min PUT; GET `NO_STORE` |
 
-## 6. Internationalization (i18n)
+### 7.5 Public content (13)
 
-### Architecture
+| Route | Methods | Validation | Caching |
+|---|---|---|---|
+| `/api/editions` | GET | kind whitelist | DB branch `s-maxage=600, swr=3600`; static fallback uncached |
+| `/api/verse-of-the-day` | GET | optional date regex | DB branch `s-maxage=3600, swr=86400`; static fallback uncached |
+| `/api/prayer-methods`, `/api/tajweed-rules`, `/api/reciters`, `/api/islamic-events` | GET | none | Rows cached 3600 via `cachedJson` + `public, max-age=3600, swr=86400`; static fallback |
+| `/api/prayer-times` | GET | lat [-90,90], lon [-180,180], date, method | 1h KV + `s-maxage=3600`; upstream error 502 |
+| `/api/ebooks` | GET, POST | POST zod id <=64 | Catalog GET `s-maxage=300`; download counter 30/min/IP |
+| `/api/ebooks/[id]/stream` | GET, OPTIONS | id <=64; path containment; SSRF allowlist per hop | 60/min/IP; RFC 7233 Range/206/416; CORS `*`; `public, max-age=3600`; `runtime=nodejs`, `force-dynamic` |
+| `/api/ebooks/[id]/download` | GET, OPTIONS | id <=64; SSRF allowlist; path containment | 30/min/IP; `Cache-Control: private, no-cache` |
+| `/api/newsletter/subscribe`, `/api/newsletter/verify` | POST; GET | zod email/source; token/email length caps | 5/min subscribe, 10/min verify; hashed one-time token; one generic invalid-link redirect |
+| `/api/contact` | POST | zod name/email/subject/message 10-5000 + honeypot | 3/min/IP; DB best-effort + email send |
+
+### 7.6 Ops (3)
 
-- **Custom system** (not next-intl for translations, though the package is installed)
-- 5 locales: `en`, `az`, `tr`, `ka`, `ru` (English is default/fallback)
-- Each locale is a flat nested object in `src/lib/i18n/locales/{locale}.ts`
+| Route | Methods | Behavior |
+|---|---|---|
+| `/api/health` | GET | DB latency, Redis/KV health, rate-limit backend, uptime; 200 or 503; `no-store`; `force-dynamic`; `maxDuration` 10 |
+| `/api/setup-script` | GET | Permanently disabled: hardcoded 404 (source-disclosure endpoint removed); `maxDuration` 10 |
+| `/api/download-zip` | GET | Streams `public/noor-app.zip`; RFC 7233 Range incl. suffix `bytes=-N`, 416; distinguishes 404/500/503; `no-cache`; `maxDuration` 60 |
 
-### Usage
+`maxDuration`: 55 of 56 routes export it — 60 for upload and stream endpoints, 10 for health/setup-script, 30 for the rest. Only `/api/auth/reset-password/validate` omits it.
 
-```tsx
-import { useT, useLocale, useLocaleInfo } from '@/lib/i18n';
+## 8. Frontend architecture
 
-function MyComponent() {
-  const t = useT();                    // t('nav.home') → "Home"
-  const locale = useLocale();          // 'en' | 'az' | ...
-  const info = useLocaleInfo();        // { code, name, nativeName, flag, dir }
-  return <h1>{t('quran.theNobleQuran')}</h1>;
-}
-```
+### 8.1 Route groups
 
-### How it works
+- `src/app/layout.tsx` is the only document shell. It emits `<html lang="en" suppressHydrationWarning>` and `<body>`, loads Geist, Geist Mono, Amiri and Amiri Quran, sets `metadataBase` from `NEXT_PUBLIC_SITE_URL` (default `http://localhost:3000`), links the manifest, emits a JSON-LD `SoftwareApplication` block, and mounts `ThemeProvider`, `SessionProviderWrapper`, `AnalyticsProvider`, `PwaRegister`, `InstallPrompt`, `HtmlDirSync`, `Toaster` and Vercel Analytics.
+- `(app)` is a client auth gate: `useSession` plus redirect to `/login?callbackUrl=/account`, a spinner while loading, and `null` when unauthenticated. Its header links `/account` and `/account?tab=profile|preferences|security`, with a `UserMenu`; children render in a `max-w-6xl` `<main>` with a framer-motion fade/slide.
+- `(auth)` is an always-dark surface (`bg-[#030208] text-white`) with `GalaxyBackgroundClient` and a centered `max-w-md` main. `(main)` exists but contains no files.
+- In-app views under `[locale]` (`prayer-times`, `quran`, `dhikr`, `qibla`, `ebooks`, `calendar`) render `NoorAppWrapper initialView=...`, which maps routes to `NoorViewType` (`prayer-times` to `home`, `quran` to `quran`, `dhikr` to `tasbeeh`, `qibla` to `qibla`) and renders `NoorShell`. Non-localized marketing duplicates also exist at the app root (`page.tsx`, `blog`, `blog/[slug]`, `contact`, `faq`, `guides`, `knowledge-hub`, `tutorials`, `newsletter/verify`); the root page renders `LandingPageClient` with a hardcoded `locale="en"`.
 
-1. `useI18nStore` (Zustand, persisted) stores the selected locale
-2. On first visit, `detectLocale()` checks `localStorage` → browser `navigator.language` → falls back to `'en'`
-3. `translate(locale, key, params?)` resolves dot-path keys: `t('nav.home')` → looks up `locales[locale].nav.home`
-4. Supports interpolation: `t('home.prayed', { count: 5 })` → `"You prayed {{count}} times"`
-5. Missing keys fall back to English, then return the key itself (so missing translations are visible)
+### 8.2 Theme
 
-### Adding a new translation key
+- Tailwind v4 tokens live in `src/app/globals.css`: `@custom-variant dark (&:is(.dark *))` and `@theme inline` mapping `background`, `foreground`, `card`, `primary`, `accent`, `border`, `sidebar`, and `chart-1..5` to CSS variables.
+- Light `:root` values are oklch: emerald primary `oklch(0.52 0.17 155)`, gold accent `oklch(0.78 0.14 85)`, background `oklch(0.985 0.005 150)`, radius `0.75rem`. `.dark` overrides every token: background `oklch(0.12 0.02 160)`, foreground `oklch(0.92 0.015 155)`, card `oklch(0.16 0.025 160)`, border `oklch(0.28 0.03 160)`.
+- `ThemeProvider` uses `attribute="class"`, `defaultTheme="system"`, `enableSystem`, and `disableTransitionOnChange`; the `(app)` layout hides the galaxy background in light mode (`resolvedTheme !== 'light'`). Admin is force-dark via a scoped `<div className="dark">`, not a toggle. Landing and auth are permanently dark hardcoded canvases and do not consume theme tokens.
 
-Add the same key to ALL 5 locale files:
-```ts
-// en.ts
-export default { ..., newSection: { title: 'New Section' } };
+### 8.3 Landing
 
-// az.ts
-export default { ..., newSection: { title: 'Yeni Bölmə' } };
-// ... same for tr, ka, ru
-```
-
-### Translation key structure (namespaces)
-
-Each locale file has top-level namespaces: `nav`, `home`, `prayer`, `quran`, `search`, `bookmarks`, `settings`, `dhikr`, `qibla`, `stats`, `memorization`, `tafsir`, `audio`, `onboarding`, `books`, `admin`, etc.
-
----
-
-## 7. App Sections — Deep Dive
-
-### 7.1 Landing Page
-
-**Component:** `src/components/landing/LandingPage.tsx`
-
-A single-page marketing site with animated galaxy background. Sections:
-- Hero with CTA ("Open App")
-- Features, How It Works, Screenshots, Stats, FAQ, CTA, Footer
-
-**Important:** The navbar has a "Download ZIP" link (`<a href="/noor-app.zip" download>`) for project export.
+`LandingPage` renders, in order: JSON-LD, `GalaxyBackground`, `ScrollProgressBar`, `LandingNav`, then `HeroSection`, `FeaturesSection`, `HowItWorksSection`, `ScreenshotsSection`, `StatsSection`, `TestimonialsSection`, `FAQSection`, `CTASection`, then `FeedbackWidget`, `LandingFooter`, and a scroll-to-top button after `scrollY > 400`.
 
-### 7.2 Noor App (Main PWA)
+- `LandingNav` links `#features`, `#how-it-works`, `#faq`, and `/[locale]/contact`, plus either an auth CTA or a logged-in dropdown; it blurs and adds a bottom border once scrolled. `GalaxyBackground` layers a fixed NASA galaxy `<picture>` (webp/jpeg), 120s drift and 45s breathe animations, and a seeded canvas star field with mouse parallax, drifting stars and shooting stars.
+- `LandingPageClient` bounces installed-PWA launches from the marketing page to `/[locale]/prayer-times`; its Open App action goes to `/[locale]/account`. Copy comes from next-intl namespaces `home`, `common`, and `nav`; the Install button drives the PWA install flow with iOS add-to-home-screen instructions.
 
-**Entry:** `NoorAppLoader` (dynamic import) → `NoorShell`
+### 8.4 Account and admin
 
-**NoorShell** (`src/components/noor/NoorShell.tsx`) is the main container:
-- **Bottom tab navigation** on mobile: Home, Quran, Dhikr, Qibla, More
-- **Sidebar navigation** on desktop (collapsible)
-- Integrates: `PrayerHome`, `QuranApp`, `TasbeehCounter`, `QiblaDirection`
-- Language switcher in header
-- Dark/light theme toggle
-
-**Sub-sections:**
-
-#### PrayerHome (`home-section.tsx`)
-- Shows today's prayer times (fetched from `/api/prayer-times`)
-- Hijri date display (calculated client-side via `hijri-date.ts`)
-- Next prayer countdown
-- Quick actions (qibla, tasbeeh, quran)
-- Verse of the day
+- Account (`src/app/(app)/account`) is server-rendered with `force-dynamic` + `getServerSession`; the client seeds from `initialSession` and uses query-param tabs (`?tab=`) rendered as a plain `<nav>`, not Radix Tabs. **Profile** shows identity badges, stat cards, an editable name (email disabled) and Connected Accounts; save PATCHes `/api/auth/user` then calls `session.update({name})`. **Preferences** has light/dark/system buttons, a language select hardcoded to en/ru/ar, and notification toggles. **Security** has change-password (only when `hasPassword`), a `SessionManagerCard` that lists/revokes sessions, and a delete-account danger zone. Account strings are hardcoded English, not next-intl.
+- Admin (`src/app/[locale]/admin`) registers seven sections: `dashboard`, `content`, `media`, `books`, `users`, `settings`, `preview`. `preview` has `component: null` and shows a placeholder with an Open Site button; the sidebar mirrors the registry with an active emerald highlight. All six real views are code-split with `next/dynamic { ssr: false }`; `AdminPanel` creates one `QueryClient` per mount and animates section changes with `AnimatePresence`.
+- Admin auth state persists in `useAdminStore` (localStorage `noor-admin-auth`, version 1); login POSTs `/api/admin/auth` and stores the token under `noor-admin-token`.
 
-#### PrayerSection / PrayerCalendar
-- Full prayer times list
-- Monthly calendar view with prayer log
-- Asr method selection (Shafi'i / Hanafi)
+### 8.5 State
 
-#### TasbeehCounter
-- Dhikr counter with vibration feedback
-- Preset dhikr phrases (SubhanAllah, Alhamdulillah, Allahu Akbar, etc.)
-- Custom target (33, 99, 100, 1000)
-- Reset functionality
-
-#### QiblaDirection
-- Calculates Qibla direction using GPS coordinates
-- Renders a compass (CSS rotation based on bearing)
-- Uses `react-leaflet` + `MapView` for location picking
-
-#### BooksSection (`books-section.tsx`)
-- Displays ebooks from API (`/api/ebooks`) or static fallback
-- Per-book private notes (stored in `useBookNotesStore`)
-- Per-book marks: bookmark, currently reading, finished
-- Download tracking (POST to `/api/ebooks`)
-- NO admin UI here (admin is separate at `#admin`)
-
-### 7.3 Quran Reader
-
-**Entry:** `QuranApp` (`src/components/quran/QuranApp.tsx`)
-
-This is a **complete Quran study application** with sidebar navigation:
-
-#### ReaderView (`ReaderView.tsx`)
-The core reading experience:
-- Loads Arabic text from `https://api.alquran.cloud/v1/surah/{number}`
-- Loads selected translations from `https://api.alquran.cloud/v1/surah/{number}/{edition}`
-- Supports 4 reading modes: `mushaf` (Arabic only), `translation`, `both`, `classic`
-- Optional tajweed coloring (from `quran-tajweed` edition)
-- Optional word-by-word translation
-- Per-verse bookmarking
-- Click verse → shows tafsir panel, share sheet
-- Auto-scroll during audio playback
-
-#### Audio System (`useAudioEngine.ts` — 573 lines)
-Custom audio engine built on HTML5 Audio:
-- Streams audio from `https://cdn.islamic.network/quran/audio/128/{reciter}/{ayah}.mp3`
-- Caches audio in **IndexedDB** via `audio-cache.ts` for offline use
-- Playback controls: play/pause, next/prev, seek, speed, volume
-- Repeat modes: none, single ayah, all surah, range
-- Configurable delay between ayahs
-- Queue management for continuous playback
-
-#### SearchView
-- Searches via `https://api.alquran.cloud/v1/search/{query}/all/en`
-- Groups results by surah
-- Click result → opens ReaderView at that verse
-
-#### MemorizationView
-- Hides translations to test memorization
-- Shows first letter of each word as hint
-- Peek/reveal functionality
-
-#### StatisticsView
-- Reading streak (consecutive days)
-- Total verses read
-- Daily goal progress
-- Juz completion percentage
-
-#### TranslationsLibrary / TafsirLibrary
-- Browse available translations from `translation-editions.ts`
-- Browse tafsir from `tafsir-editions.ts`
-- Download for offline (via `useTranslationDownloader`)
-
-### 7.4 Admin Panel
-
-**Entry:** `AdminPanel` → `AdminLogin`
-
-**Authentication:**
-- Password + secret: env vars `ADMIN_PASSWORD` / `ADMIN_SECRET` (no fallbacks in production)
-- Login: `POST /api/admin/auth` returns an HMAC-signed token valid 24h (`noor.<exp>.<sig>`), rate limited 5/min/IP
-- Requests: `Authorization: Bearer noor.<exp>.<sig>`; the client stores the token in `localStorage`
-
-**Sections:**
-
-| Section | Component | What it does |
-|---------|-----------|-------------|
-| Dashboard | `DashboardView` | Shows stats (total verses read, bookmarks, ebooks, etc.) |
-| Content | `ContentEditorView` | Edit site content (CMS) stored in `SiteContent` table |
-| Media | `MediaLibraryView` | Upload/manage images (storage driver: `public/uploads/` or Vercel Blob) |
-| Books | `BooksView` | Upload ebooks (PDF), manage metadata, toggle featured |
-| Settings | `SettingsView` | Edit app settings stored in DB |
-
-**Admin ebook upload flow:**
-1. Admin selects PDF file + fills metadata (title, author, category, etc.)
-2. POST to `/api/admin/ebooks` with `FormData`
-3. Server stores the file through `lib/storage.ts` — local driver: `public/books/{timestamp}-{filename}`; blob driver (Vercel Blob): object storage URL (set `BLOB_READ_WRITE_TOKEN`)
-4. Server creates `Ebook` record in Prisma DB (the DB is the only catalog — no filesystem manifest mirror)
-
----
-
-## 8. API Routes — Complete Map
-
-### Public APIs
-
-| Method | Route | Purpose |
-|--------|-------|---------|
-| GET | `/api/health` | Health check (DB + L2 cache + rate-limit backend, latency, uptime) |
-| GET | `/api/prayer-times` | Calculate prayer times (query: `latitude`, `longitude`, `method`, `asrMethod`) |
-| GET/POST | `/api/prayer-log` | Get/log prayer times |
-| GET/POST | `/api/progress` | Get/submit reading progress |
-| GET/POST/DELETE | `/api/bookmarks` | Bookmark CRUD |
-| GET/POST/PUT/DELETE | `/api/collections` | Collection CRUD |
-| GET/POST | `/api/dhikr` | Get/submit dhikr count |
-| GET | `/api/ebooks` | List ebooks (DB seeded from static catalog → static fallback) |
-| POST | `/api/ebooks` | Track ebook download |
-| GET | `/api/quran/surah` | List all surahs |
-| GET | `/api/quran/surah/[id]` | Get surah by number |
-| GET | `/api/quran/search` | Search Quran text |
-| GET | `/api/quran/tafsir/[id]` | Get tafsir for surah |
-| GET | `/api/quran/tajweed/[id]` | Get tajweed-colored text |
-| GET | `/api/quran/wordbyword/[id]` | Get word-by-word translation |
-| GET | `/api/quran/audio/[reciter]/[ayah]` | Proxy audio with caching headers |
-| GET | `/api/editions` | Translation + tafsir catalog (DB → static fallback) |
-| GET | `/api/verse-of-the-day` | Deterministic daily verse (DB → static fallback) |
-| GET | `/api/download-zip` | Stream project zip (404 until `public/noor-app.zip` exists) |
-| GET | `/api/setup-script` | Permanently disabled (404) — security hotfix |
-
-### Admin APIs (require `Authorization: Bearer noor.<exp>.<sig>` — see `lib/admin-auth.ts`)
-
-| Method | Route | Purpose |
-|--------|-------|---------|
-| POST | `/api/admin/auth` | Login (returns a signed, expiring token) |
-| GET | `/api/admin/stats` | Dashboard statistics |
-| GET/POST/PUT | `/api/admin/content` | CMS content (bulk PUT) |
-| GET/POST | `/api/admin/media` | Media library |
-| DELETE | `/api/admin/media` | Delete media (query: `id`) |
-| GET/PUT | `/api/admin/settings` | App settings |
-| GET/POST | `/api/admin/ebooks` | List/upload ebooks |
-| PUT/DELETE | `/api/admin/ebooks/[id]` | Update/delete single ebook |
-| GET/POST/DELETE | `/api/admin/editions` | Edition catalog CRUD |
-
----
-
-## 9. External APIs Used
-
-| API | Base URL | Purpose |
-|-----|----------|---------|
-| Al Quran Cloud | `https://api.alquran.cloud/v1/` | Arabic text, translations, tajweed, search |
-| Islamic Network CDN | `https://cdn.islamic.network/quran/audio/128/` | Audio recitations |
-| Aladhan | `https://api.aladhan.com/v1/` | Prayer times (alternative, not actively used — custom calculation preferred) |
-
-**Note:** Prayer times are calculated **client-side** using `prayer-times.ts` (spherical trigonometry). The server API at `/api/prayer-times` does the same calculation. The app does NOT depend on Aladhan for prayer times.
-
----
-
-## 10. Key Libraries & Custom Hooks
-
-### Custom Hooks
-
-| Hook | File | Purpose |
-|------|------|---------|
-| `useT()` | `lib/i18n/index.ts` | Translation function |
-| `useLocale()` | `lib/i18n/index.ts` | Current locale code |
-| `useLocaleInfo()` | `lib/i18n/index.ts` | Full locale info (name, flag, dir) |
-| `useAppSettings()` | `lib/app-settings.tsx` | Global app settings context |
-| `usePrayerTimes()` | `lib/use-prayer-times.ts` | Fetch/cache prayer times |
-| `useQuranSettings()` | `lib/use-quran-settings.ts` | Quran-specific settings |
-| `useAudioEngine()` | `hooks/useAudioEngine.ts` | Full audio playback engine |
-| `useTranslationDownloader()` | `hooks/useTranslationDownloader.ts` | Download translation for offline |
-| `useMobile()` | `hooks/use-mobile.ts` | `window.innerWidth < 768` |
-| `useOnlineStatus()` | `lib/use-online-status.ts` | Online/offline detection |
-
-### Utility Libraries
-
-| Module | Purpose |
-|--------|---------|
-| `db.ts` | Prisma singleton + `isDbAvailable()` fallback pattern |
-| `prayer-times.ts` | Prayer calculation with 7 methods (MWL, ISNA, Egypt, Makkah, Karachi, Tehran, Jafari) |
-| `hijri-date.ts` | Gregorian ↔ Hijri conversion (Kuwaiti Algorithm, ±1 day accuracy) |
-| `audio-cache.ts` | IndexedDB-based audio file caching |
-| `translation-cache.ts` | In-memory translation text caching |
-| `tajweed-renderer.ts` | Renders Arabic text with tajweed color coding |
-| `verse-of-the-day.ts` | Deterministic daily verse based on date |
-| `ebooks-static.ts` | Fallback ebook data when DB is unavailable |
-
----
-
-## 11. Data Flow Patterns
-
-### Pattern 1: API with DB Fallback
-
-Most API routes follow this pattern:
-```
-Request → isDbAvailable()?
-  ├─ Yes → Query Prisma DB
-  └─ No  → Return static fallback / empty array
-```
-
-### Pattern 2: Client-Side Fetch + Zustand Cache
-
-Components fetch data in `useEffect`, store in Zustand:
-```
-Component mounts → fetch('/api/...') → setZustandState(data)
-→ Subsequent renders use cached Zustand state
-```
-
-### Pattern 3: Direct External API (No Proxy)
-
-The Quran reader fetches directly from `api.alquran.cloud` (not through our API):
-```
-ReaderView → fetch('https://api.alquran.cloud/v1/surah/1') → setState
-```
-
-This means the reader works even without our backend. The `/api/quran/*` routes exist for caching/proxying but the reader primarily calls external APIs directly.
-
-### Pattern 4: Audio Streaming + IndexedDB Cache
-
-```
-useAudioEngine → Check IndexedDB cache
-  ├─ Cached → Create blob URL from cache → Play
-  └─ Not cached → Fetch from cdn.islamic.network → Store in IndexedDB → Play
-```
+| Store | Persist key | Holds |
+|---|---|---|
+| `useAdminStore` | `noor-admin-auth` | auth, sidebar, active section |
+| `useNoorStore` | `noor-app-storage` | current/previous view, location, tasbeeh, calculation method, userId |
+| `useQuranStore` | `quran-app-storage` | reader, audio, bookmarks, collections, progress, settings, goals, tafsir, translations; v0 to 1 and v1 to 2 migrations |
+| `useBookNotesStore` | `noor-book-notes` | ebook notes and marks |
+| `useDevToolsStore` | not persisted | UI toggle |
+| `useI18nStore` (in `src/lib/i18n`) | `noor-i18n-locale` | app-shell locale |
 
-### Pattern 5: Offline-First with localStorage
+TanStack Query is scoped to two islands: the admin panel (per-mount `QueryClient`) and the Quran app (module-level client in `NoorAppLoader` with `staleTime` 10 min, `gcTime` 30 min, `retry` 1, and no refetch on focus). `src/hooks/` contains no TanStack Query hooks: it holds plain fetch/`useEffect` wrappers with static fallbacks (`usePrayerMethods`, `useReciters`, `useTajweedRules`, `useIslamicEvents`, `useLandingContent`) plus audio/translation/performance/toast utilities. `useLandingContent` is dead code (no importers) and points at an admin API path.
 
-All user preferences, bookmarks, reading progress, and notes are stored in localStorage via Zustand's `persist` middleware. The app works fully offline for:
-- Prayer time calculation (pure math)
-- Hijri date (pure math)
-- Quran reading (cached in memory/IndexedDB)
-- Tasbeeh counter
-- Bookmarks and notes
-- All settings
+## 9. PWA and offline
 
----
+- `public/sw.js` is version `noor-v1.2.0` and owns five caches: `app-shell`, `quran-text`, `quran-audio`, `api`, `static`; audio is capped at 500 entries. The precache allowlist is exactly six URLs: `/`, `/manifest.json`, `/icons/icon-192.png`, `/icons/icon-512.png`, `/icons/apple-touch-icon.png`, `/offline.html`. Install tolerates individual failures (`Promise.allSettled`) and calls `skipWaiting()`; activate preserves `*-quran-audio`/`*-quran-text` across version bumps, prunes audio, deletes other stale caches, and calls `clients.claim()`.
+- Fetch handling is GET-only: same-origin plus exactly four Quran origins (`api.alquran.cloud`, `cdn.islamic.network`, `api.quran.com`, `everyayah.com`). `/_next/webpack-hmr` and requests carrying `RSC: 1` are bypassed.
+- Strategies: navigation is network-first and honest about failure (it rethrows a real network error when `navigator.onLine` is true; offline falls back to a cached page, then `/offline.html`, then an inline 503). Quran audio is cache-first keyed by URL with the Range header stripped; Quran text and same-origin `/api/` are network-first; static assets are cache-first with background revalidation; remaining GETs are stale-while-revalidate.
+- **PII boundary**: the API cache allowlist is nine regexes: `^/api/prayer-times$`, `^/api/quran/`, `^/api/editions$`, `^/api/verse-of-the-day$`, `^/api/reciters$`, `^/api/islamic-events$`, `^/api/tajweed-rules$`, `^/api/prayer-methods$`, and `^/api/ebooks$` (catalog only). Everything else (auth, admin, bookmarks, collections, progress, prayer-log, dhikr, newsletter, contact, feedback, health) is network-only and returns `503 {"error":"offline"}` on failure. Responses are cached only when `ok`, not 204, and `Cache-Control` lacks `no-store` or `private`.
+- Registration (`src/components/pwa-register.tsx`): `/sw.js` with scope `/` and `updateViaCache: 'none'`, `reg.update()` every 30 minutes, hourly `sync-prayer-times` when supported, and one reload on `controllerchange`. Manifest: `start_url` `/en/prayer-times?utm_source=pwa`, `display: standalone`, window-controls-overlay first in `display_override`, theme `#059669`, background `#0c0a09`, 192/512 any plus maskable icons, and three shortcuts (prayer-times, quran, dhikr).
 
-## 12. Deployment (Vercel)
+## 10. Deployment
 
-### `vercel.json` Configuration
+### 10.1 Vercel
 
-- **Security headers** on all routes: X-Frame-Options, CSP, XSS Protection, etc.
-- **CSP** allows: `self`, `api.alquran.cloud`, `cdn.islamic.network`, `api.aladhan.com`, `fonts.googleapis.com`
-- **Service Worker** headers: no-cache + `Service-Worker-Allowed: /`
-- **PWA manifest**: cached 1 hour
-- **Icons**: cached 1 year (immutable)
+- `vercel.json` supplies the CSP plus `X-XSS-Protection`, and cache rules: `/sw.js` no-store with `Service-Worker-Allowed: /`, `/manifest.json` one hour, `/icons/*` one year immutable.
+- CI deploys PRs as preview (`--prod=false`) and pushes to `main` as production (`--prod=true`) through `amondnet/vercel-action` with `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID`.
 
-### Vercel-Specific Fallbacks
+### 10.2 Hostinger VPS
 
-Since Vercel serverless doesn't have persistent SQLite:
-- `isDbAvailable()` returns `false` (it re-probes every 5s while down / 30s while up)
-- APIs fall back to static data:
-  - Ebooks → `STATIC_EBOOKS` from `ebooks-static.ts` (curated catalog, no filesystem mirror)
-  - Editions → `translation-editions.ts` / `tafsir-editions.ts`
-  - Verses → static pool in `verse-of-the-day.ts`
-  - Content → hardcoded defaults
-  - Stats → computed from localStorage data (sent by client)
-- Uploads: configure `BLOB_READ_WRITE_TOKEN` so admin media/ebooks persist (the local `public/` driver does not survive serverless deployments)
+- Documented target: Ubuntu 22.04/24.04, Node 22 LTS, Caddy 2 with automatic HTTPS, PostgreSQL 16 (docker-compose bound to `127.0.0.1`, or native), optional Redis; app at `/var/www/noor` running as the `noor` user.
+- `deploy/noor.service` runs `/usr/bin/node /var/www/noor/standalone/server.js` with `HOSTNAME=127.0.0.1`, `PORT=3000`, `Restart=always`/5s, plus `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=strict`, `ProtectHome`, and `ReadWritePaths=/var/www/noor`.
+- `scripts/deploy-hostinger.sh`: fetch/checkout/pull `--ff-only`, `npm ci`, `prisma generate`, `prisma migrate deploy` (optional `--seed`), `npm run build`, stage `.next/standalone` to `/var/www/noor/standalone` plus `public`, `.next/static`, and `node_modules/.prisma` engines, warn if `.env` is missing, chown and `systemctl restart`, then poll `http://127.0.0.1:3000/api/health` every 2s for up to 15 tries. Caddy reverse-proxies everything else to `127.0.0.1:3000` with `X-Forwarded-*`, caches `/_next/static/*`, `/icons/*`, `/manifest.json`, and `/sw.js` as one-year immutable, and gives audio/text API paths a 7-day browser cache.
 
-### PWA
+### 10.3 CI
 
-- `public/manifest.json` — Web App Manifest
-- `public/sw.js` — Service Worker for offline caching
-- `src/components/pwa-register.tsx` — Registers SW on mount
-- `src/components/install-prompt.tsx` — Captures `beforeinstallprompt` event
+`.github/workflows/ci.yml` runs on push and PR to `main`, `develop`, and `master`: **lint-and-typecheck** (Bun with frozen lockfile, `prisma generate`, eslint, tsc); **test** (`postgres:16-alpine` service database `noor_test`, `prisma migrate deploy`, Vitest); **build** (needs both; `prisma generate`, `next build`, one-day `.next` + `public` artifact); **deploy-preview** for PRs; **deploy-production** for pushes to `main`, in the `production` environment.
 
----
+- `.github/workflows/deploy-hostinger.yml` runs the VPS deploy over SSH on pushes to `main` and `master`. Its job-level `if: ${{ secrets.VPS_HOST != '' }}` uses the `secrets` context where GitHub does not allow it, so the intended silent skip probably fails workflow validation; gate on repository `vars` or inside a step instead.
+- **Branch mismatch:** the local default is `master`, but Vercel production deploys only from `main`. A push to `master` builds/tests and deploys the VPS, not Vercel production.
 
-## 13. How to Modify Common Things
+### 10.4 Environment
 
-### Add a new page/section to the Noor App
+Required (uncommented) in `.env.example`: `DATABASE_URL` (PostgreSQL), `ADMIN_PASSWORD`, `ADMIN_SECRET`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `RESEND_API_KEY`, and `EMAIL_FROM`. `APP_URL` is commented but required in production for scheduled cache-warming absolute URLs. Optional groups: Quran/prayer upstream overrides, Upstash REST URL and token, storage (`BLOB_READ_WRITE_TOKEN` or S3), analytics (`NEXT_PUBLIC_GA_ID`, PostHog), Sentry, and public default location/prayer-method values. Two omissions: `LOG_LEVEL` is read by the logger but absent from `.env.example`, and Caddy's `SITE_ADDRESS` exists only in docs and `Caddyfile`.
 
-1. Create component in `src/components/noor/my-section.tsx`
-2. Add view type to `NoorViewType` in `useNoorStore.ts`
-3. Add nav item in `NoorShell.tsx` → `navKeys` array
-4. Add render case in `NoorShell.tsx` → switch statement
-5. Add translation keys to all 5 locale files
+## 11. Known quirks and gotchas
 
-### Add a new page to the Quran App
+1. **SWC shim.** `next.config.ts` monkey-patches `NodeModule._load` so `@swc/core` resolves to Next's bundled SWC and `@parcel/watcher` to a no-op stub. next-intl's plugin resolves to its dev CJS build, which top-level-requires those native bindings and otherwise fails with "Failed to load native binding". The plugin must be loaded with a lazy `require` after the shim; a static import would hoist above it.
+2. **Windows Prisma engine lock and shared `.next/`.** A running dev server holds the Prisma query-engine DLL, so `prisma generate` and builds can fail until the server is stopped. `next dev` and `next build` also share `.next/`; stop the dev server before regenerating or building.
+3. **POSIX env syntax in `start`.** `NODE_ENV=production node .next/standalone/server.js` does not set the variable in Windows PowerShell. Use the systemd unit on the VPS or set the env explicitly on Windows.
+4. **Two routing definitions.** `src/i18n/routing.ts` (en/ru/ar with pathnames) versus `src/i18n/request.ts` (six locales, no pathnames). Client navigation helpers can accept locales the middleware never routes.
+5. **Root `lang` is always `en`.** Arabic and Russian `lang`/`dir` are applied client-side by `HtmlDirSync`; SSR output is monolingual.
+6. **Admin 404 and headerless account.** `/en/admin` currently 404s (admin only exists under `(app)`), and `/en/account` renders without the app-shell header because `AppLayout` is imported but unused (section 4.4).
+7. **No CSP on the VPS.** CSP lives only in `vercel.json`; Caddy adds the other headers but not CSP.
+8. **`/sw.js` cache conflict.** Caddy marks it immutable for a year while Vercel marks it no-store. `updateViaCache: 'none'` mitigates; fix the Caddy rule if you rely on prompt SW updates.
+9. **NULL uniqueness gap.** `ReadingProgress` and `PrayerLog` composite uniques do not guard anonymous rows in Postgres. Fix with partial unique indexes plus device-id scoping in one migration.
+10. **JWT versus rememberMe.** The cookie is statically 7 days; `rememberMe` only extends the DB `UserSession` row to 30 days. A user who chose "remember me" is still signed out by the cookie after 7 days.
+11. **Route-level inconsistencies.** `/api/auth/reset-password/validate` has no `maxDuration`; `/api/quran/surah/[id]` lacks the numeric `id` validation its siblings have; cache-header style varies across public catalogs.
+12. **Stale comments and dead code.** `src/proxy.ts` claims app init moved to `instrumentation.ts`, but `middleware.ts` still calls `ensureInitialized()`. `useLandingContent` has no importers. `[locale]/page.tsx` declares a `viewport` that is never exported, and the root layout and root page export conflicting `userScalable`/`maximumScale` values.
+13. **Hardcoded JSON-LD rating.** The root layout emits `aggregateRating` 4.8 with 1250 ratings regardless of real data. Update or remove it before claiming it is real.
+14. **Resend testing mode.** The Resend account is in testing mode, so mail only delivers to the account owner's address. Use the verified owner inbox when testing verification, reset, contact, and newsletter flows.
+15. **Service-worker allowlist drift and legacy copy.** Any new public catalog route must be added to `public/sw.js`; any new per-user route must not be. `messages/*.json` at the repo root (ar, bn, en, fr, id, ms, tr, ur) is a legacy next-intl copy; live catalogs are `src/messages/*.json` and `src/lib/i18n/locales`. AGENTS.md says change both when in doubt.
 
-1. Create component in `src/components/quran/MyView.tsx`
-2. Add view type to `ViewType` in `quran-types.ts`
-3. Add nav item in `QuranApp.tsx` → `allNavItems`
-4. Add render case in `QuranApp.tsx` → `renderView()`
+## 12. How to modify common things
 
-### Add a new API route
+### Add a locale
 
-1. Create file at `src/app/api/my-route/route.ts`
-2. Use `isDbAvailable()` pattern if using DB
-3. Return `NextResponse.json(data)` (or error)
-4. Add to CSP in `vercel.json` if calling external APIs
+1. Decide whether it is a **website** locale or an **app-shell** locale; they are different systems.
+2. Website: add the code to `locales` in `src/i18n/routing.ts`, add that locale's entry to all 21 `pathnames` keys (`/` stays the string `'/'`), and add `src/messages/<locale>.json`. Static pages are generated from `generateStaticParams()`.
+3. Navigation helpers: if client components must navigate in the new locale, update the second routing definition in `src/i18n/request.ts`. App shell: extend `Locale` in `src/lib/i18n/types.ts`, add a dictionary under `src/lib/i18n/locales/`, and ensure every key exists (English is the fallback).
+4. Decide whether to add the locale to the legacy `messages/<locale>.json` copy, then run `npm run lint && npm run typecheck && npm test && npm run build`.
 
-### Add a new translation language
+### Add an API route
 
-1. Add locale to `Locale` type in `lib/i18n/types.ts`
-2. Add to `LOCALES` array
-3. Create `lib/i18n/locales/my.ts` with all keys (copy from `en.ts`)
-4. Import and add to `TRANSLATIONS` record in `lib/i18n/index.ts`
+1. Create `src/app/api/<name>/route.ts` and authenticate explicitly with a session helper (`getServerSession`/`getSessionUserId`) or `checkAdminAuth()`; there is no API middleware.
+2. Validate body and query with zod, then rate-limit with `checkRateLimit(...)`/`getClientIp(...)`.
+3. Choose caching deliberately: `NO_STORE` for anything user-scoped or admin; `cdnCacheHeaders(ttl)` for public reads. If you add a public catalog, `kvDelete` its key on admin writes and add it to the service-worker allowlist.
+4. Export `maxDuration` (30 default, 60 upload/stream, 10 ops), log through the shared logger, and add a Vitest test under `src/**/__tests__/` when logic is non-trivial.
 
-### Add a new database model
+### Add a Prisma model
 
-1. Add model to `prisma/schema.prisma`
-2. Run `npx prisma db push` (development) or `npx prisma migrate dev`
-3. Create API route that uses `db.modelName`
-4. Always wrap in `if (!(await isDbAvailable()))` check
+1. Edit `prisma/schema.prisma` with explicit relations, `onDelete` behavior, and indexes for columns you filter or sort by.
+2. Run `npm run db:migrate` and commit the generated timestamped migration. Never edit an applied migration or commit `*.db` files.
+3. Use the `db` singleton and guard with `isDbAvailable()` (or handle Prisma errors) so the app degrades to static data instead of 500ing.
+4. Verify data-preserving changes by reading rows back at runtime.
 
-### Change prayer calculation method
+### Add a landing section
 
-Default method is stored in `useNoorStore.calculationMethod` (number).
-Available methods defined in `prayer-times.ts` → `PRAYER_METHODS` array.
-The number maps to the array index (0=MWL, 1=ISNA, etc.).
-
----
-
-## 14. Known Quirks & Gotchas
-
-1. **Only one route (`/`)**: All views are rendered by `page.tsx` via hash routing. Do NOT create new pages in `src/app/`.
-
-2. **DB proxy pattern**: Always use `isDbAvailable()` before any Prisma query. The app must work without a database.
-
-3. **Admin auth is env-based**: `ADMIN_PASSWORD` + `ADMIN_SECRET` come from the environment (no fallbacks in production). Login returns an HMAC-signed, 24h-expiring token; API routes require `Authorization: Bearer noor.<exp>.<sig>`. Login is rate limited (5/min/IP).
-
-4. **Duplicate settings**: Quran settings exist in both `AppSettings` (context) and `useQuranStore.settings` (Zustand). They can overlap. Be careful when modifying settings to update the right one.
-
-5. **Direct external API calls**: The Quran reader calls `api.alquran.cloud` directly from the browser (not proxied through our API). This means CORS must allow it (it does).
-
-6. **Static fallbacks for Vercel**: When deploying to Vercel (no SQLite), ebooks/editions/verses fall back to their static data files. Admin writes require a persistent database (use Postgres) and a blob token for uploads.
-
-7. **Audio caching in IndexedDB**: Audio files are cached in the browser's IndexedDB, not in localStorage (which has a 5-10MB limit). The `audio-cache.ts` module handles this.
-
-8. **Tailwind CSS 4**: This project uses Tailwind CSS v4 (not v3). Configuration is in `globals.css` with `@theme` directive, not in `tailwind.config.ts` (which exists but is mostly for plugins).
-
-9. **`z-ai-web-dev-sdk`**: This package is installed for AI features (LLM, VLM, TTS, etc.) but is ONLY used in backend API routes, never in client code. Do not import it in client components.
-
-10. **Image assets**: Images in `public/` are excluded from the zip export to keep it small. The landing page uses gradient backgrounds and CSS, not image files.
-
-11. **The `Download ZIP` button**: In the landing page navbar, this links to `/noor-app.zip` (a static file in `public/`). It's generated by running the zip creation command manually or via the setup-script API.
-
-12. **Gateway/Proxy**: If deployed behind a proxy (like chat.z.ai), binary downloads may be blocked. The `#setup` page provides a text-based fallback (copies a bash setup script to clipboard).
-
----
-
-## Quick Reference: Key Files to Edit for Common Tasks
-
-| Task | File(s) |
-|------|---------|
-| Change landing page | `components/landing/*` |
-| Change home screen | `components/noor/HomeSection.tsx` |
-| Change prayer times UI | `components/noor/PrayerSection.tsx`, `prayer-times.ts` |
-| Change Quran reader | `components/quran/ReaderView.tsx` |
-| Change audio player | `components/quran/AudioPlayer.tsx`, `hooks/useAudioEngine.ts` |
-| Change admin panel | `components/admin/*` |
-| Change translations | `lib/i18n/locales/*.ts` |
-| Change database schema | `prisma/schema.prisma` → `npx prisma db push` |
-| Change color theme | `app/globals.css` (CSS variables) |
-| Add new API | `app/api/my-route/route.ts` |
-| Add new Zustand store | `stores/useMyStore.ts` |
-| Change PWA manifest | `public/manifest.json` |
-| Change security headers | `vercel.json` |
-| Change admin password | `.env` (`ADMIN_PASSWORD` + `ADMIN_SECRET`) — restart the server; old tokens stop working |
+1. Create the component in `src/components/landing/` (server component unless it needs browser APIs).
+2. Import it into `src/components/landing/LandingPage.tsx` in the render order from section 8.3; add a nav anchor in `LandingNav` if it belongs in the top nav.
+3. Style for the permanent dark canvas (`bg-[#030208] text-white`, emerald/gold accents) rather than theme tokens.
+4. Add copy under the `home`, `common`, or `nav` namespaces in every shipped locale (`src/messages/*.json`, and `src/lib/i18n/locales/*.ts` if the app shell reads it; update the legacy root copy when in doubt), then run the full gate suite.

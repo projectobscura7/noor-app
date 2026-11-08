@@ -3,12 +3,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
   Search,
-  UserPlus,
   MoreVertical,
   Edit,
   Trash2,
   User,
-  Mail,
   Shield,
   Calendar,
   Loader2,
@@ -22,7 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Separator } from '@/components/ui/separator';
-import { Pagination } from '@/components/ui/pagination';
+import { adminFetch } from '@/lib/admin-client';
 import { toast } from 'sonner';
 
 interface User {
@@ -61,10 +59,7 @@ function useUsers(page: number, limit: number, search: string) {
         limit: limit.toString(),
         search,
       });
-      const res = await fetch(`/api/admin/users?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
-      });
-      if (!res.ok) throw new Error('Failed to fetch users');
+      const res = await adminFetch(`/api/admin/users?${params.toString()}`);
       return res.json();
     },
   });
@@ -74,15 +69,11 @@ function useUpdateUser() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (data: { id: string; name?: string; email?: string }) => {
-      const res = await fetch('/api/admin/users', {
+      const res = await adminFetch('/api/admin/users', {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error('Failed to update user');
       return res.json();
     },
     onSuccess: () => {
@@ -97,11 +88,9 @@ function useDeleteUser() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/admin/users?id=${id}`, {
+      const res = await adminFetch(`/api/admin/users?id=${id}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
       });
-      if (!res.ok) throw new Error('Failed to delete user');
       return res.json();
     },
     onSuccess: () => {
@@ -116,7 +105,6 @@ export default function UsersView() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -124,7 +112,7 @@ export default function UsersView() {
   const [editEmail, setEditEmail] = useState('');
 
   const limit = 20;
-  const { data, isLoading, isError } = useUsers(page, 20, search);
+  const { data, isLoading, isError, refetch } = useUsers(page, limit, search);
   const updateUser = useUpdateUser();
   const deleteUser = useDeleteUser();
 
@@ -163,7 +151,36 @@ export default function UsersView() {
     }
   };
 
-  if (!data) return null;
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="h-8 w-56 rounded-lg bg-stone-200/60 dark:bg-stone-800/60 animate-pulse" />
+        <div className="h-64 rounded-2xl bg-stone-200/40 dark:bg-stone-800/40 animate-pulse" />
+      </div>
+    );
+  }
+
+  if (isError || !data) {
+    return (
+      <div className="rounded-2xl border border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-950/20 p-8 text-center">
+        <h2 className="text-lg font-semibold text-stone-900 dark:text-white mb-1">Failed to load users</h2>
+        <p className="text-sm text-stone-500 dark:text-stone-400 mb-4">
+          Your admin session may have expired, or the server is unavailable.
+        </p>
+        <div className="flex items-center justify-center gap-3">
+          <Button variant="outline" onClick={() => void refetch()}>Retry</Button>
+          <Button
+            onClick={() => {
+              localStorage.removeItem('noor-admin-token');
+              window.location.reload();
+            }}
+          >
+            Sign in again
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -184,10 +201,6 @@ export default function UsersView() {
               className="pl-10 w-64 sm:w-80"
             />
           </form>
-          <Button variant="outline" className="gap-2" onClick={() => setSelectedUser({} as any)}>
-            <User className="w-4 h-4" />
-            Add User
-          </Button>
         </div>
       </div>
 
@@ -286,14 +299,31 @@ export default function UsersView() {
         </CardContent>
       </Card>
 
-      {data && data.pagination.totalPages > 1 && (
-        <div className="mt-4 flex justify-center">
-          <Pagination
-            currentPage={page}
-            totalPages={data.pagination.totalPages}
-            baseUrl="/admin/users"
-            searchParams={{ search }}
-          />
+      {data.pagination.totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            aria-label="Previous page"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            Previous
+          </Button>
+          <span className="text-sm text-stone-500 dark:text-stone-400">
+            Page {data.pagination.page} of {data.pagination.totalPages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= data.pagination.totalPages}
+            onClick={() => setPage((p) => p + 1)}
+            aria-label="Next page"
+          >
+            Next
+            <ChevronRight className="w-4 h-4" />
+          </Button>
         </div>
       )}
 

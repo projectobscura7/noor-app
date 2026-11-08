@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Menu, LogOut, MoonStar, PanelLeftClose, PanelLeft, Users } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
@@ -43,7 +44,22 @@ export default function AdminPanel({ onBack }: AdminPanelProps) {
   const { isAuthenticated, activeSection, logout, sidebarOpen, setSidebarOpen } =
     useAdminStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(() => {
+    // A 401 anywhere means the signed admin token expired or was cleared.
+    // Log out once so the panel returns to the login screen instead of
+    // leaving every view silently empty.
+    const onError = (error: unknown) => {
+      if ((error as { status?: number })?.status === 401) {
+        useAdminStore.getState().logout();
+        toast.error('Admin session expired. Please sign in again.');
+      }
+    };
+    return new QueryClient({
+      queryCache: new QueryCache({ onError }),
+      mutationCache: new MutationCache({ onError }),
+      defaultOptions: { queries: { retry: 1 } },
+    });
+  });
 
   if (!isAuthenticated) {
     return <AdminLogin />;

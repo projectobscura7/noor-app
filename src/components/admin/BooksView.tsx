@@ -43,6 +43,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { toast } from 'sonner';
+import { adminFetch } from '@/lib/admin-client';
 
 // --- Types ---
 
@@ -185,15 +186,13 @@ export default function BooksView() {
   const [togglingFeatured, setTogglingFeatured] = useState<string | null>(null);
 
   // Fetch books
-  const { data: books, isLoading } = useQuery<Ebook[]>({
+  const { data: books, isLoading, isError, refetch } = useQuery<Ebook[]>({
     queryKey: ['admin-ebooks'],
-    queryFn: () =>
-      fetch('/api/admin/ebooks', {
-        headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
-      }).then((r) => {
-        if (!r.ok) throw new Error('Failed to load ebooks');
-        return r.json();
-      }),
+    queryFn: async () => {
+      const res = await adminFetch('/api/admin/ebooks');
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
+    },
   });
 
   // Filtered books
@@ -260,16 +259,10 @@ export default function BooksView() {
       formData.append('featured', String(uploadFeatured));
       formData.append('file', selectedFile);
 
-      const res = await fetch('/api/admin/ebooks', {
+      await adminFetch('/api/admin/ebooks', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
         body: formData,
       });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Upload failed');
-      }
 
       toast.success('Book uploaded successfully');
       resetUploadForm();
@@ -319,16 +312,13 @@ export default function BooksView() {
         featured: editFeatured,
       };
 
-      const res = await fetch(`/api/admin/ebooks/${editTarget.id}`, {
+      await adminFetch(`/api/admin/ebooks/${editTarget.id}`, {
         method: 'PUT',
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(body),
       });
-
-      if (!res.ok) throw new Error('Update failed');
 
       toast.success('Book updated successfully');
       setEditTarget(null);
@@ -347,12 +337,9 @@ export default function BooksView() {
 
     setIsDeleting(true);
     try {
-      const res = await fetch(`/api/admin/ebooks/${deleteTarget.id}`, {
+      await adminFetch(`/api/admin/ebooks/${deleteTarget.id}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
       });
-
-      if (!res.ok) throw new Error('Delete failed');
 
       toast.success('Book deleted successfully');
       setDeleteTarget(null);
@@ -370,10 +357,9 @@ export default function BooksView() {
   const handleFeaturedToggle = useCallback(async (book: Ebook) => {
     setTogglingFeatured(book.id);
     try {
-      const res = await fetch(`/api/admin/ebooks/${book.id}`, {
+      const res = await adminFetch(`/api/admin/ebooks/${book.id}`, {
         method: 'PUT',
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ featured: !book.featured }),
@@ -414,6 +400,18 @@ export default function BooksView() {
             ))}
           </CardContent>
         </Card>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="rounded-2xl border border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-950/20 p-8 text-center">
+        <h2 className="text-lg font-semibold text-stone-900 dark:text-white mb-1">Failed to load ebooks</h2>
+        <p className="text-sm text-stone-500 dark:text-stone-400 mb-4">
+          The library could not be fetched — this is not an empty library.
+        </p>
+        <Button variant="outline" onClick={() => void refetch()}>Retry</Button>
       </div>
     );
   }

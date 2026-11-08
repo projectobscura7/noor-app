@@ -1,11 +1,16 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+export interface AdminLoginResult {
+  ok: boolean;
+  error?: string;
+}
+
 interface AdminState {
   isAuthenticated: boolean;
   sidebarOpen: boolean;
   activeSection: string;
-  login: (password: string) => Promise<boolean>;
+  login: (password: string) => Promise<AdminLoginResult>;
   logout: () => void;
   setSidebarOpen: (open: boolean) => void;
   setActiveSection: (section: string) => void;
@@ -20,28 +25,44 @@ export const useAdminStore = create<AdminState>()(
       sidebarOpen: true,
       activeSection: 'dashboard',
 
-      login: async (password: string) => {
-        // Try server-side authentication first
+      login: async (password: string): Promise<AdminLoginResult> => {
         try {
           const res = await fetch('/api/admin/auth', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ password }),
           });
-          const data = await res.json();
+
+          // Surface the real failure reason instead of always claiming the
+          // password is wrong (429 rate limit, 500, network).
+          if (res.status === 429) {
+            return { ok: false, error: 'Too many attempts. Please try again later.' };
+          }
+          if (res.status === 401) {
+            return { ok: false, error: 'Invalid password. Please try again.' };
+          }
+          if (!res.ok) {
+            return { ok: false, error: 'Admin sign-in is unavailable right now. Please try again.' };
+          }
+
+          const data = (await res.json()) as { success?: boolean; token?: string };
           if (data.success && data.token) {
             localStorage.setItem('noor-admin-token', data.token);
             set({ isAuthenticated: true });
-            return true;
+            return { ok: true };
           }
+          return { ok: false, error: 'Invalid password. Please try again.' };
         } catch {
-          // Fallback: server unavailable — reject login
+          return { ok: false, error: 'Network error. Check your connection and try again.' };
         }
-        return false;
       },
 
       logout: () => {
-        localStorage.removeItem('noor-admin-token');
+        try {
+          localStorage.removeItem('noor-admin-token');
+        } catch {
+          // Storage can be unavailable in private mode; state still resets.
+        }
         set({ isAuthenticated: false });
       },
 

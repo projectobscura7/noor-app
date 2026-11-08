@@ -21,9 +21,9 @@ export default function AdminLogin() {
     setError('');
     setLoading(true);
 
-    const success = await login(password);
-    if (!success) {
-      setError('Invalid password. Please try again.');
+    const result = await login(password);
+    if (!result.ok) {
+      setError(result.error || 'Invalid password. Please try again.');
     }
     setLoading(false);
   };

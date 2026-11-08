@@ -17,6 +17,7 @@ type ModelMock = {
   findUnique: Mock;
   create: Mock;
   update: Mock;
+  updateMany: Mock;
   upsert: Mock;
   delete: Mock;
   deleteMany: Mock;
@@ -33,6 +34,7 @@ export function createModelMock(): ModelMock {
       ...(args.data ?? {}),
     })),
     update: vi.fn(async () => ({ id: 'mock-id' })),
+    updateMany: vi.fn(async () => ({ count: 0 })),
     upsert: vi.fn(async (args: { create?: Record<string, unknown> } = {}) => ({
       id: 'mock-id',
       ...(args.create ?? {}),
@@ -45,33 +47,37 @@ export function createModelMock(): ModelMock {
 
 /** Factory used by `vi.mock('@/lib/db', ...)` — must not reference outer scope. */
 export function createDbMock() {
+  const db = {
+    $connect: vi.fn(async () => undefined),
+    $queryRaw: vi.fn(async () => [{ '1': 1 }]),
+    $transaction: vi.fn(async (fn: (tx: any) => any) => fn({
+      user: createModelMock(),
+      emailVerificationToken: createModelMock(),
+    })),
+    user: createModelMock(),
+    userSession: createModelMock(),
+    bookmark: createModelMock(),
+    bookmarkCollection: createModelMock(),
+    readingProgress: createModelMock(),
+    lastRead: createModelMock(),
+    prayerLog: createModelMock(),
+    dhikrSession: createModelMock(),
+    ebook: createModelMock(),
+    mediaFile: createModelMock(),
+    siteContent: createModelMock(),
+    edition: createModelMock(),
+    verseOfTheDay: createModelMock(),
+    prayerMethod: createModelMock(),
+    reciter: createModelMock(),
+    tajweedRule: createModelMock(),
+    islamicEvent: createModelMock(),
+    appConfig: createModelMock(),
+  };
+
   return {
     isDbAvailable: vi.fn(async () => true),
-    db: {
-      $connect: vi.fn(async () => undefined),
-      $queryRaw: vi.fn(async () => [{ '1': 1 }]),
-      $transaction: vi.fn(async (fn: (tx: any) => any) => fn({
-        user: createModelMock(),
-        emailVerificationToken: createModelMock(),
-      })),
-      user: createModelMock(),
-      bookmark: createModelMock(),
-      bookmarkCollection: createModelMock(),
-      readingProgress: createModelMock(),
-      lastRead: createModelMock(),
-      prayerLog: createModelMock(),
-      dhikrSession: createModelMock(),
-      ebook: createModelMock(),
-      mediaFile: createModelMock(),
-      siteContent: createModelMock(),
-      edition: createModelMock(),
-      verseOfTheDay: createModelMock(),
-      prayerMethod: createModelMock(),
-      reciter: createModelMock(),
-      tajweedRule: createModelMock(),
-      islamicEvent: createModelMock(),
-      appConfig: createModelMock(),
-    },
+    getDb: vi.fn(() => db),
+    db,
   };
 }
 

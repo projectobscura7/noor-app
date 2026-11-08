@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { adminFetch } from '@/lib/admin-client';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   FileText,
@@ -100,15 +101,10 @@ export default function ContentEditorView() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [expandedSection]);
 
-  const { data: content, isLoading } = useQuery<ContentItem[]>({
+  const { data: content, isLoading, isError, refetch } = useQuery<ContentItem[]>({
     queryKey: ['admin-content'],
     queryFn: async () => {
-      const res = await fetch('/api/admin/content', {
-        headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
-      });
-      // F068: an error body is an object, not an array — iterating it crashed
-      // the editor render.
-      if (!res.ok) throw new Error(res.status === 401 ? 'Unauthorized' : 'Failed to load content');
+      const res = await adminFetch('/api/admin/content');
       const data = await res.json();
       return Array.isArray(data) ? data : [];
     },
@@ -126,16 +122,18 @@ export default function ContentEditorView() {
 
   const saveMutation = useMutation({
     mutationFn: async (items: { key: string; value: string; type: string; section: string }[]) => {
-      const res = await fetch('/api/admin/content', {
+      const res = await adminFetch('/api/admin/content', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ items }),
       });
-      if (!res.ok) throw new Error('Failed to save content');
-      return res.json();
+      const result = await res.json();
+      // The no-DB fallback answers { success: true, persisted: false } —
+      // don't claim the content was saved when nothing was written.
+      if (result?.persisted === false) {
+        throw new Error('Database not available — changes were not saved');
+      }
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-content'] });
@@ -231,6 +229,18 @@ export default function ContentEditorView() {
             </CardContent>
           </Card>
         ))}
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="rounded-2xl border border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-950/20 p-8 text-center">
+        <h2 className="text-lg font-semibold text-stone-900 dark:text-white mb-1">Failed to load content</h2>
+        <p className="text-sm text-stone-500 dark:text-stone-400 mb-4">
+          Editing is disabled until the content loads, so a failed request can never overwrite stored text.
+        </p>
+        <Button variant="outline" onClick={() => void refetch()}>Retry</Button>
       </div>
     );
   }
