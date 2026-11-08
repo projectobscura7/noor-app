@@ -28,6 +28,7 @@ import {
   getCachedAudioBlobUrl,
   isSurahCached as checkSurahCached,
   estimateSurahSizeMB,
+  getReciterBitrate,
   downloadSurahAudio,
   getSurahAndAyah,
   type AudioDownloadProgress,
@@ -160,7 +161,7 @@ export default function AudioPlayer() {
       .finally(() => { downloadAbortRef.current = null; });
   }, [currentSurah, settings.selectedReciter, downloadProgress?.isDownloading]);
 
-  const surahSizeEstimate = estimateSurahSizeMB(currentSurah);
+  const surahSizeEstimate = estimateSurahSizeMB(currentSurah, getReciterBitrate(currentReciter));
 
   // Refs for audio callbacks
   const playNextRef = useRef<(idx: number, retry?: boolean) => void>(() => {});

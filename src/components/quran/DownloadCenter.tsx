@@ -32,7 +32,7 @@ import {
   isSurahCached, getCachedSurahs, getAudioCacheSizeMB,
   downloadSurahAudio, downloadFullQuranAudio,
   deleteSurahAudio, deleteAllAudio, estimateSurahSizeMB, estimateFullQuranSizeMB,
-  type AudioDownloadProgress,
+  getReciterBitrate, type AudioDownloadProgress,
 } from '@/lib/audio-cache';
 
 // ─── Language family groupings ──────────────────────────────────────
@@ -58,6 +58,16 @@ const itemVariants: Variants = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.25, ease: 'easeOut' as const } },
   exit: { opacity: 0, y: -4, transition: { duration: 0.15 } },
 };
+
+/** Human-readable ETA. Units are language-neutral (m:ss / h m). */
+function formatEta(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '';
+  if (seconds >= 3600) {
+    return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
+  }
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
+}
 
 export default function DownloadCenter() {
   const t = useT();
@@ -88,6 +98,15 @@ export default function DownloadCenter() {
   const [audioCacheMB, setAudioCacheMB] = useState(0);
   const [audioProgress, setAudioProgress] = useState<AudioDownloadProgress | null>(null);
   const [singleSurahProgress, setSingleSurahProgress] = useState<Record<number, AudioDownloadProgress>>({});
+  const [audioSpeedBps, setAudioSpeedBps] = useState(0);
+  const [audioEtaSeconds, setAudioEtaSeconds] = useState<number | null>(null);
+  /** Throughput sampling for the full-Quran progress line. */
+  const fullRunRef = useRef<{
+    startedAt: number;
+    baselineAyahs: number;
+    lastAt: number;
+    lastBytes: number;
+  } | null>(null);
 
   // ─── Arabic text state ──────────────────────────────────────────
   const ARABIC_EDITION = 'quran-uthmani';
@@ -197,6 +216,9 @@ export default function DownloadCenter() {
     return reciters.find(r => r.id === selectedReciterLocal) ?? reciters[0];
   }, [selectedReciterLocal, reciters]);
 
+  /** Bitrate used for size/ETA estimates (CDN quality or everyayah folder). */
+  const selectedBitrate = useMemo(() => getReciterBitrate(selectedReciter), [selectedReciter]);
+
   const allSurahsCached = cachedSurahs.length === 114;
 
   // ─── Handlers ─────────────────────────────────────────────────────
@@ -305,6 +327,9 @@ export default function DownloadCenter() {
     audioAbortRef.current?.abort();
     const controller = new AbortController();
     audioAbortRef.current = controller;
+    fullRunRef.current = null;
+    setAudioSpeedBps(0);
+    setAudioEtaSeconds(null);
     setAudioProgress({
       reciterId: selectedReciterLocal,
       totalAyahs: 6236,
@@ -318,6 +343,31 @@ export default function DownloadCenter() {
     });
     try {
       await downloadFullQuranAudio(selectedReciterLocal, (progress) => {
+        // Sample throughput/ETA about once a second (progress ticks at 250ms).
+        const now = Date.now();
+        const run = fullRunRef.current;
+        if (!run) {
+          fullRunRef.current = {
+            startedAt: now,
+            baselineAyahs: progress.completedAyahs,
+            lastAt: now,
+            lastBytes: progress.bytesDownloaded,
+          };
+        } else if (now - run.lastAt >= 1000) {
+          const seconds = (now - run.lastAt) / 1000;
+          const bytesPerSecond = (progress.bytesDownloaded - run.lastBytes) / seconds;
+          setAudioSpeedBps(bytesPerSecond > 0 ? bytesPerSecond : 0);
+          run.lastAt = now;
+          run.lastBytes = progress.bytesDownloaded;
+
+          const elapsed = (now - run.startedAt) / 1000;
+          const doneThisRun = progress.completedAyahs - run.baselineAyahs;
+          if (elapsed > 2 && doneThisRun > 0) {
+            const rate = doneThisRun / elapsed;
+            const remaining = progress.totalAyahs - progress.completedAyahs;
+            setAudioEtaSeconds(rate > 0 ? Math.round(remaining / rate) : null);
+          }
+        }
         setAudioProgress(progress);
       }, controller.signal);
       toast.success(t('quran.downloadCenterView.fullQuranDownloaded'));
@@ -330,6 +380,7 @@ export default function DownloadCenter() {
       }
     } finally {
       setAudioProgress(prev => prev ? { ...prev, isDownloading: false } : null);
+      setAudioEtaSeconds(null);
     }
   }, [audioProgress, selectedReciterLocal, refreshAudioCache, t]);
 
@@ -402,6 +453,9 @@ export default function DownloadCenter() {
     setSelectedReciterLocal(reciterId);
     setAudioProgress(null);
     setSingleSurahProgress({});
+    setAudioSpeedBps(0);
+    setAudioEtaSeconds(null);
+    fullRunRef.current = null;
   }, []);
 
   const handleClearAllTranslationCache = useCallback(async () => {
@@ -1052,6 +1106,13 @@ export default function DownloadCenter() {
                           }
                           className="h-2"
                         />
+                        <div className="flex items-center justify-between text-[10px] text-muted-foreground mt-1.5">
+                          <span>{(audioProgress.bytesDownloaded / (1024 * 1024)).toFixed(1)} MB</span>
+                          <span>
+                            {audioSpeedBps > 0 ? `${(audioSpeedBps / (1024 * 1024)).toFixed(1)} MB/s` : '…'}
+                            {audioEtaSeconds !== null && audioEtaSeconds > 0 ? ` · ~${formatEta(audioEtaSeconds)}` : ''}
+                          </span>
+                        </div>
                         <div className="flex items-center gap-2 mt-3">
                           <Button
                             variant="outline"
@@ -1091,7 +1152,7 @@ export default function DownloadCenter() {
                         <p className="text-xs text-muted-foreground mb-3">
                           {cachedSurahs.length > 0
                             ? t('quran.downloadCenterView.partialDownloaded', { count: cachedSurahs.length })
-                            : t('quran.downloadCenterView.downloadFullQuran', { size: estimateFullQuranSizeMB() })
+                            : t('quran.downloadCenterView.downloadFullQuran', { size: estimateFullQuranSizeMB(selectedBitrate) })
                           }
                         </p>
                         <Button
@@ -1100,7 +1161,7 @@ export default function DownloadCenter() {
                           onClick={handleDownloadFullQuran}
                         >
                           <Download className="w-4 h-4" />
-                          {cachedSurahs.length > 0 ? t('quran.downloadCenterView.downloadRemaining') : t('quran.downloadCenterView.downloadFullQuran', { size: estimateFullQuranSizeMB() })}
+                          {cachedSurahs.length > 0 ? t('quran.downloadCenterView.downloadRemaining') : t('quran.downloadCenterView.downloadFullQuran', { size: estimateFullQuranSizeMB(selectedBitrate) })}
                         </Button>
                       </div>
                     )}
@@ -1132,7 +1193,7 @@ export default function DownloadCenter() {
                         const surahProgressPct = surahProg && surahProg.totalAyahs > 0
                           ? Math.round((surahProg.completedAyahs / surahProg.totalAyahs) * 100)
                           : 0;
-                        const estSize = estimateSurahSizeMB(s.number);
+                        const estSize = estimateSurahSizeMB(s.number, selectedBitrate);
 
                         return (
                           <motion.div
