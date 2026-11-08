@@ -114,6 +114,14 @@ describe('quran proxy routes', () => {
     expect((await surahListGet(req('/api/quran/surah?path=../../etc/passwd'))).status).toBe(400);
     expect((await surahListGet(req('/api/quran/surah?path=http://evil.com'))).status).toBe(400);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // The offline Arabic-text download fetches each surah of this core edition;
+    // it has no language-code prefix and used to be rejected with 400.
+    const uthmani = await surahListGet(
+      req('/api/quran/surah?path=surah%2F1%2Fquran-uthmani')
+    );
+    expect(uthmani.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('GET /api/quran/surah/[id] merges arabic + translation payloads', async () => {

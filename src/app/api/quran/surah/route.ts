@@ -17,6 +17,9 @@ export const maxDuration = 30;
 const ALLOWED_PATH_PATTERNS = [
   /^surah\/\d{1,3}$/,
   /^surah\/\d{1,3}\/[a-z]{2}\.[\w.-]{1,64}$/,
+  // Core Arabic text edition used by the offline "Arabic Uthmani Text"
+  // download (it has no language-code prefix, so the pattern above misses it).
+  /^surah\/\d{1,3}\/quran-uthmani$/,
   /^surah$/,
   /^quran\/uthmani$/,
   /^edition$/,

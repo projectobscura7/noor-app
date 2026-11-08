@@ -212,23 +212,23 @@ export async function getCacheSize(): Promise<{ entries: number; sizeMB: string 
 /** Delete all cached data for a specific translation edition */
 export async function deleteTranslation(edition: string): Promise<void> {
   removeFullyDownloaded(edition);
+  // ReaderView historically stored the Arabic text under this alias.
+  const editions = edition === 'quran-uthmani'
+    ? new Set([edition, 'quran-uthmani-cache'])
+    : new Set([edition]);
   try {
     const db = await openDB();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
-      const range = IDBKeyRange.lowerBound(`${1}:${edition}`);
-      const upperBound = IDBKeyRange.upperBound(`${114}:${edition}`);
       // Delete all entries matching this edition
-      let deleted = 0;
       const req = store.openCursor();
       req.onsuccess = () => {
         const cursor = req.result;
         if (cursor) {
           const key = cursor.key as string;
-          if (key.endsWith(`:${edition}`)) {
+          if ([...editions].some((e) => key.endsWith(`:${e}`))) {
             cursor.delete();
-            deleted++;
           }
           cursor.continue();
         } else {

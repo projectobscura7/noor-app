@@ -65,75 +65,91 @@ export default function ReaderView() {
     queryFn: async () => {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 45000);
-      // 1. Try loading translations from IndexedDB cache (instant, works offline)
-      const cachedTranslations = await getCachedTranslations(currentSurah, translationIds);
-      const cachedIds = new Set(cachedTranslations.map(c => c.id));
-      const missingIds = translationIds.filter(id => !cachedIds.has(id));
-      const allCached = missingIds.length === 0;
+      try {
+        // 1. Try loading translations from IndexedDB cache (instant, works offline)
+        const cachedTranslations = await getCachedTranslations(currentSurah, translationIds);
+        const cachedIds = new Set(cachedTranslations.map(c => c.id));
+        const missingIds = translationIds.filter(id => !cachedIds.has(id));
+        const allCached = missingIds.length === 0;
 
-      // 2. If ALL translations are cached, only fetch Arabic text (works offline after first load)
-      if (allCached) {
-        // Try to get Arabic from cache too
-        const arabicCached = await getCachedSurah(currentSurah, 'quran-uthmani-cache');
-        
-        if (arabicCached) {
-          // Fully offline — no API call needed!
+        // The Download Center stores the Arabic text under the edition id
+        // ('quran-uthmani'); older sessions wrote 'quran-uthmani-cache'.
+        const arabicCached =
+          (await getCachedSurah(currentSurah, 'quran-uthmani')) ??
+          (await getCachedSurah(currentSurah, 'quran-uthmani-cache'));
+
+        // 2. If ALL translations are cached, only fetch Arabic text (works offline after first load)
+        if (allCached) {
+          if (arabicCached) {
+            // Fully offline — no API call needed!
+            return {
+              data: arabicCached as unknown as SurahData,
+              translations: cachedTranslations.map(c => ({ id: c.id, data: c.data as unknown as SurahData })),
+              translation: cachedTranslations[0]?.data as unknown as SurahData || null,
+            };
+          }
+
+          // Only fetch Arabic text (no translations needed)
+          const res = await fetch(`/api/quran/surah/${currentSurah}?edition=quran-uthmani&translations=en.sahih`, { signal: controller.signal });
+          if (!res.ok) throw new Error('Failed to fetch');
+          const result = await res.json() as {
+            data: SurahData;
+            translations: { id: string; data: SurahData }[];
+          };
+
+          // Cache Arabic text for future offline use
+          cacheSurah(currentSurah, 'quran-uthmani', result.data as unknown as CachedSurah);
+
+          return {
+            data: result.data,
+            translations: cachedTranslations.map(c => ({ id: c.id, data: c.data as unknown as SurahData })),
+            translation: cachedTranslations[0]?.data as unknown as SurahData || null,
+          };
+        }
+
+        // 3. Some translations missing — fetch Arabic + missing translations from API
+        try {
+          const res = await fetch(
+            `/api/quran/surah/${currentSurah}?edition=quran-uthmani&translations=${missingIds.join(',')}`,
+            { signal: controller.signal }
+          );
+          if (!res.ok) throw new Error('Failed to fetch');
+          const result = await res.json() as {
+            data: SurahData;
+            translations: { id: string; data: SurahData }[];
+            translation: SurahData | null;
+          };
+
+          // Cache newly fetched translations + Arabic for future offline use
+          cacheSurah(currentSurah, 'quran-uthmani', result.data as unknown as CachedSurah);
+          for (const t of result.translations) {
+            cacheSurah(currentSurah, t.id, t.data as unknown as CachedSurah);
+          }
+
+          // Merge cached + fetched translations
+          const allTranslations = [
+            ...cachedTranslations.map(c => ({ id: c.id, data: c.data as unknown as SurahData })),
+            ...result.translations,
+          ];
+
+          return {
+            data: result.data,
+            translations: allTranslations,
+            translation: allTranslations[0]?.data || null,
+          };
+        } catch (error) {
+          // Offline / upstream failure: render the downloaded Arabic text with
+          // whatever translations are already cached instead of failing.
+          if (!arabicCached) throw error;
           return {
             data: arabicCached as unknown as SurahData,
             translations: cachedTranslations.map(c => ({ id: c.id, data: c.data as unknown as SurahData })),
             translation: cachedTranslations[0]?.data as unknown as SurahData || null,
           };
         }
-
-        // Only fetch Arabic text (no translations needed)
-        const res = await fetch(`/api/quran/surah/${currentSurah}?edition=quran-uthmani&translations=en.sahih`, { signal: controller.signal });
+      } finally {
         clearTimeout(timeout);
-        if (!res.ok) throw new Error('Failed to fetch');
-        const result = await res.json() as {
-          data: SurahData;
-          translations: { id: string; data: SurahData }[];
-        };
-
-        // Cache Arabic text for future offline use
-        cacheSurah(currentSurah, 'quran-uthmani-cache', result.data as unknown as CachedSurah);
-
-        return {
-          data: result.data,
-          translations: cachedTranslations.map(c => ({ id: c.id, data: c.data as unknown as SurahData })),
-          translation: cachedTranslations[0]?.data as unknown as SurahData || null,
-        };
       }
-
-      // 3. Some translations missing — fetch Arabic + missing translations from API
-      const res = await fetch(
-        `/api/quran/surah/${currentSurah}?edition=quran-uthmani&translations=${missingIds.join(',')}`,
-        { signal: controller.signal }
-      );
-      clearTimeout(timeout);
-      if (!res.ok) throw new Error('Failed to fetch');
-      const result = await res.json() as {
-        data: SurahData;
-        translations: { id: string; data: SurahData }[];
-        translation: SurahData | null;
-      };
-
-      // Cache newly fetched translations + Arabic for future offline use
-      cacheSurah(currentSurah, 'quran-uthmani-cache', result.data as unknown as CachedSurah);
-      for (const t of result.translations) {
-        cacheSurah(currentSurah, t.id, t.data as unknown as CachedSurah);
-      }
-
-      // Merge cached + fetched translations
-      const allTranslations = [
-        ...cachedTranslations.map(c => ({ id: c.id, data: c.data as unknown as SurahData })),
-        ...result.translations,
-      ];
-
-      return {
-        data: result.data,
-        translations: allTranslations,
-        translation: allTranslations[0]?.data || null,
-      };
     },
   });
 
