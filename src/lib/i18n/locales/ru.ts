@@ -411,6 +411,7 @@ const ru: TranslationDict = {
       audioDownloadCancelled: 'Загрузка аудио отменена',
       audioDownloadFailed: 'Ошибка загрузки аудио. Попробуйте снова.',
       storageFull: 'Недостаточно места для загрузки аудио. Освободите место и повторите попытку.',
+      audioSourceIncomplete: 'Загружено сур: {{cached}}/114. Некоторые аяты недоступны в аудиоисточнике этого чтеца.',
       allAudioCacheDeleted: 'Весь кеш аудио удалён',
       arabicDownloaded: 'Арабский текст (усмани) успешно загружен!',
       arabicCacheDeleted: 'Кеш арабского текста удалён',

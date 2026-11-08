@@ -61,7 +61,7 @@ const mockedDb = db as unknown as CatalogDbMock;
 const mockedIsDbAvailable = vi.mocked(isDbAvailable);
 
 /** Cache-aside keys the routes write to the in-process L1 cache. */
-const L1_KEYS = ['prayer-methods:public', 'reciters:public', 'tajweed-rules:public', 'islamic-events:public'];
+const L1_KEYS = ['prayer-methods:public', 'reciters:public:v2', 'tajweed-rules:public', 'islamic-events:public'];
 
 type NextInit = ConstructorParameters<typeof NextRequest>[1];
 
@@ -253,6 +253,32 @@ describe('GET /api/reciters', () => {
       source: 'db',
     });
     expect(res.headers.get('cache-control')).toContain('max-age=3600');
+  });
+
+  it('normalizes seeded array qualities to a single bitrate', async () => {
+    // Prisma seeds `quality` as Int[] ([64, 128]). It must not leak an array
+    // into the client, where size estimates / audio URLs expect a number.
+    mockedDb.reciter.findMany.mockResolvedValue([
+      {
+        id: 'Fares_Abbad',
+        name: 'Fares Abbad',
+        nameArabic: 'فارس عباد',
+        style: 'Murattal',
+        quality: [64, 128],
+        folder: 'Fares_Abbad_64kbps',
+        surahUrl: null,
+        isActive: true,
+        sortOrder: 10,
+      },
+    ]);
+
+    const res = await recitersGet();
+    const body = await res.json();
+    // Folder (everyayah) reciters derive their bitrate from the folder name;
+    // the DB's generic [64, 128] must not be forwarded as an array.
+    expect(body.reciters[0].quality).toBeUndefined();
+    expect(Array.isArray(body.reciters[0].quality)).toBe(false);
+    expect(body.reciters[0].folder).toBe('Fares_Abbad_64kbps');
   });
 
   it('serves the static reciter list when the DB is unavailable', async () => {

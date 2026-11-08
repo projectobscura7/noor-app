@@ -90,10 +90,6 @@ export default function DownloadCenter() {
 
   // ─── Audio state ──────────────────────────────────────────────────
   const [selectedReciterLocal, setSelectedReciterLocal] = useState(settings.selectedReciter);
-  // Sync local reciter state with the global store
-  useEffect(() => {
-    setSelectedReciterLocal(settings.selectedReciter);
-  }, [settings.selectedReciter]);
   const [cachedSurahs, setCachedSurahs] = useState<number[]>([]);
   const [audioCacheMB, setAudioCacheMB] = useState(0);
   const [audioProgress, setAudioProgress] = useState<AudioDownloadProgress | null>(null);
@@ -118,6 +114,21 @@ export default function DownloadCenter() {
   const translationAbortRef = useRef<AbortController | null>(null);
   const audioAbortRef = useRef<AbortController | null>(null);
   const singleSurahAbortRef = useRef<AbortController | null>(null);
+
+  // Adopt a reciter change from the store (ReciterPicker) and stop any
+  // in-flight transfer for the previous reciter — otherwise the progress
+  // panel would show one reciter's download under another reciter's name.
+  useEffect(() => {
+    if (settings.selectedReciter === selectedReciterLocal) return;
+    audioAbortRef.current?.abort();
+    singleSurahAbortRef.current?.abort();
+    setAudioProgress(null);
+    setSingleSurahProgress({});
+    setAudioSpeedBps(0);
+    setAudioEtaSeconds(null);
+    fullRunRef.current = null;
+    setSelectedReciterLocal(settings.selectedReciter);
+  }, [settings.selectedReciter, selectedReciterLocal]);
 
   // ─── Refresh translation cache info ───────────────────────────────
   const refreshTranslationCache = useCallback(async () => {
@@ -153,7 +164,10 @@ export default function DownloadCenter() {
       const estimate = await navigator.storage?.estimate?.();
       if (estimate?.quota && typeof estimate.usage === 'number' && estimate.quota > 0) {
         const freeMB = (estimate.quota - estimate.usage) / (1024 * 1024);
-        if (freeMB < neededMB * 1.1) {
+        // Bitrate/size estimates are rough upper bounds (the archive mirror
+        // sometimes serves a lower bitrate). Only refuse when the space is
+        // clearly insufficient; a genuine quota error is reported separately.
+        if (freeMB < neededMB * 0.5) {
           toast.error(t('quran.downloadCenterView.storageFull'), {
             description: `${Math.round(freeMB)} MB / ${Math.round(neededMB)} MB`,
           });
@@ -434,7 +448,7 @@ export default function DownloadCenter() {
         toast.success(t('quran.downloadCenterView.fullQuranDownloaded'));
       } else {
         toast.error(
-          `${cached.length}/114 · ${t('quran.downloadCenterView.audioDownloadFailed')}`
+          t('quran.downloadCenterView.audioSourceIncomplete', { cached: cached.length })
         );
       }
     } catch (err: unknown) {
@@ -519,16 +533,6 @@ export default function DownloadCenter() {
     toast.success(t('quran.downloadCenterView.surahAudioDeleted'));
     await refreshAudioCache(selectedReciterLocal);
   }, [selectedReciterLocal, refreshAudioCache, t]);
-
-  const handleReciterChange = useCallback((reciterId: string) => {
-    audioAbortRef.current?.abort();
-    setSelectedReciterLocal(reciterId);
-    setAudioProgress(null);
-    setSingleSurahProgress({});
-    setAudioSpeedBps(0);
-    setAudioEtaSeconds(null);
-    fullRunRef.current = null;
-  }, []);
 
   const handleClearAllTranslationCache = useCallback(async () => {
     await clearCache();

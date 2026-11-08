@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AUDIO_CDN_BASE, EVERYAYAH_BASE } from '@/lib/api-config';
+import { AUDIO_CDN_BASE, EVERYAYAH_BASE, VERSES_AUDIO_BASE } from '@/lib/api-config';
 import { fetchStreamWithFailover } from '@/lib/fetch-with-failover';
 import { getSurahAndAyah } from '@/lib/audio-cache';
+import { ISLAMIC_TO_VERSES } from '@/lib/audio-upstreams';
 
 // D6: allow long-lived responses on Vercel (bytes stream for as long as needed)
 export const maxDuration = 60;
@@ -62,11 +63,18 @@ export async function GET(
   const primaryUrl = `${AUDIO_CDN_BASE}/${quality}/${reciter}/${ayahNum}.mp3`;
   urls.push(primaryUrl);
 
+  const { surah, ayah } = getSurahAndAyah(ayahNum);
+  const file = `${String(surah).padStart(3, '0')}${String(ayah).padStart(3, '0')}`;
+
+  // Reachable fallback for networks where the CDN is unavailable.
+  const versesFolder = ISLAMIC_TO_VERSES[reciter];
+  if (versesFolder) {
+    urls.push(`${VERSES_AUDIO_BASE}/${versesFolder}/mp3/${file}.mp3`);
+  }
+
   // Fallback: everyayah equivalent reciter (per-ayah file)
   const everyayahFolder = ISLAMIC_TO_EVERYAYAH[reciter];
   if (everyayahFolder) {
-    const { surah, ayah } = getSurahAndAyah(ayahNum);
-    const file = `${String(surah).padStart(3, '0')}${String(ayah).padStart(3, '0')}`;
     urls.push(`${EVERYAYAH_BASE}/${everyayahFolder}/${file}.mp3`);
   }
 

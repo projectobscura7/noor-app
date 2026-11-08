@@ -15,9 +15,12 @@ import {
   AudioStorageError,
   downloadFullQuranAudio,
   downloadSurahAudio,
+  estimateFullQuranSizeMB,
+  estimateSurahSizeMB,
   getAudioCacheSizeMB,
   getCachedAyahCount,
   getCachedSurahs,
+  getReciterBitrate,
   type AudioDownloadProgress,
 } from '@/lib/audio-cache';
 
@@ -124,6 +127,21 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe('size estimates', () => {
+  it('never produces NaN for the DB array-shaped quality', () => {
+    expect(getReciterBitrate({ quality: [64, 128] })).toBe(64);
+    expect(getReciterBitrate({ folder: 'Akram_AlAlaqimy_128kbps' })).toBe(128);
+    expect(getReciterBitrate({})).toBe(64);
+    expect(Number.isFinite(estimateFullQuranSizeMB(NaN))).toBe(true);
+    expect(Number.isFinite(estimateSurahSizeMB(1, NaN))).toBe(true);
+  });
+
+  it('scales the full-Quran estimate with the bitrate', () => {
+    expect(estimateFullQuranSizeMB(64)).toBe(816);
+    expect(estimateFullQuranSizeMB(128)).toBe(1632);
+  });
 });
 
 describe('full Quran audio download', () => {

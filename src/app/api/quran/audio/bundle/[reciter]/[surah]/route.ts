@@ -3,7 +3,11 @@ import {
   getAyahCount,
   getAbsoluteAyahNumber,
   getAudioUpstreamUrls,
+  getCachedArchiveBase,
+  getReciterFolder,
+  hasCdnMapping,
   isKnownReciter,
+  resolveArchiveBase,
   VALID_QUALITIES,
 } from '@/lib/audio-upstreams';
 import { createLogger } from '@/lib/logger';
@@ -112,6 +116,16 @@ export async function GET(
     targets = Array.from({ length: ayahCount }, (_, i) => i + 1);
   }
 
+  // Direct archive storage nodes skip a ~2 s redirect per request. Resolve
+  // once per surah; only when the archive is the primary source (reciters
+  // without a CDN twin). CDN-backed reciters use a cached node if any.
+  const folder = getReciterFolder(reciter);
+  const archiveBase = folder
+    ? hasCdnMapping(folder)
+      ? getCachedArchiveBase(folder, surahNumber)
+      : await resolveArchiveBase(folder, surahNumber)
+    : null;
+
   const abort = new AbortController();
   let clientGone = false;
   const onClientAbort = () => {
@@ -137,7 +151,9 @@ export async function GET(
 
           const ayahInSurah = targets[index];
           const absoluteAyah = getAbsoluteAyahNumber(surahNumber, ayahInSurah);
-          const urls = getAudioUpstreamUrls(reciter, absoluteAyah, qualityOverride);
+          const urls = getAudioUpstreamUrls(reciter, absoluteAyah, qualityOverride, {
+            archiveBase,
+          });
           const audio = await fetchAyahAudio(urls, abort.signal);
 
           if (abort.signal.aborted) return;

@@ -411,6 +411,7 @@ const ka: TranslationDict = {
       audioDownloadCancelled: 'აუდიოს ჩამოტვირთვა გაუქმებულია',
       audioDownloadFailed: 'აუდიოს ჩამოტვირთვა ვერ მოხერხდა.',
       storageFull: 'ამ აუდიოს ჩამოსატვირთად საკმარისი ადგილი არ არის. გაათავისუფლეთ ადგილი და სცადეთ ხელახლა.',
+      audioSourceIncomplete: 'ჩამოიტვირთა {{cached}}/114 სურა. ამ მკითხველის აუდიო წყაროში ზოგიერთი აია მიუწვდომელია.',
       allAudioCacheDeleted: 'აუდიოს მთლიანი კეში წაშლილია',
       arabicDownloaded: 'არაბული უსმანის ტექსტი წარმატებით გადმოწერილია!',
       arabicCacheDeleted: 'არაბული ტექსტის კეში წაშლილია',

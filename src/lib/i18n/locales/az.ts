@@ -413,6 +413,7 @@ const az: TranslationDict = {
       audioDownloadCancelled: 'Səs endirməsi ləğv edildi',
       audioDownloadFailed: 'Səs endirməsi uğursuz oldu. Yenidən cəhd edin.',
       storageFull: 'Bu səsi endirmək üçün kifayət qədər yer yoxdur. Yer boşaldıb yenidən cəhd edin.',
+      audioSourceIncomplete: '{{cached}}/114 surə endirildi. Bu qarinin audio mənbəyində bəzi ayələr mövcud deyil.',
       allAudioCacheDeleted: 'Bütün səs keşi silindi',
       arabicDownloaded: 'Ərəb Üsmani mətni uğurla endirildi!',
       arabicCacheDeleted: 'Ərəb mətni keşi silindi',

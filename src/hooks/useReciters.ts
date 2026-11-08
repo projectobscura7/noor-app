@@ -11,6 +11,43 @@ interface UseRecitersResult {
   refetch: () => Promise<void>;
 }
 
+/** The DB stores available bitrates as an array; the UI models one bitrate. */
+interface ApiReciter extends Omit<Reciter, 'quality'> {
+  quality?: unknown;
+}
+
+/** The client Reciter type only allows the two proxied CDN bitrates. */
+function asBitrate(value: unknown): 64 | 128 | undefined {
+  return value === 64 || value === 128 ? value : undefined;
+}
+
+/**
+ * Normalize API rows to the client Reciter shape. Seeded rows carry
+ * `quality: [64, 128]`, which used to leak into `getReciterBitrate` and turn
+ * size estimates into NaN. Prefer the static per-reciter default, then the
+ * first valid DB quality, and always return a number.
+ */
+function normalizeReciters(list: ApiReciter[]): Reciter[] {
+  return list.map((raw) => {
+    const fallback = staticReciters.find((r) => r.id === raw.id);
+    const folder = raw.folder ?? fallback?.folder;
+    const rawQuality = raw.quality;
+    const apiQuality = Array.isArray(rawQuality)
+      ? rawQuality.map(asBitrate).find((q): q is 64 | 128 => q !== undefined)
+      : asBitrate(rawQuality);
+
+    return {
+      ...raw,
+      nameArabic: raw.nameArabic ?? fallback?.nameArabic ?? '',
+      style: raw.style ?? fallback?.style ?? 'Murattal',
+      folder,
+      // everyayah reciters derive their bitrate from the folder name; the DB's
+      // generic [64, 128] array must not override it.
+      quality: folder ? fallback?.quality : apiQuality ?? fallback?.quality,
+    };
+  });
+}
+
 export function useReciters(): UseRecitersResult {
   const [reciters, setReciters] = useState<Reciter[]>(staticReciters);
   const [loading, setLoading] = useState(true);
@@ -25,7 +62,7 @@ export function useReciters(): UseRecitersResult {
       if (!res.ok) throw new Error('Failed to fetch');
       const data = await res.json();
       if (data.reciters && data.reciters.length > 0) {
-        setReciters(data.reciters);
+        setReciters(normalizeReciters(data.reciters));
       }
       setError(null);
     } catch (err) {

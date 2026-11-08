@@ -48,23 +48,43 @@ export function getSurahAyahNumbers(surahNumber: number): number[] {
  */
 const AVG_AYAH_KB_AT_64KBPS = 134;
 
-/** Nominal bitrate for size estimates: explicit CDN quality or the folder name. */
-export function getReciterBitrate(reciter: { quality?: number; folder?: string }): number {
-  if (reciter.quality) return reciter.quality;
-  const match = reciter.folder?.match(/(\d+)kbps/i);
-  return match ? Number(match[1]) : 64;
+/**
+ * Nominal bitrate for size estimates. Accepts unknown runtime shapes because
+ * the DB-backed reciter API historically returned `quality` as an array
+ * (`[64, 128]`); a raw array used to turn every size label into "NaN MB".
+ */
+export function getReciterBitrate(reciter: { quality?: unknown; folder?: unknown }): number {
+  const quality = reciter.quality;
+  if (typeof quality === 'number' && Number.isFinite(quality) && quality > 0) {
+    return quality;
+  }
+  if (Array.isArray(quality)) {
+    const first = quality.find(
+      (q) => typeof q === 'number' && Number.isFinite(q) && q > 0
+    );
+    if (typeof first === 'number') return first;
+  }
+  if (typeof reciter.folder === 'string') {
+    const match = reciter.folder.match(/(\d+)kbps/i);
+    if (match) return Number(match[1]);
+  }
+  return 64;
+}
+
+function safeBitrate(bitrateKbps: number): number {
+  return Number.isFinite(bitrateKbps) && bitrateKbps > 0 ? bitrateKbps : 64;
 }
 
 /** Estimate size in MB for a surah's audio (defaults to 64 kbps). */
 export function estimateSurahSizeMB(surahNumber: number, bitrateKbps = 64): number {
   const count = surahs[surahNumber - 1].numberOfAyahs;
-  const bytes = count * AVG_AYAH_KB_AT_64KBPS * 1024 * (bitrateKbps / 64);
+  const bytes = count * AVG_AYAH_KB_AT_64KBPS * 1024 * (safeBitrate(bitrateKbps) / 64);
   return Number((bytes / (1024 * 1024)).toFixed(1));
 }
 
 /** Estimate total Quran size in MB (defaults to 64 kbps). */
 export function estimateFullQuranSizeMB(bitrateKbps = 64): number {
-  const bytes = 6236 * AVG_AYAH_KB_AT_64KBPS * 1024 * (bitrateKbps / 64);
+  const bytes = 6236 * AVG_AYAH_KB_AT_64KBPS * 1024 * (safeBitrate(bitrateKbps) / 64);
   return Number((bytes / (1024 * 1024)).toFixed(0));
 }
 

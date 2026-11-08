@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AUDIO_CDN_BASE, EVERYAYAH_BASE } from '@/lib/api-config';
 import { fetchStreamWithFailover } from '@/lib/fetch-with-failover';
-import { EVERYAYAH_TO_ISLAMIC, getAbsoluteAyahNumber } from '@/lib/audio-upstreams';
+import {
+  getAyahCount,
+  getCachedArchiveBase,
+  getEveryayahUpstreamUrls,
+  hasCdnMapping,
+  resolveArchiveBase,
+} from '@/lib/audio-upstreams';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('quran/audio/everyayah');
@@ -10,7 +15,9 @@ const log = createLogger('quran/audio/everyayah');
 export const maxDuration = 60;
 
 /**
- * Proxy per-ayah MP3s from everyayah.com with failover to archive.org mirror.
+ * Proxy per-ayah MP3s for everyayah-folder reciters. Upstream order: CDN,
+ * verses.quran.com, the Quran-Project mirror, archive.org, then everyayah —
+ * so reciters stay available even where everyayah's CDN is blocked.
  * URL pattern: /api/quran/audio/everyayah/{folder}/{surah_ayah}
  */
 export async function OPTIONS() {
@@ -38,21 +45,23 @@ export async function GET(
     return NextResponse.json({ error: 'Invalid file (use SSSAAA)' }, { status: 400 });
   }
 
-  // Failover: CDN first when this reciter exists there (fast, reliable), then
-  // everyayah. For CDN-less reciters everyayah is the only source.
-  const urls: string[] = [];
-  const cdnFallback = EVERYAYAH_TO_ISLAMIC[folder];
-  if (cdnFallback) {
-    const surah = Number(file.slice(0, 3));
-    const ayahInSurah = Number(file.slice(3));
-    const absoluteAyah = getAbsoluteAyahNumber(surah, ayahInSurah);
-    if (Number.isInteger(absoluteAyah) && absoluteAyah >= 1) {
-      for (const quality of cdnFallback.qualities) {
-        urls.push(`${AUDIO_CDN_BASE}/${quality}/${cdnFallback.id}/${absoluteAyah}.mp3`);
-      }
-    }
+  const surah = Number(file.slice(0, 3));
+  const ayahInSurah = Number(file.slice(3));
+  const ayahCount = getAyahCount(surah);
+  if (ayahCount === 0 || ayahInSurah < 1 || ayahInSurah > ayahCount) {
+    return NextResponse.json({ error: 'Invalid surah/ayah' }, { status: 400 });
   }
-  urls.push(`${EVERYAYAH_BASE}/${folder}/${file}.mp3`);
+
+  // Direct archive storage nodes are ~3x faster than archive.org/download
+  // redirects. Reciters without a CDN twin use the archive as their primary
+  // source, so resolve the node once per surah (memoized).
+  const archiveBase = hasCdnMapping(folder)
+    ? getCachedArchiveBase(folder, surah)
+    : await resolveArchiveBase(folder, surah);
+
+  const urls = getEveryayahUpstreamUrls(folder, surah, ayahInSurah, {
+    archiveBase,
+  });
 
   // D2: unbuffered streaming proxy (Range forwarded for seeking).
   // Fail fast: an unreachable everyayah otherwise stalls each ayah for 20s+

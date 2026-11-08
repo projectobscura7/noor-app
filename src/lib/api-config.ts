@@ -29,6 +29,22 @@ export const EVERYAYAH_BASE =
   process.env.EVERYAYAH_BASE ||
   'https://everyayah.com/data';
 
+// ── Fallback per-ayah sources ──────────────────────────────────────
+// everyayah.com sits behind a Bunny CDN network that is unreachable from
+// some regions. These mirrors/sources keep all reciters downloadable.
+export const VERSES_AUDIO_BASE =
+  process.env.VERSES_AUDIO_BASE ||
+  'https://verses.quran.com';
+
+export const TQP_AUDIO_BASE =
+  process.env.TQP_AUDIO_BASE ||
+  'https://the-quran-project.github.io/Quran-Audio';
+
+/** Internet Archive (per-surah everyayah mirror items + storage nodes). */
+export const ARCHIVE_BASE =
+  process.env.ARCHIVE_BASE ||
+  'https://archive.org';
+
 // ── Geocoding API (nominatim) ──────────────────────────────────────
 export const GEOCODE_BASE =
   process.env.NEXT_PUBLIC_GEOCODE_BASE ||
