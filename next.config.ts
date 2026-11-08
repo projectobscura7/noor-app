@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
-import { withSentryConfig } from "@sentry/nextjs";
+// Sentry 11 moved the build-time wrapper to the /config subpath.
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 /**
  * Module shim for next-intl's dev plugin (loaded because its `require` export
