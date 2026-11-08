@@ -2,7 +2,6 @@
  * Client-side IndexedDB cache for Quran translations.
  * Enables instant (offline-capable) surah loading after first download.
  */
-import { QURAN_API_BASE } from '@/lib/api-config';
 
 const DB_NAME = 'quran-translation-cache';
 const DB_VERSION = 1;
@@ -42,7 +41,7 @@ export function isTranslationFullyCached(edition: string): boolean {
   return getFullyDownloaded().has(edition);
 }
 
-/** Fetch with 2 retries and 10s timeout — resilient to CDN hiccups */
+/** Fetch with retries, exponential backoff and a 10s timeout. */
 async function fetchWithRetry(url: string, retries = 2, timeoutMs = 10000): Promise<Response> {
   for (let attempt = 0; attempt <= retries; attempt++) {
     const controller = new AbortController();
@@ -50,8 +49,16 @@ async function fetchWithRetry(url: string, retries = 2, timeoutMs = 10000): Prom
     try {
       const res = await fetch(url, { signal: controller.signal });
       if (res.ok || attempt === retries) return res;
+      // Upstream rate limit / transient outage — back off before retrying.
+      // Honour Retry-After when present (seconds).
+      const retryAfter = Number(res.headers.get('retry-after'));
+      const delay = Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(retryAfter * 1000, 5000)
+        : 500 * 2 ** attempt;
+      await new Promise((r) => setTimeout(r, delay));
     } catch {
       if (attempt === retries) throw new Error('Network error');
+      await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
     } finally {
       clearTimeout(timer);
     }
@@ -318,8 +325,9 @@ export async function downloadTranslation(
 
   report();
 
-  // Download only missing surahs in batches of 6
-  const batchSize = 6;
+  // Download only missing surahs in small batches. Keep the burst gentle:
+  // the upstream gateway rate-limits aggressive bulk downloads (429s).
+  const batchSize = 3;
   for (let i = 0; i < missing.length; i += batchSize) {
     if (signal?.aborted) {
       report();
@@ -329,7 +337,12 @@ export async function downloadTranslation(
     const batch = missing.slice(i, i + batchSize);
     const results = await Promise.allSettled(
       batch.map(async (surahNum) => {
-        const res = await fetchWithRetry(`${QURAN_API_BASE}/surah/${surahNum}/${edition}`);
+        // Use the server proxy instead of hitting api.alquran.cloud directly:
+        // the upstream rate-limits bulk client downloads (hundreds of requests
+        // → 503s in the console), while the proxy caches each surah server-side
+        // and at the CDN.
+        const proxyPath = `/api/quran/surah?path=${encodeURIComponent(`surah/${surahNum}/${edition}`)}`;
+        const res = await fetchWithRetry(proxyPath);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         if (json.code === 200 && json.data) {
@@ -348,7 +361,7 @@ export async function downloadTranslation(
     report();
 
     if (i + batchSize < missing.length) {
-      await new Promise(r => setTimeout(r, 80));
+      await new Promise(r => setTimeout(r, 250));
     }
   }
 

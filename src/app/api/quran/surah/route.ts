@@ -54,26 +54,39 @@ export async function GET(request: NextRequest) {
 
   try {
     const url = `${API_BASE}/${path}`;
+    // `no-store`: Next's fetch cache would keep a 200-status error body for an
+    // hour. Successful payloads are cached in kv + CDN below.
     const response = await fetch(url, {
-      next: { revalidate: 3600 },
+      cache: 'no-store',
       headers: { 'Accept': 'application/json' },
     });
 
     if (!response.ok) {
+      // 404 stays 404; upstream rate limits / outages are a gateway problem,
+      // not a client rate limit — surface them as 502.
+      const status = response.status === 404 ? 404 : 502;
+      log.warn('upstream non-ok', { path, upstreamStatus: response.status });
       return NextResponse.json(
-        { code: 404, status: 'Not Found', data: null },
-        { status: response.status }
+        { code: status === 404 ? 404 : 502, status: 'Upstream unavailable', data: null },
+        { status }
       );
     }
 
     const data = await response.json();
+    // alquran.cloud can return HTTP 200 with a body-level error code.
+    if (data && typeof data.code === 'number' && data.code !== 200) {
+      const status = data.code === 404 ? 404 : 502;
+      log.warn('upstream body error', { path, bodyCode: data.code });
+      return NextResponse.json(data, { status });
+    }
+
     await setCachedJson(cacheKey, data, CACHE_TTL_SEC);
     return NextResponse.json(data, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
   } catch (error) {
     log.error('proxy failed', { path, error });
     return NextResponse.json(
-      { code: 500, status: 'Internal Server Error', data: null },
-      { status: 500 }
+      { code: 502, status: 'Upstream unavailable', data: null },
+      { status: 502 }
     );
   }
 }

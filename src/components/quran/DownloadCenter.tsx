@@ -24,7 +24,6 @@ import { useQuranStore } from '@/stores/useQuranStore';
 import { surahs, translationOptions, getLangFlag, getSurahByNumber } from '@/data/surahs';
 import { useReciters } from '@/hooks/useReciters';
 import { ReciterPicker } from '@/components/quran/ReciterPicker';
-import { QURAN_API_BASE } from '@/lib/api-config';
 import {
   isTranslationFullyCached, downloadTranslation, deleteTranslation,
   getCacheSize, clearCache, type DownloadProgress,
@@ -280,7 +279,11 @@ export default function DownloadCenter() {
     setPreviewText('');
     setPreviewLoading(true);
     try {
-      const res = await fetch(`${QURAN_API_BASE}/surah/1/${tid}`);
+      // Go through the server proxy (cached, allowlisted) instead of the
+      // upstream API directly.
+      const res = await fetch(
+        `/api/quran/surah?path=${encodeURIComponent(`surah/1/${tid}`)}`
+      );
       const json = await res.json();
       if (json.code === 200 && json.data?.ayahs) {
         setPreviewText(
