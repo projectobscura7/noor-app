@@ -62,10 +62,14 @@ export default function SettingsView() {
 
   const { data: settings, isLoading } = useQuery<SettingsData>({
     queryKey: ['admin-settings'],
-    queryFn: () =>
-      fetch('/api/admin/settings', {
+    queryFn: async () => {
+      const res = await fetch('/api/admin/settings', {
         headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
-      }).then((r) => r.json()),
+      });
+      // F077: don't treat a 401/500 error body as settings data.
+      if (!res.ok) throw new Error(res.status === 401 ? 'Unauthorized' : 'Failed to load settings');
+      return res.json();
+    },
   });
 
   // Use query data directly as source of truth, fall back to defaults
@@ -89,6 +93,8 @@ export default function SettingsView() {
         },
         body: JSON.stringify(data),
       });
+      // F077: surface failures instead of a false "Settings saved" toast.
+      if (!res.ok) throw new Error('Failed to save settings');
       return res.json();
     },
     onSuccess: () => {

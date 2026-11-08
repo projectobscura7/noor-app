@@ -102,10 +102,16 @@ export default function ContentEditorView() {
 
   const { data: content, isLoading } = useQuery<ContentItem[]>({
     queryKey: ['admin-content'],
-    queryFn: () =>
-      fetch('/api/admin/content', {
+    queryFn: async () => {
+      const res = await fetch('/api/admin/content', {
         headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
-      }).then((r) => r.json()),
+      });
+      // F068: an error body is an object, not an array — iterating it crashed
+      // the editor render.
+      if (!res.ok) throw new Error(res.status === 401 ? 'Unauthorized' : 'Failed to load content');
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
+    },
   });
 
   const contentMap = useMemo(() => {
@@ -128,6 +134,7 @@ export default function ContentEditorView() {
         },
         body: JSON.stringify({ items }),
       });
+      if (!res.ok) throw new Error('Failed to save content');
       return res.json();
     },
     onSuccess: () => {

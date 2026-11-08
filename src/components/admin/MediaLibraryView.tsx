@@ -56,10 +56,16 @@ export default function MediaLibraryView() {
 
   const { data: media, isLoading } = useQuery<MediaItem[]>({
     queryKey: ['admin-media'],
-    queryFn: () =>
-      fetch('/api/admin/media', {
+    queryFn: async () => {
+      const res = await fetch('/api/admin/media', {
         headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
-      }).then((r) => r.json()),
+      });
+      // F067: a 401/500 body is an object, not an array — storing it in the
+      // query cache crashed the list render (media.map).
+      if (!res.ok) throw new Error(res.status === 401 ? 'Unauthorized' : 'Failed to load media');
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
+    },
   });
 
   const uploadMutation = useMutation({
@@ -93,6 +99,7 @@ export default function MediaLibraryView() {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${localStorage.getItem('noor-admin-token')}` },
       });
+      if (!res.ok) throw new Error('Delete failed');
       return res.json();
     },
     onSuccess: () => {

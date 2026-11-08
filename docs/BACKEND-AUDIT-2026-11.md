@@ -135,7 +135,10 @@ Migration `20261108054907_schema_hygiene_dead_models_indexes_feedback_fk` applie
 - ⏳ **Deferred to the anon-scoping batch:** F260/F261 `NULLS NOT DISTINCT` (Prisma 6.19 rejects `nulls:` on `@@unique`; needs partial unique indexes via raw SQL) together with F031 anon device-id cookie scoping — one coherent migration + route batch.
 - ⏭ **Not doing:** NextAuth `Account`/`Session`/`VerificationToken` models. F262 was resolved in P1 by removing PrismaAdapter; the custom `UserSession` + `EmailVerificationToken` cover the flows, so adding unused tables would contradict the dead-model cleanup.
 
-### P4 — Frontend contract fixes
+### P4 — Frontend contract fixes (partial — 2026-11-08)
+- ✅ Admin views: `ContentEditorView`, `MediaLibraryView`, `SettingsView` now check `res.ok` before parsing. A 401/500 error body is an object, not an array — it used to land in the React Query cache and crash `media.map` / the content loop. Save/delete mutations now throw on failure instead of showing a false success toast.
+- ⏳ Remaining: admin jobs/analytics shape checks, useLandingContent public endpoint, TafsirLibrary status handling, FeedbackWidget rating field, SetupExportView dead tab.
+
 Admin views res.ok handling (F067/F068/F081/F082) · settings prefix round-trip (F066/F077) · `/#app` redirects → real routes · prayer-methods shape · useLandingContent public endpoint · TafsirLibrary status handling · FeedbackWidget rating · SetupExportView dead tab · sw.js: skip `/api/` caching + purge on logout (critic).
 
 ### P5 — Test expansion
