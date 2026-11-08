@@ -82,7 +82,7 @@ The backend is **structurally sound** (Postgres, scoped user data, L1/L2 caching
 
 ## 4. Roadmap (execution order)
 
-> **Progress (2026-11-08):** ✅ P0 done · ✅ P1 core done · ✅ P2 done · ⏳ P3–P6 pending.
+> **Progress (2026-11-08):** ✅ P0 done · ✅ P1 core done · ✅ P2 done · ⏳ P3 partial (migration applied; anon scoping deferred) · P4–P6 pending.
 
 ### P0 — Dependency & config security ✅
 1. ✅ `next@15.5.29` (Image RCE), `zod@4.6.7` (DoS), `sharp@0.35.5` (CVEs), `vite` updated (tinypool RCE range fixed by override + transitive updates)
@@ -123,8 +123,17 @@ All routes: zod on every write, `checkRateLimit` on every write, no 200-masks, `
 ### P2 (duplicate heading retained for history — merged above) ✅
 
 
-### P3 — Data layer hardening
-Migration: NextAuth `Account`/`Session`/`VerificationToken` models (F262); `NULLS NOT DISTINCT` unique indexes for ReadingProgress/PrayerLog + dedupe (F260/F261); anon device-id cookie scoping (F263); FK/composite indexes (F268/F274/F275/F276/F277); drop dead models (`KnowledgeArticle`, `Testimonial`, `Job`); Feedback.userId FK; SiteContent value type; drop stray `prisma/*.prisma`.
+### P3 — Data layer hardening (partial — migration applied 2026-11-08)
+Migration `20261108054907_schema_hygiene_dead_models_indexes_feedback_fk` applied and committed.
+
+- ✅ Dropped dead models `KnowledgeArticle`, `Testimonial`, `Job` (zero code references; job state lives in KV/Redis) + removed `cleanupOldJobs` from session-utils/job-queue. All three tables verified empty (0 rows) before applying.
+- ✅ Feedback.userId is now a real FK (`onDelete: SetNull`) + index (F267). The API already derives userId from the session (F023, P1).
+- ✅ `SiteContent.value` String → JSONB with a data-preserving `USING to_jsonb` conversion (F272) — array values from `default-content.json` now persist. Verified runtime: string and array round-trip, then cleaned up.
+- ✅ Missing indexes (F277): `User.createdAt`, `SiteContent.section`/`updatedAt`, `MediaFile.createdAt`, `Ebook.createdAt`, `Edition.name`, `UserSession.lastActive`, `Feedback.userId`, `ReadingProgress(userId,readAt)`, and composite `(isActive, sortOrder)` for PrayerMethod/Reciter/TajweedRule.
+- ✅ Deleted stray `prisma/simple.prisma`, `prisma-test/schema.prisma` (tracked) + `schema.prisma.bak`, `.bak2`, `dev.db` (untracked).
+- ✅ Corrected `/api/admin/stats` systemInfo (said SQLite / Next.js 16).
+- ⏳ **Deferred to the anon-scoping batch:** F260/F261 `NULLS NOT DISTINCT` (Prisma 6.19 rejects `nulls:` on `@@unique`; needs partial unique indexes via raw SQL) together with F031 anon device-id cookie scoping — one coherent migration + route batch.
+- ⏭ **Not doing:** NextAuth `Account`/`Session`/`VerificationToken` models. F262 was resolved in P1 by removing PrismaAdapter; the custom `UserSession` + `EmailVerificationToken` cover the flows, so adding unused tables would contradict the dead-model cleanup.
 
 ### P4 — Frontend contract fixes
 Admin views res.ok handling (F067/F068/F081/F082) · settings prefix round-trip (F066/F077) · `/#app` redirects → real routes · prayer-methods shape · useLandingContent public endpoint · TafsirLibrary status handling · FeedbackWidget rating · SetupExportView dead tab · sw.js: skip `/api/` caching + purge on logout (critic).

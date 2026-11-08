@@ -312,8 +312,8 @@ export async function initializeJobHandlers(queue: JobQueue) {
 
   // Database cleanup
   queue.register('cleanup-db', async () => {
-    const { cleanupExpiredSessions, cleanupOldJobs: cleanupOldJobData } = await import('./session-utils');
-    await Promise.all([cleanupExpiredSessions(), cleanupOldJobData()]);
+    const { cleanupExpiredSessions } = await import('./session-utils');
+    await cleanupExpiredSessions();
   });
 
   // Analytics flush

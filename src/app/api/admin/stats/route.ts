@@ -53,8 +53,8 @@ export async function GET(request: NextRequest) {
       })),
       systemInfo: {
         appVersion: '1.0.0',
-        framework: 'Next.js 16',
-        database: 'SQLite (Prisma)',
+        framework: 'Next.js 15',
+        database: 'PostgreSQL (Prisma)',
         dbAvailable: true,
       },
     });

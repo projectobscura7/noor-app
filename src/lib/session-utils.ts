@@ -156,15 +156,3 @@ export async function cleanupExpiredSessions(): Promise<number> {
   });
   return result.count;
 }
-
-export async function cleanupOldJobs(): Promise<number> {
-  const db = getDb();
-  // Delete jobs older than 30 days
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  const result = await db.job.deleteMany({
-    where: {
-      createdAt: { lt: thirtyDaysAgo },
-    },
-  });
-  return result.count;
-}
