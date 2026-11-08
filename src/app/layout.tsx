@@ -4,6 +4,7 @@ import { ThemeProvider } from "next-themes";
 import { SessionProviderWrapper } from "@/components/auth/SessionProviderWrapper";
 import { PwaRegister } from "@/components/pwa-register";
 import { InstallPrompt } from "@/components/install-prompt";
+import Script from "next/script";
 import { HtmlDirSync } from "@/components/html-dir-sync";
 import { AnalyticsProvider } from "@/components/analytics-provider";
 import { Analytics } from "@vercel/analytics/react";
@@ -101,6 +102,9 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} ${amiri.variable} ${amiriQuran.variable} antialiased bg-background text-foreground`}
         suppressHydrationWarning
       >
+        {/* Capture beforeinstallprompt before hydration — see public/install-capture.js.
+            Must stay beforeInteractive so the event is never missed. */}
+        <Script src="/install-capture.js" strategy="beforeInteractive" />
         {/* JSON-LD Structured Data for SEO */}
         <script
           type="application/ld+json"

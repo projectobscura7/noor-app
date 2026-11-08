@@ -92,6 +92,8 @@
       "getStarted": "ابدأ الآن",
       "openApp": "افتح التطبيق",
       "installApp": "ثبت التطبيق",
+      "installAlready": "تطبيق نور مثبّت بالفعل",
+      "installStarted": "أكمل التثبيت من نافذة المتصفح",
       "scrollIndicator": "استكشف"
     },
     "features": {

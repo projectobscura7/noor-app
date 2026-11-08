@@ -19,6 +19,7 @@ import { ChevronUp } from 'lucide-react';
 import Link from 'next/link';
 import { MoonStar as MoonStarIcon, User, LogOut, Menu, X, Settings, ChevronDown } from 'lucide-react';
 import { hasInstallPrompt, installPwa, isIOS, isStandalone } from '@/lib/pwa-install';
+import { toast } from 'sonner';
 
 interface LandingPageProps {
   onOpenApp: () => void;
@@ -49,8 +50,11 @@ export default function LandingPage({ onOpenApp, locale }: LandingPageProps) {
   const handleInstallApp = async () => {
     if (typeof window === 'undefined') return;
 
-    // Already installed as an app → nothing to download.
-    if (isStandalone()) return;
+    // Already installed as an app → tell the user instead of doing nothing.
+    if (isStandalone()) {
+      toast.info(t('hero.installAlready') || 'Noor is already installed');
+      return;
+    }
 
     let outcome = await installPwa();
 
@@ -65,13 +69,18 @@ export default function LandingPage({ onOpenApp, locale }: LandingPageProps) {
       if (hasInstallPrompt()) outcome = await installPwa();
     }
 
-    if (outcome === 'unavailable' && isIOS()) {
-      // iOS has no install API → show Add-to-Home-Screen instructions
+    if (outcome === 'installed') {
+      toast.success(t('hero.installStarted') || 'Follow the browser dialog to finish installing');
+      return;
+    }
+
+    if (outcome === 'unavailable') {
+      // No native prompt: iOS, Firefox/Safari desktop, non-HTTPS origin, or
+      // already-installed browsers. ALWAYS show manual instructions so the
+      // button never appears to do nothing.
       window.dispatchEvent(new Event('noor:show-install-instructions'));
     }
-    // 'installed'  → the browser downloaded + installed the PWA (native UI)
-    // 'dismissed'  → user closed the native dialog
-    // 'unavailable' on desktop → browser offers no install API; stay put
+    // 'dismissed' → the user closed the native dialog; stay put.
     // The button must ONLY download & install the app — it never opens or
     // navigates to the website (that's the "Get Started" button's job).
   };

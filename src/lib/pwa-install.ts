@@ -12,21 +12,44 @@ export interface InstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+declare global {
+  interface Window {
+    /** Set by public/install-capture.js before hydration. */
+    __noorInstallPrompt?: InstallPromptEvent | null;
+    __noorInstallCaptureInstalled?: boolean;
+  }
+}
+
 let deferredPrompt: InstallPromptEvent | null = null;
+
+/**
+ * The captured prompt. `public/install-capture.js` records the event before
+ * hydration, so always consult `window` as well as the module variable —
+ * a hot reload or a late module init would otherwise lose it.
+ */
+function getDeferredPrompt(): InstallPromptEvent | null {
+  if (deferredPrompt) return deferredPrompt;
+  if (typeof window !== 'undefined' && window.__noorInstallPrompt) {
+    return window.__noorInstallPrompt;
+  }
+  return null;
+}
 
 /** Called from the window `beforeinstallprompt` listener. */
 export function captureInstallPrompt(event: InstallPromptEvent): void {
   deferredPrompt = event;
+  if (typeof window !== 'undefined') window.__noorInstallPrompt = event;
 }
 
 /** Called on `appinstalled` / after a successful prompt. */
 export function clearInstallPrompt(): void {
   deferredPrompt = null;
+  if (typeof window !== 'undefined') window.__noorInstallPrompt = null;
 }
 
 /** True when the browser currently offers an install prompt. */
 export function hasInstallPrompt(): boolean {
-  return deferredPrompt !== null;
+  return getDeferredPrompt() !== null;
 }
 
 /** True when running as an installed (standalone) app. */
@@ -57,9 +80,10 @@ export type InstallOutcome = 'installed' | 'dismissed' | 'unavailable';
  * next page load while the app remains installable.
  */
 export async function installPwa(): Promise<InstallOutcome> {
-  const promptEvent = deferredPrompt;
+  const promptEvent = getDeferredPrompt();
   if (!promptEvent) return 'unavailable';
   deferredPrompt = null;
+  if (typeof window !== 'undefined') window.__noorInstallPrompt = null;
   try {
     promptEvent.prompt();
     const { outcome } = await promptEvent.userChoice;

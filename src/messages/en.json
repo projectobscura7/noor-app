@@ -92,6 +92,8 @@
       "description": "Noor brings together essential Islamic tools in one beautiful, privacy-focused app. Stay connected to your faith wherever you are.",
       "getStarted": "Get Started",
       "installApp": "Install App",
+      "installAlready": "Noor is already installed",
+      "installStarted": "Follow the browser dialog to finish installing",
       "scrollIndicator": "Explore"
     },
     "features": {
