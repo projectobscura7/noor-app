@@ -22,6 +22,16 @@ vi.mock('@/lib/auth', () => ({
   getSessionUserId: vi.fn(async () => null),
 }));
 
+// Anonymous data rows are owned by a signed device id (no cookie access in
+// unit tests). Keep the real contract: signed-in user wins, anonymous callers
+// get a stable id.
+vi.mock('@/lib/anon-id', () => ({
+  resolveDataOwner: async (userId: string | null) =>
+    userId ? { userId, anonymousId: null } : { userId: null, anonymousId: 'anon-test-id' },
+  getOrCreateAnonymousId: async () => 'anon-test-id',
+  ANON_COOKIE_NAME: 'noor_anon',
+}));
+
 vi.mock('@/lib/seed-helpers', () => ({
   ensureCuratedEbooks: vi.fn(async () => undefined),
   ensureEditions: vi.fn(async () => undefined),

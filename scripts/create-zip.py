@@ -27,6 +27,9 @@ EXCLUDE_DIRS = {
 EXCLUDE_FILES = {
     'bun.lock', 'dev.log', 'server.log', 'noor-app.zip',
     'next-env.d.ts', '.DS_Store',
+    # One-off local debug scripts that embed a real email/password. Tracked in
+    # git history, but they must never ship in the public archive.
+    'debug-pwd.ts', 'check-current.ts',
 }
 
 # Exact allowlist entry for env templates; everything else .env* is excluded.
@@ -39,7 +42,10 @@ EXCLUDE_SUFFIXES = (
 
 def is_env_secret(path: Path) -> bool:
     name = path.name
-    if not (name == '.env' or name.startswith('.env.')):
+    # Match `.env`, `.env.local`, `.env-anchor.txt`, `.env.production`, … —
+    # anything starting with `.env` except the public template. The previous
+    # check missed non-dot-suffixed names such as `.env-anchor.txt`.
+    if not name.startswith('.env'):
         return False
     return name != ENV_TEMPLATE
 
@@ -90,7 +96,7 @@ def main() -> int:
         return 2
 
     size_mb = OUTPUT_ZIP.stat().st_size / (1024 * 1024)
-    print(f"✓ Created {OUTPUT_ZIP.name} with {file_count} files ({size_mb:.1f} MB); "
+    print(f"OK: created {OUTPUT_ZIP.name} with {file_count} files ({size_mb:.1f} MB); "
           f"excluded {excluded_env} env secret file(s)")
     return 0
 

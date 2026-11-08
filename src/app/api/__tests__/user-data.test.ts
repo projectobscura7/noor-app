@@ -27,6 +27,18 @@ vi.mock('@/lib/auth', () => ({
   getSessionUserId: vi.fn(async () => null),
 }));
 
+const { ANON_ID } = vi.hoisted(() => ({ ANON_ID: 'anon-test-id' }));
+
+// The signed device id is minted from a cookie; unit tests run outside a
+// request scope, so the resolver is mocked with the same contract the helper
+// guarantees: a signed-in user wins, anonymous callers get a stable id.
+vi.mock('@/lib/anon-id', () => ({
+  resolveDataOwner: async (userId: string | null) =>
+    userId ? { userId, anonymousId: null } : { userId: null, anonymousId: ANON_ID },
+  getOrCreateAnonymousId: async () => ANON_ID,
+  ANON_COOKIE_NAME: 'noor_anon',
+}));
+
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: vi.fn(async () => true),
   getClientIp: vi.fn(() => '127.0.0.1'),
@@ -111,17 +123,17 @@ describe('GET /api/bookmarks', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(dbMock.bookmark.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: 'user-1' } })
+      expect.objectContaining({ where: { userId: 'user-1', anonymousId: null } })
     );
   });
 
-  it('scopes anonymous reads to the null bucket (no cross-user leak)', async () => {
+  it('scopes anonymous reads to the signed device id (no cross-user leak)', async () => {
     getSessionUserIdMock.mockResolvedValue(null);
 
     await bookmarksGet();
 
     expect(dbMock.bookmark.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: null } })
+      expect.objectContaining({ where: { userId: null, anonymousId: ANON_ID } })
     );
   });
 });
@@ -173,7 +185,7 @@ describe('POST /api/bookmarks', () => {
     expect(authed.status).toBe(400);
     expect(await authed.json()).toEqual({ error: 'Invalid collectionId' });
     expect(dbMock.bookmarkCollection.findFirst).toHaveBeenLastCalledWith({
-      where: { id: 'col-1', userId: 'user-1' },
+      where: { id: 'col-1', userId: 'user-1', anonymousId: null },
     });
 
     // Anonymous visitors may only target null-bucket collections — never a
@@ -188,7 +200,7 @@ describe('POST /api/bookmarks', () => {
     expect(anon.status).toBe(400);
     expect(await anon.json()).toEqual({ error: 'Invalid collectionId' });
     expect(dbMock.bookmarkCollection.findFirst).toHaveBeenLastCalledWith({
-      where: { id: 'user-col', userId: null },
+      where: { id: 'user-col', userId: null, anonymousId: ANON_ID },
     });
     expect(dbMock.bookmark.create).not.toHaveBeenCalled();
   });
@@ -207,14 +219,17 @@ describe('POST /api/bookmarks', () => {
       })
     );
 
-    // Anonymous creates land in the null bucket (userId never taken from body).
+    // Anonymous creates land in the signed device bucket (userId never taken
+    // from the body, and never the shared null bucket).
     getSessionUserIdMock.mockResolvedValue(null);
 
     const anon = await bookmarksPost(postJson('/api/bookmarks', { surahNumber: 1, ayahNumber: 1 }));
 
     expect(anon.status).toBe(201);
     expect(dbMock.bookmark.create).toHaveBeenLastCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ userId: null }) })
+      expect.objectContaining({
+        data: expect.objectContaining({ userId: null, anonymousId: ANON_ID }),
+      })
     );
   });
 
@@ -268,7 +283,7 @@ describe('DELETE /api/bookmarks', () => {
     expect(await unknown.json()).toEqual({ error: 'Bookmark not found' });
 
     getSessionUserIdMock.mockResolvedValue('user-1');
-    dbMock.bookmark.findUnique.mockResolvedValueOnce({ id: 'b2', userId: 'user-2' });
+    dbMock.bookmark.findUnique.mockResolvedValueOnce({ id: 'b2', userId: 'user-2', anonymousId: null });
 
     // 404 (not 403) so the route does not confirm the resource exists.
     const foreign = await bookmarksDelete(del('/api/bookmarks?id=b2'));
@@ -278,7 +293,7 @@ describe('DELETE /api/bookmarks', () => {
 
   it('deletes an owned bookmark by id and returns success', async () => {
     getSessionUserIdMock.mockResolvedValue('user-1');
-    dbMock.bookmark.findUnique.mockResolvedValueOnce({ id: 'b1', userId: 'user-1' });
+    dbMock.bookmark.findUnique.mockResolvedValueOnce({ id: 'b1', userId: 'user-1', anonymousId: null });
 
     const res = await bookmarksDelete(del('/api/bookmarks?id=b1'));
 
@@ -295,18 +310,36 @@ describe('DELETE /api/bookmarks', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true });
     expect(dbMock.bookmark.deleteMany).toHaveBeenCalledWith({
-      where: { surahNumber: 2, ayahNumber: 255, userId: 'user-1' },
+      where: { surahNumber: 2, ayahNumber: 255, userId: 'user-1', anonymousId: null },
     });
   });
 
-  it('allows anonymous visitors to delete only from the null bucket', async () => {
+  it('allows anonymous visitors to delete only their own device-scoped rows', async () => {
     getSessionUserIdMock.mockResolvedValue(null);
-    dbMock.bookmark.findUnique.mockResolvedValueOnce({ id: 'b-anon', userId: null });
+    dbMock.bookmark.findUnique.mockResolvedValueOnce({
+      id: 'b-anon',
+      userId: null,
+      anonymousId: ANON_ID,
+    });
 
     const res = await bookmarksDelete(del('/api/bookmarks?id=b-anon'));
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true });
+  });
+
+  it('refuses to delete an anonymous row owned by another device', async () => {
+    getSessionUserIdMock.mockResolvedValue(null);
+    dbMock.bookmark.findUnique.mockResolvedValueOnce({
+      id: 'b-other',
+      userId: null,
+      anonymousId: 'someone-elses-device',
+    });
+
+    const res = await bookmarksDelete(del('/api/bookmarks?id=b-other'));
+
+    expect(res.status).toBe(404);
+    expect(dbMock.bookmark.delete).not.toHaveBeenCalled();
   });
 
   it('returns 500 when the delete fails', async () => {
@@ -353,13 +386,13 @@ describe('GET /api/collections', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(dbMock.bookmarkCollection.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: 'user-1' } })
+      expect.objectContaining({ where: { userId: 'user-1', anonymousId: null } })
     );
 
     getSessionUserIdMock.mockResolvedValue(null);
     await collectionsGet();
     expect(dbMock.bookmarkCollection.findMany).toHaveBeenLastCalledWith(
-      expect.objectContaining({ where: { userId: null } })
+      expect.objectContaining({ where: { userId: null, anonymousId: ANON_ID } })
     );
   });
 });
@@ -453,7 +486,7 @@ describe('DELETE /api/collections', () => {
     expect(await unknown.json()).toEqual({ error: 'Collection not found' });
 
     getSessionUserIdMock.mockResolvedValue('user-1');
-    dbMock.bookmarkCollection.findUnique.mockResolvedValueOnce({ id: 'col-2', userId: 'user-2' });
+    dbMock.bookmarkCollection.findUnique.mockResolvedValueOnce({ id: 'col-2', userId: 'user-2', anonymousId: null });
 
     const foreign = await collectionsDelete(del('/api/collections?id=col-2'));
     expect(foreign.status).toBe(404);
@@ -462,7 +495,7 @@ describe('DELETE /api/collections', () => {
 
   it('deletes an owned collection and returns success', async () => {
     getSessionUserIdMock.mockResolvedValue('user-1');
-    dbMock.bookmarkCollection.findUnique.mockResolvedValueOnce({ id: 'col-1', userId: 'user-1' });
+    dbMock.bookmarkCollection.findUnique.mockResolvedValueOnce({ id: 'col-1', userId: 'user-1', anonymousId: null });
 
     const res = await collectionsDelete(del('/api/collections?id=col-1'));
 
@@ -515,13 +548,13 @@ describe('GET /api/progress', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(dbMock.readingProgress.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: 'user-1' } })
+      expect.objectContaining({ where: { userId: 'user-1', anonymousId: null } })
     );
 
     getSessionUserIdMock.mockResolvedValue(null);
     await progressGet();
     expect(dbMock.readingProgress.findMany).toHaveBeenLastCalledWith(
-      expect.objectContaining({ where: { userId: null } })
+      expect.objectContaining({ where: { userId: null, anonymousId: ANON_ID } })
     );
   });
 });
@@ -558,64 +591,69 @@ describe('POST /api/progress', () => {
     expect(dbMock.readingProgress.create).not.toHaveBeenCalled();
   });
 
-  it('updates an existing row and upserts lastRead as user-<id>', async () => {
+  it('atomically upserts progress on the user compound key and lastRead as user-<id>', async () => {
     getSessionUserIdMock.mockResolvedValue('user-1');
-    dbMock.readingProgress.findFirst.mockResolvedValueOnce({ id: 'rp-1' });
 
     const res = await progressPost(postJson('/api/progress', { surahNumber: 2, ayahNumber: 255 }));
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true });
-    expect(dbMock.readingProgress.findFirst).toHaveBeenCalledWith({
-      where: { surahNumber: 2, ayahNumber: 255, userId: 'user-1' },
+    expect(dbMock.readingProgress.upsert).toHaveBeenCalledWith({
+      where: {
+        surahNumber_ayahNumber_userId: { surahNumber: 2, ayahNumber: 255, userId: 'user-1' },
+      },
+      create: expect.objectContaining({ userId: 'user-1', anonymousId: null, surahNumber: 2, ayahNumber: 255 }),
+      update: { readAt: expect.any(Date) },
     });
-    expect(dbMock.readingProgress.update).toHaveBeenCalledWith({
-      where: { id: 'rp-1' },
-      data: { readAt: expect.any(Date) },
-    });
+    expect(dbMock.readingProgress.findFirst).not.toHaveBeenCalled();
     expect(dbMock.readingProgress.create).not.toHaveBeenCalled();
-    expect(dbMock.lastRead.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'user-user-1' } })
-    );
-  });
-
-  it('creates a new row when none exists', async () => {
-    getSessionUserIdMock.mockResolvedValue('user-1');
-    dbMock.readingProgress.findFirst.mockResolvedValueOnce(null);
-
-    const res = await progressPost(postJson('/api/progress', { surahNumber: 2, ayahNumber: 255 }));
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ success: true });
-    expect(dbMock.readingProgress.create).toHaveBeenCalledWith({
-      data: { userId: 'user-1', surahNumber: 2, ayahNumber: 255 },
-    });
-    expect(dbMock.readingProgress.update).not.toHaveBeenCalled();
     expect(dbMock.lastRead.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'user-user-1' },
-        create: expect.objectContaining({ id: 'user-user-1', userId: 'user-1' }),
+        create: expect.objectContaining({ id: 'user-user-1', userId: 'user-1', anonymousId: null }),
       })
     );
   });
 
-  it('upserts the anonymous singleton lastRead as last-read', async () => {
+  it('upserts anonymous progress on the non-null anonymousId key (race-safe)', async () => {
     getSessionUserIdMock.mockResolvedValue(null);
-    dbMock.readingProgress.findFirst.mockResolvedValueOnce(null);
+
+    const res = await progressPost(postJson('/api/progress', { surahNumber: 1, ayahNumber: 1 }));
+
+    expect(res.status).toBe(200);
+    expect(dbMock.readingProgress.upsert).toHaveBeenLastCalledWith({
+      where: {
+        surahNumber_ayahNumber_anonymousId: {
+          surahNumber: 1,
+          ayahNumber: 1,
+          anonymousId: ANON_ID,
+        },
+      },
+      create: expect.objectContaining({ userId: null, anonymousId: ANON_ID, surahNumber: 1, ayahNumber: 1 }),
+      update: { readAt: expect.any(Date) },
+    });
+  });
+
+  it('upserts the anonymous lastRead per device, not a shared singleton', async () => {
+    getSessionUserIdMock.mockResolvedValue(null);
 
     const res = await progressPost(postJson('/api/progress', { surahNumber: 1, ayahNumber: 1 }));
 
     expect(res.status).toBe(200);
     expect(dbMock.lastRead.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'last-read' },
-        create: expect.objectContaining({ id: 'last-read', userId: null }),
+        where: { id: `anon-${ANON_ID}` },
+        create: expect.objectContaining({
+          id: `anon-${ANON_ID}`,
+          userId: null,
+          anonymousId: ANON_ID,
+        }),
       })
     );
   });
 
   it('returns 500 when the write fails', async () => {
-    dbMock.readingProgress.findFirst.mockRejectedValueOnce(new Error('boom'));
+    dbMock.readingProgress.upsert.mockRejectedValueOnce(new Error('boom'));
 
     const res = await progressPost(postJson('/api/progress', { surahNumber: 1, ayahNumber: 1 }));
 
@@ -656,19 +694,20 @@ describe('GET /api/prayer-log', () => {
     expect(dbMock.prayerLog.findMany).toHaveBeenCalledWith({
       where: {
         userId: 'user-1',
+        anonymousId: null,
         date: { gte: '2026-01-01', lte: '2026-01-31' },
       },
       orderBy: { date: 'desc' },
     });
   });
 
-  it('scopes anonymous reads to the null bucket', async () => {
+  it('scopes anonymous reads to the signed device id', async () => {
     getSessionUserIdMock.mockResolvedValue(null);
 
     await prayerLogGet(req('/api/prayer-log'));
 
     expect(dbMock.prayerLog.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: null } })
+      expect.objectContaining({ where: { userId: null, anonymousId: ANON_ID } })
     );
   });
 
@@ -715,46 +754,44 @@ describe('POST /api/prayer-log', () => {
     expect(dbMock.prayerLog.update).not.toHaveBeenCalled();
   });
 
-  it('updates an existing day and returns the record with no-store', async () => {
-    dbMock.prayerLog.findFirst.mockResolvedValueOnce({ id: 'pl-1' });
-
+  it('atomically upserts the anonymous day on the non-null anonymousId key', async () => {
     const res = await prayerLogPost(postJson('/api/prayer-log', { date: '2026-01-01', fajr: true }));
 
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(dbMock.prayerLog.findFirst).toHaveBeenCalledWith({
-      where: { date: '2026-01-01', userId: null },
-    });
-    expect(dbMock.prayerLog.update).toHaveBeenCalledWith({
-      where: { id: 'pl-1' },
-      data: { fajr: true },
-    });
-    expect(dbMock.prayerLog.create).not.toHaveBeenCalled();
-  });
-
-  it('creates a new day with omitted prayers defaulting to false', async () => {
-    dbMock.prayerLog.findFirst.mockResolvedValueOnce(null);
-
-    const res = await prayerLogPost(postJson('/api/prayer-log', { date: '2026-01-01', fajr: true }));
-
-    expect(res.status).toBe(200);
-    expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(dbMock.prayerLog.create).toHaveBeenCalledWith({
-      data: {
+    expect(dbMock.prayerLog.upsert).toHaveBeenCalledWith({
+      where: { date_anonymousId: { date: '2026-01-01', anonymousId: ANON_ID } },
+      create: expect.objectContaining({
         userId: null,
+        anonymousId: ANON_ID,
         date: '2026-01-01',
         fajr: true,
         dhuhr: false,
         asr: false,
         maghrib: false,
         isha: false,
-      },
+      }),
+      update: { fajr: true },
     });
-    expect((await res.json()).fajr).toBe(true);
+    expect(dbMock.prayerLog.findFirst).not.toHaveBeenCalled();
+    expect(dbMock.prayerLog.create).not.toHaveBeenCalled();
+  });
+
+  it('atomically upserts a signed-in user\'s day on the userId key', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+
+    const res = await prayerLogPost(postJson('/api/prayer-log', { date: '2026-01-01', isha: true }));
+
+    expect(res.status).toBe(200);
+    expect(dbMock.prayerLog.upsert).toHaveBeenLastCalledWith({
+      where: { date_userId: { date: '2026-01-01', userId: 'user-1' } },
+      create: expect.objectContaining({ userId: 'user-1', anonymousId: null, isha: true }),
+      update: { isha: true },
+    });
   });
 
   it('returns 500 when the write fails', async () => {
-    dbMock.prayerLog.findFirst.mockRejectedValueOnce(new Error('boom'));
+    dbMock.prayerLog.upsert.mockRejectedValueOnce(new Error('boom'));
 
     const res = await prayerLogPost(postJson('/api/prayer-log', { date: '2026-01-01' }));
 
@@ -779,7 +816,7 @@ describe('GET /api/dhikr', () => {
     expect(dbMock.dhikrSession.findMany).not.toHaveBeenCalled();
   });
 
-  it('returns the types catalog only when sessions are requested but the DB is unavailable', async () => {
+  it('returns a degraded, no-store sessions payload when the DB is unavailable', async () => {
     isDbAvailableMock.mockResolvedValue(false);
 
     const res = await dhikrGet(req('/api/dhikr?sessions=1'));
@@ -787,8 +824,10 @@ describe('GET /api/dhikr', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.types).toHaveLength(6);
-    expect(body.sessions).toBeUndefined();
-    expect(res.headers.get('cache-control')).toContain('s-maxage');
+    expect(body.sessions).toEqual([]);
+    expect(body.degraded).toBe(true);
+    // A sessions request must never be publicly cacheable.
+    expect(res.headers.get('cache-control')).toBe('no-store');
     expect(dbMock.dhikrSession.findMany).not.toHaveBeenCalled();
   });
 
@@ -820,7 +859,7 @@ describe('GET /api/dhikr', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(dbMock.dhikrSession.findMany).toHaveBeenCalledWith({
-      where: { userId: 'user-1', date: '2026-01-01' },
+      where: { userId: 'user-1', anonymousId: null, date: '2026-01-01' },
       orderBy: { createdAt: 'desc' },
     });
     const body = await res.json();
@@ -828,13 +867,13 @@ describe('GET /api/dhikr', () => {
     expect(body.sessions).toEqual([{ id: 's1' }]);
   });
 
-  it('scopes anonymous sessions to the null bucket', async () => {
+  it('scopes anonymous sessions to the signed device id', async () => {
     getSessionUserIdMock.mockResolvedValue(null);
 
     await dhikrGet(req('/api/dhikr?sessions=1'));
 
     expect(dbMock.dhikrSession.findMany).toHaveBeenCalledWith({
-      where: { userId: null },
+      where: { userId: null, anonymousId: ANON_ID },
       orderBy: { createdAt: 'desc' },
     });
   });
@@ -884,7 +923,14 @@ describe('POST /api/dhikr', () => {
 
     expect(res.status).toBe(201);
     expect(dbMock.dhikrSession.create).toHaveBeenCalledWith({
-      data: { userId: 'user-1', type: 'subhanallah', count: 33, target: 10000, date: '2026-01-01' },
+      data: {
+        userId: 'user-1',
+        anonymousId: null,
+        type: 'subhanallah',
+        count: 33,
+        target: 10000,
+        date: '2026-01-01',
+      },
     });
 
     // Fractional counts floor; the target is clamped to the 1..10000 range.

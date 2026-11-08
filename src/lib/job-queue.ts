@@ -100,18 +100,38 @@ class JobQueue {
     return job.id;
   }
 
-  /** Schedule a recurring job (cron-like) */
-  scheduleRecurring(type: string, payload: unknown, cronMs: number, options: { priority?: JobPriority } = {}) {
+  /**
+   * Schedule a recurring job (cron-like).
+   *
+   * `initialDelayMs` delays the FIRST run; without it the job fires
+   * immediately. Previously this always ran on boot, so a daily 3 AM cache
+   * warm also ran at every startup.
+   */
+  scheduleRecurring(
+    type: string,
+    payload: unknown,
+    cronMs: number,
+    options: { priority?: JobPriority; initialDelayMs?: number } = {}
+  ) {
     const run = async () => {
       await this.enqueue(type, payload, { priority: options.priority });
     };
 
-    // Initial run
-    run();
+    // Self-rescheduling timeout so the cadence stays anchored to the first run
+    // (a setInterval started now would fire 24h after boot, not 24h after 3 AM).
+    let timer: ReturnType<typeof setTimeout>;
+    const scheduleNext = (ms: number) => {
+      timer = setTimeout(async () => {
+        try {
+          await run();
+        } finally {
+          scheduleNext(cronMs);
+        }
+      }, ms);
+    };
 
-    // Set up interval
-    const interval = setInterval(run, cronMs);
-    return () => clearInterval(interval);
+    scheduleNext(options.initialDelayMs && options.initialDelayMs > 0 ? options.initialDelayMs : 0);
+    return () => clearTimeout(timer);
   }
 
   /** Get job status */
@@ -123,23 +143,17 @@ class JobQueue {
     return this.memoryQueue.find(j => j.id === id) ?? null;
   }
 
-  /** Cancel a pending/scheduled job */
+  /** Cancel a pending/scheduled job. Memory is the source of truth in both modes. */
   async cancelJob(id: string): Promise<boolean> {
-    if (kvEnabled()) {
-      const job = await getCachedJson<Job>(`job:${id}`);
-      if (job && (job.status === 'pending' || job.status === 'scheduled')) {
-        job.status = 'failed';
-        job.error = 'Cancelled';
-        await this.persistJob(job);
-        return true;
-      }
-      return false;
-    }
-
     const idx = this.memoryQueue.findIndex(j => j.id === id);
-    if (idx >= 0 && (this.memoryQueue[idx].status === 'pending' || this.memoryQueue[idx].status === 'scheduled')) {
+    if (
+      idx >= 0 &&
+      (this.memoryQueue[idx].status === 'pending' || this.memoryQueue[idx].status === 'scheduled')
+    ) {
       this.memoryQueue[idx].status = 'failed';
       this.memoryQueue[idx].error = 'Cancelled';
+      // Mirror the cancellation to Redis (the record was persisted by enqueue).
+      await this.persistJob(this.memoryQueue[idx]);
       return true;
     }
     return false;
@@ -264,15 +278,15 @@ class JobQueue {
   }
 
   private cleanupOldJobs() {
-    if (!kvEnabled()) {
-      const cutoff = Date.now() - this.config.jobTtlMs;
-      this.memoryQueue = this.memoryQueue.filter(j =>
-        j.status === 'running' ||
-        j.status === 'pending' ||
-        j.status === 'scheduled' ||
-        (j.completedAt ?? j.failedAt ?? 0) > cutoff
-      );
-    }
+    // Always prune terminal jobs from memory — with Redis enabled this used to
+    // grow without bound for the process lifetime.
+    const cutoff = Date.now() - this.config.jobTtlMs;
+    this.memoryQueue = this.memoryQueue.filter(j =>
+      j.status === 'running' ||
+      j.status === 'pending' ||
+      j.status === 'scheduled' ||
+      (j.completedAt ?? j.failedAt ?? 0) > cutoff
+    );
   }
 }
 
@@ -350,8 +364,10 @@ export function scheduleDailyCacheWarm(queue: JobQueue) {
     '/api/verse-of-the-day',
   ].map(resolveAppUrl);
 
-  queue.enqueue('warm-cache', { urls }, { scheduledAt: Date.now() + delay, priority: 'low' });
-
-  // Schedule recurring daily
-  queue.scheduleRecurring('warm-cache', { urls }, 24 * 60 * 60 * 1000, { priority: 'low' });
+  // One cadence only: the recurring timer fires first at 03:00, then daily.
+  // (The extra one-off enqueue made the warm run at boot AND at 3 AM.)
+  queue.scheduleRecurring('warm-cache', { urls }, 24 * 60 * 60 * 1000, {
+    priority: 'low',
+    initialDelayMs: delay,
+  });
 }

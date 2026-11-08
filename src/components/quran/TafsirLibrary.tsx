@@ -494,7 +494,9 @@ export default function TafsirLibrary() {
       });
 
       try {
-        await fetch(`/api/quran/tafsir/1?edition=${edition.id}`);
+        const res = await fetch(`/api/quran/tafsir/1?edition=${encodeURIComponent(edition.id)}`);
+        // fetch resolves for 4xx/5xx — check before claiming success.
+        if (!res.ok) throw new Error(`tafsir ${res.status}`);
         downloadTafsir(edition.id);
         setSelectedTafsir(edition.id);
         toast.dismiss(loadingToast);
@@ -502,12 +504,10 @@ export default function TafsirLibrary() {
           description: 'Set as your active tafsir.',
           icon: <Check className="h-4 w-4 text-emerald-600" />,
         });
-      } catch {
+      } catch (error) {
         toast.dismiss(loadingToast);
-        downloadTafsir(edition.id);
-        toast.success(`${edition.name} added!`, {
-          description: 'Tafsir marked as available.',
-          icon: <Check className="h-4 w-4 text-emerald-600" />,
+        toast.error(`Could not download ${edition.name}`, {
+          description: error instanceof Error ? error.message : 'Please try again.',
         });
       } finally {
         setDownloadingIds((prev) => {

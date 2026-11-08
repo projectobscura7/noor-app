@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
+import { resolveDataOwner } from '@/lib/anon-id';
 import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
 
@@ -17,15 +18,16 @@ const createSchema = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).max(7).optional(),
 });
 
-/** Phase B4: collections are scoped to the session user (null bucket = legacy). */
+/** Collections are scoped to the caller (signed-in user or anonymous device). */
 export async function GET() {
   if (!(await isDbAvailable())) {
     return NextResponse.json([], { headers: NO_STORE });
   }
   const userId = await getSessionUserId();
   try {
+    const owner = await resolveDataOwner(userId);
     const collections = await db.bookmarkCollection.findMany({
-      where: { userId: userId ?? null },
+      where: owner,
       orderBy: { createdAt: 'desc' },
       include: { bookmarks: true },
     });
@@ -54,9 +56,10 @@ export async function POST(request: NextRequest) {
       );
     }
     const { name, description, color } = parsed.data;
+    const owner = await resolveDataOwner(userId);
 
     const collection = await db.bookmarkCollection.create({
-      data: { userId, name, description, color: color || '#059669' },
+      data: { ...owner, name, description, color: color || '#059669' },
     });
 
     return NextResponse.json(collection, { status: 201 });
@@ -85,8 +88,13 @@ export async function DELETE(request: NextRequest) {
     }
 
     // B4: ownership check — 404 (not 403) to avoid resource enumeration
+    const owner = await resolveDataOwner(userId);
     const existing = await db.bookmarkCollection.findUnique({ where: { id } });
-    if (!existing || (existing.userId ?? null) !== (userId ?? null)) {
+    const owned =
+      existing &&
+      existing.userId === owner.userId &&
+      existing.anonymousId === owner.anonymousId;
+    if (!owned) {
       return NextResponse.json({ error: 'Collection not found' }, { status: 404 });
     }
 

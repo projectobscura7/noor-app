@@ -33,12 +33,27 @@
 		# ── Compression ──
 		encode zstd gzip
 
-		# ── Static assets: long browser cache ──
+		# ── Versioned static assets: long browser cache ──
 		@static_assets {
-			path /_next/static/* /icons/* /manifest.json /sw.js
+			path /_next/static/* /icons/*
 		}
 		handle @static_assets {
 			header Cache-Control "public, max-age=31536000, immutable"
+			reverse_proxy 127.0.0.1:3000
+		}
+
+		# ── Service worker: must revalidate (matches vercel.json) ──
+		@service_worker path /sw.js
+		handle @service_worker {
+			header Cache-Control "no-cache, no-store, must-revalidate"
+			header Service-Worker-Allowed "/"
+			reverse_proxy 127.0.0.1:3000
+		}
+
+		# ── Manifest: short cache, never immutable ──
+		@manifest path /manifest.json
+		handle @manifest {
+			header Cache-Control "public, max-age=3600"
 			reverse_proxy 127.0.0.1:3000
 		}
 

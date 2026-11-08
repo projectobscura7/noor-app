@@ -28,8 +28,22 @@ const enqueueSchema = z.object({
   }
   if (v.type === 'send-email') {
     const to = p && typeof p.to === 'string' ? p.to : '';
+    const subject = p && typeof p.subject === 'string' ? p.subject : '';
+    const html = p && typeof p.html === 'string' ? p.html : '';
+    const extraKeys = p ? Object.keys(p).filter((k) => !['to', 'subject', 'html'].includes(k)) : [];
     if (!to.includes('@') || to.length > 254) {
       ctx.addIssue({ code: 'custom', message: 'send-email payload requires a valid bounded to address' });
+    }
+    // The registered handler needs subject + html; missing/oversized values
+    // used to fail inside the job after retries.
+    if (!subject.trim() || subject.length > 200) {
+      ctx.addIssue({ code: 'custom', message: 'send-email payload requires subject (1-200 chars)' });
+    }
+    if (!html.trim() || html.length > 100_000) {
+      ctx.addIssue({ code: 'custom', message: 'send-email payload requires html (1-100000 chars)' });
+    }
+    if (extraKeys.length > 0) {
+      ctx.addIssue({ code: 'custom', message: `send-email payload has unknown keys: ${extraKeys.join(', ')}` });
     }
   }
 });

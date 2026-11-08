@@ -5,7 +5,8 @@ import { useT } from '@/lib/i18n';
 
 interface ContentItem {
   key: string;
-  value: string;
+  /** JSONB since the P3 migration — strings, arrays, objects, numbers, booleans. */
+  value: unknown;
   type: string;
   section: string;
 }
@@ -15,29 +16,48 @@ interface ParsedContent {
   type: 'string' | 'number' | 'boolean' | 'json' | 'html' | 'array' | 'object';
 }
 
-function parseContentValue(rawValue: string, declaredType: string): ParsedContent {
-  if (!rawValue && rawValue !== '0' && rawValue !== 'false') {
+function parseContentValue(rawValue: unknown, declaredType: string): ParsedContent {
+  if (rawValue === null || rawValue === undefined) {
     return { value: '', type: 'string' };
   }
+  // Native JSON values (post-P3 SiteContent.value is JSONB).
+  if (Array.isArray(rawValue)) return { value: rawValue, type: 'array' };
+  if (typeof rawValue === 'object') return { value: rawValue, type: 'object' };
+  if (typeof rawValue === 'number') return { value: rawValue, type: 'number' };
+  if (typeof rawValue === 'boolean') return { value: rawValue, type: 'boolean' };
+
+  const raw = String(rawValue);
+  if (raw === '') return { value: '', type: 'string' };
 
   switch (declaredType) {
-    case 'number':
-      return { value: Number(rawValue), type: 'number' };
+    case 'number': {
+      const n = Number(raw);
+      return Number.isFinite(n) ? { value: n, type: 'number' } : { value: raw, type: 'string' };
+    }
     case 'boolean':
-      return { value: rawValue === 'true', type: 'boolean' };
+      return { value: raw === 'true', type: 'boolean' };
     case 'json':
     case 'array':
     case 'object':
       try {
-        const parsed = JSON.parse(rawValue);
-        return { value: parsed, type: Array.isArray(parsed) ? 'array' : 'object' };
+        const parsed = JSON.parse(raw);
+        const type = Array.isArray(parsed)
+          ? 'array'
+          : parsed !== null && typeof parsed === 'object'
+            ? 'object'
+            : typeof parsed === 'number'
+              ? 'number'
+              : typeof parsed === 'boolean'
+                ? 'boolean'
+                : 'string';
+        return { value: parsed, type } as ParsedContent;
       } catch {
-        return { value: rawValue, type: 'string' };
+        return { value: raw, type: 'string' };
       }
     case 'html':
-      return { value: rawValue, type: 'html' };
+      return { value: raw, type: 'html' };
     default:
-      return { value: rawValue, type: 'string' };
+      return { value: raw, type: 'string' };
   }
 }
 
@@ -119,27 +139,25 @@ export function useLandingContent() {
       setLoading(true);
       setError(null);
 
-      const res = await fetch('/api/admin/content', {
-        headers: { 'Content-Type': 'application/json' },
-        cache: 'no-store',
-      });
+      // Public endpoint — /api/admin/content requires an admin token and
+      // answered 401 for every visitor.
+      const res = await fetch('/api/content', { cache: 'no-store' });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          const contentMap: Record<string, any> = {};
-          const typeMap: Record<string, string> = {};
-          data.forEach((item: ContentItem) => {
-            const parsed = parseContentValue(item.value, item.type);
-            contentMap[item.key] = parsed.value;
-            typeMap[item.key] = parsed.type;
-          });
-          setContent(contentMap);
-          setContentTypes(typeMap);
-        } else {
-          setContent({});
-          setContentTypes({});
-        }
+      if (!res.ok) {
+        throw new Error(`Content request failed (${res.status})`);
+      }
+
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        const contentMap: Record<string, any> = {};
+        const typeMap: Record<string, string> = {};
+        data.forEach((item: ContentItem) => {
+          const parsed = parseContentValue(item.value, item.type);
+          contentMap[item.key] = parsed.value;
+          typeMap[item.key] = parsed.type;
+        });
+        setContent(contentMap);
+        setContentTypes(typeMap);
       } else {
         setContent({});
         setContentTypes({});

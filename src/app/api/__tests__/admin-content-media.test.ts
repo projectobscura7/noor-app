@@ -198,12 +198,26 @@ describe('POST /api/admin/content', () => {
   const invalidBodies: Array<[string, unknown]> = [
     ['a missing key', { value: 'x' }],
     ['invalid key characters', { key: 'bad key!', value: 'x' }],
-    ['a non-string value', { key: 'ok_key', value: 123 }],
     ['a value longer than 100000 chars', { key: 'ok_key', value: 'x'.repeat(100_001) }],
+    ['an array with more than 1000 entries', { key: 'ok_key', value: Array.from({ length: 1001 }, (_, i) => i) }],
   ];
 
   it.each(invalidBodies)('returns 400 for %s', async (_name, body) => {
     expect((await contentPost(postJson('/api/admin/content', body, true))).status).toBe(400);
+  });
+
+  it('accepts native JSON values now that SiteContent.value is JSONB', async () => {
+    // P3 changed the column to JSONB; array defaults from default-content.json
+    // must be persistable through the API.
+    const res = await contentPost(
+      postJson('/api/admin/content', { key: 'features_list', value: [{ title: 'A' }] }, true)
+    );
+    expect(res.status).toBe(200);
+    expect(siteContentMock.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ key: 'features_list', value: [{ title: 'A' }] }),
+      })
+    );
   });
 
   it('acknowledges without persisting when the DB is unavailable', async () => {

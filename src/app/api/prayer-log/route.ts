@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
+import { resolveDataOwner } from '@/lib/anon-id';
 import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
 
@@ -27,7 +28,7 @@ const postSchema = z
   .strict();
 
 /** GET prayer log for a date range. Query: ?from=YYYY-MM-DD&to=YYYY-MM-DD
- *  Phase B4: scoped to the session user (null bucket = legacy anonymous). */
+ *  Scoped to the caller (session user or signed anonymous device id). */
 export async function GET(request: NextRequest) {
   if (!(await isDbAvailable())) {
     return NextResponse.json([], { headers: NO_STORE });
@@ -44,10 +45,12 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const owner = await resolveDataOwner(userId);
     const where: {
       userId?: string | null;
+      anonymousId?: string | null;
       date?: { gte?: string; lte?: string };
-    } = { userId: userId ?? null };
+    } = { ...owner };
     if (from || to) {
       where.date = {};
       if (from) where.date.gte = from;
@@ -86,6 +89,7 @@ export async function POST(request: NextRequest) {
       );
     }
     const { date } = parsed.data;
+    const owner = await resolveDataOwner(userId);
 
     const data: Record<string, boolean> = {};
     for (const prayer of PRAYERS) {
@@ -93,19 +97,29 @@ export async function POST(request: NextRequest) {
       if (typeof value === 'boolean') data[prayer] = value;
     }
 
-    // findFirst + update/create: compound-unique (date,userId) can't upsert on NULL
-    const existing = await db.prayerLog.findFirst({
-      where: { date, userId: userId ?? null },
-    });
-
-    if (existing) {
-      const record = await db.prayerLog.update({ where: { id: existing.id }, data });
+    // Atomic upsert on the non-null owner key (F261): anonymous uniqueness is
+    // enforced by (date, anonymousId); users by (date, userId).
+    if (owner.userId) {
+      const record = await db.prayerLog.upsert({
+        where: { date_userId: { date, userId: owner.userId } },
+        create: {
+          ...owner,
+          date,
+          fajr: data.fajr ?? false,
+          dhuhr: data.dhuhr ?? false,
+          asr: data.asr ?? false,
+          maghrib: data.maghrib ?? false,
+          isha: data.isha ?? false,
+        },
+        update: data,
+      });
       return NextResponse.json(record, { headers: NO_STORE });
     }
 
-    const record = await db.prayerLog.create({
-      data: {
-        userId,
+    const record = await db.prayerLog.upsert({
+      where: { date_anonymousId: { date, anonymousId: owner.anonymousId! } },
+      create: {
+        ...owner,
         date,
         fajr: data.fajr ?? false,
         dhuhr: data.dhuhr ?? false,
@@ -113,6 +127,7 @@ export async function POST(request: NextRequest) {
         maghrib: data.maghrib ?? false,
         isha: data.isha ?? false,
       },
+      update: data,
     });
 
     return NextResponse.json(record, { headers: NO_STORE });

@@ -8,16 +8,27 @@ import { createLogger } from '@/lib/logger';
 const log = createLogger('feedback');
 export const maxDuration = 30;
 
-const schema = z.object({
-  type: z.enum(['BUG', 'FEATURE', 'RATING', 'GENERAL', 'CONTACT']),
-  title: z.string().trim().min(1).max(200),
-  content: z.string().trim().min(1).max(10_000),
-  email: z.string().trim().toLowerCase().email().max(254).optional(),
-  url: z.string().max(2000).optional(),
-  userAgent: z.string().max(500).optional(),
-  rating: z.number().int().min(1).max(5).optional(),
-  honeypot: z.string().optional(),
-});
+const schema = z
+  .object({
+    type: z.enum(['BUG', 'FEATURE', 'RATING', 'GENERAL', 'CONTACT']),
+    title: z.string().trim().min(1).max(200),
+    content: z.string().trim().min(1).max(10_000),
+    email: z.string().trim().toLowerCase().email().max(254).optional(),
+    url: z.string().max(2000).optional(),
+    userAgent: z.string().max(500).optional(),
+    rating: z.number().int().min(1).max(5).optional(),
+    honeypot: z.string().optional(),
+  })
+  .superRefine((value, ctx) => {
+    // A RATING submission is meaningless without its stars.
+    if (value.type === 'RATING' && value.rating === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['rating'],
+        message: 'rating is required for RATING feedback',
+      });
+    }
+  });
 
 export async function POST(request: NextRequest) {
   try {
@@ -25,7 +36,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
 
-    const parsed = schema.safeParse(await request.json());
+    // Separate parse so a malformed body is a 400, not a 500.
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+
+    const parsed = schema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
@@ -53,6 +72,8 @@ export async function POST(request: NextRequest) {
         title,
         content,
         userId,
+        // Rating used to be accepted by zod and then silently dropped.
+        rating: rating ?? null,
         email,
         url,
         userAgent: userAgent || request.headers.get('user-agent') || undefined,

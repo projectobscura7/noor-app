@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { purgeUserCaches } from '@/lib/cache-purge';
 
 export default function UserMenu({ compact = false }: { compact?: boolean }) {
   const { data: session, status } = useSession();
@@ -27,6 +28,9 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
 
   const handleSignOut = async () => {
     setIsOpen(false);
+    // Purge cached user data BEFORE signOut: next-auth performs a full
+    // window.location redirect, so cleanup after it would never run.
+    await purgeUserCaches();
     await signOut({ callbackUrl: '/' });
     toast.success('Signed out successfully');
   };

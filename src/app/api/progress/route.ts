@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
+import { resolveDataOwner } from '@/lib/anon-id';
 import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
 
@@ -16,15 +17,19 @@ const createSchema = z.object({
   ayahNumber: z.coerce.number().int().min(1),
 });
 
-/** Phase B4: progress is scoped to the session user (null bucket = legacy). */
+/**
+ * Progress is scoped to the caller: signed-in users by `userId`, anonymous
+ * visitors by their signed device id (F031) — never a shared null bucket.
+ */
 export async function GET() {
   if (!(await isDbAvailable())) {
     return NextResponse.json([], { headers: NO_STORE });
   }
   const userId = await getSessionUserId();
   try {
+    const owner = await resolveDataOwner(userId);
     const progress = await db.readingProgress.findMany({
-      where: { userId: userId ?? null },
+      where: owner,
       orderBy: { readAt: 'desc' },
     });
     return NextResponse.json(progress, { headers: NO_STORE });
@@ -52,27 +57,51 @@ export async function POST(request: NextRequest) {
       );
     }
     const { surahNumber, ayahNumber } = parsed.data;
+    const owner = await resolveDataOwner(userId);
 
-    // findFirst + update/create: SQLite compound-unique cannot upsert on NULL userId
-    const existing = await db.readingProgress.findFirst({
-      where: { surahNumber, ayahNumber, userId: userId ?? null },
-    });
-    if (existing) {
-      await db.readingProgress.update({
-        where: { id: existing.id },
-        data: { readAt: new Date() },
+    // Atomic upsert on the non-null owner key (F260): anonymous uniqueness is
+    // enforced by (surahNumber, ayahNumber, anonymousId), users by the userId
+    // compound key. No read-then-write race.
+    if (owner.userId) {
+      await db.readingProgress.upsert({
+        where: {
+          surahNumber_ayahNumber_userId: {
+            surahNumber,
+            ayahNumber,
+            userId: owner.userId,
+          },
+        },
+        create: { ...owner, surahNumber, ayahNumber },
+        update: { readAt: new Date() },
       });
     } else {
-      await db.readingProgress.create({
-        data: { userId, surahNumber, ayahNumber },
+      await db.readingProgress.upsert({
+        where: {
+          surahNumber_ayahNumber_anonymousId: {
+            surahNumber,
+            ayahNumber,
+            anonymousId: owner.anonymousId!,
+          },
+        },
+        create: { ...owner, surahNumber, ayahNumber },
+        update: { readAt: new Date() },
       });
     }
 
-    // LastRead: anonymous singleton ('last-read'), one row per user otherwise
-    const lastReadId = userId ? `user-${userId}` : 'last-read';
+    // LastRead: one row per owner. The id is derived from the owner so
+    // anonymous visitors no longer overwrite one shared 'last-read' row.
+    const lastReadId = owner.userId
+      ? `user-${owner.userId}`
+      : `anon-${owner.anonymousId}`;
     await db.lastRead.upsert({
       where: { id: lastReadId },
-      create: { id: lastReadId, userId, surahNumber, ayahNumber },
+      create: {
+        id: lastReadId,
+        userId: owner.userId,
+        anonymousId: owner.anonymousId,
+        surahNumber,
+        ayahNumber,
+      },
       update: { surahNumber, ayahNumber },
     });
 

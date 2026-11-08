@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useTheme } from 'next-themes';
+import { purgeUserCaches } from '@/lib/cache-purge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -456,6 +457,10 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
         throw new Error(data.error || 'Failed to delete account');
       }
       toast.success('Account deleted');
+      // Remove cached API responses/pages for the deleted account before
+      // navigating away (the Cache API is origin-scoped and would otherwise
+      // survive on this device).
+      await purgeUserCaches();
       window.location.href = '/';
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to delete account');

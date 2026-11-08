@@ -1,7 +1,6 @@
 {
   "hero_title": { "value": "Noor — Your Islamic Companion", "type": "text", "section": "hero" },
   "hero_subtitle": { "value": "Prayer times, Quran, Dhikr, Qibla & more", "type": "text", "section": "hero" },
-  "hero_description": { "value": "A beautifully crafted app that brings you closer to your faith with essential Islamic tools.", "type": "text", "section": "hero" },
   "hero_cta_primary": { "value": "Get Started Free", "type": "text", "section": "hero" },
   "hero_cta_secondary": { "value": "Open App", "type": "text", "section": "hero" },
   "hero_bismillah": { "value": "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ", "type": "text", "section": "hero" },
@@ -233,7 +232,6 @@
   "cta_arabic": { "value": "هل أنت مستعد لبدء رحلتك؟", "type": "text", "section": "cta" },
   "cta_description": { "value": "Start your spiritual journey today with Noor. Read the Quran, track your prayers, and grow closer to Allah — all from one beautifully crafted app.",
     "type": "text", "section": "cta" },
-  "cta_arabic": { "value": "هل أنت مستعد لبدء رحلتك؟", "type": "text", "section": "cta" },
   "cta_description_ar": { "value": "ابدأ رحلتك الروحية اليوم مع نور. اقرأ القرآن، تتبع صلاتك، واقترب من الله — كل ذلك من تطبيق واحد مصمم بجمال.", "type": "text", "section": "cta" },
   "cta_primary": { "value": "Get Started Free", "type": "text", "section": "cta" },
   "cta_secondary": { "value": "Sign In", "type": "text", "section": "cta" },

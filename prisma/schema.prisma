@@ -64,6 +64,9 @@ model User {
 model Bookmark {
   id           String   @id @default(cuid())
   userId       String?
+  // Anonymous visitors get a signed device-scoped id (never a User FK) so
+  // rows are no longer shared through one global userId=null bucket (F031).
+  anonymousId  String?
   surahNumber  Int
   ayahNumber   Int
   collectionId String?
@@ -73,11 +76,13 @@ model Bookmark {
   user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([anonymousId])
 }
 
 model BookmarkCollection {
   id          String   @id @default(cuid())
   userId      String?
+  anonymousId String?
   name        String
   description String?
   color       String   @default("#059669")
@@ -86,65 +91,75 @@ model BookmarkCollection {
   user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([anonymousId])
 }
 
 model ReadingProgress {
   id          String   @id @default(cuid())
   userId      String?
+  anonymousId String?
   surahNumber Int
   ayahNumber  Int
   readAt      DateTime @default(now())
   user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // NOTE (F260): Postgres treats NULL userIds as distinct, so this constraint
-  // does not guard anonymous rows. The anon-scoping migration replaces it with
-  // partial unique indexes (WHERE userId IS NULL / IS NOT NULL).
+  // NOTE (F260): the userId index cannot constrain NULLs; anonymous writes are
+  // made atomic through the non-null anonymousId compound key below.
   @@unique([surahNumber, ayahNumber, userId])
+  @@unique([surahNumber, ayahNumber, anonymousId])
   @@index([userId])
+  @@index([anonymousId])
   @@index([userId, readAt])
 }
 
 model LastRead {
   id          String   @id @default(cuid())
   userId      String?
+  anonymousId String?
   surahNumber Int
   ayahNumber  Int
   updatedAt   DateTime @updatedAt
   user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId])
+  @@index([anonymousId])
 }
 
 model PrayerLog {
-  id        String   @id @default(cuid())
-  userId    String?
-  date      String
-  fajr      Boolean  @default(false)
-  dhuhr     Boolean  @default(false)
-  asr       Boolean  @default(false)
-  maghrib   Boolean  @default(false)
-  isha      Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String   @id @default(cuid())
+  userId      String?
+  anonymousId String?
+  date        String
+  fajr        Boolean  @default(false)
+  dhuhr       Boolean  @default(false)
+  asr         Boolean  @default(false)
+  maghrib     Boolean  @default(false)
+  isha        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // NOTE (F261): see ReadingProgress — anonymous duplicates are prevented by
-  // the partial unique indexes added in the anon-scoping migration.
+  // NOTE (F261): see ReadingProgress — anonymous uniqueness comes from the
+  // non-null anonymousId compound key.
   @@unique([date, userId])
+  @@unique([date, anonymousId])
   @@index([userId])
+  @@index([anonymousId])
 }
 
 model DhikrSession {
-  id        String   @id @default(cuid())
-  userId    String?
-  type      String
-  count     Int
-  target    Int      @default(33)
-  date      String
-  createdAt DateTime @default(now())
-  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String   @id @default(cuid())
+  userId      String?
+  anonymousId String?
+  type        String
+  count       Int
+  target      Int      @default(33)
+  date        String
+  createdAt   DateTime @default(now())
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, date])
+  @@index([anonymousId, date])
 }
 
 model SiteContent {
@@ -399,6 +414,9 @@ model Feedback {
     email     String?
     url       String?
     userAgent String?
+    // Star rating from the feedback widget (RATING tab). Optional: only
+    // rating-type feedback carries one.
+    rating    Int?
     status    FeedbackStatus @default(OPEN)
     priority  Int            @default(0)
     createdAt DateTime       @default(now())

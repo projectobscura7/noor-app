@@ -40,7 +40,7 @@ export default function TafsirPanel({
   const surahInfo = getSurahByNumber(surahNumber);
   const currentEdition = EDITIONS.find((e) => e.id === edition)!;
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['tafsir', surahNumber, ayahNumber, edition],
     queryFn: async () => {
       const res = await fetch(
@@ -150,8 +150,8 @@ export default function TafsirPanel({
                   size="sm"
                   className="mt-3"
                   onClick={() => {
-                    // Retry by refetching
-                    window.location.reload();
+                    // Retry the query, not the whole app.
+                    void refetch();
                   }}
                 >
                   Retry

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
+import { resolveDataOwner } from '@/lib/anon-id';
 import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
 
@@ -19,9 +20,10 @@ const createSchema = z.object({
 });
 
 /**
- * Phase B4: all reads/writes are scoped to the session user.
- * Anonymous visitors operate on the legacy `userId=null` bucket
- * (preserves offline-first behavior; logged-in users are fully isolated).
+ * All reads/writes are scoped to the caller:
+ * - signed-in users → `userId`
+ * - anonymous visitors → a signed device id in `anonymousId` (F031), so one
+ *   visitor can never read or delete another visitor's bookmarks.
  */
 export async function GET() {
   if (!(await isDbAvailable())) {
@@ -29,8 +31,9 @@ export async function GET() {
   }
   const userId = await getSessionUserId();
   try {
+    const owner = await resolveDataOwner(userId);
     const bookmarks = await db.bookmark.findMany({
-      where: { userId: userId ?? null },
+      where: owner,
       orderBy: { createdAt: 'desc' },
       include: { collection: true },
     });
@@ -60,13 +63,13 @@ export async function POST(request: NextRequest) {
       );
     }
     const { surahNumber, ayahNumber, collectionId, note } = parsed.data;
+    const owner = await resolveDataOwner(userId);
 
     // Ownership check for EVERYONE, including anonymous visitors (F017):
-    // anonymous bookmarks may only go into the anonymous bucket's own
-    // collections — never into an authenticated user's collection.
+    // a collection may only be used by its own owner.
     if (collectionId) {
       const owned = await db.bookmarkCollection.findFirst({
-        where: { id: collectionId, userId: userId ?? null },
+        where: { id: collectionId, ...owner },
       });
       if (!owned) {
         return NextResponse.json({ error: 'Invalid collectionId' }, { status: 400 });
@@ -74,7 +77,7 @@ export async function POST(request: NextRequest) {
     }
 
     const bookmark = await db.bookmark.create({
-      data: { userId, surahNumber, ayahNumber, collectionId, note },
+      data: { ...owner, surahNumber, ayahNumber, collectionId, note },
       include: { collection: true },
     });
 
@@ -95,6 +98,7 @@ export async function DELETE(request: NextRequest) {
   }
   const userId = await getSessionUserId();
   try {
+    const owner = await resolveDataOwner(userId);
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     const surahParam = searchParams.get('surah');
@@ -103,7 +107,11 @@ export async function DELETE(request: NextRequest) {
     // A7/B4: preferred — delete exactly one bookmark by id, with ownership check
     if (id) {
       const existing = await db.bookmark.findUnique({ where: { id } });
-      if (!existing || (existing.userId ?? null) !== (userId ?? null)) {
+      const owned =
+        existing &&
+        existing.userId === owner.userId &&
+        existing.anonymousId === owner.anonymousId;
+      if (!owned) {
         return NextResponse.json({ error: 'Bookmark not found' }, { status: 404 });
       }
       await db.bookmark.delete({ where: { id } });
@@ -118,7 +126,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     await db.bookmark.deleteMany({
-      where: { surahNumber, ayahNumber, userId: userId ?? null },
+      where: { surahNumber, ayahNumber, ...owner },
     });
 
     return NextResponse.json({ success: true });

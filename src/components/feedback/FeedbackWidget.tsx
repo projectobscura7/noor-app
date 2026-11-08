@@ -27,7 +27,7 @@ export function FeedbackWidget({ triggerText = 'Feedback', showRating = true }: 
   const [content, setContent] = useState('');
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-  const [message, setMessage] = useState('');
+  const [honeypot, setHoneypot] = useState('');
   const widgetRef = useRef<HTMLButtonElement>(null);
 
   const tabs: { id: FeedbackType; label: string; icon: React.ReactNode }[] = [
@@ -38,40 +38,66 @@ export function FeedbackWidget({ triggerText = 'Feedback', showRating = true }: 
   ];
 
   const handleSubmit = async () => {
-    if (!title.trim() || !content.trim()) {
+    const isRatingTab = activeTab === 'RATING';
+
+    // The RATING tab's real input is the stars; title/content are optional
+    // there. Other tabs keep requiring both.
+    if (isRatingTab) {
+      if (rating < 1) {
+        toast.error('Please select a star rating');
+        return;
+      }
+    } else if (!title.trim() || !content.trim()) {
       toast.error('Please fill in all fields');
       return;
     }
 
     setStatus('loading');
     try {
+      // The API/DB require non-empty title/content, so synthesize honest
+      // fallbacks for a rating-only submission.
+      const payloadTitle = title.trim() || (isRatingTab ? 'Rating' : title);
+      const payloadContent =
+        content.trim() || (isRatingTab ? `${rating}/5 stars` : content);
+
       const res = await fetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type: activeTab,
-          title,
-          content,
+          title: payloadTitle,
+          content: payloadContent,
+          rating: rating >= 1 ? rating : undefined,
           email: email || undefined,
           url: window.location.href,
           userAgent: navigator.userAgent,
+          honeypot,
         }),
       });
 
-      const data = await res.json();
+      // Read defensively: a gateway 502 may return HTML.
+      const text = await res.text();
+      let data: { error?: string } = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        data = {};
+      }
 
-      if (!res.ok) throw new Error(data.error || 'Failed to submit');
+      if (!res.ok) throw new Error(data.error || `Failed to submit (${res.status})`);
 
       setStatus('success');
       setTitle('');
       setContent('');
       setEmail('');
       setRating(0);
-      
+
       toast.success('Thanks for your feedback!', { description: 'We appreciate your input.' });
       setTimeout(() => setIsOpen(false), 2000);
     } catch (err) {
       setStatus('error');
+      // Failures used to be completely silent.
+      toast.error(err instanceof Error ? err.message : 'Failed to send feedback');
     }
   };
 
@@ -146,7 +172,9 @@ export function FeedbackWidget({ triggerText = 'Feedback', showRating = true }: 
 
                 {/* Tabs */}
                 <div className="flex gap-1 p-3 border-b border-white/10 overflow-x-auto">
-                  {tabs.map((tab) => (
+                  {tabs
+                    .filter((tab) => showRating || tab.id !== 'RATING')
+                    .map((tab) => (
                     <motion.button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id)}
@@ -167,6 +195,17 @@ export function FeedbackWidget({ triggerText = 'Feedback', showRating = true }: 
                 {/* Content */}
                 <div className="flex-1 overflow-hidden">
                   <ScrollArea className="h-full p-4 space-y-4">
+                    {/* Honeypot: hidden from humans, filled by naive bots. */}
+                    <input
+                      type="text"
+                      name="website"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      className="absolute left-[-9999px] h-0 w-0 opacity-0"
+                      onChange={(e) => setHoneypot(e.target.value)}
+                      value={honeypot}
+                    />
                     {/* Rating */}
                     {activeTab === 'RATING' && showRating && (
                       <div className="space-y-4">
@@ -265,7 +304,10 @@ export function FeedbackWidget({ triggerText = 'Feedback', showRating = true }: 
                   </motion.button>
                   <motion.button
                     onClick={handleSubmit}
-                    disabled={status === 'loading' || !title.trim() || !content.trim()}
+                    disabled={
+                      status === 'loading' ||
+                      (activeTab === 'RATING' ? rating < 1 : !title.trim() || !content.trim())
+                    }
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     className="px-6 py-2 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"

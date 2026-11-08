@@ -19,6 +19,7 @@ import { ChevronUp } from 'lucide-react';
 import Link from 'next/link';
 import { MoonStar as MoonStarIcon, User, LogOut, Menu, X, Settings, ChevronDown } from 'lucide-react';
 import { hasInstallPrompt, installPwa, isIOS, isStandalone } from '@/lib/pwa-install';
+import { purgeUserCaches } from '@/lib/cache-purge';
 import { toast } from 'sonner';
 
 interface LandingPageProps {
@@ -219,6 +220,8 @@ function LandingNav({ scrolled, t, tCommon, locale }: { scrolled: boolean; t: an
   const handleSignOut = async () => {
     setUserMenuOpen(false);
     setMobileMenuOpen(false);
+    // Purge cached user data before next-auth's full-page redirect.
+    await purgeUserCaches();
     await signOut({ callbackUrl: `/${locale}` });
   };
 

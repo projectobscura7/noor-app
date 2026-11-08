@@ -1,15 +1,25 @@
 /**
  * Noor — Service Worker
  * Offline-first caching for the Noor Islamic companion app.
+ *
+ * Cache inventory:
+ *   noor-vX-app-shell  — navigations + precache (user-independent HTML only)
+ *   noor-vX-quran-text — proxied Quran text/tafsir/tajweed JSON
+ *   noor-vX-api        — allowlisted public API JSON
+ *   noor-vX-static     — images/fonts/styles/scripts
+ *   noor-vX-quran-audio— streamed avatars of per-ayah audio
+ *   quran-audio-<reciter> — user-downloaded recitations (owned by the page,
+ *                           never deleted by a version bump)
  */
 
-const SW_VERSION = "noor-v1.2.0";
+const SW_VERSION = "noor-v1.3.0";
 const APP_SHELL_CACHE = `${SW_VERSION}-app-shell`;
 const QURAN_TEXT_CACHE = `${SW_VERSION}-quran-text`;
 const QURAN_AUDIO_CACHE = `${SW_VERSION}-quran-audio`;
 const API_CACHE = `${SW_VERSION}-api`;
 const STATIC_ASSET_CACHE = `${SW_VERSION}-static`;
 const AUDIO_CACHE_MAX = 500;
+const API_CACHE_MAX = 200;
 
 const APP_SHELL_URLS = [
   "/",
@@ -46,17 +56,20 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
+      // Keep exactly the current-version caches plus user-downloaded audio
+      // (`quran-audio-<reciter>` — note: NO leading version prefix). The old
+      // substring rule deleted those downloads on every activation.
+      const current = new Set([
+        APP_SHELL_CACHE,
+        QURAN_TEXT_CACHE,
+        QURAN_AUDIO_CACHE,
+        API_CACHE,
+        STATIC_ASSET_CACHE,
+      ]);
       const keys = await caches.keys();
-      // Preserve user-downloaded data (audio + Quran text) across version bumps.
-      // Only purge app-shell/static/API caches from older versions.
       await Promise.all(
         keys
-          .filter(
-            (key) =>
-              !key.startsWith(SW_VERSION) &&
-              !key.includes("-quran-audio") &&
-              !key.includes("-quran-text")
-          )
+          .filter((key) => !current.has(key) && !key.startsWith("quran-audio-"))
           .map((key) => caches.delete(key))
       );
       await pruneAudioCache();
@@ -64,6 +77,27 @@ self.addEventListener("activate", (event) => {
     })()
   );
 });
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "PURGE_USER_CACHES") {
+    event.waitUntil(purgeUserCaches());
+  }
+});
+
+/** Remove cached API responses and user-specific pages (logout / account delete). */
+async function purgeUserCaches() {
+  await caches.delete(API_CACHE);
+  const cache = await caches.open(APP_SHELL_CACHE);
+  const requests = await cache.keys();
+  await Promise.all(
+    requests
+      .filter((req) => {
+        const path = new URL(req.url).pathname;
+        return !APP_SHELL_URLS.includes(path) && !path.startsWith("/icons/");
+      })
+      .map((req) => cache.delete(req))
+  );
+}
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
@@ -75,6 +109,12 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/_next/webpack-hmr")) return;
   if (request.headers.get("RSC") === "1") return;
 
+  // API first: an API response must never be treated as a navigation (the old
+  // order stored top-level /api/ navigations in the app-shell cache).
+  if (isSameOrigin && url.pathname.startsWith("/api/")) {
+    event.respondWith(handleApi(request));
+    return;
+  }
   if (request.mode === "navigate") {
     event.respondWith(handleNavigation(request));
     return;
@@ -85,10 +125,6 @@ self.addEventListener("fetch", (event) => {
   }
   if (isQuranApi) {
     event.respondWith(handleQuranApi(request));
-    return;
-  }
-  if (isSameOrigin && url.pathname.startsWith("/api/")) {
-    event.respondWith(handleApi(request));
     return;
   }
   if (["image", "font", "style", "script"].includes(request.destination)) {
@@ -102,7 +138,22 @@ async function handleNavigation(request) {
   const cache = await caches.open(APP_SHELL_CACHE);
   try {
     const networkResponse = await fetch(request);
-    if (networkResponse && networkResponse.ok) cache.put(request, networkResponse.clone());
+    // Only cache user-independent HTML. Account pages server-render the
+    // session (email/name) and carry private/no-store — never store those.
+    const cacheControl = (networkResponse.headers.get("cache-control") || "").toLowerCase();
+    const contentType = networkResponse.headers.get("content-type") || "";
+    const cacheable =
+      networkResponse.ok &&
+      contentType.includes("text/html") &&
+      !cacheControl.includes("no-store") &&
+      !cacheControl.includes("private");
+    if (cacheable) {
+      try {
+        await cache.put(request, networkResponse.clone());
+      } catch {
+        // Cache.put can fail (quota, Vary: *) — never fail the response.
+      }
+    }
     return networkResponse;
   } catch (err) {
     // While the browser believes it is ONLINE, a failed navigation means a
@@ -123,12 +174,28 @@ async function handleStaticAsset(request) {
   const cache = await caches.open(STATIC_ASSET_CACHE);
   const cached = await cache.match(request);
   if (cached) {
-    fetch(request).then((res) => { if (res && res.ok) cache.put(request, res.clone()); }).catch(() => {});
+    fetch(request)
+      .then(async (res) => {
+        if (res && res.ok) {
+          try {
+            await cache.put(request, res.clone());
+          } catch {
+            /* quota */
+          }
+        }
+      })
+      .catch(() => {});
     return cached;
   }
   try {
     const networkResponse = await fetch(request);
-    if (networkResponse && networkResponse.ok) cache.put(request, networkResponse.clone());
+    if (networkResponse && networkResponse.ok) {
+      try {
+        await cache.put(request, networkResponse.clone());
+      } catch {
+        /* quota */
+      }
+    }
     return networkResponse;
   } catch (err) {
     return cached || new Response("", { status: 504 });
@@ -139,7 +206,13 @@ async function handleQuranApi(request) {
   const cache = await caches.open(QURAN_TEXT_CACHE);
   try {
     const networkResponse = await fetch(request);
-    if (networkResponse && networkResponse.ok) cache.put(request, networkResponse.clone());
+    if (networkResponse && networkResponse.ok) {
+      try {
+        await cache.put(request, networkResponse.clone());
+      } catch {
+        /* quota */
+      }
+    }
     return networkResponse;
   } catch (err) {
     const cached = await cache.match(request);
@@ -152,10 +225,16 @@ async function handleQuranApi(request) {
 // Everything else — auth/*, admin/*, bookmarks, collections, progress,
 // prayer-log, dhikr, newsletter, contact, feedback, health — is user data or
 // state-changing and must NEVER be cached by the service worker, even when the
-// route forgets no-store (docs/BACKEND-AUDIT-2026-11.md, critic finding).
+// route forgets no-store.
+// Audio proxies and /api/quran/search are deliberately excluded: audio is
+// owned by the page's bounded downloads cache, and search is unbounded
+// URL-keyed content (cache-poisoning surface).
 const CACHEABLE_API_PATHS = [
-  /^\/api\/prayer-times$/,
-  /^\/api\/quran\//,
+  /^\/api\/quran\/surah$/,
+  /^\/api\/quran\/surah\/\d{1,3}$/,
+  /^\/api\/quran\/wordbyword\/\d{1,3}$/,
+  /^\/api\/quran\/tafsir\/\d{1,3}$/,
+  /^\/api\/quran\/tajweed\/\d{1,3}$/,
   /^\/api\/editions$/,
   /^\/api\/verse-of-the-day$/,
   /^\/api\/reciters$/,
@@ -189,7 +268,14 @@ async function handleApi(request) {
       networkResponse.status !== 204 &&
       !cacheControl.includes("no-store") &&
       !cacheControl.includes("private");
-    if (cacheable) cache.put(request, networkResponse.clone());
+    if (cacheable) {
+      try {
+        await cache.put(request, networkResponse.clone());
+        await pruneApiCache();
+      } catch {
+        /* quota */
+      }
+    }
     return networkResponse;
   } catch (err) {
     const cached = await cache.match(request);
@@ -223,9 +309,25 @@ async function handleAudio(request) {
 }
 
 async function staleWhileRevalidate(request) {
+  // Attachments and non-document payloads (e.g. the ~28 MB project ZIP) must
+  // not be copied into the app-shell cache.
+  if (request.destination === "" || request.destination === "document") {
+    return fetch(request).catch(() => new Response("", { status: 504 }));
+  }
   const cache = await caches.open(APP_SHELL_CACHE);
   const cached = await cache.match(request);
-  const networkResponsePromise = fetch(request).then((res) => { if (res && res.ok) cache.put(request, res.clone()); return res; }).catch(() => cached);
+  const networkResponsePromise = fetch(request)
+    .then(async (res) => {
+      if (res && res.ok) {
+        try {
+          await cache.put(request, res.clone());
+        } catch {
+          /* quota */
+        }
+      }
+      return res;
+    })
+    .catch(() => cached);
   return cached || networkResponsePromise;
 }
 
@@ -234,5 +336,13 @@ async function pruneAudioCache() {
   const keys = await cache.keys();
   if (keys.length <= AUDIO_CACHE_MAX) return;
   const toRemove = keys.slice(0, Math.ceil(keys.length * 0.2));
+  await Promise.all(toRemove.map((key) => cache.delete(key)));
+}
+
+async function pruneApiCache() {
+  const cache = await caches.open(API_CACHE);
+  const keys = await cache.keys();
+  if (keys.length <= API_CACHE_MAX) return;
+  const toRemove = keys.slice(0, keys.length - API_CACHE_MAX);
   await Promise.all(toRemove.map((key) => cache.delete(key)));
 }

@@ -82,7 +82,7 @@ The backend is **structurally sound** (Postgres, scoped user data, L1/L2 caching
 
 ## 4. Roadmap (execution order)
 
-> **Progress (2026-11-08):** ✅ P0 done · ✅ P1 core done · ✅ P2 done · ⏳ P3 partial (migration applied; anon scoping deferred) · P4–P6 pending.
+> **Progress (2026-11-08):** ✅ P0 · ✅ P1 · ✅ P2 · ✅ P3 · ✅ P4 · ✅ P5 · ✅ P6. Remaining: staged major upgrades (Prisma 7, Sentry 11, vitest 5, next 16) and the app-shell language alignment.
 
 ### P0 — Dependency & config security ✅
 1. ✅ `next@15.5.29` (Image RCE), `zod@4.6.7` (DoS), `sharp@0.35.5` (CVEs), `vite` updated (tinypool RCE range fixed by override + transitive updates)
@@ -123,29 +123,39 @@ All routes: zod on every write, `checkRateLimit` on every write, no 200-masks, `
 ### P2 (duplicate heading retained for history — merged above) ✅
 
 
-### P3 — Data layer hardening (partial — migration applied 2026-11-08)
-Migration `20261108054907_schema_hygiene_dead_models_indexes_feedback_fk` applied and committed.
+### P3 — Data layer hardening ✅ (2026-11-08)
+Migrations applied: `20261108054907_schema_hygiene_dead_models_indexes_feedback_fk` and `20261108063859_anon_scoping_feedback_rating`.
 
 - ✅ Dropped dead models `KnowledgeArticle`, `Testimonial`, `Job` (zero code references; job state lives in KV/Redis) + removed `cleanupOldJobs` from session-utils/job-queue. All three tables verified empty (0 rows) before applying.
-- ✅ Feedback.userId is now a real FK (`onDelete: SetNull`) + index (F267). The API already derives userId from the session (F023, P1).
-- ✅ `SiteContent.value` String → JSONB with a data-preserving `USING to_jsonb` conversion (F272) — array values from `default-content.json` now persist. Verified runtime: string and array round-trip, then cleaned up.
-- ✅ Missing indexes (F277): `User.createdAt`, `SiteContent.section`/`updatedAt`, `MediaFile.createdAt`, `Ebook.createdAt`, `Edition.name`, `UserSession.lastActive`, `Feedback.userId`, `ReadingProgress(userId,readAt)`, and composite `(isActive, sortOrder)` for PrayerMethod/Reciter/TajweedRule.
-- ✅ Deleted stray `prisma/simple.prisma`, `prisma-test/schema.prisma` (tracked) + `schema.prisma.bak`, `.bak2`, `dev.db` (untracked).
+- ✅ Feedback.userId is now a real FK (`onDelete: SetNull`) + index (F267).
+- ✅ `SiteContent.value` String → JSONB with a data-preserving `USING to_jsonb` conversion (F272).
+- ✅ **Anonymous scoping (F031/F260/F261):** signed `noor_anon` cookie (HMAC-SHA256, `timingSafeEqual`, `ANON_ID_SECRET` with NEXTAUTH_SECRET-derived fallback) + `anonymousId` columns on Bookmark, BookmarkCollection, ReadingProgress, PrayerLog, DhikrSession, LastRead. All five data routes scope by the resolved owner; progress/prayer-log use atomic upserts on the non-null anonymous compound keys, so the read-then-write race is gone. LastRead is now per-owner (`anon-<id>`), not one shared row. Runtime-verified: visitor A's bookmark is invisible to visitor B.
+- ✅ Missing indexes (F277): `User.createdAt`, `SiteContent.section`/`updatedAt`, `MediaFile.createdAt`, `Ebook.createdAt`, `Edition.name`, `UserSession.lastActive`, `Feedback.userId`, `ReadingProgress(userId,readAt)`, composite `(isActive, sortOrder)` for PrayerMethod/Reciter/TajweedRule, plus `anonymousId` indexes.
+- ✅ Feedback `rating Int?` column added and wired through the API (previously accepted then dropped).
+- ✅ Deleted stray `prisma/simple.prisma`, `prisma-test/schema.prisma` + local `dev.db`/`.bak` artifacts.
 - ✅ Corrected `/api/admin/stats` systemInfo (said SQLite / Next.js 16).
-- ⏳ **Deferred to the anon-scoping batch:** F260/F261 `NULLS NOT DISTINCT` (Prisma 6.19 rejects `nulls:` on `@@unique`; needs partial unique indexes via raw SQL) together with F031 anon device-id cookie scoping — one coherent migration + route batch.
-- ⏭ **Not doing:** NextAuth `Account`/`Session`/`VerificationToken` models. F262 was resolved in P1 by removing PrismaAdapter; the custom `UserSession` + `EmailVerificationToken` cover the flows, so adding unused tables would contradict the dead-model cleanup.
+- ⏭ **Not doing:** NextAuth `Account`/`Session`/`VerificationToken` models — F262 was resolved in P1 by removing PrismaAdapter; adding unused tables would contradict the dead-model cleanup.
 
-### P4 — Frontend contract fixes (partial — 2026-11-08)
-- ✅ Admin views: `ContentEditorView`, `MediaLibraryView`, `SettingsView` now check `res.ok` before parsing. A 401/500 error body is an object, not an array — it used to land in the React Query cache and crash `media.map` / the content loop. Save/delete mutations now throw on failure instead of showing a false success toast.
-- ⏳ Remaining: admin jobs/analytics shape checks, useLandingContent public endpoint, TafsirLibrary status handling, FeedbackWidget rating field, SetupExportView dead tab.
+### P4 — Frontend contract fixes ✅ (2026-11-08)
+- ✅ **Admin reachable at /admin:** added `src/app/[locale]/admin/page.tsx`; `/admin` → 307 → `/en/admin` → 200 (ru/ar variants too). Removed the unreachable `(app)/admin` page.
+- ✅ Shared `src/lib/admin-client.ts` (bearer token + `AdminApiError` with status); `AdminPanel`'s QueryClient logs out on any 401. All admin views use it and have explicit loading/error/retry states.
+- ✅ Users PATCH accepts the email the edit dialog sends (was a hard 400 on every save); duplicate email → 409; pagination is callback-based (was linking to a 404); dead Add User button removed.
+- ✅ Dashboard: honest stats error state (the old copy blamed the database for 401s), read-only banner driven by `systemInfo.dbAvailable`, analytics loading/error states instead of zeros.
+- ✅ Content/Settings: refuse to save from the no-DB/default fallback; Media: partial-upload failures surfaced + `accept` matches the server allowlist; Books: error state before the empty state; Login reports 429/500/network honestly.
+- ✅ `useLandingContent` → new public `GET /api/content` (landing sections only, never settings), JSONB-aware parsing; admin content API now accepts JSON values.
+- ✅ Tafsir route: explicit edition allowlist (unsupported → 400 instead of silent substitution), normalized ayah cache key, `cache: 'no-store'` upstream (error bodies were cached an hour), body-404 → 404. TafsirPanel Retry refetches; TafsirLibrary download checks `res.ok`.
+- ✅ Feedback widget: rating sent + persisted, rating-only submissions allowed (synthesized title/content), failures toasted, honeypot added, RATING tab hidden when `showRating` is false.
+- ✅ Service worker: audio downloads survive version bumps (`quran-audio-` prefix kept, exact current-version set), account HTML (PII) never cached, API allowlist narrowed, cache writes awaited, API cache bounded, `PURGE_USER_CACHES` message; `src/lib/cache-purge.ts` runs on both sign-out paths and account deletion.
+- ✅ Caddyfile: `/sw.js` revalidates, `/manifest.json` max-age 3600 (were pinned for a year).
+- ✅ Dead code removed: `SetupExportView` (+ empty setup dir), `debug-pwd.ts`, `check-current.ts` (embedded a real email/password).
 
-Admin views res.ok handling (F067/F068/F081/F082) · settings prefix round-trip (F066/F077) · `/#app` redirects → real routes · prayer-methods shape · useLandingContent public endpoint · TafsirLibrary status handling · FeedbackWidget rating · SetupExportView dead tab · sw.js: skip `/api/` caching + purge on logout (critic).
+### P5 — Test expansion ✅ (2026-11-08)
+8 new files covering auth-user, auth-password, admin-catalog, admin-content-media, admin-ebooks, user-data, public-catalog and messaging: auth gates, validation, rate limits, NO_STORE, DB-error honesty, and the anonymous-scoping contract. Suite: **14 files / 523 tests**, all green.
 
-### P5 — Test expansion
-Cover the 22 untested routes (auth flows, admin users/jobs/analytics, contact/feedback/newsletter, public catalog routes) + regression tests for P1 fixes (TOCTOU, ownership, range parsing, session revoke) + kv tests.
-
-### P6 — Docs & tooling
-Rewrite `public/ARCHITECTURE.md` (currently describes the pre-rewrite app) · update `docs/BACKEND-AUDIT.md` · fix `scripts/create-zip.py` (**never include `.env`**, relative paths) + regenerate zip · fix `verify-phase-d.js` · CI: trigger on `master` · wire/delete baseline scripts · README test count.
+### P6 — Docs & tooling ✅ (2026-11-08)
+- ✅ `public/ARCHITECTURE.md` regenerated from the codebase and claim-verified (36 claims checked, 8 corrected).
+- ✅ `scripts/create-zip.py` secret-safe: paths relative to the script, excludes every `.env*` except `.env.example`, verifies the finished archive, excludes debug scripts/db/backups; `public/noor-app.zip` regenerated as a full source archive (427 files, no secrets).
+- ✅ `verify-phase-d.js` defaults to :3000 and expects `/api/download-zip` 200; `lint:baseline` / `typecheck:baseline` / `verify:live` wired into package.json; README test count updated.
 
 ## 5. Gates (run after every phase)
 

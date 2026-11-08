@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { Prisma } from '@prisma/client';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkAdminAuth } from '@/lib/admin-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -16,8 +17,18 @@ type ContentValue = string | unknown[];
 
 const DEFAULT_CONTENT: Record<string, { value: ContentValue; type: string; section: string }> = defaultContent;
 
-// P2: bound every write. Keys land in a `where` clause and values are stored in
-// a String column (§ SiteContent.value), so both need shape limits.
+// P2/P3: bound every write. Keys land in a `where` clause; values are JSONB
+// (SiteContent.value), so strings, numbers, booleans and one-level arrays/
+// objects are accepted with size limits.
+const jsonValueSchema = z.union([
+  z.string().max(100_000),
+  z.number().finite(),
+  z.boolean(),
+  z.null(),
+  z.array(z.unknown()).max(1000),
+  z.record(z.string(), z.unknown()),
+]);
+
 const contentItemSchema = z
   .object({
     key: z
@@ -26,7 +37,7 @@ const contentItemSchema = z
       .min(1)
       .max(200)
       .regex(/^[a-zA-Z0-9_.-]+$/, 'key may only contain letters, digits, dot, underscore, dash'),
-    value: z.string().max(100_000),
+    value: jsonValueSchema,
     type: z.string().trim().max(50).optional(),
     section: z.string().trim().max(100).optional(),
   })
@@ -91,8 +102,17 @@ export async function POST(request: NextRequest) {
 
     const content = await db.siteContent.upsert({
       where: { key },
-      update: { value, type: type || 'text', section: section || 'general' },
-      create: { key, value, type: type || 'text', section: section || 'general' },
+      update: {
+        value: value as Prisma.InputJsonValue,
+        type: type || 'text',
+        section: section || 'general',
+      },
+      create: {
+        key,
+        value: value as Prisma.InputJsonValue,
+        type: type || 'text',
+        section: section || 'general',
+      },
     });
 
     return NextResponse.json(content);
@@ -129,8 +149,17 @@ export async function PUT(request: NextRequest) {
       parsed.data.items.map((item) =>
         db.siteContent.upsert({
           where: { key: item.key },
-          update: { value: item.value, type: item.type || 'text', section: item.section || 'general' },
-          create: { key: item.key, value: item.value, type: item.type || 'text', section: item.section || 'general' },
+          update: {
+            value: item.value as Prisma.InputJsonValue,
+            type: item.type || 'text',
+            section: item.section || 'general',
+          },
+          create: {
+            key: item.key,
+            value: item.value as Prisma.InputJsonValue,
+            type: item.type || 'text',
+            section: item.section || 'general',
+          },
         })
       )
     );

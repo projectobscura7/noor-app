@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
+import { resolveDataOwner } from '@/lib/anon-id';
 import { cdnCacheHeaders, NO_STORE } from '@/lib/cache-headers';
 import { createLogger } from '@/lib/logger';
 
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
   const date = searchParams.get('date');
   const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 
-  if (!wantSessions || !(await isDbAvailable())) {
+  if (!wantSessions) {
     // D6: the type catalog is static data — safe to cache at the CDN for a day
     return NextResponse.json({ types: DHIKR_TYPES }, { headers: cdnCacheHeaders(DHIKR_TYPES_TTL_SEC) });
   }
@@ -44,11 +45,21 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid date format (YYYY-MM-DD)' }, { status: 400 });
   }
 
+  // A sessions request must never become a publicly cacheable catalog
+  // response — a DB outage previously cached a sessions-less body for a day.
+  if (!(await isDbAvailable())) {
+    return NextResponse.json(
+      { types: DHIKR_TYPES, sessions: [], degraded: true },
+      { headers: NO_STORE }
+    );
+  }
+
   const userId = await getSessionUserId();
   try {
+    const owner = await resolveDataOwner(userId);
     const sessions = await db.dhikrSession.findMany({
       where: {
-        userId: userId ?? null,
+        ...owner,
         ...(date ? { date } : {}),
       },
       orderBy: { createdAt: 'desc' },
@@ -90,7 +101,13 @@ export async function POST(request: NextRequest) {
     }
 
     const session = await db.dhikrSession.create({
-      data: { userId, type, count: Math.floor(countNum), target: clampTarget(target), date },
+      data: {
+        ...(await resolveDataOwner(userId)),
+        type,
+        count: Math.floor(countNum),
+        target: clampTarget(target),
+        date,
+      },
     });
 
     return NextResponse.json(session, { status: 201 });
