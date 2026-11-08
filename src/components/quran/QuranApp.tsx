@@ -19,6 +19,8 @@ import CollectionsView from '@/components/quran/CollectionsView';
 import StatisticsView from '@/components/quran/StatisticsView';
 import MemorizationView from '@/components/quran/MemorizationView';
 import TranslationsLibrary from '@/components/quran/TranslationsLibrary';
+import SettingsPanel from '@/components/quran/SettingsPanel';
+import DownloadCenter from '@/components/quran/DownloadCenter';
 import OnboardingScreen from '@/components/quran/OnboardingScreen';
 import CommandPalette from '@/components/quran/CommandPalette';
 import DevToolsMenu from '@/components/quran/DevToolsMenu';
@@ -70,6 +72,11 @@ export default function QuranApp() {
       case 'statistics': return <StatisticsView />;
       case 'memorization': return <MemorizationView />;
       case 'translations-library': return <TranslationsLibrary />;
+      // These two existed but were never wired: the dev-tools menu and the
+      // sidebar could navigate to them and silently fell back to the surah
+      // list, so "Settings" and "Download Center" looked broken.
+      case 'settings': return <SettingsPanel />;
+      case 'download-center': return <DownloadCenter />;
       case 'study-plan': return null;
       default: return <SurahList />;
     }

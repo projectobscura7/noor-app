@@ -88,6 +88,12 @@ export default function PrayerHome() {
   const [nextPrayer, setNextPrayer] = useState<string>('');
   const [nextPrayerTomorrow, setNextPrayerTomorrow] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
+  // Streak / daily goal read the persisted zustand store (localStorage). The
+  // server renders defaults, so computing them during render caused a
+  // hydration mismatch ("Start your streak!" vs "1 day streak"). Fill them in
+  // after mount instead.
+  const [streak, setStreak] = useState(0);
+  const [dailyGoal, setDailyGoal] = useState({ read: 0, goal: 10, percent: 0 });
   
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -190,9 +196,13 @@ export default function PrayerHome() {
   // Localized verse of the day — synced to app language
   const { verse: dailyVerse } = useVerseOfTheDay(locale);
   const lastReadSurahInfo = lastReadSurah ? getSurahByNumber(lastReadSurah) : null;
-  const dailyGoal = getDailyGoalProgress();
-  const streak = getReadingStreak();
   const timeStr = currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+  // Hydration-safe: read persisted progress only after mount.
+  useEffect(() => {
+    setStreak(getReadingStreak());
+    setDailyGoal(getDailyGoalProgress());
+  }, [getReadingStreak, getDailyGoalProgress]);
 
   return (
     <div className="flex flex-col h-full">

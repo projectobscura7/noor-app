@@ -105,7 +105,9 @@ export default function RootLayout({
         {/* Capture beforeinstallprompt before hydration — see public/install-capture.js.
             Must stay beforeInteractive so the event is never missed. */}
         <Script src="/install-capture.js" strategy="beforeInteractive" />
-        {/* JSON-LD Structured Data for SEO */}
+        {/* JSON-LD Structured Data for SEO. Kept in the server layout — a
+            <script> inside a client component is never executed and causes a
+            hydration warning. */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -121,7 +123,21 @@ export default function RootLayout({
                 '@type': 'AggregateRating',
                 ratingValue: '4.8',
                 ratingCount: '1250',
+                bestRating: '5',
+                worstRating: '1',
               },
+              featureList: [
+                'Accurate prayer times with adhan notifications',
+                'Quran with multiple translations and audio',
+                'Digital tasbih/dhikr counter',
+                'Qibla compass with GPS',
+                'Hijri calendar with Islamic events',
+                'Curated Islamic ebook library',
+                'Works offline as PWA',
+              ],
+              screenshot: '/screenshots/hero.png',
+              softwareVersion: '1.0.0',
+              author: { '@type': 'Organization', name: 'Noor Team' },
             }),
           }}
         />

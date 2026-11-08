@@ -88,49 +88,10 @@ export default function LandingPage({ onOpenApp, locale }: LandingPageProps) {
 
   return (
     <div className="min-h-screen bg-[#030208] text-white" style={{ scrollBehavior: 'smooth' }}>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'SoftwareApplication',
-            name: 'Noor',
-            applicationCategory: 'LifestyleApplication',
-            operatingSystem: 'Web, Android, iOS',
-            offers: {
-              '@type': 'Offer',
-              price: '0',
-              priceCurrency: 'USD',
-              availability: 'https://schema.org/InStock',
-            },
-            description: tCommon('description'),
-            aggregateRating: {
-              '@type': 'AggregateRating',
-              ratingValue: '4.8',
-              ratingCount: '1250',
-              bestRating: '5',
-              worstRating: '1',
-            },
-            featureList: [
-              'Accurate prayer times with adhan notifications',
-              'Quran with multiple translations and audio',
-              'Digital tasbih/dhikr counter',
-              'Qibla compass with GPS',
-              'Hijri calendar with Islamic events',
-              'Curated Islamic ebook library',
-              'Works offline as PWA',
-            ],
-            screenshot: '/screenshots/hero.png',
-            softwareVersion: '1.0.0',
-            datePublished: '2024-01-01',
-            author: {
-              '@type': 'Organization',
-              name: 'Noor Team',
-            },
-          }),
-        }}
-      />
-      
+      {/* JSON-LD lives in the server root layout. Rendering a <script> inside
+          this client component triggered React's "script tag while rendering"
+          warning and a hydration mismatch. */}
+
       <GalaxyBackground />
 
       {/* Scroll progress tracker — slim emerald→gold line pinned to the top */}
