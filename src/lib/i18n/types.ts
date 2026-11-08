@@ -1,4 +1,7 @@
-export type Locale = 'en' | 'az' | 'tr' | 'ka' | 'ru' | 'ar';
+// App-shell languages. These are deliberately different from the website
+// locales (en/ru/ar): the Noor app serves Azerbaijani, Turkish and Georgian
+// users, so the in-app interface supports az/tr/ka/en/ru.
+export type Locale = 'en' | 'az' | 'tr' | 'ka' | 'ru';
 
 export interface LocaleInfo {
   code: Locale;
@@ -14,7 +17,6 @@ export const LOCALES: LocaleInfo[] = [
   { code: 'tr', name: 'Turkish', nativeName: 'Türkçe', flag: '🇹🇷', dir: 'ltr' },
   { code: 'ka', name: 'Georgian', nativeName: 'ქართული', flag: '🇬🇪', dir: 'ltr' },
   { code: 'ru', name: 'Russian', nativeName: 'Русский', flag: '🇷🇺', dir: 'ltr' },
-  { code: 'ar', name: 'Arabic', nativeName: 'العربية', flag: '🇸🇦', dir: 'rtl' },
 ];
 
 export const DEFAULT_LOCALE: Locale = 'en';

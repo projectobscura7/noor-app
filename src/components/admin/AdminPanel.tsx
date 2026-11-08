@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, LogOut, MoonStar, PanelLeftClose, PanelLeft, Users } from 'lucide-react';
+import { Menu, LogOut, MoonStar, PanelLeftClose, PanelLeft, Users, Activity } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -24,6 +24,7 @@ const MediaLibraryView = dynamic(() => import('./MediaLibraryView'), { ssr: fals
 const BooksView = dynamic(() => import('./BooksView'), { ssr: false });
 const SettingsView = dynamic(() => import('./SettingsView'), { ssr: false });
 const UsersView = dynamic(() => import('./UsersView'), { ssr: false });
+const JobsView = dynamic(() => import('./JobsView'), { ssr: false });
 
 // ── Dynamic admin section registry: add sections by adding entries here ──
 const ADMIN_SECTIONS: Record<string, { title: string; component: React.ComponentType<any> | null; icon?: React.ReactNode }> = {
@@ -32,6 +33,7 @@ const ADMIN_SECTIONS: Record<string, { title: string; component: React.Component
   media:     { title: 'Media Library',  component: MediaLibraryView },
   books:     { title: 'Books',          component: BooksView },
   users:     { title: 'Users',          component: UsersView, icon: <Users className="w-5 h-5" /> },
+  jobs:      { title: 'Jobs',           component: JobsView, icon: <Activity className="w-5 h-5" /> },
   settings:  { title: 'Settings',       component: SettingsView },
   preview:   { title: 'Preview',        component: null },
 };

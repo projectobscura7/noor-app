@@ -120,8 +120,8 @@ export interface AppSettings {
   audioRepeatCount: number;
 }
 
-export type ViewType = 'surah-list' | 'juz-list' | 'reader' | 'search' | 'bookmarks' | 'settings' | 'collections' | 
-'statistics' | 'memorization' | 'study-plan' | 'translations-library' | 'download-center' | 'tafsir-library';
+export type ViewType = 'surah-list' | 'juz-list' | 'reader' | 'search' | 'bookmarks' | 'settings' | 'collections' |
+'statistics' | 'memorization' | 'study-plan' | 'translations-library' | 'download-center';
 
 // Tajweed rule identifiers (from quran-tajweed edition)
 export interface TajweedRule {

@@ -16,7 +16,6 @@ const LOCALE_TRANSLATION_MAP: Record<Locale, string> = {
   tr: 'tr.diyanet',
   ru: 'ru.kuliev',
   ka: 'en.sahih',
-  ar: 'ar.muyassar',
 };
 
 // Cache translated verse text: key = edition:surah:ayah

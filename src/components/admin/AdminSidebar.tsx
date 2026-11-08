@@ -12,6 +12,7 @@ import {
   MoonStar,
   X,
   Users,
+  Activity,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAdminStore } from '@/stores/useAdminStore';
@@ -23,6 +24,7 @@ const NAV_ITEMS = [
   { id: 'media', label: 'Media', icon: Image },
   { id: 'books', label: 'Books', icon: BookOpen },
   { id: 'users', label: 'Users', icon: Users },
+  { id: 'jobs', label: 'Jobs', icon: Activity },
   { id: 'settings', label: 'Settings', icon: Settings },
   { id: 'preview', label: 'Preview', icon: Eye },
 ];

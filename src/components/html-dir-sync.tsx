@@ -14,6 +14,13 @@ import { useI18nStore, LOCALES } from '@/lib/i18n';
  */
 const URL_LOCALES = ['en', 'ru', 'ar'] as const;
 
+/**
+ * The app-shell LOCALES list no longer includes Arabic (the app UI ships
+ * az/tr/ka/en/ru), but the WEBSITE still has /ar pages, which must render
+ * RTL. Resolve the direction for URL locales independently of the app list.
+ */
+const RTL_LOCALES = new Set(['ar', 'fa', 'he', 'ur']);
+
 function urlLocale(pathname: string): string | null {
   const seg = pathname.split('/')[1] || '';
   return (URL_LOCALES as readonly string[]).includes(seg) ? seg : null;
@@ -26,8 +33,9 @@ export function HtmlDirSync() {
   useEffect(() => {
     const code = urlLocale(pathname) ?? locale;
     const info = LOCALES.find((l) => l.code === code);
+    const dir = info?.dir ?? (RTL_LOCALES.has(code) ? 'rtl' : 'ltr');
     document.documentElement.lang = code;
-    document.documentElement.dir = info?.dir || 'ltr';
+    document.documentElement.dir = dir;
   }, [locale, pathname]);
 
   return null;

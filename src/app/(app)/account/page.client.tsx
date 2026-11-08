@@ -688,9 +688,12 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                   onChange={(e) => setPreferences({ ...preferences, language: e.target.value })}
                   className="w-full bg-muted/40 border-border rounded-lg px-4 py-2 text-foreground focus:border-emerald-500/50 focus:outline-none [&>option]:bg-white [&>option]:text-zinc-900"
                 >
+                  {/* App languages: az/tr/ka/en/ru (the website adds Arabic). */}
                   <option value="en">English</option>
+                  <option value="az">Azərbaycan</option>
+                  <option value="tr">Türkçe</option>
+                  <option value="ka">ქართული</option>
                   <option value="ru">Русский</option>
-                  <option value="ar">العربية</option>
                 </select>
               </div>
             </CardContent>

@@ -5,7 +5,7 @@ import { motion, type Variants } from 'framer-motion';
 import {
   BookOpen, ArrowRight, Sparkles, Flame, Target,
   ChevronRight, Search, Bookmark, BarChart3, Library,
-  Clock, Heart, Star, BookText, Languages, GraduationCap,
+  Clock, Heart, Star, Languages, GraduationCap,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -44,7 +44,6 @@ const quickActions: { id: ViewType; label: string; icon: typeof BookOpen; gradie
   { id: 'search', label: 'Search Quran', icon: Search, gradient: 'from-teal-500 to-cyan-700' },
   { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark, gradient: 'from-amber-500 to-orange-600' },
   { id: 'statistics', label: 'Statistics', icon: BarChart3, gradient: 'from-violet-500 to-purple-700' },
-  { id: 'tafsir-library', label: 'Tafsir Library', icon: BookText, gradient: 'from-rose-500 to-pink-700' },
   { id: 'translations-library', label: 'Translations', icon: Languages, gradient: 'from-sky-500 to-blue-700' },
 ];
 

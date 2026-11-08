@@ -7,9 +7,8 @@ import az from './locales/az';
 import tr from './locales/tr';
 import ka from './locales/ka';
 import ru from './locales/ru';
-import ar from './locales/ar';
 
-const TRANSLATIONS: Record<Locale, TranslationDict> = { en, az, tr, ka, ru, ar };
+const TRANSLATIONS: Record<Locale, TranslationDict> = { en, az, tr, ka, ru };
 
 // Extensibility: add new locales by creating a file in locales/,
 // adding to the Locale type in types.ts, the LOCALES array, and this map.
