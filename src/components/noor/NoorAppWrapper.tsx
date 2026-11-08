@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useNoorStore, type NoorViewType } from '@/stores/useNoorStore';
+import { SettingsProvider } from '@/lib/app-settings';
 import NoorShell from '@/components/noor/NoorShell';
 
 type AppViewType = 'prayer-times' | 'quran' | 'dhikr' | 'qibla' | 'ebooks' | 'calendar';
@@ -50,7 +51,9 @@ export default function NoorAppWrapper({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <NoorShell />
+      <SettingsProvider>
+        <NoorShell />
+      </SettingsProvider>
     </QueryClientProvider>
   );
 }

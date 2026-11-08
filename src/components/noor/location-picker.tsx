@@ -4,6 +4,13 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { Search, MapPin, Navigation, Check, X, Loader2, Satellite, Map } from 'lucide-react';
 import { searchCitiesCached, reverseGeocodeCached } from '@/lib/geocode';
+import {
+  getCurrentPosition,
+  getGeolocationErrorCode,
+  LOCATION_ERROR_KEYS,
+  type GeolocationErrorCode,
+} from '@/lib/geolocation';
+import { useT } from '@/lib/i18n';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
@@ -52,6 +59,9 @@ async function searchLocations(query: string): Promise<LocationResult[]> {
 // ─── Main Component ───────────────────────────────────────────────
 
 export function LocationPicker({ latitude, longitude, locationName, onLocationSelect, onCancel, isOnline = true }: LocationPickerProps) {
+  const t = useT();
+  const [isLocating, setIsLocating] = useState(false);
+  const [gpsError, setGpsError] = useState<GeolocationErrorCode | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<LocationResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -114,32 +124,35 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
   }, []);
 
   // Handle GPS detect
-  const handleGpsDetect = useCallback(() => {
-    if ('geolocation' in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const lat = pos.coords.latitude;
-          const lon = pos.coords.longitude;
-          setSelectedLat(lat);
-          setSelectedLon(lon);
-          setIsReverseGeocoding(true);
-          const name = await reverseGeocodeCached(lat, lon);
-          setSelectedName(name);
-          setIsReverseGeocoding(false);
-        },
-        () => {},
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
+  const handleGpsDetect = useCallback(async () => {
+    setGpsError(null);
+    setIsLocating(true);
+    try {
+      const pos = await getCurrentPosition({ enableHighAccuracy: true, timeout: 10000 });
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      setSelectedLat(lat);
+      setSelectedLon(lon);
+      setIsReverseGeocoding(true);
+      const name = await reverseGeocodeCached(lat, lon);
+      setSelectedName(name);
+    } catch (error) {
+      setGpsError(getGeolocationErrorCode(error));
+    } finally {
+      setIsLocating(false);
+      setIsReverseGeocoding(false);
     }
   }, []);
 
   // Confirm selection
   const handleConfirm = useCallback(() => {
+    const fallbackName = `${selectedLat.toFixed(2)}°, ${selectedLon.toFixed(2)}°`;
+    const name = selectedName.trim() || fallbackName;
     onLocationSelect({
       lat: selectedLat,
       lon: selectedLon,
-      displayName: selectedName,
-      shortName: selectedName.split(',').slice(0, 2).join(',').trim(),
+      displayName: name,
+      shortName: name.split(',').slice(0, 2).join(',').trim() || fallbackName,
     });
   }, [selectedLat, selectedLon, selectedName, onLocationSelect]);
 
@@ -257,7 +270,12 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
                 type="number"
                 step="0.0001"
                 value={selectedLat}
-                onChange={(e) => setSelectedLat(parseFloat(e.target.value) || selectedLat)}
+                onChange={(e) => {
+                  const value = parseFloat(e.target.value);
+                  if (!Number.isFinite(value)) return;
+                  setSelectedLat(value);
+                  setSelectedName(`${value.toFixed(2)}°, ${selectedLon.toFixed(2)}°`);
+                }}
                 className="h-9 text-sm font-mono"
               />
             </div>
@@ -267,7 +285,12 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
                 type="number"
                 step="0.0001"
                 value={selectedLon}
-                onChange={(e) => setSelectedLon(parseFloat(e.target.value) || selectedLon)}
+                onChange={(e) => {
+                  const value = parseFloat(e.target.value);
+                  if (!Number.isFinite(value)) return;
+                  setSelectedLon(value);
+                  setSelectedName(`${selectedLat.toFixed(2)}°, ${value.toFixed(2)}°`);
+                }}
                 className="h-9 text-sm font-mono"
               />
             </div>
@@ -284,18 +307,31 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
 
       {/* Action buttons */}
       <div className="flex gap-2">
-        <Button variant="outline" size="sm" onClick={handleGpsDetect} className="flex-1 text-xs">
-          <Navigation className="w-3.5 h-3.5 mr-1.5" />
-          My Location
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void handleGpsDetect()}
+          disabled={isLocating}
+          className="flex-1 text-xs"
+        >
+          {isLocating ? (
+            <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+          ) : (
+            <Navigation className="w-3.5 h-3.5 mr-1.5" />
+          )}
+          {t('settings.detectMyLocation')}
         </Button>
         <Button variant="outline" size="sm" onClick={onCancel} className="text-xs">
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button size="sm" onClick={handleConfirm} className="flex-1 text-xs">
           <Check className="w-3.5 h-3.5 mr-1.5" />
           Use This Location
         </Button>
       </div>
+      {gpsError && (
+        <p className="text-xs text-destructive">{t(LOCATION_ERROR_KEYS[gpsError])}</p>
+      )}
     </div>
   );
 }

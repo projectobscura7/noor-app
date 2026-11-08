@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { getPrayerTimes, getNextPrayer, type PrayerTimes } from '@/lib/prayer-times';
 import { gregorianToHijri } from '@/lib/hijri-date';
 import { useAppSettings } from '@/lib/app-settings';
@@ -10,12 +10,14 @@ interface ApiHijri {
   month: string;
   year: string;
   formatted: string;
+  full?: string;
+  fullAr?: string;
 }
 
 interface CachedEntry {
   timings: PrayerTimes;
   hijri: ApiHijri | null;
-  date: string; // YYYY-MM-DD
+  date: string;
   timestamp: number;
 }
 
@@ -30,13 +32,15 @@ interface PrayerTimesResult {
   isOnline: boolean;
 }
 
-const CACHE_KEY = 'noor-prayer-cache';
+// v2 keys include the location + method, so a cached entry for the default
+// city can never be shown after the user selects another city.
+const CACHE_KEY = 'noor-prayer-cache-v2';
 const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 function loadCache(): Record<string, CachedEntry> {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
-    return raw ? JSON.parse(raw) : {};
+    return raw ? (JSON.parse(raw) as Record<string, CachedEntry>) : {};
   } catch {
     return {};
   }
@@ -44,13 +48,14 @@ function loadCache(): Record<string, CachedEntry> {
 
 function saveCache(cache: Record<string, CachedEntry>) {
   try {
-    // Clean entries older than 7 days
     const now = Date.now();
     for (const key of Object.keys(cache)) {
       if (now - cache[key].timestamp > CACHE_MAX_AGE) delete cache[key];
     }
     localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
-  } catch { /* storage full — ignore */ }
+  } catch {
+    /* storage full — ignore */
+  }
 }
 
 function todayKey(): string {
@@ -58,10 +63,24 @@ function todayKey(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function localHijri(): ApiHijri {
+  const h = gregorianToHijri(new Date());
+  return {
+    day: String(h.day),
+    month: String(h.month),
+    year: String(h.year),
+    formatted: h.formatted,
+    full: `${h.day} ${h.monthName} ${h.year} AH`,
+    fullAr: `${h.day} ${h.monthNameAr} ${h.year} هـ`,
+  };
+}
+
 export function usePrayerTimes(): PrayerTimesResult {
-  const { settings } = useAppSettings();
+  const { settings, hydrated } = useAppSettings();
+  const { latitude, longitude, timezone, methodId, asrMethod } = settings;
+
   const [timings, setTimings] = useState<PrayerTimes | null>(null);
-  const [nextPrayer, setNextPrayer] = useState<{ name: string; time: string; timeUntil: string } | null>(null);
+  const [nextPrayer, setNextPrayer] = useState<PrayerTimesResult['nextPrayer']>(null);
   const [hijri, setHijri] = useState<ApiHijri | null>(null);
   const [loading, setLoading] = useState(true);
   const [source, setSource] = useState<'api' | 'local' | 'cache'>('local');
@@ -69,7 +88,7 @@ export function usePrayerTimes(): PrayerTimesResult {
   const [refreshKey, setRefreshKey] = useState(0);
   const [isOnline, setIsOnline] = useState(true);
 
-  const refresh = useCallback(() => setRefreshKey(k => k + 1), []);
+  const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
 
   // Track online status
   useEffect(() => {
@@ -83,137 +102,129 @@ export function usePrayerTimes(): PrayerTimesResult {
     };
   }, []);
 
-  // Auto-refresh when coming back online
-  useEffect(() => {
-    if (isOnline && source === 'local') {
-      refresh();
-    }
-  }, [isOnline]);
-
-  // Build fetch URL from settings
   const apiUrl = useMemo(() => {
     const params = new URLSearchParams({
-      latitude: settings.latitude.toString(),
-      longitude: settings.longitude.toString(),
-      method: settings.methodId,
-      asrMethod: settings.asrMethod,
+      latitude: latitude.toString(),
+      longitude: longitude.toString(),
+      method: methodId,
+      asrMethod,
     });
     return `/api/prayer-times?${params.toString()}`;
-  }, [settings.latitude, settings.longitude, settings.methodId, settings.asrMethod]);
+  }, [latitude, longitude, methodId, asrMethod]);
+
+  /** Cache key includes location + method; v2 avoids cross-city collisions. */
+  const cacheKey = useMemo(
+    () =>
+      `v2:${todayKey()}:${latitude.toFixed(2)}:${longitude.toFixed(2)}:${methodId}:${asrMethod}`,
+    [latitude, longitude, methodId, asrMethod]
+  );
+
+  const lastKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
+    // Wait until persisted settings have loaded; otherwise the first request
+    // would use the built-in default city.
+    if (!hydrated) return;
+
     let cancelled = false;
+    const controller = new AbortController();
+
+    // Location/method/day changed: drop the previous city's timings so they
+    // are never shown under the new location label while loading.
+    if (lastKeyRef.current !== cacheKey) {
+      lastKeyRef.current = cacheKey;
+      setTimings(null);
+      setNextPrayer(null);
+      setHijri(null);
+      setSource('local');
+    }
 
     const fetchData = async () => {
       setLoading(true);
       setError(null);
 
-      const key = todayKey();
       const cache = loadCache();
-      const cached = cache[key];
+      const cached = cache[cacheKey];
 
       // Show cached data immediately if available
       if (cached) {
         setTimings(cached.timings);
         setNextPrayer(getNextPrayer(cached.timings));
-        if (cached.hijri) setHijri(cached.hijri);
+        setHijri(cached.hijri);
         setSource('cache');
       }
 
-      // If offline, use cache or local calculation
-      if (!navigator.onLine) {
-        if (cached) {
-          // Already shown above
-          setLoading(false);
-          return;
-        }
-        // No cache — compute locally
+      const calculateLocal = () => {
         const local = getPrayerTimes({
-          latitude: settings.latitude,
-          longitude: settings.longitude,
-          timezone: settings.timezone,
-          methodId: settings.methodId,
-          asrMethod: settings.asrMethod,
+          latitude,
+          longitude,
+          timezone,
+          methodId,
+          asrMethod,
         });
         if (cancelled) return;
         setTimings(local);
         setNextPrayer(getNextPrayer(local));
+        setHijri(localHijri());
         setSource('local');
-        setError('Offline — using local calculation');
-        setLoading(false);
+      };
+
+      // If offline, use cache or local calculation
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (!cached) {
+          calculateLocal();
+          setError('Offline — using local calculation');
+        }
+        if (!cancelled) setLoading(false);
         return;
       }
 
-      // Online — try API with timeout
+      // Online — try API with timeout; fall back to cache/local calculation.
+      const timeout = setTimeout(() => controller.abort(), 8000);
       try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 4000);
-
         const res = await fetch(apiUrl, { signal: controller.signal });
-        clearTimeout(timeout);
-
+        if (cancelled) return;
         if (!res.ok) throw new Error(`API ${res.status}`);
         const data = await res.json();
-
         if (cancelled) return;
 
-        if (data.timings) {
-          setTimings(data.timings);
-          setNextPrayer(getNextPrayer(data.timings));
-          setSource('api');
+        if (!data.timings) throw new Error('No timings in response');
 
-          // Build hijri data
-          let hijriData: ApiHijri | null = null;
-          if (data.hijri) {
-            hijriData = data.hijri;
-            setHijri(data.hijri);
-          } else {
-            const localHijri = gregorianToHijri(new Date());
-            hijriData = {
-              day: String(localHijri.day),
-              month: String(localHijri.month),
-              year: String(localHijri.year),
-              formatted: localHijri.formatted,
-            };
-          }
+        setTimings(data.timings);
+        setNextPrayer(getNextPrayer(data.timings));
+        setSource('api');
+        setError(null);
 
-          // Save to cache
-          const newCache = loadCache();
-          newCache[key] = {
-            timings: data.timings,
-            hijri: hijriData,
-            date: key,
-            timestamp: Date.now(),
-          };
-          saveCache(newCache);
-        } else {
-          throw new Error('No timings in response');
-        }
+        const hijriData: ApiHijri = data.hijri ?? localHijri();
+        setHijri(hijriData);
+
+        const newCache = loadCache();
+        newCache[cacheKey] = {
+          timings: data.timings,
+          hijri: hijriData,
+          date: todayKey(),
+          timestamp: Date.now(),
+        };
+        saveCache(newCache);
       } catch {
         if (cancelled) return;
-        // Fallback chain: cache → local calculation
+        // The fallback chain must never leave the home without times.
         if (!cached) {
-          const local = getPrayerTimes({
-            latitude: settings.latitude,
-            longitude: settings.longitude,
-            timezone: settings.timezone,
-            methodId: settings.methodId,
-            asrMethod: settings.asrMethod,
-          });
-          setTimings(local);
-          setNextPrayer(getNextPrayer(local));
-          setSource('local');
+          calculateLocal();
           setError('Using offline calculation');
         }
-        // If we already showed cached data, keep it
       } finally {
+        clearTimeout(timeout);
         if (!cancelled) setLoading(false);
       }
     };
 
-    fetchData();
-    return () => { cancelled = true; };
-  }, [apiUrl, refreshKey, settings]);
+    void fetchData();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [hydrated, apiUrl, cacheKey, latitude, longitude, timezone, methodId, asrMethod, refreshKey, isOnline]);
 
   return { timings, nextPrayer, hijri, loading, source, error, refresh, isOnline };
 }

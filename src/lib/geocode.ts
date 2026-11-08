@@ -57,6 +57,10 @@ export async function reverseGeocodeCached(lat: number, lon: number): Promise<st
 
   // 3. Network
   const name = await fetchReverseGeocode(lat, lon);
+  const fallback = `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+  // Never cache a failure fallback: a transient Nominatim outage must not
+  // poison the 24-hour cache with a coordinate string.
+  if (!name) return fallback;
 
   // Store in both caches
   const entry = { name, timestamp: Date.now() };
@@ -71,22 +75,26 @@ export async function reverseGeocodeCached(lat: number, lon: number): Promise<st
   return name;
 }
 
-async function fetchReverseGeocode(lat: number, lon: number): Promise<string> {
+async function fetchReverseGeocode(lat: number, lon: number): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
   try {
     const res = await fetch(
       `${GEOCODE_BASE}/reverse?lat=${lat}&lon=${lon}&format=json&zoom=10&accept-language=en`,
-      { headers: { 'User-Agent': 'NoorApp/1.0' } }
+      { headers: { 'User-Agent': 'NoorApp/1.0' }, signal: controller.signal }
     );
-    if (!res.ok) return `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+    if (!res.ok) return null;
     const data = await res.json();
     const addr = data.address || {};
     const city = addr.city || addr.town || addr.village || addr.county || '';
     const country = addr.country || '';
     if (city && country) return `${city}, ${country}`;
     if (country) return country;
-    return data.display_name?.split(',').slice(0, 2).join(',').trim() || `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+    return data.display_name?.split(',').slice(0, 2).join(',').trim() || null;
   } catch {
-    return `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -95,14 +103,16 @@ export async function searchCitiesCached(query: string): Promise<Array<{ lat: nu
   const key = `search:${query.toLowerCase().trim()}`;
 
   const mem = memoryCache.get(key);
-  if (mem) {
+  if (mem && Date.now() - mem.timestamp < CACHE_TTL) {
     try { return JSON.parse(mem.name); } catch { /* fall through */ }
   }
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
   try {
     const res = await fetch(
       `${GEOCODE_BASE}/search?q=${encodeURIComponent(query)}&format=json&limit=8&addressdetails=1&accept-language=en`,
-      { headers: { 'User-Agent': 'NoorApp/1.0' } }
+      { headers: { 'User-Agent': 'NoorApp/1.0' }, signal: controller.signal }
     );
     if (!res.ok) return [];
     const data = await res.json();
@@ -113,10 +123,14 @@ export async function searchCitiesCached(query: string): Promise<Array<{ lat: nu
       shortName: r.address?.city || r.address?.town || r.address?.village || r.display_name?.split(',')[0] || query,
     }));
 
-    const entry = { name: JSON.stringify(results), timestamp: Date.now() };
-    memoryCache.set(key, entry);
+    if (results.length > 0) {
+      const entry = { name: JSON.stringify(results), timestamp: Date.now() };
+      memoryCache.set(key, entry);
+    }
     return results;
   } catch {
     return [];
+  } finally {
+    clearTimeout(timer);
   }
 }

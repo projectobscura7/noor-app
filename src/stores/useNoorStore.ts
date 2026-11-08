@@ -9,8 +9,12 @@ interface NoorState {
   setCurrentView: (view: NoorViewType) => void;
   previousView: NoorViewType | null;
   setPreviousView: (view: NoorViewType | null) => void;
+  /** Which settings section to scroll to when the settings view opens. */
+  settingsScrollTarget: 'location' | null;
+  /** Navigate to the global settings view (optionally focusing a section). */
+  openSettings: (target?: 'location' | null) => void;
 
-  // Location
+  // Location (legacy: the live app uses SettingsProvider/app-settings)
   latitude: number | null;
   longitude: number | null;
   locationName: string;
@@ -42,11 +46,23 @@ export const useNoorStore = create<NoorState>()(
     (set, get) => ({
       // Navigation
       currentView: 'home',
-      setCurrentView: (view) => set((s) => ({ previousView: s.currentView, currentView: view })),
+      setCurrentView: (view) =>
+        set((s) => ({
+          previousView: s.currentView,
+          currentView: view,
+          settingsScrollTarget: view === 'more' ? s.settingsScrollTarget : null,
+        })),
       previousView: null,
       setPreviousView: (view) => set({ previousView: view }),
+      settingsScrollTarget: null,
+      openSettings: (target = null) =>
+        set((s) => ({
+          previousView: s.currentView,
+          currentView: 'more',
+          settingsScrollTarget: target,
+        })),
 
-      // Location
+      // Location (legacy: live screens read SettingsProvider/app-settings)
       latitude: null,
       longitude: null,
       locationName: '',

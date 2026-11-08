@@ -2,11 +2,14 @@
 
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Compass, MapPin, RefreshCw, AlertCircle } from 'lucide-react';
+import { Compass, MapPin, AlertCircle } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNoorStore } from '@/stores/useNoorStore';
+import { useAppSettings } from '@/lib/app-settings';
+import { LOCATION_ERROR_KEYS } from '@/lib/geolocation';
+import { useT } from '@/lib/i18n';
 
 const QIBLA_LAT = 21.4225;
 const QIBLA_LON = 39.8262;
@@ -27,23 +30,18 @@ function calculateQiblaDirection(lat: number, lon: number): number {
 }
 
 export default function QiblaDirection() {
-  const { latitude, longitude, locationName } = useNoorStore();
-  const [qiblaAngle, setQiblaAngle] = useState<number | null>(null);
+  const t = useT();
+  // The live app's single source of truth for location is app-settings.
+  const { settings, hydrated, detecting, locationError } = useAppSettings();
+  const openSettings = useNoorStore((s) => s.openSettings);
+
   const [deviceHeading, setDeviceHeading] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [compassError, setCompassError] = useState<string | null>(null);
   const [useCompass, setUseCompass] = useState(false);
 
-  useEffect(() => {
-    if (latitude && longitude) {
-      const angle = calculateQiblaDirection(latitude, longitude);
-      setQiblaAngle(angle);
-      setLoading(false);
-    } else {
-      setError('Location not available. Please allow location access.');
-      setLoading(false);
-    }
-  }, [latitude, longitude]);
+  const qiblaAngle = calculateQiblaDirection(settings.latitude, settings.longitude);
+  const hasLocation =
+    Number.isFinite(settings.latitude) && Number.isFinite(settings.longitude);
 
   // Device orientation for compass
   useEffect(() => {
@@ -67,23 +65,38 @@ export default function QiblaDirection() {
             setUseCompass(true);
           }
         })
-        .catch(() => setError('Compass permission denied'));
+        .catch(() => setCompassError(t('qibla.compassDenied')));
     } else {
       setUseCompass(true);
     }
   };
 
-  const displayAngle = qiblaAngle !== null ? (deviceHeading !== null ? qiblaAngle - deviceHeading : qiblaAngle) : 0;
-  const distance = latitude && longitude
+  const displayAngle = deviceHeading !== null ? qiblaAngle - deviceHeading : qiblaAngle;
+  const distance = hasLocation
     ? (() => {
         const R = 6371;
-        const dLat = ((QIBLA_LAT - latitude) * Math.PI) / 180;
-        const dLon = ((QIBLA_LON - longitude) * Math.PI) / 180;
-        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos((latitude * Math.PI) / 180) * Math.cos((QIBLA_LAT * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const dLat = ((QIBLA_LAT - settings.latitude) * Math.PI) / 180;
+        const dLon = ((QIBLA_LON - settings.longitude) * Math.PI) / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos((settings.latitude * Math.PI) / 180) * Math.cos((QIBLA_LAT * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         return Math.round(R * c);
       })()
     : 0;
+
+  if (!hydrated) {
+    return (
+      <div className="flex flex-col h-full">
+        <div className="flex-1 overflow-y-auto reader-scroll">
+          <div className="px-4 sm:px-6 py-8">
+            <div className="max-w-lg mx-auto flex flex-col items-center">
+              <Skeleton className="w-64 h-64 rounded-full" />
+              <Skeleton className="h-4 w-32 mt-4 rounded" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-full">
@@ -97,23 +110,7 @@ export default function QiblaDirection() {
               <p className="text-xs text-muted-foreground mt-0.5">Direction to Kaaba</p>
             </motion.div>
 
-            {loading ? (
-              <div className="flex flex-col items-center justify-center py-16">
-                <Skeleton className="w-64 h-64 rounded-full" />
-                <Skeleton className="h-4 w-32 mt-4 rounded" />
-              </div>
-            ) : error && !qiblaAngle ? (
-              <Card className="border-0 shadow-sm">
-                <div className="p-8 text-center">
-                  <div className="w-14 h-14 rounded-2xl bg-destructive/10 flex items-center justify-center mx-auto mb-3">
-                    <AlertCircle className="h-7 w-7 text-destructive" />
-                  </div>
-                  <p className="text-sm text-foreground font-medium mb-1">Location Required</p>
-                  <p className="text-xs text-muted-foreground">{error}</p>
-                </div>
-              </Card>
-            ) : (
-              <>
+            <>
                 {/* Compass */}
                 <div className="flex justify-center mb-6">
                   <div className="relative w-64 h-64 sm:w-72 sm:h-72">
@@ -181,7 +178,7 @@ export default function QiblaDirection() {
                 {/* Info */}
                 <div className="text-center mb-6">
                   <p className="text-3xl font-bold text-foreground tabular-nums">
-                    {qiblaAngle !== null ? `${Math.round(qiblaAngle)}°` : '—'}
+                    {`${Math.round(qiblaAngle)}°`}
                   </p>
                   <p className="text-sm text-muted-foreground mt-1">
                     from North · {distance.toLocaleString()} km to Makkah
@@ -189,30 +186,60 @@ export default function QiblaDirection() {
                 </div>
 
                 {/* Compass toggle */}
-                <div className="flex justify-center mb-6">
+                <div className="flex flex-col items-center gap-2 mb-6">
                   {!useCompass ? (
                     <Button variant="outline" size="sm" onClick={handleUseCompass}>
-                      <Compass className="h-3.5 w-3.5 mr-1.5" /> Use Device Compass
+                      <Compass className="h-3.5 w-3.5 mr-1.5" /> {t('qibla.useCompass')}
                     </Button>
                   ) : (
                     <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
                       <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      Compass Active · {deviceHeading !== null ? `${Math.round(deviceHeading)}°` : 'Calibrating...'}
+                      {deviceHeading !== null ? `${Math.round(deviceHeading)}°` : t('qibla.calibrating')}
                     </div>
+                  )}
+                  {compassError && (
+                    <p className="text-xs text-destructive flex items-center gap-1">
+                      <AlertCircle className="h-3.5 w-3.5" /> {compassError}
+                    </p>
                   )}
                 </div>
 
                 {/* Location info */}
-                {locationName && (
-                  <Card className="border-0 shadow-sm">
-                    <div className="p-4 flex items-center gap-2.5">
-                      <MapPin className="h-4 w-4 text-muted-foreground" />
-                      <p className="text-sm text-muted-foreground">{locationName}</p>
+                <Card className="border-0 shadow-sm">
+                  <div className="p-4">
+                    <div className="flex items-center gap-2.5">
+                      <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-muted-foreground truncate">
+                          {settings.locationName ||
+                            `${settings.latitude.toFixed(2)}°, ${settings.longitude.toFixed(2)}°`}
+                        </p>
+                        {detecting ? (
+                          <p className="text-[10px] text-muted-foreground">
+                            {t('home.detectingLocation')}
+                          </p>
+                        ) : !settings.locationDetected ? (
+                          <p className="text-[10px] text-amber-600 dark:text-amber-400">
+                            {t('location.defaultTitle')}
+                          </p>
+                        ) : locationError ? (
+                          <p className="text-[10px] text-amber-600 dark:text-amber-400">
+                            {t(LOCATION_ERROR_KEYS[locationError])}
+                          </p>
+                        ) : null}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-[10px] shrink-0"
+                        onClick={() => openSettings('location')}
+                      >
+                        {t('settings.changeLocation')}
+                      </Button>
                     </div>
-                  </Card>
-                )}
+                  </div>
+                </Card>
               </>
-            )}
 
           </div>
         </div>

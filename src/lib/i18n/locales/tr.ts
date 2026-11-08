@@ -129,6 +129,24 @@ const tr: TranslationDict = {
     toKaaba: 'Kabe\'ye',
     yourLocation: 'Konumunuz:',
     defaultLocation: 'Varsayılan konum kullanılıyor (Tiflis)',
+    useCompass: 'Cihaz Pusulasını Kullan',
+    calibrating: 'Kalibre ediliyor...',
+    compassDenied: 'Pusula izni reddedildi',
+  },
+
+  location: {
+    defaultTitle: 'Varsayılan konum kullanılıyor',
+    defaultBody: 'Namaz vakitleri {{city}} için gösteriliyor. Doğru vakitler için şehrinizi ayarlayın.',
+    updateFailed: 'Konum güncellenemedi — {{city}} kullanılıyor.',
+    timesUnavailable: 'Namaz vakitleri henüz mevcut değil.',
+    error: {
+      unsupported: 'Bu tarayıcı konumu desteklemiyor. Şehri manuel seçin.',
+      insecureOrigin: 'Konum için güvenli (HTTPS) bağlantı gerekir. Şehri manuel seçin.',
+      denied: 'Konum izni engellenmiş. Tarayıcı ayarlarından izin verin veya şehri manuel seçin.',
+      unavailable: 'Cihaz konumunu belirleyemedi. Konum hizmetlerinin açık olduğunu kontrol edin veya şehri manuel seçin.',
+      timeout: 'Konum isteği zaman aşımına uğradı. Tekrar deneyin veya şehri manuel seçin.',
+      unknown: 'Konumunuz belirlenemedi. Şehri manuel seçin.',
+    },
   },
 
   books: {
@@ -204,6 +222,10 @@ const tr: TranslationDict = {
     deleteAllAudio: 'Tüm Sesi Sil',
     appearance: 'Görünüm',
     darkMode: 'Karanlık Mod',
+    theme: 'Tema',
+    themeLight: 'Açık',
+    themeDark: 'Koyu',
+    themeSystem: 'Sistem',
     fontScale: 'Yazı Boyutu',
     dataManagement: 'Veri Yönetimi',
     clearAllData: 'Tüm Verileri Sil',

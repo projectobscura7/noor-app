@@ -129,6 +129,24 @@ const az: TranslationDict = {
     toKaaba: 'Kəbəyə qədər',
     yourLocation: 'Mövqeyiniz:',
     defaultLocation: 'Varsayılan mövqe istifadə olunur (Tbilisi)',
+    useCompass: 'Cihaz kompasından istifadə et',
+    calibrating: 'Kalibrlənir...',
+    compassDenied: 'Kompas icazəsi rədd edildi',
+  },
+
+  location: {
+    defaultTitle: 'Standart məkan istifadə olunur',
+    defaultBody: 'Namaz vaxtları {{city}} üçün göstərilir. Dəqiq vaxtlar üçün şəhərinizi təyin edin.',
+    updateFailed: 'Məkan yenilənmədi — {{city}} istifadə olunur.',
+    timesUnavailable: 'Namaz vaxtları hələ mövcud deyil.',
+    error: {
+      unsupported: 'Bu brauzer məkanı dəstəkləmir. Şəhəri əl ilə seçin.',
+      insecureOrigin: 'Məkan üçün təhlükəsiz (HTTPS) bağlantı tələb olunur. Şəhəri əl ilə seçin.',
+      denied: 'Məkan icazəsi bloklanıb. Brauzer parametrlərində icazə verin və ya şəhəri əl ilə seçin.',
+      unavailable: 'Cihaz öz məkanını təyin edə bilmədi. Məkan xidmətlərinin aktiv olduğunu yoxlayın və ya şəhəri əl ilə seçin.',
+      timeout: 'Məkan sorğusu vaxt aşımına uğradı. Yenidən cəhd edin və ya şəhəri əl ilə seçin.',
+      unknown: 'Məkanınız təyin edilə bilmədi. Şəhəri əl ilə seçin.',
+    },
   },
 
   books: {
@@ -204,6 +222,10 @@ const az: TranslationDict = {
     deleteAllAudio: 'Bütün Səsləri Sil',
     appearance: 'Görünüş',
     darkMode: 'Qaranlıq Rejim',
+    theme: 'Tema',
+    themeLight: 'İşıqlı',
+    themeDark: 'Qaranlıq',
+    themeSystem: 'Sistem',
     fontScale: 'Şrift Miqyası',
     dataManagement: 'Verilənlərin İdarə Olunması',
     clearAllData: 'Bütün Verilənləri Təmizlə',

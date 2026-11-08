@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
   Sun, Moon, Sunrise, Sunset, Clock, MapPin, RefreshCw,
   BookOpen, Sparkles, Compass, Hand, Settings,
-  ChevronRight, AlertCircle, Star,
+  ChevronRight, AlertCircle, Star, Loader2,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,32 +15,48 @@ import { useQuranStore } from '@/stores/useQuranStore';
 import { getSurahByNumber } from '@/data/surahs';
 import { useT, useLocale } from '@/lib/i18n';
 import { useVerseOfTheDay } from '@/lib/use-verse-of-the-day';
-import { reverseGeocodeCached } from '@/lib/geocode';
-
-interface PrayerTimeData {
-  timings: {
-    fajr: string;
-    sunrise: string;
-    dhuhr: string;
-    asr: string;
-    maghrib: string;
-    isha: string;
-  };
-  hijri: {
-    day: string;
-    month: string;
-    year: string;
-    formatted: string;
-    full: string;
-    fullAr: string;
-  } | null;
-  meta?: { method?: string; timezone?: string };
-}
+import { useAppSettings } from '@/lib/app-settings';
+import { usePrayerTimes } from '@/lib/use-prayer-times';
+import { LOCATION_ERROR_KEYS } from '@/lib/geolocation';
+import { LocationPickerDialog } from '@/components/noor/location-picker-dialog';
 
 const PRAYER_LABELS: Record<string, string> = {
   fajr: 'Fajr', sunrise: 'Sunrise', dhuhr: 'Dhuhr',
   asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha',
 };
+
+/** Format an upstream `h:mm AM/PM` value for the 12/24-hour setting. */
+function formatPrayerTime(time: string, use24h: boolean): string {
+  if (!use24h || !time) return time;
+  const [clock, period] = time.split(' ');
+  const [rawHour, minute] = clock.split(':').map(Number);
+  if (!Number.isFinite(rawHour) || !Number.isFinite(minute)) return time;
+  let hours = rawHour;
+  if (period === 'PM' && hours < 12) hours += 12;
+  if (period === 'AM' && hours === 12) hours = 0;
+  return `${String(hours).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/** Shown until the persisted settings are loaded, avoiding a wrong-city flash. */
+function PrayerHomeSkeleton() {
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex-1 overflow-y-auto reader-scroll">
+        <div className="px-4 sm:px-6 py-6">
+          <div className="max-w-4xl lg:max-w-5xl mx-auto space-y-4">
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-10 w-44 rounded-xl" />
+              <Skeleton className="h-10 w-32 rounded-xl" />
+            </div>
+            <Skeleton className="h-4 w-40 mx-auto rounded" />
+            <Skeleton className="h-44 w-full rounded-2xl" />
+            <Skeleton className="h-28 w-full rounded-2xl" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function timeToMinutes(timeStr: string | undefined): number {
   if (!timeStr) return 0;
@@ -78,70 +94,30 @@ export default function PrayerHome() {
   const t = useT();
   const locale = useLocale();
   const WEEKDAY_FULL_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
-  const { setCurrentView, latitude, longitude, setLatitude, setLongitude, locationName, setLocationName, calculationMethod } = useNoorStore();
+  const setCurrentView = useNoorStore((s) => s.setCurrentView);
+  const openSettings = useNoorStore((s) => s.openSettings);
   const { setCurrentSurah, setCurrentView: setQuranView, setCurrentSurahData, setTranslationData, lastReadSurah, lastReadAyah, getDailyGoalProgress, getReadingStreak } = useQuranStore();
-  
-  const [data, setData] = useState<PrayerTimeData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { settings, hydrated, detecting, locationError, detectLocation } = useAppSettings();
+  const { timings, hijri, loading, source, refresh } = usePrayerTimes();
+
   const [countdown, setCountdown] = useState('');
   const [nextPrayer, setNextPrayer] = useState<string>('');
   const [nextPrayerTomorrow, setNextPrayerTomorrow] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [locationOpen, setLocationOpen] = useState(false);
   // Streak / daily goal read the persisted zustand store (localStorage). The
   // server renders defaults, so computing them during render caused a
   // hydration mismatch ("Start your streak!" vs "1 day streak"). Fill them in
   // after mount instead.
   const [streak, setStreak] = useState(0);
   const [dailyGoal, setDailyGoal] = useState({ read: 0, goal: 10, percent: 0 });
-  
+
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const fetchPrayerTimes = useCallback(async () => {
-    if (!latitude || !longitude) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/prayer-times?latitude=${latitude}&longitude=${longitude}&method=${calculationMethod}`);
-      if (!res.ok) throw new Error('Failed to fetch');
-      const json = await res.json();
-      setData(json);
-    } catch {
-      setError('Could not fetch prayer times. Please check your connection.');
-    } finally {
-      setLoading(false);
-    }
-  }, [latitude, longitude, calculationMethod]);
+  const locationName = settings.locationName;
+  const showDefaultLocationNotice = hydrated && !detecting && !settings.locationDetected;
 
   useEffect(() => {
-    if (latitude && longitude) {
-      fetchPrayerTimes();
-      return;
-    }
-
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setError('Geolocation is not supported. Please allow location access.');
-      setLoading(false);
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        setLatitude(position.coords.latitude);
-        setLongitude(position.coords.longitude);
-        const name = await reverseGeocodeCached(position.coords.latitude, position.coords.longitude);
-        setLocationName(name);
-      },
-      () => {
-        setError('Please allow location access to see prayer times.');
-        setLoading(false);
-      },
-      { timeout: 10000, enableHighAccuracy: false }
-    );
-  }, [latitude, longitude, fetchPrayerTimes, setLatitude, setLongitude, setLocationName]);
-
-  useEffect(() => {
-    if (!data) return;
+    if (!timings) return;
 
     const update = () => {
       const now = new Date();
@@ -151,7 +127,7 @@ export default function PrayerHome() {
       const prayerOrder = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
       let found = false;
       for (const prayer of prayerOrder) {
-        const prayerMinutes = timeToMinutes(data.timings[prayer as keyof typeof data.timings]);
+        const prayerMinutes = timeToMinutes(timings[prayer as keyof typeof timings]);
         if (prayerMinutes > currentMinutes) {
           const diff = prayerMinutes - currentMinutes;
           const hours = Math.floor(diff / 60);
@@ -164,7 +140,7 @@ export default function PrayerHome() {
         }
       }
       if (!found) {
-        const fajrMinutes = timeToMinutes(data.timings.fajr);
+        const fajrMinutes = timeToMinutes(timings.fajr);
         const diff = (24 * 60 - currentMinutes) + fajrMinutes;
         const hours = Math.floor(diff / 60);
         const mins = diff % 60;
@@ -181,7 +157,7 @@ export default function PrayerHome() {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [data]);
+  }, [timings]);
 
   const handleOpenQuran = (surah?: number) => {
     if (surah) {
@@ -196,13 +172,19 @@ export default function PrayerHome() {
   // Localized verse of the day — synced to app language
   const { verse: dailyVerse } = useVerseOfTheDay(locale);
   const lastReadSurahInfo = lastReadSurah ? getSurahByNumber(lastReadSurah) : null;
-  const timeStr = currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  const timeStr = currentTime.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: !settings.timeFormat24h,
+  });
 
   // Hydration-safe: read persisted progress only after mount.
   useEffect(() => {
     setStreak(getReadingStreak());
     setDailyGoal(getDailyGoalProgress());
   }, [getReadingStreak, getDailyGoalProgress]);
+
+  if (!hydrated) return <PrayerHomeSkeleton />;
 
   return (
     <div className="flex flex-col h-full">
@@ -245,24 +227,88 @@ export default function PrayerHome() {
             </motion.div>
 
             {/* ── Location bar ── */}
-            {locationName && (
+            <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-3">
+              <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
+                {detecting ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>{t('home.detectingLocation')}</span>
+                  </>
+                ) : (
+                  <>
+                    <MapPin className="h-3.5 w-3.5" />
+                    <span>{locationName || `${settings.latitude.toFixed(2)}°, ${settings.longitude.toFixed(2)}°`}</span>
+                    {!settings.locationDetected && (
+                      <span className="text-amber-600 dark:text-amber-400">· {t('location.defaultTitle')}</span>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-2 text-[10px]"
+                      onClick={() => setLocationOpen(true)}
+                    >
+                      {t('settings.changeLocation')}
+                    </Button>
+                  </>
+                )}
+              </div>
+            </motion.div>
+
+            {/* ── Location fallback notice (non-blocking) ── */}
+            {showDefaultLocationNotice && (
               <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
-                <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-                  <MapPin className="h-3.5 w-3.5" />
-                  <span>{locationName}</span>
+                <Card className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30">
+                  <div className="p-4">
+                    <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">
+                      {t('location.defaultTitle')}
+                    </p>
+                    <p className="mt-1 text-xs text-amber-700/80 dark:text-amber-300/80">
+                      {t('location.defaultBody', { city: locationName })}
+                    </p>
+                    {locationError && (
+                      <p className="mt-1.5 text-xs text-destructive">
+                        {t(LOCATION_ERROR_KEYS[locationError])}
+                      </p>
+                    )}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" onClick={() => void detectLocation()}>
+                        <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> {t('common.retry')}
+                      </Button>
+                      <Button size="sm" onClick={() => setLocationOpen(true)}>
+                        <MapPin className="h-3.5 w-3.5 mr-1.5" /> {t('settings.changeLocation')}
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              </motion.div>
+            )}
+
+            {settings.locationDetected && locationError && !detecting && (
+              <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
+                <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-amber-600 dark:text-amber-400">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  <span>{t('location.updateFailed', { city: locationName })}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-2 text-[10px]"
+                    onClick={() => void detectLocation()}
+                  >
+                    {t('common.retry')}
+                  </Button>
                 </div>
               </motion.div>
             )}
 
             {/* ── Hijri Date ── */}
-            {data?.hijri && (
+            {hijri && settings.showHijriDate && (
               <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
                 <Card className="border-0 shadow-sm">
                   <div className="p-4 text-center">
                     <p className="text-lg sm:text-xl font-arabic text-foreground/90 leading-relaxed" dir="rtl">
-                      {data.hijri.fullAr}
+                      {hijri.fullAr || ''}
                     </p>
-                    <p className="text-xs text-muted-foreground mt-1">{data.hijri.full}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{hijri.full || hijri.formatted}</p>
                   </div>
                 </Card>
               </motion.div>
@@ -270,27 +316,14 @@ export default function PrayerHome() {
 
             {/* ── Next Prayer Countdown ── */}
             <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
-              {loading ? (
+              {loading && !timings ? (
                 <Card className="border-0 shadow-lg overflow-hidden">
                   <div className="p-6 sm:p-8 text-center">
                     <Skeleton className="h-16 w-48 mx-auto mb-3 rounded-lg" />
                     <Skeleton className="h-4 w-32 mx-auto rounded" />
                   </div>
                 </Card>
-              ) : error ? (
-                <Card className="border-0 shadow-lg overflow-hidden">
-                  <div className="p-6 sm:p-8 text-center">
-                    <div className="w-14 h-14 rounded-2xl bg-destructive/10 flex items-center justify-center mx-auto mb-3">
-                      <AlertCircle className="h-7 w-7 text-destructive" />
-                    </div>
-                    <p className="text-sm text-foreground font-medium mb-1">Location Required</p>
-                    <p className="text-xs text-muted-foreground mb-4">{error}</p>
-                    <Button size="sm" onClick={fetchPrayerTimes} variant="outline">
-                      <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Retry
-                    </Button>
-                  </div>
-                </Card>
-              ) : data ? (
+              ) : timings ? (
                 <Card className="border-0 shadow-lg overflow-hidden relative">
                   <div className="absolute inset-0 bg-gradient-to-br from-amber-500 via-orange-600 to-rose-600 dark:from-amber-700 dark:via-orange-800 dark:to-rose-900" />
                   <div className="absolute inset-0 opacity-[0.05]" style={{
@@ -315,7 +348,10 @@ export default function PrayerHome() {
                           {PRAYER_LABELS[nextPrayer] ? PRAYER_LABELS[nextPrayer] + (nextPrayerTomorrow ? ' (tomorrow)' : '') : nextPrayer}
                         </p>
                         <p className="text-2xl sm:text-3xl font-light text-white/80 mt-1 tabular-nums">
-                          {data.timings[nextPrayer as keyof typeof data.timings] || ''}
+                          {formatPrayerTime(
+                            timings[nextPrayer as keyof typeof timings] || '',
+                            settings.timeFormat24h
+                          )}
                         </p>
                       </div>
                       <div className="text-right">
@@ -325,22 +361,48 @@ export default function PrayerHome() {
                     </div>
                   </div>
                 </Card>
-              ) : null}
+              ) : (
+                <Card className="border-0 shadow-lg overflow-hidden">
+                  <div className="p-6 sm:p-8 text-center">
+                    <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center mx-auto mb-3">
+                      <AlertCircle className="h-7 w-7 text-muted-foreground" />
+                    </div>
+                    <p className="text-sm text-foreground font-medium mb-1">
+                      {t('location.timesUnavailable')}
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                      <Button size="sm" variant="outline" onClick={refresh}>
+                        <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> {t('common.retry')}
+                      </Button>
+                      <Button size="sm" onClick={() => setLocationOpen(true)}>
+                        <MapPin className="h-3.5 w-3.5 mr-1.5" /> {t('settings.changeLocation')}
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              )}
             </motion.div>
 
             {/* ── Prayer Times Grid ── */}
-            {data && (
+            {timings && (
               <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
                 <Card className="border-0 shadow-sm">
                   <div className="p-4">
                     <div className="flex items-center justify-between mb-3">
-                      <h2 className="text-sm font-semibold text-foreground">Prayer Times</h2>
-                      <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground" onClick={fetchPrayerTimes}>
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-sm font-semibold text-foreground">Prayer Times</h2>
+                        {!loading && source !== 'api' && (
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+                            {source === 'cache' ? t('common.cached') : t('common.offline')}
+                          </span>
+                        )}
+                      </div>
+                      <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground" onClick={refresh}>
                         <RefreshCw className="h-3 w-3 mr-1" /> Refresh
                       </Button>
                     </div>
                     <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                      {Object.entries(data.timings).map(([name, time]) => {
+                      {Object.entries(timings).map(([name, time]) => {
                         const iconData = prayerIcons[name];
                         if (!iconData) return null;
                         const Icon = iconData.icon;
@@ -375,7 +437,7 @@ export default function PrayerHome() {
                               </div>
                             </div>
                             <p className={`text-lg font-bold tabular-nums ${isNext ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
-                              {time}
+                              {formatPrayerTime(time, settings.timeFormat24h)}
                             </p>
                           </motion.div>
                         );
@@ -509,7 +571,13 @@ export default function PrayerHome() {
                   return (
                     <button
                       key={item.id}
-                      onClick={() => setCurrentView(item.id)}
+                      onClick={() => {
+                        if (item.id === 'more') {
+                          openSettings(null);
+                        } else {
+                          setCurrentView(item.id);
+                        }
+                      }}
                       className="group flex flex-col items-center gap-2.5 p-4 rounded-xl bg-card border border-border/50 hover:shadow-md hover:border-amber-200 dark:hover:border-amber-800/60 transition-all duration-200"
                     >
                       <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${item.gradient} flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform`}>
@@ -522,6 +590,7 @@ export default function PrayerHome() {
               </div>
             </motion.div>
 
+            <LocationPickerDialog open={locationOpen} onOpenChange={setLocationOpen} />
           </div>
         </div>
       </div>

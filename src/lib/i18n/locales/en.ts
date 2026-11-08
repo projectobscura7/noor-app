@@ -129,6 +129,24 @@ const en: TranslationDict = {
     toKaaba: 'to Kaaba',
     yourLocation: 'Your location:',
     defaultLocation: 'Using default location (Tbilisi)',
+    useCompass: 'Use Device Compass',
+    calibrating: 'Calibrating...',
+    compassDenied: 'Compass permission denied',
+  },
+
+  location: {
+    defaultTitle: 'Using default location',
+    defaultBody: 'Showing prayer times for {{city}}. Set your city for accurate times.',
+    updateFailed: 'Couldn\'t update your location — using {{city}}.',
+    timesUnavailable: 'Prayer times aren\'t available yet.',
+    error: {
+      unsupported: 'This browser does not support location. Choose a city manually.',
+      insecureOrigin: 'Location requires a secure (HTTPS) connection. Choose a city manually.',
+      denied: 'Location permission is blocked. Allow access in browser settings, or choose a city manually.',
+      unavailable: 'Your device could not determine its location. Check that location services are enabled, or choose a city manually.',
+      timeout: 'Location request timed out. Try again, or choose a city manually.',
+      unknown: 'Could not detect your location. Choose a city manually.',
+    },
   },
 
   books: {
@@ -204,6 +222,10 @@ const en: TranslationDict = {
     deleteAllAudio: 'Delete All Audio',
     appearance: 'Appearance',
     darkMode: 'Dark Mode',
+    theme: 'Theme',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    themeSystem: 'System',
     fontScale: 'Font Scale',
     dataManagement: 'Data Management',
     clearAllData: 'Clear All Data',

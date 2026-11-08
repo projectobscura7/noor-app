@@ -5,10 +5,11 @@ import { motion } from 'framer-motion';
 import {
   Settings, MapPin, Globe, Clock, Info,
   ChevronRight, RotateCcw, Check, Search, Star,
-  GraduationCap, Building2, Landmark, Calendar, Moon,
+  GraduationCap, Building2, Landmark, Calendar, Moon, Sun, Monitor,
   BookOpen, Type, Eye, Palette, Mic, Languages, Repeat, X,
   Download, Headphones, Loader2, Trash2, HardDrive, CircleCheck, WifiOff,
 } from 'lucide-react';
+import { useTheme } from 'next-themes';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { useAppSettings } from '@/lib/app-settings';
+import { LOCATION_ERROR_KEYS } from '@/lib/geolocation';
 import { useQuranStore } from '@/stores/useQuranStore';
 import { type AsrMethod } from '@/lib/prayer-times';
 import { toast } from 'sonner';
@@ -63,7 +65,11 @@ const ASR_OPTIONS: { value: AsrMethod; label: string; description: string }[] = 
 ];
 
 export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarget?: string | null; isOnline?: boolean }) {
-  const { settings, updateSettings, resetSettings, currentMethod, prayerMethods } = useAppSettings();
+  const { settings, updateSettings, resetSettings, currentMethod, prayerMethods,
+    applyLocation, detecting, locationError } = useAppSettings();
+  const { theme, setTheme } = useTheme();
+  const [themeReady, setThemeReady] = useState(false);
+  useEffect(() => { setThemeReady(true); }, []);
   const quranSettings = useQuranStore((s) => s.settings);
   const updateQuranSettings = useQuranStore((s) => s.updateSettings);
   const { locale: currentLocale, setLocale } = useI18nStore();
@@ -87,12 +93,13 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
   const [cachedSurahCount, setCachedSurahCount] = useState(0);
 
   useEffect(() => {
-    if (scrollTarget === 'location') {
-      setShowLocationPicker(true);
-      setTimeout(() => {
-        locationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 150);
-    }
+    if (scrollTarget !== 'location') return;
+    setShowLocationPicker(true);
+    // Wait for the shell's 150 ms view transition before scrolling.
+    const timer = setTimeout(() => {
+      locationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 300);
+    return () => clearTimeout(timer);
   }, [scrollTarget]);
 
   // ── Refresh translation cache info ──────────────────────────────
@@ -269,18 +276,10 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
   );
 
   const handleLocationSelect = useCallback((location: LocationResult) => {
-    const tz = -location.lon / 15;
-    const tzRounded = Math.round(tz * 2) / 2;
-    updateSettings({
-      latitude: parseFloat(location.lat.toFixed(4)),
-      longitude: parseFloat(location.lon.toFixed(4)),
-      timezone: tzRounded,
-      locationName: location.shortName || location.displayName,
-      locationDetected: true,
-    });
+    applyLocation(location.lat, location.lon, location.shortName || location.displayName);
     setShowLocationPicker(false);
     toast.success(`${t('settings.location')}: ${location.shortName}`);
-  }, [updateSettings, t]);
+  }, [applyLocation, t]);
 
   const handleReset = () => {
     resetSettings();
@@ -448,6 +447,15 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
                   <p className="text-xs text-muted-foreground truncate">
                     {settings.locationName} ({settings.latitude.toFixed(2)}°, {settings.longitude.toFixed(2)}°)
                   </p>
+                  {detecting ? (
+                    <p className="text-[10px] text-muted-foreground mt-0.5">{t('home.detectingLocation')}</p>
+                  ) : !settings.locationDetected ? (
+                    <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5">{t('location.defaultTitle')}</p>
+                  ) : locationError ? (
+                    <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5">
+                      {t(LOCATION_ERROR_KEYS[locationError])}
+                    </p>
+                  ) : null}
                 </div>
               </div>
               <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform shrink-0 ${showLocationPicker ? 'rotate-90' : ''}`} />
@@ -537,6 +545,31 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
                 checked={settings.timeFormat24h}
                 onCheckedChange={(v) => updateSettings({ timeFormat24h: v })}
               />
+            </div>
+            <Separator />
+            <div>
+              <p className="text-sm font-medium">{t('settings.theme')}</p>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {([
+                  { value: 'light' as const, label: t('settings.themeLight'), icon: Sun },
+                  { value: 'dark' as const, label: t('settings.themeDark'), icon: Moon },
+                  { value: 'system' as const, label: t('settings.themeSystem'), icon: Monitor },
+                ]).map(({ value, label, icon: Icon }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={!themeReady}
+                    onClick={() => setTheme(value)}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs transition-colors disabled:opacity-50 ${
+                      theme === value
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border text-muted-foreground hover:bg-muted/50'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" /> {label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </Card>

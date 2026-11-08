@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Star, BookOpen, Hand, Compass, ChevronLeft, Settings, X, Moon, Sun, Globe,
+  Star, BookOpen, Hand, Compass, ChevronLeft, Settings, Moon, Sun, Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTheme } from 'next-themes';
@@ -14,9 +15,25 @@ import TasbeehCounter from '@/components/noor/TasbeehCounter';
 import QiblaDirection from '@/components/noor/QiblaDirection';
 import QuranApp from '@/components/quran/QuranApp';
 import { Toaster } from 'sonner';
-import { Card } from '@/components/ui/card';
+import { useOnlineStatus } from '@/lib/use-online-status';
 import { useT, useLocaleInfo } from '@/lib/i18n';
 import LanguageSwitcher from '@/components/noor/LanguageSwitcher';
+
+const SettingsSection = dynamic(
+  () =>
+    import('@/components/noor/settings-section').then((m) => ({
+      default: m.SettingsSection,
+    })),
+  { ssr: false, loading: () => <SettingsLoading /> }
+);
+
+function SettingsLoading() {
+  return (
+    <div className="flex min-h-[240px] items-center justify-center">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
 
 const navKeys: { id: NoorViewType; labelKey: string; icon: typeof Star }[] = [
   { id: 'home', labelKey: 'nav.home', icon: Star },
@@ -26,21 +43,15 @@ const navKeys: { id: NoorViewType; labelKey: string; icon: typeof Star }[] = [
   { id: 'more', labelKey: 'nav.settings', icon: Settings },
 ];
 
-const moreKeys: { id: NoorViewType; labelKey: string; descKey: string; icon: typeof Star }[] = [
-  { id: 'quran', labelKey: 'nav.quran', descKey: 'quran.theNobleQuran', icon: BookOpen },
-  { id: 'tasbeeh', labelKey: 'nav.dhikr', descKey: 'dhikr.subtitle', icon: Hand },
-  { id: 'qibla', labelKey: 'nav.qibla', descKey: 'qibla.subtitle', icon: Compass },
-];
-
 export default function NoorShell() {
-  const { currentView, setCurrentView } = useNoorStore();
+  const { currentView, setCurrentView, settingsScrollTarget, openSettings } = useNoorStore();
   const { setCurrentView: setQuranView } = useQuranStore();
   const { setTheme, resolvedTheme } = useTheme();
-  const [showMore, setShowMore] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [themeMounted, setThemeMounted] = useState(false);
   useEffect(() => { setThemeMounted(true); }, []);
   const isDark = themeMounted && resolvedTheme === 'dark';
+  const isOnline = useOnlineStatus();
   const t = useT();
   const localeInfo = useLocaleInfo();
 
@@ -49,23 +60,30 @@ export default function NoorShell() {
     [localeInfo.code],
   );
 
-  const moreItems = useMemo(() =>
-    moreKeys.map((item) => ({ ...item, label: t(item.labelKey), description: t(item.descKey) })),
-    [localeInfo.code],
-  );
-
   const handleNav = (view: NoorViewType) => {
+    if (view === 'more') {
+      openSettings(null);
+      return;
+    }
     if (view === 'quran') {
       setQuranView('surah-list');
     }
     setCurrentView(view);
-    setShowMore(false);
   };
 
   const handleBackToNoor = () => {
     setCurrentView('home');
     setQuranView('surah-list');
   };
+
+  // The Quran settings panel and dev-tools menu dispatch this event to open
+  // the app-level settings screen. Registered before the Quran early return so
+  // it also works while the Quran app is mounted.
+  useEffect(() => {
+    const handler = () => openSettings(null);
+    window.addEventListener('noorNavigateSettings', handler);
+    return () => window.removeEventListener('noorNavigateSettings', handler);
+  }, [openSettings]);
 
   // When in Quran, render full-screen Quran app with a back button
   if (currentView === 'quran') {
@@ -114,7 +132,14 @@ export default function NoorShell() {
       case 'home': return <PrayerHome />;
       case 'tasbeeh': return <TasbeehCounter />;
       case 'qibla': return <QiblaDirection />;
-      case 'more': return null; // handled by more menu
+      case 'more':
+        return (
+          <div className="h-full overflow-y-auto reader-scroll">
+            <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-10 sm:px-6 lg:max-w-4xl">
+              <SettingsSection scrollTarget={settingsScrollTarget} isOnline={isOnline} />
+            </div>
+          </div>
+        );
       default: return <PrayerHome />;
     }
   };
@@ -159,32 +184,6 @@ export default function NoorShell() {
         {/* Nav Links */}
         <nav className="flex-1 overflow-y-auto py-3 px-2.5 space-y-0.5">
           {mainNavItems.map((item) => {
-            if (item.id === 'more' && desktopSidebarOpen) {
-              return (
-                <div key={item.id}>
-                  <button
-                    onClick={() => {}}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-muted-foreground/50 cursor-default"
-                  >
-                    <div className="w-8 h-8 flex items-center justify-center">
-                      <div className="w-px h-4 bg-border" />
-                    </div>
-                  </button>
-                  {/* Language switcher in sidebar */}
-                  <LanguageSwitcher />
-                  {/* Theme toggle in sidebar */}
-                  <button
-                    onClick={() => setTheme(isDark ? 'light' : 'dark')}
-                    className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
-                  >
-                    <div className="w-8 h-8 rounded-lg group-hover:bg-muted/80 flex items-center justify-center">
-                      {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                    </div>
-                    <p className="text-sm font-medium">{isDark ? 'Light Mode' : 'Dark Mode'}</p>
-                  </button>
-                </div>
-              );
-            }
             const isActive = currentView === item.id;
             const Icon = item.icon;
             return (
@@ -244,69 +243,6 @@ export default function NoorShell() {
           </AnimatePresence>
         </main>
 
-        {/* ═══════════ MOBILE MORE MENU ═══════════ */}
-        <AnimatePresence>
-          {showMore && (
-            <>
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden"
-                onClick={() => setShowMore(false)}
-              />
-              <motion.div
-                initial={{ opacity: 0, y: 20, scale: 0.95 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 20, scale: 0.95 }}
-                transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                className="fixed bottom-16 left-2 right-2 sm:left-auto sm:right-4 sm:w-80 z-50 bg-card rounded-2xl shadow-2xl border border-border/50 overflow-hidden lg:hidden max-h-[70vh] overflow-y-auto"
-              >
-                <div className="p-3">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-2">
-                    {t('nav.settings')}
-                  </p>
-                  <div className="space-y-0.5">
-                    {moreItems.map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <button
-                          key={item.id}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-muted/60 transition-colors text-left group"
-                          onClick={() => handleNav(item.id)}
-                        >
-                          <div className="w-9 h-9 rounded-xl bg-muted/60 group-hover:bg-amber-50 dark:group-hover:bg-amber-950/30 flex items-center justify-center transition-colors">
-                            <Icon className="h-4 w-4 text-muted-foreground group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium">{item.label}</p>
-                            <p className="text-[10px] text-muted-foreground">{item.description}</p>
-                          </div>
-                        </button>
-                      );
-                    })}
-                    {/* Language switcher in mobile more menu */}
-                    <LanguageSwitcher compact />
-                    {/* Theme toggle */}
-                    <button
-                      className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-muted/60 transition-colors text-left group"
-                      onClick={() => setTheme(isDark ? 'light' : 'dark')}
-                    >
-                      <div className="w-9 h-9 rounded-xl bg-muted/60 group-hover:bg-amber-50 dark:group-hover:bg-amber-950/30 flex items-center justify-center transition-colors">
-                        {isDark ? <Sun className="h-4 w-4 text-muted-foreground group-hover:text-amber-600 transition-colors" /> : <Moon className="h-4 w-4 text-muted-foreground group-hover:text-amber-600 transition-colors" />}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium">{isDark ? 'Light Mode' : 'Dark Mode'}</p>
-                        <p className="text-[10px] text-muted-foreground">Switch appearance</p>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            </>
-          )}
-        </AnimatePresence>
-
         {/* ═══════════ MOBILE BOTTOM NAV ═══════════ */}
         <nav className="sticky bottom-0 z-30 bg-card/95 backdrop-blur-md border-t border-border/50 safe-area-bottom lg:hidden">
           <div className="max-w-3xl mx-auto">
@@ -324,13 +260,7 @@ export default function NoorShell() {
                         ? 'text-amber-600 dark:text-amber-400'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
-                    onClick={() => {
-                      if (item.id === 'more') {
-                        setShowMore(!showMore);
-                      } else {
-                        handleNav(item.id);
-                      }
-                    }}
+                    onClick={() => handleNav(item.id)}
                   >
                     {isActive && (
                       <motion.div
