@@ -1,9 +1,28 @@
 import { PrismaClient } from '@prisma/client'
+import { PrismaPg } from '@prisma/adapter-pg'
 
 let _db: PrismaClient | null = null;
 let _dbAvailable: boolean | null = null;
 let _dbCheckedAt = 0;
 let _dbProbe: Promise<boolean> | null = null;
+
+/**
+ * Prisma 7 removed the Rust query engine: the client requires a driver
+ * adapter. A missing DATABASE_URL uses a deliberately unreachable placeholder
+ * so the client can still be constructed — `isDbAvailable()` then reports
+ * false instead of crashing at import time (same behavior as before).
+ */
+const UNREACHABLE_URL = 'postgresql://invalid:invalid@127.0.0.1:1/noor?connect_timeout=1';
+
+function createPrismaClient(): PrismaClient {
+  const adapter = new PrismaPg({
+    connectionString: process.env.DATABASE_URL || UNREACHABLE_URL,
+  });
+  return new PrismaClient({
+    adapter,
+    log: process.env.NODE_ENV === 'development' ? ['error'] : [],
+  });
+}
 
 /**
  * How long an availability answer is trusted before re-probing (P2 backlog item
@@ -48,9 +67,7 @@ export function getDb(): PrismaClient {
     const globalForPrisma = globalThis as unknown as {
       prisma: PrismaClient | undefined
     };
-    _db = globalForPrisma.prisma ?? new PrismaClient({
-      log: process.env.NODE_ENV === 'development' ? ['error'] : [],
-    });
+    _db = globalForPrisma.prisma ?? createPrismaClient();
     if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = _db;
   }
   return _db;

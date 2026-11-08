@@ -8,8 +8,14 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 
-const prisma = new PrismaClient();
+// Prisma 7 requires a driver adapter at runtime.
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({
+    connectionString: process.env.DATABASE_URL || 'postgresql://invalid:invalid@127.0.0.1:1/noor',
+  }),
+});
 
 /**
  * Verify PostgreSQL connection

@@ -4,7 +4,8 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  // Prisma 7: connection URL lives in prisma.config.ts (CLI) and is passed to
+  // the client through the @prisma/adapter-pg driver adapter (runtime).
 }
 
 enum PostStatus {
