@@ -158,9 +158,11 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
 
   return (
     <div className="space-y-3">
-      {/* Search bar — only when online */}
+      {/* Search bar — only when online. Keep this layer above the map
+          overlays (also `z-[1000]`): the map comes later in the DOM and
+          would otherwise paint its location pill over the results. */}
       {isOnline && (
-        <div ref={searchRef} className="relative">
+        <div ref={searchRef} className="relative z-[1100]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
@@ -208,7 +210,7 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
 
       {/* Map container — only when online. Show coordinates fallback when offline */}
       {isOnline ? (
-        <div className="relative rounded-xl overflow-hidden border border-border shadow-sm">
+        <div className="relative isolate rounded-xl overflow-hidden border border-border shadow-sm">
           <MapView lat={selectedLat} lon={selectedLon} onMapClick={handleMapClick} isSatellite={isSatellite} />
 
           {/* Location name overlay — top left */}
