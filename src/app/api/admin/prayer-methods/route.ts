@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    await kvDelete(['prayer-methods:public']);
+    await kvDelete(['prayer-methods:public:v2']);
 
     log.info('prayer method upserted', { id });
     return NextResponse.json({ method }, { status: 201 });
@@ -140,7 +140,7 @@ export async function DELETE(request: NextRequest) {
 
   try {
     await db.prayerMethod.delete({ where: { id } });
-    await kvDelete(['prayer-methods:public']);
+    await kvDelete(['prayer-methods:public:v2']);
     log.info('prayer method deleted', { id });
     return NextResponse.json({ success: true });
   } catch (error) {

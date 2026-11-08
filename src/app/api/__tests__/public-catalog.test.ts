@@ -61,7 +61,7 @@ const mockedDb = db as unknown as CatalogDbMock;
 const mockedIsDbAvailable = vi.mocked(isDbAvailable);
 
 /** Cache-aside keys the routes write to the in-process L1 cache. */
-const L1_KEYS = ['prayer-methods:public', 'reciters:public:v2', 'tajweed-rules:public', 'islamic-events:public'];
+const L1_KEYS = ['prayer-methods:public:v2', 'reciters:public:v2', 'tajweed-rules:public', 'islamic-events:public'];
 
 type NextInit = ConstructorParameters<typeof NextRequest>[1];
 
@@ -182,10 +182,80 @@ describe('GET /api/prayer-methods', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toEqual({
-      methods: [{ id: 'mwl', name: 'Muslim World League (MWL)', displayName: 'MWL', params: { fajrAngle: 18, ishaAngle: 17 } }],
+      methods: [{
+        id: 'mwl',
+        name: 'Muslim World League (MWL)',
+        shortName: 'MWL',
+        fajrAngle: 18,
+        ishaAngle: 17,
+        description: PRAYER_METHODS.find((method) => method.id === 'mwl')!.description,
+        displayName: 'MWL',
+        params: { fajrAngle: 18, ishaAngle: 17 },
+      }],
       source: 'db',
     });
     expect(res.headers.get('cache-control')).toContain('max-age=3600');
+  });
+
+  it('prefers the admin-editable columns over the seeded params blob', async () => {
+    mockedDb.prayerMethod.findMany.mockResolvedValue([
+      {
+        id: 'mwl',
+        name: 'Admin Name',
+        displayName: 'Admin Short',
+        params: {
+          name: 'Old Name',
+          shortName: 'Old',
+          fajrAngle: 18,
+          ishaAngle: 17,
+          description: 'Old description',
+        },
+        isActive: true,
+        sortOrder: 0,
+      },
+    ]);
+
+    const res = await prayerMethodsGet();
+    const body = await res.json();
+
+    expect(body.methods[0]).toMatchObject({
+      id: 'mwl',
+      name: 'Admin Name',
+      shortName: 'Admin Short',
+      fajrAngle: 18,
+      ishaAngle: 17,
+      description: 'Old description',
+    });
+  });
+
+  it('falls back to 17° when a custom method has neither Isha angle nor minutes', async () => {
+    mockedDb.prayerMethod.findMany.mockResolvedValue([
+      { id: 'custom', name: 'Custom', displayName: 'C', params: {}, isActive: true, sortOrder: 0 },
+    ]);
+
+    const res = await prayerMethodsGet();
+    const body = await res.json();
+
+    expect(body.methods[0]).toMatchObject({ id: 'custom', ishaAngle: 17 });
+    expect(body.methods[0].ishaMinutes).toBeUndefined();
+  });
+
+  it('keeps minute-based Isha methods intact', async () => {
+    mockedDb.prayerMethod.findMany.mockResolvedValue([
+      {
+        id: 'umm_al_qura',
+        name: 'Umm al-Qura',
+        displayName: 'Umm al-Qura',
+        params: { fajrAngle: 18.5, ishaAngle: null, ishaMinutes: 90 },
+        isActive: true,
+        sortOrder: 0,
+      },
+    ]);
+
+    const res = await prayerMethodsGet();
+    const body = await res.json();
+
+    expect(body.methods[0]).toMatchObject({ ishaAngle: null, ishaMinutes: 90 });
   });
 
   it('serves the static list when the DB is unavailable', async () => {

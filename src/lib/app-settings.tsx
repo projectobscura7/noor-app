@@ -162,6 +162,73 @@ interface SettingsContextValue {
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
+/**
+ * Accept both the current flattened API shape and the legacy
+ * `{ id, name, displayName, params }` payload that may still be sitting in a
+ * shared cache for up to an hour after a deploy. Missing fields fall back to
+ * the static method so Settings can never crash on `undefined.toLowerCase()`.
+ */
+function normalizePrayerMethods(raw: unknown): PrayerCalcMethod[] {
+  if (!Array.isArray(raw)) return [];
+
+  const methods: PrayerCalcMethod[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as Record<string, unknown>;
+    if (typeof row.id !== 'string' || !row.id) continue;
+
+    const base = PRAYER_METHODS.find((method) => method.id === row.id);
+    const params =
+      row.params && typeof row.params === 'object'
+        ? (row.params as Record<string, unknown>)
+        : {};
+
+    const ishaMinutes =
+      typeof row.ishaMinutes === 'number'
+        ? row.ishaMinutes
+        : typeof params.ishaMinutes === 'number'
+          ? params.ishaMinutes
+          : base?.ishaMinutes;
+    const rawIshaAngle =
+      row.ishaAngle === null
+        ? null
+        : typeof row.ishaAngle === 'number'
+          ? row.ishaAngle
+          : typeof params.ishaAngle === 'number'
+            ? params.ishaAngle
+            : (base?.ishaAngle ?? null);
+    const ishaAngle = rawIshaAngle === null && ishaMinutes === undefined ? 17 : rawIshaAngle;
+
+    methods.push({
+      id: row.id,
+      name:
+        typeof row.name === 'string' && row.name
+          ? row.name
+          : base?.name ?? (typeof row.displayName === 'string' ? row.displayName : row.id),
+      shortName:
+        typeof row.shortName === 'string' && row.shortName
+          ? row.shortName
+          : (typeof row.displayName === 'string' && row.displayName
+              ? row.displayName
+              : base?.shortName ?? row.id),
+      fajrAngle:
+        typeof row.fajrAngle === 'number'
+          ? row.fajrAngle
+          : typeof params.fajrAngle === 'number'
+            ? params.fajrAngle
+            : (base?.fajrAngle ?? 18),
+      ishaAngle,
+      ...(ishaMinutes !== undefined ? { ishaMinutes } : {}),
+      description:
+        typeof row.description === 'string'
+          ? row.description
+          : (typeof params.description === 'string' ? params.description : base?.description ?? ''),
+    });
+  }
+
+  return methods;
+}
+
 async function fetchPrayerMethods(): Promise<PrayerCalcMethod[]> {
   try {
     const res = await fetch('/api/prayer-methods', {
@@ -169,8 +236,9 @@ async function fetchPrayerMethods(): Promise<PrayerCalcMethod[]> {
     });
     if (!res.ok) throw new Error('Failed to fetch');
     const data = await res.json();
-    if (data.methods && data.methods.length > 0) {
-      return data.methods;
+    const methods = normalizePrayerMethods(data.methods);
+    if (methods.length > 0) {
+      return methods;
     }
   } catch {
     /* ignore */
