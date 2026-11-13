@@ -261,7 +261,7 @@ export default function BookmarksView() {
                             </DialogTrigger>
                             <DialogContent className="sm:max-w-sm">
                               <DialogHeader>
-                                <DialogTitle>{t('quran.collections')}</DialogTitle>
+                                <DialogTitle>{t('quran.collections.title')}</DialogTitle>
                               </DialogHeader>
                               <div className="space-y-1.5 py-2">
                                 <button

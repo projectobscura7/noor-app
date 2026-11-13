@@ -1,11 +1,10 @@
 import { createNavigation } from 'next-intl/navigation';
-import { defineRouting } from 'next-intl/routing';
+import { routing } from '@/i18n/routing';
 
-export const routing = defineRouting({
-  locales: ['en', 'az', 'tr', 'ka', 'ar', 'ru'],
-  defaultLocale: 'en',
-  localePrefix: 'always',
-});
+// Re-export the website routing (en/ru/ar) so client navigation helpers can
+// never drift from the canonical list in src/i18n/routing.ts. The in-app Noor
+// shell keeps its own language store (src/lib/i18n).
+export { routing };
 
 export const { Link, redirect, usePathname, useRouter, getPathname } =
   createNavigation(routing);

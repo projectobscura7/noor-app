@@ -317,6 +317,7 @@ const en: TranslationDict = {
     translations: 'Translations',
     selectTranslation: 'Select Translation',
     downloadCenter: 'Download Center',
+    downloadCenterDesc: 'Manage translations and audio recitations for offline use',
     settings: 'Settings',
     search: 'Search',
     searchInQuran: 'Search in Quran',
