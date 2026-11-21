@@ -102,6 +102,11 @@ const productionSchema = z.object({
     .trim()
     .min(1, 'is required for account verification')
     .refine((value) => !isPlaceholderValue(value), 'must not be a template placeholder'),
+  CONTACT_EMAIL: z
+    .string()
+    .trim()
+    .optional()
+    .refine((value) => !value || isSenderAddress(value), 'must be a valid email address'),
 });
 
 export interface EnvValidationResult {

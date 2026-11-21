@@ -31,6 +31,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Verify download ZIP is fresh
+        run: python3 scripts/create-zip.py --check
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:

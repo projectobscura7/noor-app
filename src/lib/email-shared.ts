@@ -44,3 +44,35 @@ export function buildVerificationUrl(token: string, env: Env = process.env): str
 export function buildPasswordResetUrl(token: string, env: Env = process.env): string {
   return `${getAppUrl(env)}/reset-password?token=${encodeURIComponent(token)}`;
 }
+
+export function buildNewsletterConfirmUrl(
+  token: string,
+  email: string,
+  env: Env = process.env
+): string {
+  return `${getAppUrl(env)}/newsletter/verify?token=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
+}
+
+/** Extract the bare address from `user@domain` or `Name <user@domain>`. */
+function extractAddress(value: string): string | null {
+  const match = value.match(/<([^<>]+)>\s*$/);
+  const address = (match ? match[1] : value).trim();
+  return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(address) ? address : null;
+}
+
+/**
+ * Recipient for contact-form notifications. `CONTACT_EMAIL` wins; otherwise
+ * use the verified sender address so messages do not disappear into an
+ * unmonitored `noreply@` mailbox unless the operator explicitly relies on it.
+ */
+export function getContactRecipient(env: Env = process.env): string {
+  const explicit = env.CONTACT_EMAIL?.trim();
+  if (explicit && !isPlaceholderValue(explicit)) return explicit;
+
+  const from = env.EMAIL_FROM?.trim();
+  if (from && !isPlaceholderValue(from)) {
+    const address = extractAddress(from);
+    if (address) return address;
+  }
+  return 'noreply@noor.app';
+}

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { sendEmail } from '@/lib/email';
-import { escapeHtml } from '@/lib/email-shared';
+import { escapeHtml, getContactRecipient } from '@/lib/email-shared';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getDb, isDbAvailable } from '@/lib/db';
 import { createLogger } from '@/lib/logger';
@@ -81,7 +81,7 @@ async function sendContactEmail(name: string, email: string, subject: string, me
   const safeSubject = escapeHtml(subject);
   const safeMessage = escapeHtml(message).replace(/\n/g, '<br>');
 
-  await sendEmail('noreply@noor.app', `Contact Form: ${subject}`, `
+  await sendEmail(getContactRecipient(), `Contact Form: ${subject}`, `
     <p><strong>From:</strong> ${safeName} (${safeEmail})</p>
     <p><strong>Subject:</strong> ${safeSubject}</p>
     <p><strong>Message:</strong></p>

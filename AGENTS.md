@@ -32,7 +32,7 @@ Setup, env vars, scripts: `README.md`.
 - **Next 16:** middleware is now `src/proxy.ts` (Node.js runtime by default). Next 16 re-runs the proxy on the internal target of a rewrite — `src/proxy.ts` marks requests with `x-noor-internal-rewrite` and no-ops the second pass, otherwise localized URLs (`/ru/блог`) loop with 307. Keep that marker when changing proxy/rewrite logic.
 - **Standalone staging:** `next build` does not copy `.next/static` into `.next/standalone`. `scripts/deploy-hostinger.sh` stages `public/` and `.next/static` before restarting; running the standalone server locally without that copy 404s JS/CSS.
 - `src/app/[locale]/` has Windows-artifact dirs (`[slug`, `[slug\]`) that are empty. Ignore them; don't move files into them.
-- `public/noor-app.zip` is intentionally served (landing "Download ZIP" button + `/api/download-zip`). Regenerate with `python3 scripts/create-zip.py`; never include `.env` in it.
+- `public/noor-app.zip` is intentionally served (landing "Download ZIP" button + `/api/download-zip`). It is built from the **git index** (tracked files only) with `python3 scripts/create-zip.py`; run it after `git add`, commit the regenerated ZIP, and use `--check` (also enforced in CI) to catch staleness. Never include `.env` in it.
 - `messages/*.json` (repo root) is a legacy next-intl copy; the live locale files are `src/messages/*.json` and `src/lib/i18n/locales/*.ts`. When in doubt, change both.
 - Quran audio/text proxied from external CDNs (`api.alquran.cloud`, `everyayah.com`, `archive.org`) — see `src/lib/fetch-with-failover.ts`. Don't hardcode a single upstream.
 - Dev servers/logs: `dev-*.log` files at repo root are local junk, gitignored; never commit.

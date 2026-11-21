@@ -18,7 +18,7 @@
  *   - feedback userId comes from the session, never from the body (F023),
  *   - newsletter verify collapses every invalid state into one generic error.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => {
@@ -167,6 +167,10 @@ beforeEach(() => {
   dbMock.newsletterSubscriber.update.mockResolvedValue({ id: 'mock-id' });
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 const validContact = {
   name: 'Amina',
   email: 'amina@example.com',
@@ -272,6 +276,15 @@ describe('POST /api/contact', () => {
       })
     );
     expect(bad.status).toBe(400);
+  });
+
+  it('sends contact notifications to CONTACT_EMAIL when configured', async () => {
+    vi.stubEnv('CONTACT_EMAIL', 'support@noor.test');
+
+    const res = await contactPost(postJson('/api/contact', validContact));
+
+    expect(res.status).toBe(200);
+    expect(sendEmailMock.mock.calls[0][0]).toBe('support@noor.test');
   });
 
   it('stores a CONTACT feedback row and trims/lowercases the submitted values', async () => {
@@ -519,14 +532,46 @@ describe('POST /api/newsletter/subscribe', () => {
     expect(sendEmailMock.mock.calls[0][0]).toBe('new@example.com');
   });
 
-  it('returns 500 when the verification email rejects', async () => {
+  it('returns 200 with a development confirmation link when the email rejects', async () => {
     sendEmailMock.mockRejectedValueOnce(new Error('resend down'));
 
     const res = await subscribePost(postJson('/api/newsletter/subscribe', { email: 'a@b.co' }));
 
-    expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: 'Failed to subscribe' });
-    expect(errorMock).toHaveBeenCalledWith('newsletter subscribe failed', { error: expect.any(Error) });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.message).toBe('Verification email sent. Please check your inbox.');
+    expect(body.devConfirmationUrl).toContain('/newsletter/verify?token=test-plain-token');
+    expect(body.devConfirmationUrl).toContain('email=a%40b.co');
+    expect(warnMock).toHaveBeenCalled();
+    expect(dbMock.newsletterSubscriber.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns 503 before creating a subscriber when production email is unconfigured', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('RESEND_API_KEY', '');
+    vi.stubEnv('EMAIL_FROM', '');
+
+    const res = await subscribePost(postJson('/api/newsletter/subscribe', { email: 'a@b.co' }));
+
+    expect(res.status).toBe(503);
+    expect(dbMock.newsletterSubscriber.create).not.toHaveBeenCalled();
+    expect(sendEmailMock).not.toHaveBeenCalled();
+  });
+
+  it('returns 502 when the provider rejects in production (subscriber already created)', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('RESEND_API_KEY', 're_test_1234567890');
+    vi.stubEnv('EMAIL_FROM', 'Noor <noreply@noor.test>');
+    sendEmailMock.mockRejectedValueOnce(new Error('provider down'));
+
+    const res = await subscribePost(postJson('/api/newsletter/subscribe', { email: 'a@b.co' }));
+
+    expect(res.status).toBe(502);
+    expect(dbMock.newsletterSubscriber.create).toHaveBeenCalledTimes(1);
+    expect(errorMock).toHaveBeenCalledWith(
+      'newsletter email failed after subscribe',
+      { error: expect.any(Error) }
+    );
   });
 });
 

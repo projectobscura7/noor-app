@@ -16,6 +16,7 @@ export function NewsletterSignup({ variant = 'card', className }: NewsletterSign
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
+  const [devConfirmUrl, setDevConfirmUrl] = useState<string | null>(null);
 
   const validateEmail = (email: string) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -32,6 +33,7 @@ export function NewsletterSignup({ variant = 'card', className }: NewsletterSign
 
     setStatus('loading');
     setMessage('');
+    setDevConfirmUrl(null);
 
     try {
       const res = await fetch('/api/newsletter/subscribe', {
@@ -40,17 +42,28 @@ export function NewsletterSignup({ variant = 'card', className }: NewsletterSign
         body: JSON.stringify({ email, source: variant }),
       });
 
-      const data = await res.json();
+      const data = (await res.json()) as {
+        error?: string;
+        message?: string;
+        devConfirmationUrl?: string;
+      };
 
       if (!res.ok) {
         throw new Error(data.error || 'Failed to subscribe');
       }
 
       setStatus('success');
-      setMessage(data.message || 'Verification email sent! Check your inbox.');
       setEmail('');
-      
-      toast.success('Check your inbox', { description: 'We\'ve sent a verification email. Please confirm your subscription.' });
+      if (typeof data.devConfirmationUrl === 'string') {
+        setDevConfirmUrl(data.devConfirmationUrl);
+        setMessage('Email delivery is not configured in this environment.');
+        toast.info('Use the development confirmation link below.');
+      } else {
+        setMessage(data.message || 'Verification email sent! Check your inbox.');
+        toast.success('Check your inbox', {
+          description: "We've sent a verification email. Please confirm your subscription.",
+        });
+      }
     } catch (err) {
       setStatus('error');
       setMessage(err instanceof Error ? err.message : 'Failed to subscribe. Please try again.');
@@ -58,9 +71,9 @@ export function NewsletterSignup({ variant = 'card', className }: NewsletterSign
   };
 
   const baseStyles = {
-    inline: 'flex gap-2',
+    inline: '',
     card: '',
-    footer: 'flex gap-2 max-w-xs',
+    footer: 'max-w-xs',
   };
 
   const inputStyles = {
@@ -121,6 +134,14 @@ export function NewsletterSignup({ variant = 'card', className }: NewsletterSign
                   )}
                 </p>
               )}
+              {devConfirmUrl && (
+                <a
+                  href={devConfirmUrl}
+                  className="block text-center text-sm font-medium text-amber-400 underline underline-offset-2 hover:text-amber-300"
+                >
+                  Open the development confirmation link
+                </a>
+              )}
               {status === 'success' && (
                 <p className="text-xs text-muted-foreground text-center">
                   No spam. Unsubscribe anytime.{' '}
@@ -171,6 +192,27 @@ export function NewsletterSignup({ variant = 'card', className }: NewsletterSign
           <Button type="submit" size="sm" className="h-10" disabled={status === 'loading' || status === 'success'}>
             {status === 'loading' ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Subscribe'}
           </Button>
+        </div>
+      )}
+
+      {variant !== 'card' && (status === 'error' || status === 'success') && (
+        <div className={`text-sm ${status === 'error' ? 'text-red-400' : 'text-emerald-400'}`}>
+          <p>
+            {status === 'error' ? (
+              <AlertCircle className="w-4 h-4 inline mr-1" />
+            ) : (
+              <Check className="w-4 h-4 inline mr-1" />
+            )}
+            {message}
+          </p>
+          {devConfirmUrl && (
+            <a
+              href={devConfirmUrl}
+              className="mt-1 inline-block font-medium text-amber-400 underline underline-offset-2 hover:text-amber-300"
+            >
+              Open the development confirmation link
+            </a>
+          )}
         </div>
       )}
     </form>

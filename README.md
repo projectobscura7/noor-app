@@ -63,7 +63,7 @@ npm run dev            # http://localhost:3000
 **Config is validated at startup** (`src/lib/env.ts` via `src/instrumentation.ts`). Production refuses to boot when a required secret is missing, shorter than 32 characters, left at a `.env.example` placeholder (`change-me…`, `noor2024`, …), or when `NEXTAUTH_URL` is not a public HTTPS URL. In development missing/failed email delivery returns a visible verification or reset link in the UI instead of silently creating an unverifiable account.
 
 OAuth (`GOOGLE_*`/`GITHUB_*`), `UPSTASH_REDIS_REST_URL/TOKEN` (caching + rate limiting),
-`SENTRY_*` and storage vars are optional. See `.env.example` for the full annotated list.
+`CONTACT_EMAIL` (contact-form recipient; defaults to `EMAIL_FROM`), `SENTRY_*` and storage vars are optional. See `.env.example` for the full annotated list.
 
 > ⚠️ `.env` is gitignored and must never be committed. `.env.example` is the template.
 

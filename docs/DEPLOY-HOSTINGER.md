@@ -80,6 +80,7 @@ Required values (generate secrets with `openssl rand -base64 32`):
 | `TRUSTED_PROXY_COUNT` | `1` (Caddy is the single proxy in front of the app; without it, IP-based rate limits share one bucket) |
 | `APP_URL` | `https://your-domain.com` (scheduled cache-warming needs an absolute base) |
 | `RESEND_API_KEY` + `EMAIL_FROM` | **required** — signup verification/reset; sender must use a domain verified at resend.com/domains |
+| `CONTACT_EMAIL` | optional — where contact-form notifications go (defaults to the `EMAIL_FROM` address) |
 
 Startup config validation (`src/lib/env.ts`) aborts a production boot when any of
 the secrets above are missing, too short, or still set to a `.env.example`
