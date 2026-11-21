@@ -77,6 +77,7 @@ Required values (generate secrets with `openssl rand -base64 32`):
 | `NEXTAUTH_URL` | `https://your-domain.com` (public HTTPS; startup aborts otherwise) |
 | `ADMIN_PASSWORD` / `ADMIN_SECRET` | random 32+ chars — template placeholders abort startup |
 | `NEXT_PUBLIC_SITE_URL` | `https://your-domain.com` (metadata/email links) |
+| `TRUSTED_PROXY_COUNT` | `1` (Caddy is the single proxy in front of the app; without it, IP-based rate limits share one bucket) |
 | `APP_URL` | `https://your-domain.com` (scheduled cache-warming needs an absolute base) |
 | `RESEND_API_KEY` + `EMAIL_FROM` | **required** — signup verification/reset; sender must use a domain verified at resend.com/domains |
 
@@ -151,11 +152,60 @@ Optional: GitHub Actions → VPS automation is in
 
 ## 8. Backups
 
+Create the backup directory once, then add the cron entry that matches your
+database option. The dump **must run inside the Postgres container** when you
+used Option A — the host has no `pg_dump` client and the database is not
+reachable as a host binary.
+
 ```bash
-# Nightly Postgres dump (crontab -e)
-0 2 * * * /usr/bin/pg_dump -Fc noor > /var/backups/noor-$(date +\%F).dump
-# Uploads live in /var/www/noor/standalone/public (local storage driver) — include in backup
+sudo mkdir -p /var/backups/noor
+sudo chown root:root /var/backups/noor
 ```
+
+**Option A — Docker Postgres** (`noor-postgres` is the container name in
+`docker-compose.yml`; the container already has `POSTGRES_USER`/`POSTGRES_DB`):
+
+```bash
+# Nightly database dump (crontab -e)
+0 2 * * * docker exec -T noor-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > /var/backups/noor/noor-$(date +\%F).dump
+
+# Uploads (only when using the local storage driver)
+0 3 * * * tar -czf /var/backups/noor/uploads-$(date +\%F).tar.gz -C /var/www/noor/standalone public/uploads
+```
+
+**Option B — native Postgres 16:**
+
+```bash
+0 2 * * * sudo -u postgres pg_dump -Fc noor > /var/backups/noor/noor-$(date +\%F).dump
+0 3 * * * tar -czf /var/backups/noor/uploads-$(date +\%F).tar.gz -C /var/www/noor/standalone public/uploads
+```
+
+**Retention** — keep 7 daily dumps plus a 30-day copy (adjust the paths to
+your policy):
+
+```bash
+# Keep the last 7 nightly dumps
+find /var/backups/noor -name 'noor-*.dump' -mtime +7 -delete
+# Keep the first-of-month dumps for 30 days (copy before the daily prune, e.g. in a monthly job)
+cp /var/backups/noor/noor-$(date +\%Y-\%m-01).dump /var/backups/noor/monthly-$(date +\%Y-\%m).dump
+find /var/backups/noor -name 'monthly-*.dump' -mtime +30 -delete
+```
+
+**Restore** (into a scratch database first; verify before switching the app):
+
+```bash
+# Option A
+docker exec -i noor-postgres sh -c 'createdb -U "$POSTGRES_USER" noor_restore'
+docker exec -i noor-postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d noor_restore --clean --if-exists' < /var/backups/noor/noor-YYYY-MM-DD.dump
+# Option B
+sudo -u postgres createdb noor_restore
+sudo -u postgres pg_restore -d noor_restore --clean --if-exists /var/backups/noor/noor-YYYY-MM-DD.dump
+```
+
+After verifying, point `DATABASE_URL` at the restored database (or rename the
+databases) and restart `noor`. Restoring the uploads archive is just
+`tar -xzf uploads-YYYY-MM-DD.tar.gz -C /var/www/noor/standalone`.
+
 Also rotate `ADMIN_PASSWORD`/`NEXTAUTH_SECRET` when the repo is shared/public
 (an old SQLite dev DB with password hashes once leaked into git history).
 

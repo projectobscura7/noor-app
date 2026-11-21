@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { validateAdminPassword, checkAdminLoginRateLimit } from '@/lib/admin-auth';
+import {
+  ADMIN_SESSION_COOKIE,
+  ADMIN_TOKEN_TTL_MS,
+  validateAdminPassword,
+  checkAdminLoginRateLimit,
+} from '@/lib/admin-auth';
 import { getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
 
@@ -28,7 +33,19 @@ export async function POST(request: NextRequest) {
     const token = validateAdminPassword(password);
     if (token) {
       log.info('admin login ok', { ip: getClientIp(request) });
-      return NextResponse.json({ success: true, token });
+      // HttpOnly: the token is never readable from JavaScript (XSS cannot
+      // exfiltrate the session). SameSite=Strict blocks cross-site CSRF.
+      const response = NextResponse.json({ success: true });
+      response.cookies.set({
+        name: ADMIN_SESSION_COOKIE,
+        value: token,
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        path: '/',
+        maxAge: Math.floor(ADMIN_TOKEN_TTL_MS / 1000),
+      });
+      return response;
     }
 
     log.warn('admin login rejected', { ip: getClientIp(request) });

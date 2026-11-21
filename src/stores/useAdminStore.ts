@@ -16,8 +16,6 @@ interface AdminState {
   setActiveSection: (section: string) => void;
 }
 
-const ADMIN_TOKEN = process.env.NEXT_PUBLIC_ADMIN_TOKEN || 'noor-admin-token';
-
 export const useAdminStore = create<AdminState>()(
   persist(
     (set) => ({
@@ -29,6 +27,7 @@ export const useAdminStore = create<AdminState>()(
         try {
           const res = await fetch('/api/admin/auth', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ password }),
           });
@@ -45,9 +44,15 @@ export const useAdminStore = create<AdminState>()(
             return { ok: false, error: 'Admin sign-in is unavailable right now. Please try again.' };
           }
 
-          const data = (await res.json()) as { success?: boolean; token?: string };
-          if (data.success && data.token) {
-            localStorage.setItem('noor-admin-token', data.token);
+          const data = (await res.json()) as { success?: boolean };
+          if (data.success) {
+            // The server sets an HttpOnly session cookie; nothing is stored
+            // in localStorage. Remove any token persisted by older builds.
+            try {
+              localStorage.removeItem('noor-admin-token');
+            } catch {
+              /* storage may be unavailable */
+            }
             set({ isAuthenticated: true });
             return { ok: true };
           }
@@ -58,6 +63,12 @@ export const useAdminStore = create<AdminState>()(
       },
 
       logout: () => {
+        // Clear the server-side cookie; fire-and-forget so the UI can reset
+        // immediately even if the network is unavailable.
+        void fetch('/api/admin/auth/logout', {
+          method: 'POST',
+          credentials: 'same-origin',
+        }).catch(() => undefined);
         try {
           localStorage.removeItem('noor-admin-token');
         } catch {
@@ -80,5 +91,3 @@ export const useAdminStore = create<AdminState>()(
     }
   )
 );
-
-export { ADMIN_TOKEN };

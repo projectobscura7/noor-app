@@ -29,6 +29,9 @@ export default defineConfig({
       ADMIN_SECRET: 'test-admin-secret',
       NEXTAUTH_SECRET: 'test-nextauth-secret',
       LOG_LEVEL: 'error',
+      // Tests simulate a single trusted proxy (they set x-forwarded-for per
+      // case so rate-limit buckets do not collide across suites).
+      TRUSTED_PROXY_COUNT: '1',
       UPSTASH_REDIS_REST_URL: '',
       UPSTASH_REDIS_REST_TOKEN: '',
     },

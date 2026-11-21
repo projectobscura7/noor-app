@@ -30,11 +30,11 @@ and [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md) (API-by-API security/perf a
 
 ## Quick start (local)
 
-Requirements: **Node 22+** (or Bun), **Docker** (for Postgres/Redis) or a managed Postgres (Neon/Supabase).
+Requirements: **Node 22+**, **Docker** (for Postgres/Redis) or a managed Postgres (Neon/Supabase).
 
 ```bash
 # 1. Install dependencies (postinstall runs `prisma generate`)
-npm install            # or: bun install
+npm install
 
 # 2. Environment
 cp .env.example .env   # then edit values (see below)
@@ -58,6 +58,7 @@ npm run dev            # http://localhost:3000
 | `ADMIN_PASSWORD`, `ADMIN_SECRET` | Admin panel login — random values, never placeholders |
 | `NEXT_PUBLIC_SITE_URL` | Canonical URL for metadata and email links (falls back to `NEXTAUTH_URL`) |
 | `RESEND_API_KEY` + `EMAIL_FROM` | Required in production: signup verification and password reset (verified Resend domain) |
+| `TRUSTED_PROXY_COUNT` | Proxies in front that append `X-Forwarded-For` — `1` for Caddy/Vercel; `0` ignores the header (IP rate limits share one bucket) |
 
 **Config is validated at startup** (`src/lib/env.ts` via `src/instrumentation.ts`). Production refuses to boot when a required secret is missing, shorter than 32 characters, left at a `.env.example` placeholder (`change-me…`, `noor2024`, …), or when `NEXTAUTH_URL` is not a public HTTPS URL. In development missing/failed email delivery returns a visible verification or reset link in the UI instead of silently creating an unverifiable account.
 
@@ -88,7 +89,7 @@ OAuth (`GOOGLE_*`/`GITHUB_*`), `UPSTASH_REDIS_REST_URL/TOKEN` (caching + rate li
 
 Any target works; two are pre-configured:
 
-1. **Vercel** — zero-config; `vercel.json` sets security headers/CSP. Connect the repo and set the env vars above.
+1. **Vercel** — zero-config; security headers and CSP are sent by the app (`next.config.ts`), `vercel.json` adds cache headers. Connect the repo and set the env vars above.
 2. **Self-hosted standalone** — `npm run build` produces `.next/standalone/server.js`:
    ```bash
    npm run build && node .next/standalone/server.js

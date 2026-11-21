@@ -233,6 +233,26 @@ describe('POST /api/bookmarks', () => {
     );
   });
 
+  it('returns the existing bookmark on retry without creating a duplicate', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmark.findFirst.mockResolvedValueOnce({
+      id: 'existing',
+      userId: 'user-1',
+      anonymousId: null,
+      surahNumber: 1,
+      ayahNumber: 1,
+      collectionId: null,
+    });
+
+    const res = await bookmarksPost(
+      postJson('/api/bookmarks', { surahNumber: 1, ayahNumber: 1 })
+    );
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).id).toBe('existing');
+    expect(dbMock.bookmark.create).not.toHaveBeenCalled();
+  });
+
   it('returns 500 when the create fails', async () => {
     dbMock.bookmark.create.mockRejectedValueOnce(new Error('boom'));
 
@@ -441,6 +461,24 @@ describe('POST /api/collections', () => {
         data: expect.objectContaining({ userId: 'user-1', name: 'Favourites', color: '#059669' }),
       })
     );
+  });
+
+  it('returns the existing collection on retry without creating a duplicate', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmarkCollection.findFirst.mockResolvedValueOnce({
+      id: 'existing-col',
+      userId: 'user-1',
+      anonymousId: null,
+      name: 'Favourites',
+    });
+
+    const res = await collectionsPost(
+      postJson('/api/collections', { name: 'Favourites' })
+    );
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).id).toBe('existing-col');
+    expect(dbMock.bookmarkCollection.create).not.toHaveBeenCalled();
   });
 
   it('returns 500 when the create fails', async () => {

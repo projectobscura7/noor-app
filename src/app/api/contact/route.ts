@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { sendEmail } from '@/lib/email';
+import { escapeHtml } from '@/lib/email-shared';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getDb, isDbAvailable } from '@/lib/db';
 import { createLogger } from '@/lib/logger';
@@ -8,10 +9,15 @@ import { createLogger } from '@/lib/logger';
 const log = createLogger('contact');
 export const maxDuration = 30;
 
+/** Header fields must not contain CR/LF (email header injection). */
+function noCrlf(value: string): boolean {
+  return !/[\r\n]/.test(value);
+}
+
 const schema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(100).refine(noCrlf, 'Invalid name'),
   email: z.string().trim().toLowerCase().email().max(254),
-  subject: z.string().trim().min(1).max(200),
+  subject: z.string().trim().min(1).max(200).refine(noCrlf, 'Invalid subject'),
   message: z.string().trim().min(10).max(5000),
   honeypot: z.string().optional(),
 });
@@ -68,13 +74,18 @@ export async function POST(request: NextRequest) {
 }
 
 async function sendContactEmail(name: string, email: string, subject: string, message: string) {
-  const appUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+  // Every field is user-controlled: escape it before building the HTML email
+  // so a submission cannot inject markup or links into the operator's inbox.
+  const safeName = escapeHtml(name);
+  const safeEmail = escapeHtml(email);
+  const safeSubject = escapeHtml(subject);
+  const safeMessage = escapeHtml(message).replace(/\n/g, '<br>');
 
   await sendEmail('noreply@noor.app', `Contact Form: ${subject}`, `
-    <p><strong>From:</strong> ${name} (${email})</p>
-    <p><strong>Subject:</strong> ${subject}</p>
+    <p><strong>From:</strong> ${safeName} (${safeEmail})</p>
+    <p><strong>Subject:</strong> ${safeSubject}</p>
     <p><strong>Message:</strong></p>
-    <p>${message.replace(/\n/g, '<br>')}</p>
+    <p>${safeMessage}</p>
     <hr>
     <p><small>Sent from Noor Contact Form at ${new Date().toISOString()}</small></p>
   `);

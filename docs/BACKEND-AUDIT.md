@@ -84,8 +84,8 @@ The Noor backend is a **single-app Next.js monolith** whose "backend" is 27 Next
 - `lib/use-local-dhikr.ts`: **localStorage only, never synced** (gap — §9).
 
 ### 3.4 Admin pattern
-`Client → POST /api/admin/auth { password } → { token } → localStorage('noor-admin-token') → Bearer header on /api/admin/* calls`
-- `lib/admin-auth.ts` compares against `ADMIN_PASSWORD`/`ADMIN_TOKEN` env (with hardcoded fallbacks), plus an **in-memory** 5-attempts/60 s rate limiter keyed by IP.
+`Client → POST /api/admin/auth { password } → HttpOnly, SameSite=Strict cookie (8h) → /api/admin/* calls` (API clients may still send `Authorization: Bearer <token>`).
+- `lib/admin-auth.ts` reads `ADMIN_PASSWORD`/`ADMIN_SECRET` from env only; hardcoded fallbacks were removed and template placeholders count as unset. Tokens are versioned via `ADMIN_TOKEN_VERSION`; login is rate limited (5 attempts/60s/IP). Production startup aborts on missing/placeholder secrets via `src/lib/env.ts`.
 
 ### 3.5 Ebooks 3-layer merge
 `GET /api/ebooks` merges: hardcoded `STATIC_EBOOKS` (always) + Prisma `Ebook` rows (admin uploads) + `public/books/manifest.json` (serverless fallback). All normalized to one shape so the frontend is source-agnostic. `/stream` supports HTTP Range for PDFs; external-URL downloads are 302 redirects. *(Phase D: the `manifest.json` mirror was removed and downloads now stream — see §10 Phase D2/D3.)*

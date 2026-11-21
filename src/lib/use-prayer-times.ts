@@ -4,6 +4,13 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { getPrayerTimes, getNextPrayer, type PrayerTimes } from '@/lib/prayer-times';
 import { gregorianToHijri } from '@/lib/hijri-date';
 import { useAppSettings } from '@/lib/app-settings';
+import {
+  dateFromKey,
+  getTimeZoneOffsetHours,
+  millisecondsUntilNextMidnight,
+  normalizeTimeZone,
+  todayKeyInZone,
+} from '@/lib/timezone';
 
 interface ApiHijri {
   day: string;
@@ -60,13 +67,8 @@ function saveCache(cache: Record<string, CachedEntry>) {
   }
 }
 
-function todayKey(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function localHijri(): ApiHijri {
-  const h = gregorianToHijri(new Date());
+function localHijri(date: Date): ApiHijri {
+  const h = gregorianToHijri(date);
   return {
     day: String(h.day),
     month: String(h.month),
@@ -78,8 +80,8 @@ function localHijri(): ApiHijri {
 }
 
 export function usePrayerTimes(): PrayerTimesResult {
-  const { settings, hydrated } = useAppSettings();
-  const { latitude, longitude, timezone, methodId, asrMethod } = settings;
+  const { settings, hydrated, updateSettings } = useAppSettings();
+  const { latitude, longitude, timezone, timezoneName, methodId, asrMethod } = settings;
 
   const [timings, setTimings] = useState<PrayerTimes | null>(null);
   const [nextPrayer, setNextPrayer] = useState<PrayerTimesResult['nextPrayer']>(null);
@@ -93,21 +95,19 @@ export function usePrayerTimes(): PrayerTimesResult {
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
 
-  // Roll the date key, timings and Hijri date over just after local midnight.
-  // Without this, a tab left open overnight keeps showing yesterday's data.
+  // Roll the date key, timings and Hijri date over just after midnight at the
+  // selected location (not the device's midnight).
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const schedule = () => {
-      const now = new Date();
-      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5);
       timer = setTimeout(() => {
         refresh();
         schedule();
-      }, Math.max(1000, next.getTime() - now.getTime()));
+      }, millisecondsUntilNextMidnight(timezoneName));
     };
     schedule();
     return () => clearTimeout(timer);
-  }, [refresh]);
+  }, [refresh, timezoneName]);
 
   // Track online status
   useEffect(() => {
@@ -121,18 +121,22 @@ export function usePrayerTimes(): PrayerTimesResult {
     };
   }, []);
 
+  /** Calendar date at the selected location. */
+  const dateKey = todayKeyInZone(timezoneName);
+
   const apiUrl = useMemo(() => {
     const params = new URLSearchParams({
       latitude: latitude.toString(),
       longitude: longitude.toString(),
       method: methodId,
       asrMethod,
+      date: dateKey,
     });
     return `/api/prayer-times?${params.toString()}`;
-  }, [latitude, longitude, methodId, asrMethod]);
+  }, [latitude, longitude, methodId, asrMethod, dateKey]);
 
-  /** Cache key includes location + method; v2 avoids cross-city collisions. */
-  const cacheKey = `v2:${todayKey()}:${latitude.toFixed(2)}:${longitude.toFixed(2)}:${methodId}:${asrMethod}`;
+  /** Cache key includes location + method + location-local date. */
+  const cacheKey = `v3:${dateKey}:${latitude.toFixed(2)}:${longitude.toFixed(2)}:${methodId}:${asrMethod}`;
 
   const lastKeyRef = useRef<string | null>(null);
 
@@ -159,13 +163,14 @@ export function usePrayerTimes(): PrayerTimesResult {
       setLoading(true);
       setError(null);
 
+      const targetDate = dateFromKey(dateKey) ?? new Date();
       const cache = loadCache();
       const cached = cache[cacheKey];
 
       // Show cached data immediately if available
       if (cached) {
         setTimings(cached.timings);
-        setNextPrayer(getNextPrayer(cached.timings));
+        setNextPrayer(getNextPrayer(cached.timings, { timezone }));
         setHijri(cached.hijri);
         setHijriDate(cached.date || null);
         setSource('cache');
@@ -173,6 +178,7 @@ export function usePrayerTimes(): PrayerTimesResult {
 
       const calculateLocal = () => {
         const local = getPrayerTimes({
+          date: targetDate,
           latitude,
           longitude,
           timezone,
@@ -181,9 +187,9 @@ export function usePrayerTimes(): PrayerTimesResult {
         });
         if (cancelled) return;
         setTimings(local);
-        setNextPrayer(getNextPrayer(local));
-        setHijri(localHijri());
-        setHijriDate(todayKey());
+        setNextPrayer(getNextPrayer(local, { timezone }));
+        setHijri(localHijri(targetDate));
+        setHijriDate(dateKey);
         setSource('local');
       };
 
@@ -209,14 +215,28 @@ export function usePrayerTimes(): PrayerTimesResult {
         if (!data.timings) throw new Error('No timings in response');
 
         setTimings(data.timings);
-        setNextPrayer(getNextPrayer(data.timings));
+        setNextPrayer(getNextPrayer(data.timings, { timezone }));
         setSource('api');
         setError(null);
 
-        const hijriData: ApiHijri = data.hijri ?? localHijri();
-        const fetchedFor = todayKey();
+        const hijriData: ApiHijri = data.hijri ?? localHijri(targetDate);
+        const fetchedFor = dateKey;
         setHijri(hijriData);
         setHijriDate(fetchedFor);
+
+        // Aladhan reports the IANA zone for these coordinates. Persist it so
+        // offline calculations and the calendar honor DST and real offsets.
+        const apiTimeZone = normalizeTimeZone(data.meta?.timezone);
+        const apiOffset = apiTimeZone
+          ? getTimeZoneOffsetHours(apiTimeZone, targetDate)
+          : null;
+        if (
+          apiTimeZone &&
+          apiOffset !== null &&
+          (apiTimeZone !== timezoneName || apiOffset !== timezone)
+        ) {
+          updateSettings({ timezoneName: apiTimeZone, timezone: apiOffset });
+        }
 
         const newCache = loadCache();
         newCache[cacheKey] = {
@@ -244,7 +264,7 @@ export function usePrayerTimes(): PrayerTimesResult {
       cancelled = true;
       controller.abort();
     };
-  }, [hydrated, apiUrl, cacheKey, latitude, longitude, timezone, methodId, asrMethod, refreshKey, isOnline]);
+  }, [hydrated, apiUrl, cacheKey, timezone, timezoneName, latitude, longitude, methodId, asrMethod, dateKey, refreshKey, isOnline, updateSettings]);
 
   return { timings, nextPrayer, hijri, hijriDate, loading, source, error, refresh, isOnline };
 }

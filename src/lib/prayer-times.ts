@@ -344,10 +344,16 @@ export function getPrayerTimes24(opts?: PrayerCalcOptions): PrayerTime24 {
 
 export function getNextPrayer(
   times: PrayerTimes,
-  _opts?: PrayerCalcOptions
+  opts?: PrayerCalcOptions
 ): { name: string; time: string; timeUntil: string } {
   const now = new Date();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  // Compare prayer clock times in the selected location's zone, not the
+  // device's zone (they differ when viewing another city).
+  const zonedOffset = opts?.timezone;
+  const currentMinutes =
+    typeof zonedOffset === 'number' && Number.isFinite(zonedOffset)
+      ? ((now.getUTCHours() * 60 + now.getUTCMinutes() + zonedOffset * 60) % 1440 + 1440) % 1440
+      : now.getHours() * 60 + now.getMinutes();
 
   const prayers = [
     { name: 'Fajr', time: times.fajr },

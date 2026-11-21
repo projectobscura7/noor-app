@@ -267,6 +267,28 @@ describe('prayer-times + ebooks', () => {
     expect((await prayerTimesGet(req('/api/prayer-times?latitude=1&longitude=2'))).status).toBe(502);
   });
 
+  it('converts the ISO date to Aladhan DD-MM-YYYY format', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) =>
+      jsonResponse({
+        code: 200,
+        status: 'OK',
+        data: {
+          timings: { Fajr: '05:00', Sunrise: '06:20', Dhuhr: '12:00', Asr: '15:30', Maghrib: '18:00', Isha: '19:30' },
+          date: { hijri: { day: '1', month: { en: 'Rabi' }, year: '1448' } },
+          meta: { method: { name: 'MWL' }, timezone: 'Asia/Baku' },
+        },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await prayerTimesGet(
+      req('/api/prayer-times?latitude=40.4093&longitude=49.8671&date=2026-11-21')
+    );
+
+    expect(res.status).toBe(200);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/timings/21-11-2026');
+  });
+
   it('GET /api/ebooks falls back to the static catalog and filters', async () => {
     const res = await ebooksGet(req('/api/ebooks?category=All'));
     expect(res.status).toBe(200);

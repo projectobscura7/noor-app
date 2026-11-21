@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 // Sentry 11 moved the build-time wrapper to the /config subpath.
 import { withSentryConfig } from "@sentry/nextjs/config";
+import { buildContentSecurityPolicy } from "./src/lib/csp";
 
 /**
  * Module shim for next-intl's dev plugin (loaded because its `require` export
@@ -54,6 +55,15 @@ const securityHeaders = [
     // Only sent meaningfully over HTTPS; harmless on localhost
     key: "Strict-Transport-Security",
     value: "max-age=63072000; includeSubDomains; preload",
+  },
+  {
+    // Same policy for Vercel and standalone/Caddy deployments. Kept in the
+    // app (not vercel.json) so self-hosted targets cannot silently lose it.
+    key: "Content-Security-Policy",
+    value: buildContentSecurityPolicy({
+      dev: process.env.NODE_ENV !== "production",
+      postHogHost: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+    }),
   },
 ];
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -58,11 +59,31 @@ export async function POST(request: NextRequest) {
     const { name, description, color } = parsed.data;
     const owner = await resolveDataOwner(userId);
 
-    const collection = await db.bookmarkCollection.create({
-      data: { ...owner, name, description, color: color || '#059669' },
-    });
+    // Idempotent retry: a collection name is unique per owner (backed by a
+    // partial unique index), so re-sending the same POST returns the existing
+    // collection instead of creating duplicates.
+    const where = { ...owner, name };
+    const existing = await db.bookmarkCollection.findFirst({ where });
+    if (existing) {
+      return NextResponse.json(existing);
+    }
 
-    return NextResponse.json(collection, { status: 201 });
+    try {
+      const collection = await db.bookmarkCollection.create({
+        data: { ...owner, name, description, color: color || '#059669' },
+      });
+
+      return NextResponse.json(collection, { status: 201 });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const raced = await db.bookmarkCollection.findFirst({ where });
+        if (raced) return NextResponse.json(raced);
+      }
+      throw error;
+    }
   } catch (error) {
     log.error('create failed', { error });
     return NextResponse.json({ error: 'Failed to create collection' }, { status: 500 });

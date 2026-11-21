@@ -24,7 +24,7 @@ Setup, env vars, scripts: `README.md`.
    - State: zustand stores in `src/stores/`; server fetching via TanStack Query hooks in `src/hooks/`.
    - i18n: **website** languages are English, Russian, Arabic only (`src/messages/{en,ru,ar}.json`, next-intl `[locale]` routes, `src/i18n/routing.ts`). Add keys to all three. The in-app Noor shell still uses its own store in `src/lib/i18n` with `en, az, tr, ka, ar, ru` — alignment with the website set is a pending task; don't add new app-side locales.
 6. Migrations (Prisma 7): the datasource URL lives in `prisma.config.ts` (not schema.prisma), and the runtime client uses the `@prisma/adapter-pg` driver adapter (`src/lib/db.ts`). Edit `prisma/schema.prisma`, create the migration (`npx prisma migrate dev --create-only --skip-generate --name <name>`), review the SQL, apply with `npx prisma migrate deploy`, and regenerate the client (`npx prisma generate` — stop the dev server first, it locks the Windows query engine DLL). Never edit an applied migration. Commit the migration files.
-7. Security posture (keep it): security headers in `next.config.ts`; CSP in `vercel.json`; rate limiting on auth/contact/newsletter routes; admin routes require `ADMIN_PASSWORD`/`ADMIN_SECRET` or a next-auth session with admin role.
+7. Security posture (keep it): security headers and CSP in `next.config.ts` (all targets; `vercel.json` only adds cache headers); rate limiting on auth/contact/newsletter routes (set `TRUSTED_PROXY_COUNT` to the number of proxies in front); admin routes require an HttpOnly admin cookie or a Bearer token, and production startup aborts on missing/placeholder secrets via `src/lib/env.ts`.
 
 ## Known quirks
 

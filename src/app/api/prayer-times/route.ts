@@ -49,13 +49,20 @@ export async function GET(request: NextRequest) {
 
   // JSON-encoded key: raw strings joined by ':' previously allowed collisions
   // (e.g. method=x&asrMethod=Hanafi&date=z:q vs method=x&asrMethod=Hanafi:z&date=q).
-  const cacheKey = `prayer-times:${JSON.stringify({ lat: lat.toFixed(2), lon: lon.toFixed(2), method: aladhanMethod, school, date: date || 'current' })}`;
+  // v2 invalidates entries cached before the upstream date-format fix (those
+  // requests silently returned 2021 timings for a 2026 date).
+  const cacheKey = `prayer-times:v2:${JSON.stringify({ lat: lat.toFixed(2), lon: lon.toFixed(2), method: aladhanMethod, school, date: date || 'current' })}`;
 
   // Cache hit (shared across instances when Redis is configured)
   const cached = await getCachedJson<unknown>(cacheKey);
   if (cached) return NextResponse.json(cached, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
 
-  const dateParam = date ? `/${date}` : '/current';
+  // Aladhan's path date is DD-MM-YYYY even though the client contract (and the
+  // cache key) is YYYY-MM-DD. Passing ISO through silently returns the wrong
+  // day (Aladhan parses "2026-11-21" as 21-11-2021).
+  const dateParam = date
+    ? `/${date.split('-').reverse().join('-')}`
+    : '/current';
   const url = `${PRAYER_API_URL}/timings${dateParam}?latitude=${lat}&longitude=${lon}&method=${aladhanMethod}&school=${school}&shafaq=general`;
 
   try {

@@ -148,7 +148,11 @@ export function validateEnv(env: Env = process.env): EnvValidationResult {
     if (!env.DATABASE_URL) {
       warnings.push('DATABASE_URL is not set; database-backed features will be unavailable.');
     }
-    return { ok: errors.length === 0, errors, warnings };
+    if (!env.TRUSTED_PROXY_COUNT && !env.VERCEL) {
+      warnings.push(
+        'TRUSTED_PROXY_COUNT is not set; IP rate limits ignore X-Forwarded-For and share one bucket. Set it to the number of proxies in front (1 for Caddy/nginx).'
+      );
+    }    return { ok: errors.length === 0, errors, warnings };
   }
 
   const warnings: string[] = [];

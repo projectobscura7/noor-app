@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAppSettings } from '@/lib/app-settings';
+import { getTimeZoneOffsetHours } from '@/lib/timezone';
 import { usePrayerTimes } from '@/lib/use-prayer-times';
 import { getPrayerTimes, formatPrayerTime, type PrayerTimes } from '@/lib/prayer-times';
 import {
@@ -109,24 +110,28 @@ export default function CalendarView() {
     [selectedDay.date, hijriOffset]
   );
 
-  const prayerTimes = useMemo(
-    () => getPrayerTimes({
+  const prayerTimes = useMemo(() => {
+    // DST depends on the selected day, not just the current offset.
+    const timezone =
+      getTimeZoneOffsetHours(settings.timezoneName, selectedDay.date) ??
+      settings.timezone;
+    return getPrayerTimes({
       date: selectedDay.date,
       latitude: settings.latitude,
       longitude: settings.longitude,
-      timezone: settings.timezone,
+      timezone,
       methodId: settings.methodId,
       asrMethod: settings.asrMethod,
-    }),
-    [
-      selectedDay.date,
-      settings.latitude,
-      settings.longitude,
-      settings.timezone,
-      settings.methodId,
-      settings.asrMethod,
-    ]
-  );
+    });
+  }, [
+    selectedDay.date,
+    settings.latitude,
+    settings.longitude,
+    settings.timezone,
+    settings.timezoneName,
+    settings.methodId,
+    settings.asrMethod,
+  ]);
 
   const monthEvents = useMemo(() => {
     const rows: { day: CalendarDay; event: CalendarDay['events'][number] }[] = [];

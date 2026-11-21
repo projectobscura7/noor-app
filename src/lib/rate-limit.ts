@@ -76,13 +76,51 @@ export function rateLimitBackend(): 'redis' | 'memory' {
 }
 
 /**
+ * Number of reverse proxies in front of the app that append to
+ * `X-Forwarded-For`. Defaults to 0 (direct exposure): forwarded headers are
+ * ignored, because any client can forge them. Set to 1 for the documented
+ * Caddy/Vercel single-proxy setup, 2 for proxy chains, etc.
+ */
+function trustedProxyCount(): number {
+  const raw = process.env.TRUSTED_PROXY_COUNT;
+  if (raw === undefined || raw.trim() === '') {
+    // Vercel's edge sanitizes and sets X-Forwarded-For; one trusted hop.
+    return process.env.VERCEL ? 1 : 0;
+  }
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 10) return 0;
+  return parsed;
+}
+
+/**
+ * Pick the client IP from a forwarded list. Only the entries appended by
+ * trusted proxies are usable; the right-most untrusted hop is the client.
+ * Spoofed values sent by the client sit to the left and are ignored.
+ */
+function forwardedClientIp(forwarded: string | undefined, realIp?: string): string | undefined {
+  const trusted = trustedProxyCount();
+  if (trusted === 0) return undefined;
+
+  const parts = (forwarded ?? '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length > 0) {
+    // For N trusted proxies, the client is N entries from the right. If the
+    // header is shorter than expected, the left-most entry is the best bet.
+    return parts.length >= trusted ? parts[parts.length - trusted] : parts[0];
+  }
+  return realIp?.trim() || undefined;
+}
+
+/**
  * Extract a client IP from proxy headers.
  * Handles BOTH Web Requests (`headers.get`) and Node-style requests
  * (`headers['x-forwarded-for']`) — next-auth v4 passes the latter to `authorize`.
  */
 export function getClientIp(request: Request | { headers: Record<string, unknown> } | undefined): string {
   if (!request) return 'unknown';
-  
+
   const headers = request?.headers;
   if (!headers) return 'unknown';
 
@@ -90,21 +128,27 @@ export function getClientIp(request: Request | { headers: Record<string, unknown
     // Web Request style (standard fetch Request)
     if (headers && typeof headers.get === 'function') {
       const h = headers as Headers;
+      // Platforms that expose the socket peer directly are authoritative.
+      const direct = (request as { ip?: unknown }).ip;
+      if (typeof direct === 'string' && direct.trim()) return direct.trim();
       return (
-        h.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-        h.get('x-real-ip') ||
-        'unknown'
+        forwardedClientIp(
+          h.get('x-forwarded-for') ?? undefined,
+          h.get('x-real-ip') ?? undefined
+        ) || 'unknown'
       );
     }
 
     // Node IncomingMessage style (plain object)
     const h = headers as Record<string, unknown>;
     const xff = h['x-forwarded-for'];
-    const xffValue = Array.isArray(xff) ? xff[0] : xff;
+    const xffValue = Array.isArray(xff) ? xff.join(',') : xff;
+    const realValue = Array.isArray(h['x-real-ip']) ? h['x-real-ip'][0] : h['x-real-ip'];
     return (
-      (typeof xffValue === 'string' ? xffValue.split(',')[0]?.trim() : undefined) ||
-      (typeof h['x-real-ip'] === 'string' ? h['x-real-ip'] : undefined) ||
-      'unknown'
+      forwardedClientIp(
+        typeof xffValue === 'string' ? xffValue : undefined,
+        typeof realValue === 'string' ? realValue : undefined
+      ) || 'unknown'
     );
   } catch {
     return 'unknown';

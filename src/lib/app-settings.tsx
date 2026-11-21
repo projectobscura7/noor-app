@@ -8,6 +8,12 @@ import {
   getGeolocationErrorCode,
   type GeolocationErrorCode,
 } from '@/lib/geolocation';
+import {
+  deviceTimeZone,
+  getTimeZoneOffsetHours,
+  lookupTimeZone,
+  normalizeTimeZone,
+} from '@/lib/timezone';
 
 // ─── Settings Shape ─────────────────────────────────────────────────
 // NOTE: Quran display/reading settings live in useQuranStore.settings (Zustand).
@@ -20,7 +26,10 @@ export interface AppSettings {
   asrMethod: AsrMethod;
   latitude: number;
   longitude: number;
+  /** Current UTC offset in hours for `timezoneName` (or the legacy estimate). */
   timezone: number;
+  /** IANA zone of the selected location, when known. */
+  timezoneName: string | null;
   locationName: string;
   locationDetected: boolean;
   // Appearance
@@ -37,12 +46,19 @@ function envNumber(value: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+const DEFAULT_TIMEZONE_NAME = normalizeTimeZone(
+  process.env.NEXT_PUBLIC_DEFAULT_TIMEZONE_NAME
+);
+
 const DEFAULT_SETTINGS: AppSettings = {
   methodId: process.env.NEXT_PUBLIC_DEFAULT_PRAYER_METHOD || DEFAULT_METHOD_ID,
   asrMethod: (process.env.NEXT_PUBLIC_DEFAULT_ASR_METHOD as AsrMethod | undefined) || DEFAULT_ASR_METHOD,
   latitude: envNumber(process.env.NEXT_PUBLIC_DEFAULT_LATITUDE, 41.7),
   longitude: envNumber(process.env.NEXT_PUBLIC_DEFAULT_LONGITUDE, 44.8),
-  timezone: envNumber(process.env.NEXT_PUBLIC_DEFAULT_TIMEZONE, 4),
+  timezone:
+    getTimeZoneOffsetHours(DEFAULT_TIMEZONE_NAME) ??
+    envNumber(process.env.NEXT_PUBLIC_DEFAULT_TIMEZONE, 4),
+  timezoneName: DEFAULT_TIMEZONE_NAME,
   locationName: process.env.NEXT_PUBLIC_DEFAULT_LOCATION_NAME || 'Tbilisi, Georgia',
   locationDetected: false,
   showHijriDate: true,
@@ -74,12 +90,17 @@ function loadSettings(): AppSettings {
       isFiniteNumber(stored.timezone) && stored.timezone >= -12 && stored.timezone <= 14
         ? stored.timezone
         : DEFAULT_SETTINGS.timezone;
+    const timezoneName = normalizeTimeZone(stored.timezoneName);
+    // A stored IANA zone is authoritative (and DST-aware); the numeric value
+    // is only a cache that older builds guessed from longitude.
+    const tzFromName = getTimeZoneOffsetHours(timezoneName);
     // Older builds stored `-longitude / 15` (wrong sign), producing offsets
     // like UTC-3.5 for Baku. Recompute when the sign contradicts longitude.
     const tz =
-      (lon >= 0 && tzRaw < 0) || (lon < 0 && tzRaw > 0)
+      tzFromName ??
+      ((lon >= 0 && tzRaw < 0) || (lon < 0 && tzRaw > 0)
         ? Math.round((lon / 15) * 2) / 2
-        : tzRaw;
+        : tzRaw);
     const methodId =
       typeof stored.methodId === 'string' && PRAYER_METHODS.some((m) => m.id === stored.methodId)
         ? stored.methodId
@@ -109,6 +130,7 @@ function loadSettings(): AppSettings {
       latitude: lat,
       longitude: lon,
       timezone: tz,
+      timezoneName,
       locationName,
       // Never claim a detected location if its coordinates were invalid.
       locationDetected: stored.locationDetected === true && hasValidCoordinates,
@@ -134,11 +156,28 @@ function saveSettings(settings: AppSettings) {
   }
 }
 
-// Throttle localStorage writes to once per second
+// Throttle localStorage writes to once per second, but keep the newest value
+// so a quick tab close cannot lose the last change (flush on pagehide).
 let saveTimeout: ReturnType<typeof setTimeout> | null = null;
+let pendingSettings: AppSettings | null = null;
+
+function flushSettingsSave() {
+  if (!pendingSettings) return;
+  if (saveTimeout) {
+    clearTimeout(saveTimeout);
+    saveTimeout = null;
+  }
+  saveSettings(pendingSettings);
+  pendingSettings = null;
+}
+
 function throttledSave(settings: AppSettings) {
+  pendingSettings = settings;
   if (saveTimeout) clearTimeout(saveTimeout);
-  saveTimeout = setTimeout(() => saveSettings(settings), 1000);
+  saveTimeout = setTimeout(() => {
+    saveTimeout = null;
+    flushSettingsSave();
+  }, 1000);
 }
 
 // ─── Context ────────────────────────────────────────────────────────
@@ -276,8 +315,30 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  /**
+   * Resolve the IANA zone for coordinates in the background. The lookup table
+   * is imported lazily; the numeric longitude estimate remains until then.
+   */
+  const resolveTimeZone = useCallback(
+    async (lat: number, lon: number, seq: number) => {
+      const timezoneName = await lookupTimeZone(lat, lon);
+      if (!mountedRef.current || seq !== detectSeqRef.current) return;
+      if (!timezoneName) return;
+      const timezone = getTimeZoneOffsetHours(timezoneName);
+      if (timezone === null) return;
+      setSettings((prev) =>
+        prev.latitude === lat &&
+        prev.longitude === lon &&
+        (prev.timezoneName !== timezoneName || prev.timezone !== timezone)
+          ? { ...prev, timezoneName, timezone }
+          : prev
+      );
+    },
+    []
+  );
+
   const applyLocation = useCallback((lat: number, lon: number, name: string) => {
-    detectSeqRef.current += 1; // cancel any in-flight detection result
+    const seq = ++detectSeqRef.current; // cancel any in-flight detection result
     const roundedLat = Number(lat.toFixed(4));
     const roundedLon = Number(lon.toFixed(4));
     const timezone = Math.round((roundedLon / 15) * 2) / 2;
@@ -288,10 +349,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       latitude: roundedLat,
       longitude: roundedLon,
       timezone,
+      timezoneName: null,
       locationName: name.trim() || coordinateName(roundedLat, roundedLon),
       locationDetected: true,
     }));
-  }, []);
+    void resolveTimeZone(roundedLat, roundedLon, seq);
+  }, [resolveTimeZone]);
 
   const detectLocation = useCallback(async (): Promise<boolean> => {
     const seq = ++detectSeqRef.current;
@@ -308,7 +371,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
       const lat = Number(position.coords.latitude.toFixed(4));
       const lon = Number(position.coords.longitude.toFixed(4));
-      const timezone = Math.round((lon / 15) * 2) / 2;
+      // The device zone is a good first guess for GPS coordinates; the lazy
+      // IANA lookup below corrects it when the device zone was set manually.
+      const guessZone = deviceTimeZone();
+      const timezone =
+        getTimeZoneOffsetHours(guessZone) ?? Math.round((lon / 15) * 2) / 2;
 
       // Apply coordinates immediately so prayer times update without waiting
       // for the reverse-geocode request. Use a coordinate label until the
@@ -318,11 +385,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         latitude: lat,
         longitude: lon,
         timezone,
+        timezoneName: guessZone,
         locationName: coordinateName(lat, lon),
         locationDetected: true,
       }));
       setDetecting(false);
       setLocationError(null);
+      void resolveTimeZone(lat, lon, seq);
 
       // Resolve the city name in the background. Guard against a manual
       // selection (or another detection) racing this request.
@@ -349,7 +418,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setLocationError(getGeolocationErrorCode(error));
       return false;
     }
-  }, []);
+  }, [resolveTimeZone]);
 
   // Load from localStorage on mount, then auto-detect once if never detected.
   useEffect(() => {
@@ -360,8 +429,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     if (!loaded.locationDetected && !autoDetectRef.current) {
       autoDetectRef.current = true;
       void detectLocation();
+    } else if (!loaded.timezoneName) {
+      // Upgrade settings saved before IANA zones were stored (their numeric
+      // offset may have been guessed from longitude).
+      const seq = ++detectSeqRef.current;
+      void resolveTimeZone(loaded.latitude, loaded.longitude, seq);
     }
-  }, [detectLocation]);
+  }, [detectLocation, resolveTimeZone]);
 
   // Persist on change (throttled), only after hydration.
   useEffect(() => {
@@ -370,16 +444,37 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
   }, [settings, hydrated]);
 
+  // A quick tab close within the 1s throttle window must not lose the last
+  // change. pagehide is reliable on mobile Safari; visibilitychange covers
+  // app-switch/background cases.
+  useEffect(() => {
+    const flush = () => flushSettingsSave();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
   const updateSettings = useCallback((partial: Partial<AppSettings>) => {
     setSettings((prev) => ({ ...prev, ...partial }));
   }, []);
 
   const resetSettings = useCallback(() => {
-    detectSeqRef.current += 1;
+    const seq = ++detectSeqRef.current;
     setDetecting(false);
     setLocationError(null);
     setSettings(DEFAULT_SETTINGS);
-  }, []);
+    void resolveTimeZone(
+      DEFAULT_SETTINGS.latitude,
+      DEFAULT_SETTINGS.longitude,
+      seq
+    );
+  }, [resolveTimeZone]);
 
   const clearLocationError = useCallback(() => setLocationError(null), []);
 

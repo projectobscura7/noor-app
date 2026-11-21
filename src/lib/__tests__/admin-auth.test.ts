@@ -56,12 +56,48 @@ describe('admin credentials', () => {
 
     // Correctly signed but already expired
     const pastExp = Date.now() - 1000;
-    const expiredSig = createHmac('sha256', TEST_SECRET).update(String(pastExp)).digest('hex');
+    const expiredSig = createHmac('sha256', TEST_SECRET)
+      .update(`${pastExp}.1`)
+      .digest('hex');
     expect(verifyAdminToken(`noor.${pastExp}.${expiredSig}`)).toBe(false);
 
     // Signed with the wrong key
-    const foreignSig = createHmac('sha256', 'other-secret').update(expStr).digest('hex');
+    const foreignSig = createHmac('sha256', 'other-secret')
+      .update(`${expStr}.1`)
+      .digest('hex');
     expect(verifyAdminToken(`noor.${expStr}.${foreignSig}`)).toBe(false);
+  });
+
+  it('accepts the HttpOnly session cookie through checkAdminAuth', async () => {
+    const { validateAdminPassword, checkAdminAuth, ADMIN_SESSION_COOKIE } =
+      await loadAdminAuth();
+    const token = validateAdminPassword(TEST_PASSWORD) as string;
+    const request = (cookie?: string) =>
+      ({
+        headers: new Headers(),
+        cookies: {
+          get: (name: string) =>
+            cookie && name === ADMIN_SESSION_COOKIE ? { value: cookie } : undefined,
+        },
+      }) as never;
+
+    expect(checkAdminAuth(request(token))).toBe(true);
+    expect(checkAdminAuth(request('garbage'))).toBe(false);
+    expect(checkAdminAuth(request())).toBe(false);
+  });
+
+  it('rejects tokens issued under a different ADMIN_TOKEN_VERSION', async () => {
+    vi.resetModules();
+    vi.stubEnv('ADMIN_PASSWORD', TEST_PASSWORD);
+    vi.stubEnv('ADMIN_SECRET', TEST_SECRET);
+    vi.stubEnv('ADMIN_TOKEN_VERSION', '1');
+    const first = await import('@/lib/admin-auth');
+    const token = first.issueAdminToken();
+
+    vi.resetModules();
+    vi.stubEnv('ADMIN_TOKEN_VERSION', '2');
+    const second = await import('@/lib/admin-auth');
+    expect(second.verifyAdminToken(token)).toBe(false);
   });
 
   it('accepts a Bearer token through checkAdminAuth and rejects others', async () => {

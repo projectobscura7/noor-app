@@ -15,6 +15,7 @@ import {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 describe('checkRateLimitLocal', () => {
@@ -67,14 +68,34 @@ describe('checkRateLimit (async facade)', () => {
 });
 
 describe('getClientIp', () => {
-  it('reads the first hop of x-forwarded-for from a Web Request', () => {
+  it('ignores forwarded headers when no proxy is configured', () => {
+    vi.stubEnv('TRUSTED_PROXY_COUNT', '0');
     const request = new Request('https://app.test/api/x', {
-      headers: { 'x-forwarded-for': '203.0.113.9, 10.0.0.1', 'x-real-ip': '10.0.0.1' },
+      headers: { 'x-forwarded-for': '203.0.113.9', 'x-real-ip': '10.0.0.1' },
     });
-    expect(getClientIp(request)).toBe('203.0.113.9');
+    // Direct exposure: both headers are client-controlled.
+    expect(getClientIp(request)).toBe('unknown');
   });
 
-  it('falls back to x-real-ip, then to "unknown"', () => {
+  it('uses the right-most untrusted hop for one trusted proxy', () => {
+    vi.stubEnv('TRUSTED_PROXY_COUNT', '1');
+    const request = new Request('https://app.test/api/x', {
+      // The left value is a spoof; the proxy appended the real client.
+      headers: { 'x-forwarded-for': '203.0.113.9, 10.0.0.1', 'x-real-ip': '10.0.0.1' },
+    });
+    expect(getClientIp(request)).toBe('10.0.0.1');
+  });
+
+  it('skips the configured number of trusted hops', () => {
+    vi.stubEnv('TRUSTED_PROXY_COUNT', '2');
+    const request = new Request('https://app.test/api/x', {
+      headers: { 'x-forwarded-for': '198.51.100.7, 10.0.0.1' },
+    });
+    expect(getClientIp(request)).toBe('198.51.100.7');
+  });
+
+  it('falls back to x-real-ip only when proxies are trusted', () => {
+    vi.stubEnv('TRUSTED_PROXY_COUNT', '1');
     const onlyRealIp = new Request('https://app.test/api/x', {
       headers: { 'x-real-ip': '198.51.100.7' },
     });
@@ -82,8 +103,17 @@ describe('getClientIp', () => {
     expect(getClientIp(new Request('https://app.test/api/x'))).toBe('unknown');
   });
 
+  it('prefers a platform-provided socket IP', () => {
+    vi.stubEnv('TRUSTED_PROXY_COUNT', '1');
+    const request = Object.assign(new Request('https://app.test/api/x', {
+      headers: { 'x-forwarded-for': '203.0.113.9' },
+    }), { ip: '192.0.2.50' });
+    expect(getClientIp(request)).toBe('192.0.2.50');
+  });
+
   it('handles Node-style headers (next-auth passes IncomingMessage)', () => {
-    expect(getClientIp({ headers: { 'x-forwarded-for': '192.0.2.10, 10.0.0.1' } })).toBe('192.0.2.10');
+    vi.stubEnv('TRUSTED_PROXY_COUNT', '1');
+    expect(getClientIp({ headers: { 'x-forwarded-for': '192.0.2.10, 10.0.0.1' } })).toBe('10.0.0.1');
     // Header values arrive as arrays when repeated
     expect(getClientIp({ headers: { 'x-forwarded-for': ['192.0.2.11'] } })).toBe('192.0.2.11');
     expect(getClientIp({ headers: { 'x-real-ip': '192.0.2.12' } })).toBe('192.0.2.12');

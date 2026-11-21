@@ -10,7 +10,9 @@ import { AnalyticsProvider } from "@/components/analytics-provider";
 import { Analytics } from "@vercel/analytics/react";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
+import { headers } from "next/headers";
 import { getAppUrl } from "@/lib/env";
+import { routing } from "@/i18n/routing";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -26,6 +28,9 @@ const amiri = Amiri({
   variable: "--font-amiri",
   subsets: ["arabic", "latin"],
   weight: ["400", "700"],
+  // Quran fonts are only used inside the reader; do not preload them on every
+  // marketing/prayer-times route.
+  preload: false,
 });
 
 const amiriQuran = Amiri_Quran({
@@ -33,14 +38,15 @@ const amiriQuran = Amiri_Quran({
   subsets: ["arabic"],
   variable: "--font-amiri-quran",
   display: "swap",
+  preload: false,
 });
 
 export const viewport: Viewport = {
   themeColor: "#059669",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  // Allow pinch-zoom: the Quran reader and the 10px UI text need it.
+  maximumScale: 5,
 };
 
 export const metadata: Metadata = {
@@ -84,13 +90,24 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // src/proxy.ts records the URL locale; set lang/dir server-side so crawlers,
+  // no-JS clients and screen readers never receive an English shell for an
+  // Arabic/Russian page. HtmlDirSync still syncs the in-app language on the
+  // non-localized admin route.
+  const requestHeaders = await headers();
+  const headerLocale = requestHeaders.get("x-noor-locale");
+  const locale =
+    headerLocale && (routing.locales as readonly string[]).includes(headerLocale)
+      ? headerLocale
+      : routing.defaultLocale;
+  const dir = locale === "ar" ? "rtl" : "ltr";
   return (
-    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang={locale} dir={dir} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
         <meta name="apple-mobile-web-app-capable" content="yes" />

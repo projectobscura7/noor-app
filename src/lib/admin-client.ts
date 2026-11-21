@@ -1,12 +1,11 @@
 /**
  * Shared client for admin API calls.
  *
- * Every admin handler returns 401 when the signed admin token is missing or
- * expired (24h TTL). Without a shared helper each view parsed the error body as
- * data or showed a generic message, and an expired session left the panel open
- * with every view silently empty. `adminFetch` attaches the token and throws a
- * typed error carrying the HTTP status; AdminPanel's QueryClient error handlers
- * turn a 401 into a logout.
+ * The admin session is an HttpOnly, SameSite=Strict cookie (8h TTL), so this
+ * helper only needs to send same-origin credentials. Every admin handler
+ * returns 401 when the cookie is missing or expired. `adminFetch` throws a
+ * typed error carrying the HTTP status; AdminPanel's QueryClient error
+ * handlers turn a 401 into a logout.
  */
 
 export class AdminApiError extends Error {
@@ -19,26 +18,14 @@ export class AdminApiError extends Error {
   }
 }
 
-export const ADMIN_TOKEN_STORAGE_KEY = 'noor-admin-token';
-
-export function getAdminToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
 export async function adminFetch(
   input: RequestInfo | URL,
   init: RequestInit = {}
 ): Promise<Response> {
-  const headers = new Headers(init.headers);
-  const token = getAdminToken();
-  if (token) headers.set('Authorization', `Bearer ${token}`);
-
-  const res = await fetch(input, { ...init, headers });
+  const res = await fetch(input, {
+    ...init,
+    credentials: 'same-origin',
+  });
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
     try {

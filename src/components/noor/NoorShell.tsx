@@ -14,11 +14,25 @@ import PrayerHome from '@/components/noor/PrayerHome';
 import TasbeehCounter from '@/components/noor/TasbeehCounter';
 import QiblaDirection from '@/components/noor/QiblaDirection';
 import CalendarView from '@/components/noor/calendar-view';
-import QuranApp from '@/components/quran/QuranApp';
 import { Toaster } from 'sonner';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { useT, useLocaleInfo } from '@/lib/i18n';
 import LanguageSwitcher from '@/components/noor/LanguageSwitcher';
+
+// The Quran feature graph (reader, search, tafsir, downloads, pdf.js) is heavy.
+// Load it only when the user opens the Quran view so /prayer-times, /qibla,
+// /calendar and the marketing routes do not pay for it on first load.
+const QuranApp = dynamic(
+  () => import('@/components/quran/QuranApp'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    ),
+  }
+);
 
 const SettingsSection = dynamic(
   () =>

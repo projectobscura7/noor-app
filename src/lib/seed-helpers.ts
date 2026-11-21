@@ -2,9 +2,14 @@
  * Lazy DB seeders (Phase C1/C3/C4, docs/BACKEND-AUDIT.md §10).
  *
  * Static data files remain in the repo as the seed source AND the offline
- * fallback. Each seeder is idempotent (upserts), guarded by an in-process
- * flag so it runs at most once per server instance, and fails silently —
- * the app keeps working from static data if the DB is unavailable.
+ * fallback. Each seeder is idempotent, guarded by an in-process flag so it
+ * runs at most once per server instance, and fails silently — the app keeps
+ * working from static data if the DB is unavailable.
+ *
+ * Seeders are INSERT-ONLY (`createMany ... skipDuplicates`): rows that already
+ * exist are never rewritten, so admin edits survive restarts and public
+ * requests. New static entries are added; removed static entries are left for
+ * an admin to delete deliberately.
  */
 import { getDb, isDbAvailable } from '@/lib/db';
 import { STATIC_EBOOKS } from '@/lib/ebooks-static';
@@ -32,45 +37,27 @@ export async function ensureCuratedEbooks(): Promise<void> {
   if (seeded.ebooks || !(await isDbAvailable())) return;
   try {
     const db = getDb();
-    for (const book of STATIC_EBOOKS) {
-      await db.ebook.upsert({
-        where: { id: book.id },
-        update: {
-          title: book.title,
-          author: book.author,
-          description: book.description,
-          content: book.content || null,
-          category: book.category,
-          language: book.language,
-          pages: book.pages,
-          fileName: book.fileName,
-          fileUrl: book.fileUrl,
-          fileSize: book.fileSize,
-          mimeType: 'application/pdf',
-          coverUrl: book.coverUrl || null,
-          featured: book.isFeatured,
-          source: 'curated',
-        },
-        create: {
-          id: book.id,
-          title: book.title,
-          author: book.author,
-          description: book.description,
-          content: book.content || null,
-          category: book.category,
-          language: book.language,
-          pages: book.pages,
-          fileName: book.fileName,
-          fileUrl: book.fileUrl,
-          fileSize: book.fileSize,
-          mimeType: 'application/pdf',
-          coverUrl: book.coverUrl || null,
-          featured: book.isFeatured,
-          source: 'curated',
-          downloads: book.downloads ?? 0,
-        },
-      });
-    }
+    await db.ebook.createMany({
+      data: STATIC_EBOOKS.map((book) => ({
+        id: book.id,
+        title: book.title,
+        author: book.author,
+        description: book.description,
+        content: book.content || null,
+        category: book.category,
+        language: book.language,
+        pages: book.pages,
+        fileName: book.fileName,
+        fileUrl: book.fileUrl,
+        fileSize: book.fileSize,
+        mimeType: 'application/pdf',
+        coverUrl: book.coverUrl || null,
+        featured: book.isFeatured,
+        source: 'curated',
+        downloads: book.downloads ?? 0,
+      })),
+      skipDuplicates: true,
+    });
     seeded.ebooks = true;
   } catch (error) {
     console.error('[seed] curated ebooks failed (static fallback active):', String(error).slice(0, 200));
@@ -82,22 +69,27 @@ export async function ensureEditions(): Promise<void> {
   if (seeded.editions || !(await isDbAvailable())) return;
   const db = getDb();
 
-  // 1. Seed the static catalogs (idempotent upserts) — DB becomes editable copy
+  // 1. Seed the static catalogs (insert-only) — DB becomes an editable copy
   try {
-    for (const edition of TRANSLATION_EDITIONS) {
-      await db.edition.upsert({
-        where: { id: edition.id },
-        update: { kind: 'translation', name: edition.name, language: edition.language, meta: edition as unknown as object },
-        create: { id: edition.id, kind: 'translation', name: edition.name, language: edition.language, meta: edition as unknown as object },
-      });
-    }
-    for (const edition of TAFSIR_EDITIONS) {
-      await db.edition.upsert({
-        where: { id: edition.id },
-        update: { kind: 'tafsir', name: edition.name, language: edition.language, meta: edition as unknown as object },
-        create: { id: edition.id, kind: 'tafsir', name: edition.name, language: edition.language, meta: edition as unknown as object },
-      });
-    }
+    await db.edition.createMany({
+      data: [
+        ...TRANSLATION_EDITIONS.map((edition) => ({
+          id: edition.id,
+          kind: 'translation',
+          name: edition.name,
+          language: edition.language,
+          meta: edition as unknown as object,
+        })),
+        ...TAFSIR_EDITIONS.map((edition) => ({
+          id: edition.id,
+          kind: 'tafsir',
+          name: edition.name,
+          language: edition.language,
+          meta: edition as unknown as object,
+        })),
+      ],
+      skipDuplicates: true,
+    });
   } catch (error) {
     console.error('[seed] edition catalog failed (static fallback active):', String(error).slice(0, 200));
   }
@@ -129,25 +121,22 @@ export async function ensureVersePool(): Promise<void> {
     for (const verse of VERSE_POOLS.friday) rows.push({ verse, key: 'friday' });
     for (const verse of VERSE_POOLS.daily) rows.push({ verse, key: 'daily' });
 
-    // Deterministic pseudo-id per (key, surah, ayah) so re-seeding never duplicates
-    for (const { verse, key } of rows) {
-      const id = `votd-${key}-${verse.surah}-${verse.ayah}`;
-      await db.verseOfTheDay.upsert({
-        where: { id },
-        update: { text: verse.text, arabic: verse.arabic, name: verse.name, occasion: verse.occasion ?? null, occasionEmoji: verse.occasionEmoji ?? null },
-        create: {
-          id,
-          key,
-          surah: verse.surah,
-          ayah: verse.ayah,
-          text: verse.text,
-          arabic: verse.arabic,
-          name: verse.name,
-          occasion: verse.occasion ?? null,
-          occasionEmoji: verse.occasionEmoji ?? null,
-        },
-      });
-    }
+    // Deterministic pseudo-id per (key, surah, ayah) so re-seeding never
+    // duplicates; existing (possibly admin-edited) rows are left untouched.
+    await db.verseOfTheDay.createMany({
+      data: rows.map(({ verse, key }) => ({
+        id: `votd-${key}-${verse.surah}-${verse.ayah}`,
+        key,
+        surah: verse.surah,
+        ayah: verse.ayah,
+        text: verse.text,
+        arabic: verse.arabic,
+        name: verse.name,
+        occasion: verse.occasion ?? null,
+        occasionEmoji: verse.occasionEmoji ?? null,
+      })),
+      skipDuplicates: true,
+    });
     seeded.verses = true;
   } catch (error) {
     console.error('[seed] verse pool failed (static fallback active):', String(error).slice(0, 200));
@@ -159,26 +148,17 @@ export async function ensurePrayerMethods(): Promise<void> {
   if (seeded.prayerMethods || !(await isDbAvailable())) return;
   try {
     const db = getDb();
-    for (const method of PRAYER_METHODS) {
-      await db.prayerMethod.upsert({
-        where: { id: method.id },
-        update: {
-          name: method.name,
-          displayName: method.shortName,
-          params: method as unknown as object,
-          isActive: true,
-          sortOrder: PRAYER_METHODS.indexOf(method),
-        },
-        create: {
-          id: method.id,
-          name: method.name,
-          displayName: method.shortName,
-          params: method as unknown as object,
-          isActive: true,
-          sortOrder: PRAYER_METHODS.indexOf(method),
-        },
-      });
-    }
+    await db.prayerMethod.createMany({
+      data: PRAYER_METHODS.map((method, index) => ({
+        id: method.id,
+        name: method.name,
+        displayName: method.shortName,
+        params: method as unknown as object,
+        isActive: true,
+        sortOrder: index,
+      })),
+      skipDuplicates: true,
+    });
     seeded.prayerMethods = true;
   } catch (error) {
     console.error('[seed] prayer methods failed (static fallback active):', String(error).slice(0, 200));
@@ -190,32 +170,20 @@ export async function ensureReciters(): Promise<void> {
   if (seeded.reciters || !(await isDbAvailable())) return;
   try {
     const db = getDb();
-    for (const reciter of RECITERS) {
-      await db.reciter.upsert({
-        where: { id: reciter.id },
-        update: {
-          name: reciter.name,
-          nameArabic: reciter.nameArabic,
-          style: reciter.style,
-          quality: reciter.quality ? [reciter.quality] : [64, 128],
-          folder: reciter.folder || null,
-          surahUrl: reciter.surahUrl || null,
-          isActive: true,
-          sortOrder: RECITERS.indexOf(reciter),
-        },
-        create: {
-          id: reciter.id,
-          name: reciter.name,
-          nameArabic: reciter.nameArabic,
-          style: reciter.style,
-          quality: reciter.quality ? [reciter.quality] : [64, 128],
-          folder: reciter.folder || null,
-          surahUrl: reciter.surahUrl || null,
-          isActive: true,
-          sortOrder: RECITERS.indexOf(reciter),
-        },
-      });
-    }
+    await db.reciter.createMany({
+      data: RECITERS.map((reciter, index) => ({
+        id: reciter.id,
+        name: reciter.name,
+        nameArabic: reciter.nameArabic,
+        style: reciter.style,
+        quality: reciter.quality ? [reciter.quality] : [64, 128],
+        folder: reciter.folder || null,
+        surahUrl: reciter.surahUrl || null,
+        isActive: true,
+        sortOrder: index,
+      })),
+      skipDuplicates: true,
+    });
     seeded.reciters = true;
   } catch (error) {
     console.error('[seed] reciters failed (static fallback active):', String(error).slice(0, 200));
@@ -228,28 +196,18 @@ export async function ensureTajweedRules(): Promise<void> {
   try {
     const db = getDb();
     const rules = Object.values(TAJWEED_RULES);
-    for (const rule of rules) {
-      await db.tajweedRule.upsert({
-        where: { id: rule.id },
-        update: {
-          label: rule.label,
-          labelAr: rule.labelAr,
-          color: rule.color,
-          description: rule.description,
-          isActive: true,
-          sortOrder: rules.indexOf(rule),
-        },
-        create: {
-          id: rule.id,
-          label: rule.label,
-          labelAr: rule.labelAr,
-          color: rule.color,
-          description: rule.description,
-          isActive: true,
-          sortOrder: rules.indexOf(rule),
-        },
-      });
-    }
+    await db.tajweedRule.createMany({
+      data: rules.map((rule, index) => ({
+        id: rule.id,
+        label: rule.label,
+        labelAr: rule.labelAr,
+        color: rule.color,
+        description: rule.description,
+        isActive: true,
+        sortOrder: index,
+      })),
+      skipDuplicates: true,
+    });
     seeded.tajweedRules = true;
   } catch (error) {
     console.error('[seed] tajweed rules failed (static fallback active):', String(error).slice(0, 200));
@@ -261,37 +219,36 @@ export async function ensureIslamicEvents(): Promise<void> {
   if (seeded.islamicEvents || !(await isDbAvailable())) return;
   try {
     const db = getDb();
+    const eventRows: Array<{
+      id: string;
+      hijriMonth: number;
+      hijriDay: number;
+      name: string;
+      nameAr: null;
+      type: string;
+      color: string;
+      description: string;
+      isActive: boolean;
+    }> = [];
     for (const [key, eventDef] of Object.entries(ISLAMIC_EVENTS) as [string, Omit<IslamicEvent, 'color'>][]) {
       const [monthStr, dayStr] = key.split('-');
       const month = parseInt(monthStr, 10);
       const day = parseInt(dayStr, 10);
       if (isNaN(month) || isNaN(day)) continue;
 
-      await db.islamicEvent.upsert({
-        where: { id: `event-${key}` },
-        update: {
-          hijriMonth: month,
-          hijriDay: day,
-          name: eventDef.name,
-          nameAr: null,
-          type: eventDef.type,
-          color: getEventColor(eventDef.type),
-          description: eventDef.description,
-          isActive: true,
-        },
-        create: {
-          id: `event-${key}`,
-          hijriMonth: month,
-          hijriDay: day,
-          name: eventDef.name,
-          nameAr: null,
-          type: eventDef.type,
-          color: getEventColor(eventDef.type),
-          description: eventDef.description,
-          isActive: true,
-        },
+      eventRows.push({
+        id: `event-${key}`,
+        hijriMonth: month,
+        hijriDay: day,
+        name: eventDef.name,
+        nameAr: null,
+        type: eventDef.type,
+        color: getEventColor(eventDef.type),
+        description: eventDef.description,
+        isActive: true,
       });
     }
+    await db.islamicEvent.createMany({ data: eventRows, skipDuplicates: true });
     // Remove the obsolete row created by the old Dhul Hijjah definitions
     // (Arafah was seeded on 8 Dhul Hijjah; it is 9). Only delete it while it
     // still matches the old seed so admin edits are never destroyed.

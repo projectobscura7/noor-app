@@ -624,6 +624,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
               </p>
               <p className="text-[11px] text-muted-foreground mt-1">
                 Coordinates: {settings.latitude}°, {settings.longitude}° | UTC{settings.timezone >= 0 ? '+' : ''}{settings.timezone}
+                {settings.timezoneName ? ` · ${settings.timezoneName}` : ''}
               </p>
             </div>
           </div>

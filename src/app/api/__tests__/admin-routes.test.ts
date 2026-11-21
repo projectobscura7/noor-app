@@ -107,7 +107,7 @@ describe('admin routes reject unauthenticated requests', () => {
 });
 
 describe('admin login', () => {
-  it('rejects a missing or wrong password and issues a token for the right one', async () => {
+  it('rejects a missing or wrong password and sets an HttpOnly cookie for the right one', async () => {
     expect((await adminAuthPost(postJson('/api/admin/auth', {}))).status).toBe(400);
     expect((await adminAuthPost(postJson('/api/admin/auth', { password: 'wrong-password' }))).status).toBe(401);
 
@@ -115,7 +115,12 @@ describe('admin login', () => {
     expect(ok.status).toBe(200);
     const body = await ok.json();
     expect(body.success).toBe(true);
-    expect(body.token).toMatch(/^noor\./);
+    // The token must never be readable from JavaScript.
+    expect(body.token).toBeUndefined();
+    const cookie = ok.headers.get('set-cookie') ?? '';
+    expect(cookie).toContain('noor_admin_session=');
+    expect(cookie.toLowerCase()).toContain('httponly');
+    expect(cookie.toLowerCase()).toContain('samesite=strict');
   });
 });
 

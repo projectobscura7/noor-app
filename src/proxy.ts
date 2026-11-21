@@ -45,9 +45,15 @@ export default async function proxy(request: NextRequest) {
   }
 
   // next-intl copies request headers into its rewrite response, so the marker
-  // survives into the second invocation.
+  // survives into the second invocation. Record the URL locale for the root
+  // layout (server-rendered lang/dir) before next-intl rewrites the path.
   const markedHeaders = new Headers(request.headers);
   markedHeaders.set(INTERNAL_REWRITE_HEADER, '1');
+  const firstSegment = request.nextUrl.pathname.split('/')[1] || '';
+  const locale = (routing.locales as readonly string[]).includes(firstSegment)
+    ? firstSegment
+    : routing.defaultLocale;
+  markedHeaders.set('x-noor-locale', locale);
   const markedRequest = new NextRequest(request, { headers: markedHeaders });
   return intlMiddleware(markedRequest);
 }

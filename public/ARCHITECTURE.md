@@ -29,15 +29,15 @@ Noor is a Next.js 16 App Router Islamic super-app: a marketing landing page at `
 |---|---|---|
 | Framework | **Next.js 16.4.5** (App Router, Turbopack) | `next ^16.4.5`; `output: "standalone"`; type errors fail the build |
 | UI runtime | React 19.2.8 | `react`/`react-dom` `^19.0.0` |
-| Language and runtime | TypeScript; Node >= 20.9.0 (Bun >= 1.3.0 declared) | `typescript.ignoreBuildErrors: false`; engines in `package.json` |
+| Language and runtime | TypeScript; Node >= 20.9.0 (npm is the canonical package manager) | `typescript.ignoreBuildErrors: false`; engines in `package.json` |
 | Styling | Tailwind CSS v4 | Tokens in `src/app/globals.css` via `@theme inline` and `@custom-variant dark` |
 | i18n | next-intl 4.14.9 for the website; custom zustand dictionaries in-app | Six in-app locales; three routable website locales (section 4.3) |
 | Database | PostgreSQL + Prisma (`prisma-client-js`) | Lazy singleton and availability guard in `src/lib/db.ts` |
-| Auth | NextAuth v4 (stateless JWT + DB `UserSession` revocation); custom HMAC admin bearer | `src/lib/auth.ts`, `src/lib/admin-auth.ts` |
+| Auth | NextAuth v4 (stateless JWT + DB `UserSession` revocation); admin uses an HttpOnly HMAC cookie (Bearer for API clients) | `src/lib/auth.ts`, `src/lib/admin-auth.ts` |
 | State | Zustand (persist) for client; TanStack Query for admin and Quran islands | Six stores (section 8.5) |
 | Cache and limits | Upstash Redis REST L2 + in-process L1; Redis fixed-window or in-process sliding-window limits | `src/lib/kv.ts`, `src/lib/rate-limit.ts` |
 | Email | Resend | `RESEND_API_KEY`, `EMAIL_FROM` |
-| PWA | Custom service worker `noor-v1.2.0` + manifest | `public/sw.js`, `public/manifest.json` |
+| PWA | Custom service worker `noor-v1.2.0` + locale-aware manifest route | `public/sw.js`, `src/lib/manifest.ts`, `src/app/manifest.json/route.ts` |
 | UI and motion | Radix primitives, lucide-react, Framer Motion | `src/components/ui/` |
 | Observability | Sentry | `withSentryConfig` in `next.config.ts` |
 | Deployment | Vercel or Hostinger VPS (standalone + Caddy + systemd) | Section 10 |
@@ -64,15 +64,15 @@ noor-app/
 │   ├── proxy.ts                  # Next 16 proxy (was middleware): init + request id + next-intl
 │   └── instrumentation.ts
 ├── prisma/                       # schema.prisma (PostgreSQL, 23 live models) + migrations/
-├── public/                       # sw.js, manifest.json, offline.html, icons, noor-app.zip
+├── public/                       # sw.js, offline.html, icons, noor-app.zip
 ├── messages/                     # Legacy next-intl copy (ar, bn, en, fr, id, ms, tr, ur)
 ├── scripts/                      # lint/typecheck baselines, deploy-hostinger.sh, create-zip.py
 ├── deploy/noor.service           # systemd unit for the VPS
 ├── Caddyfile                     # VPS reverse proxy, TLS, cache and security headers
 ├── docs/                         # BACKEND-AUDIT*.md, DEPLOY-HOSTINGER.md
 ├── .github/workflows/            # ci.yml, deploy-hostinger.yml
-├── next.config.ts                # next-intl plugin, Sentry, SWC shim, security headers
-├── vercel.json                   # CSP and cache headers for Vercel
+├── next.config.ts                # next-intl plugin, Sentry, SWC shim, security headers + CSP
+├── vercel.json                   # Cache headers for Vercel (CSP comes from next.config.ts)
 └── package.json
 ```
 
@@ -99,12 +99,12 @@ Three locale sources exist and they do not agree:
 | Source | Locales | Used by |
 |---|---|---|
 | `src/i18n/routing.ts` | en, ru, ar | Middleware and next-intl plugin (the only routable set) |
-| `src/i18n/request.ts` | en, az, tr, ka, ar, ru | Navigation helpers imported by blog/faq/guides/tutorials clients |
-| `src/lib/i18n` + `src/messages` | en, az, tr, ka, ar, ru | In-app shell (`useT`) plus six next-intl JSON catalogs |
+| `src/i18n/request.ts` | en, ru, ar | Re-exports the canonical website routing and navigation helpers |
+| `src/lib/i18n` + `src/messages` | en, az, tr, ka, ru (app); en, ru, ar (website) | In-app shell (`useT`) plus next-intl JSON catalogs |
 
-- The website is intentionally English/Russian/Arabic; `az`, `tr`, and `ka` message files ship but are not routable by the website middleware.
-- `src/i18n/request.ts` defines a second `defineRouting` with six locales and no `pathnames`, consumed only for `usePathname` in a few client components, so client navigation can accept locales the middleware never routes.
-- The root layout hardcodes `<html lang="en">` for every route; `src/components/html-dir-sync.tsx` fixes `lang`/`dir` client-side from the first URL segment (falling back to the app-shell zustand locale), so SSR HTML is always `lang="en"`.
+- The website is intentionally English/Russian/Arabic; `az`, `tr`, and `ka` message files remain in `src/messages` but are not routable by the website middleware.
+- `src/i18n/request.ts` re-exports `src/i18n/routing.ts`, so client navigation helpers cannot drift from the middleware's locale list.
+- The root layout renders `<html lang={locale} dir={dir}>` server-side: `src/proxy.ts` records the URL locale in `x-noor-locale`, so crawlers and no-JS clients get correct Arabic/Russian metadata. `src/components/html-dir-sync.tsx` still syncs the in-app zustand locale on non-localized routes (admin).
 - Marketing pages use `useTranslations` (next-intl); `components/noor` and `components/quran` use `useT` from `src/lib/i18n`. Alignment of the two systems is pending.
 
 ### 4.4 Live reachability caveat
@@ -161,12 +161,12 @@ Enums: `PostStatus` (DRAFT/PUBLISHED/ARCHIVED), `FeedbackType` (BUG/FEATURE/RATI
 ### 6.2 Admin auth
 
 - Admin is separate from NextAuth. `src/lib/admin-auth.ts` reads `ADMIN_PASSWORD`/`ADMIN_SECRET` from env only; empty strings and template placeholders (`change-me…`, `noor2024`, …) are treated as unset, so admin login is disabled until real values are configured. There are no hardcoded development fallbacks. Production startup additionally aborts via `src/lib/env.ts` / `src/instrumentation.ts` if these (or `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `RESEND_API_KEY`, `EMAIL_FROM`) are missing or placeholder.
-- Tokens are HMAC-SHA256 in the format `noor.<expMs>.<hexSig>`, with a 24h TTL, verified with `timingSafeEqual`. Routes require `Authorization: Bearer <token>`; login is limited to 5 attempts/min/IP.
+- Browser admin sessions use an HttpOnly, SameSite=Strict cookie (`noor_admin_session`, 8h TTL); the signed token is never exposed to JavaScript. Tokens are HMAC-SHA256 in the format `noor.<expMs>.<hexSig>`, versioned by `ADMIN_TOKEN_VERSION` (rotate to revoke all sessions) and verified with `timingSafeEqual`. API clients may still send `Authorization: Bearer <token>`; login is limited to 5 attempts/min/IP.
 - Every `/api/admin/*` route except `POST /api/admin/auth` calls `checkAdminAuth()` and returns 401 otherwise.
 
 ### 6.3 Rate limiting and caching primitives
 
-- `checkRateLimit()` prefers Redis fixed windows (`SET NX EX` + `INCR`) and falls back to an in-process sliding-window Map when Redis is unconfigured or returns null. `rateLimitBackend()` reports `redis` or `memory` on health; `getClientIp()` prefers the first `x-forwarded-for` hop, then `x-real-ip`.
+- `checkRateLimit()` prefers Redis fixed windows (`SET NX EX` + `INCR`) and falls back to an in-process sliding-window Map when Redis is unconfigured or returns null. `rateLimitBackend()` reports `redis` or `memory` on health. `getClientIp()` ignores `X-Forwarded-For` unless `TRUSTED_PROXY_COUNT` is set to the number of proxies in front (1 for Caddy/Vercel), then takes the right-most untrusted hop; spoofed client-supplied entries are ignored.
 - `src/lib/kv.ts` uses Upstash REST over plain `fetch` (1500ms timeout; failures return null and never throw). A per-process L1 Map (max 500 entries, TTL, LRU-ish eviction) fronts Redis L2. `cachedJson` is cache-aside with an in-flight map that collapses concurrent producers; `kvDelete` clears both layers; `incrWithWindow` backs distributed limits.
 - `src/lib/cache-headers.ts` centralizes `cdnCacheHeaders(ttl)` (`public, s-maxage=<ttl>, stale-while-revalidate=<ttl*2>`) and `NO_STORE` (`no-store`). Per-user and admin responses use `NO_STORE`.
 
@@ -174,11 +174,11 @@ Enums: `PostStatus` (DRAFT/PUBLISHED/ARCHIVED), `FeedbackType` (BUG/FEATURE/RATI
 
 | Layer | Headers |
 |---|---|
-| `next.config.ts` (all deployments) | `X-Frame-Options: SAMEORIGIN`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: strict-origin-when-cross-origin`; `Permissions-Policy` (camera/mic/payment/usb denied, geolocation self); HSTS `max-age=63072000; includeSubDomains; preload` |
-| `vercel.json` (Vercel only) | Adds `Content-Security-Policy` and `X-XSS-Protection`. CSP allows `'unsafe-inline'`/`'unsafe-eval'` scripts, Google Fonts, and connect-src to `api.alquran.cloud`, `cdn.islamic.network`, `everyayah.com`, `api.aladhan.com`, `nominatim.openstreetmap.org`, `archive.org`; `worker-src 'self' blob:` |
-| `Caddyfile` (VPS) | Repeats X-Frame-Options, nosniff, X-XSS-Protection, Referrer-Policy, Permissions-Policy, and TLS-only HSTS; **no CSP** |
+| `next.config.ts` (all deployments) | `X-Frame-Options: SAMEORIGIN`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: strict-origin-when-cross-origin`; `Permissions-Policy` (camera/mic/payment/usb denied, geolocation self); HSTS `max-age=63072000; includeSubDomains; preload`; **Content-Security-Policy** |
+| `vercel.json` (Vercel only) | Adds `X-XSS-Protection` and cache rules; **no CSP** (the app header is authoritative) |
+| `Caddyfile` (VPS) | Repeats X-Frame-Options, nosniff, X-XSS-Protection, Referrer-Policy, Permissions-Policy, and TLS-only HSTS; the app's CSP passes through |
 
-- Security gap: CSP exists only on Vercel. The Hostinger standalone deployment serves no CSP.
+- CSP is built by `src/lib/csp.ts`: production drops `'unsafe-eval'` (keeps `'unsafe-inline'` for Next's inline bootstrap and `'wasm-unsafe-eval'` for pdf.js), and adds `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'self'`, `form-action 'self'`, and `upgrade-insecure-requests`. Development adds `'unsafe-eval'` and websocket connect sources.
 - Cache discrepancy: `vercel.json` serves `/sw.js` as `no-cache, no-store, must-revalidate` with `Service-Worker-Allowed: /`; Caddy caches it as `public, max-age=31536000, immutable`. The client uses `updateViaCache: 'none'`, so SW updates still bypass the HTTP cache, but Caddy overrides upstream.
 
 ### 6.5 Security invariants
@@ -237,7 +237,7 @@ These use `getSessionUserId()` and fall back to a shared legacy `userId = null` 
 
 | Route | Methods | Validation | Limits and caching |
 |---|---|---|---|
-| `/api/admin/auth` | POST | Manual typeof check | 5/min/IP; issues a 24h token; the only unauthenticated admin path |
+| `/api/admin/auth` | POST | Manual typeof check | 5/min/IP; sets an 8h HttpOnly session cookie; the only unauthenticated admin path |
 | `/api/admin/users` | GET, PATCH, DELETE | zod `.strict` whitelist excluding passwordHash/provider/2FA secret | 60/min PATCH, 30/min DELETE |
 | `/api/admin/jobs` | GET, POST, DELETE | zod enum + `superRefine` bounds (warm-cache <=20 URLs, send-email <=254) | 30/min per action |
 | `/api/admin/analytics/summary`, `/api/admin/stats` | GET | none beyond auth | Analytics aggregates labeled `source: 'limited'`; stats fall back to static data on DB outage |
@@ -277,7 +277,7 @@ These use `getSessionUserId()` and fall back to a shared legacy `userId = null` 
 
 ### 8.1 Route groups
 
-- `src/app/layout.tsx` is the only document shell. It emits `<html lang="en" suppressHydrationWarning>` and `<body>`, loads Geist, Geist Mono, Amiri and Amiri Quran, sets `metadataBase` from `NEXT_PUBLIC_SITE_URL` (default `http://localhost:3000`), links the manifest, emits a JSON-LD `SoftwareApplication` block, and mounts `ThemeProvider`, `SessionProviderWrapper`, `AnalyticsProvider`, `PwaRegister`, `InstallPrompt`, `HtmlDirSync`, `Toaster` and Vercel Analytics.
+- `src/app/layout.tsx` is the only document shell. It reads `x-noor-locale` (set by `src/proxy.ts`) to emit `<html lang={locale} dir={dir} suppressHydrationWarning>` and `<body>`, loads Geist, Geist Mono, Amiri and Amiri Quran (the Amiri fonts are not preloaded outside the Quran reader), sets `metadataBase` from `getAppUrl()` (`NEXT_PUBLIC_SITE_URL`, then `NEXTAUTH_URL`), links the localized manifest route, emits a JSON-LD `SoftwareApplication` block, and mounts `ThemeProvider`, `SessionProviderWrapper`, `AnalyticsProvider`, `PwaRegister`, `InstallPrompt`, `HtmlDirSync`, `Toaster` and Vercel Analytics.
 - `(app)` is a client auth gate: `useSession` plus redirect to `/login?callbackUrl=/account`, a spinner while loading, and `null` when unauthenticated. Its header links `/account` and `/account?tab=profile|preferences|security`, with a `UserMenu`; children render in a `max-w-6xl` `<main>` with a framer-motion fade/slide.
 - `(auth)` is an always-dark surface (`bg-[#030208] text-white`) with `GalaxyBackgroundClient` and a centered `max-w-md` main. `(main)` exists but contains no files.
 - In-app views under `[locale]` (`prayer-times`, `quran`, `dhikr`, `qibla`, `ebooks`, `calendar`) render `NoorAppWrapper initialView=...`, which maps routes to `NoorViewType` (`prayer-times` to `home`, `quran` to `quran`, `dhikr` to `tasbeeh`, `qibla` to `qibla`, `calendar` to `calendar`), mounts the TanStack `QueryClientProvider` and `SettingsProvider` (`src/lib/app-settings.tsx`), and renders `NoorShell`. `NoorShell` renders `PrayerHome` / `QuranApp` / `TasbeehCounter` / `QiblaDirection` / `CalendarView`, and lazy-loads `SettingsSection` for the `more` (Settings) view, reachable from the home tile, both sidebars, mobile bottom nav, and a `noorNavigateSettings` window event. `SettingsProvider` (`noor-app-settings`) is the single source of truth for location, calculation method and appearance; the home and Qibla read it via `useAppSettings`, and location auto-detects once, persists, and always has a manual `LocationPicker` fallback plus an env-configured default city (`NEXT_PUBLIC_DEFAULT_*`). The calendar (`src/components/noor/calendar-view.tsx`) shows a Gregorian + Hijri month grid — Fridays green, Sundays red, today marked, Islamic events dotted — plus a selected-day card (Jumu'ah note, event details, prayer times). It opens from the home `MiniCalendar` preview, the Calendar nav item, the `/calendar` route, and a Settings shortcut; its Hijri day is calibrated to the `/api/prayer-times` date. Non-localized marketing duplicates also exist at the app root (`page.tsx`, `blog`, `blog/[slug]`, `contact`, `faq`, `guides`, `knowledge-hub`, `tutorials`, `newsletter/verify`); the root page renders `LandingPageClient` with a hardcoded `locale="en"`.
@@ -299,7 +299,7 @@ These use `getSessionUserId()` and fall back to a shared legacy `userId = null` 
 
 - Account (`src/app/(app)/account`) is server-rendered with `force-dynamic` + `getServerSession`; the client seeds from `initialSession` and uses query-param tabs (`?tab=`) rendered as a plain `<nav>`, not Radix Tabs. **Profile** shows identity badges, stat cards, an editable name (email disabled) and Connected Accounts; save PATCHes `/api/auth/user` then calls `session.update({name})`. **Preferences** has light/dark/system buttons, a language select hardcoded to en/ru/ar, and notification toggles. **Security** has change-password (only when `hasPassword`), a `SessionManagerCard` that lists/revokes sessions, and a delete-account danger zone. Account strings are hardcoded English, not next-intl.
 - Admin (`src/app/[locale]/admin`) registers seven sections: `dashboard`, `content`, `media`, `books`, `users`, `settings`, `preview`. `preview` has `component: null` and shows a placeholder with an Open Site button; the sidebar mirrors the registry with an active emerald highlight. All six real views are code-split with `next/dynamic { ssr: false }`; `AdminPanel` creates one `QueryClient` per mount and animates section changes with `AnimatePresence`.
-- Admin auth state persists in `useAdminStore` (localStorage `noor-admin-auth`, version 1); login POSTs `/api/admin/auth` and stores the token under `noor-admin-token`.
+- Admin auth state persists only as a boolean in `useAdminStore` (localStorage `noor-admin-auth`, version 1); login POSTs `/api/admin/auth`, which sets the HttpOnly `noor_admin_session` cookie, and logout POSTs `/api/admin/auth/logout`. No admin token is stored in JavaScript. A 401 from any admin view clears the state.
 
 ### 8.5 State
 
@@ -327,25 +327,25 @@ TanStack Query is scoped to two islands: the admin panel (per-mount `QueryClient
 
 ### 10.1 Vercel
 
-- `vercel.json` supplies the CSP plus `X-XSS-Protection`, and cache rules: `/sw.js` no-store with `Service-Worker-Allowed: /`, `/manifest.json` one hour, `/icons/*` one year immutable.
+- `vercel.json` supplies `X-XSS-Protection` and cache rules: `/sw.js` no-store with `Service-Worker-Allowed: /`, `/manifest.json` one hour, `/icons/*` one year immutable. The CSP itself is sent by the app.
 - CI deploys PRs as preview (`--prod=false`) and pushes to `main` as production (`--prod=true`) through `amondnet/vercel-action` with `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID`.
 
 ### 10.2 Hostinger VPS
 
 - Documented target: Ubuntu 22.04/24.04, Node 22 LTS, Caddy 2 with automatic HTTPS, PostgreSQL 16 (docker-compose bound to `127.0.0.1`, or native), optional Redis; app at `/var/www/noor` running as the `noor` user.
 - `deploy/noor.service` runs `/usr/bin/node /var/www/noor/standalone/server.js` with `HOSTNAME=127.0.0.1`, `PORT=3000`, `Restart=always`/5s, plus `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=strict`, `ProtectHome`, and `ReadWritePaths=/var/www/noor`.
-- `scripts/deploy-hostinger.sh`: fetch/checkout/pull `--ff-only`, `npm ci`, `prisma generate`, `prisma migrate deploy` (optional `--seed`), `npm run build`, stage `.next/standalone` to `/var/www/noor/standalone` plus `public`, `.next/static`, and `node_modules/.prisma` engines, warn if `.env` is missing, chown and `systemctl restart`, then poll `http://127.0.0.1:3000/api/health` every 2s for up to 15 tries. Caddy reverse-proxies everything else to `127.0.0.1:3000` with `X-Forwarded-*`, caches `/_next/static/*`, `/icons/*`, `/manifest.json`, and `/sw.js` as one-year immutable, and gives audio/text API paths a 7-day browser cache.
+- `scripts/deploy-hostinger.sh`: fetch/checkout/pull `--ff-only`, `npm ci`, `prisma generate`, `prisma migrate deploy` (optional `--seed`), `npm run build`, stage `.next/standalone` to `/var/www/noor/standalone` plus `public`, `.next/static`, and `node_modules/.prisma` engines, warn if `.env` is missing, chown and `systemctl restart`, then poll `http://127.0.0.1:3000/api/health` every 2s for up to 15 tries. Caddy reverse-proxies everything else to `127.0.0.1:3000` with `X-Forwarded-*`, caches `/_next/static/*` and `/icons/*` for one year, gives `/manifest.json` a one-hour cache, forces `/sw.js` revalidation, and gives audio/text API paths a 7-day browser cache.
 
 ### 10.3 CI
 
-`.github/workflows/ci.yml` runs on push and PR to `main`, `develop`, and `master`: **lint-and-typecheck** (Bun with frozen lockfile, `prisma generate`, eslint, tsc); **test** (`postgres:16-alpine` service database `noor_test`, `prisma migrate deploy`, Vitest); **build** (needs both; `prisma generate`, `next build`, one-day `.next` + `public` artifact); **deploy-preview** for PRs; **deploy-production** for pushes to `main`, in the `production` environment.
+`.github/workflows/ci.yml` runs on push and PR to `main`, `develop`, and `master`: **lint-and-typecheck** (npm with `package-lock.json`, `prisma generate`, eslint, tsc); **test** (`postgres:16-alpine` service database `noor_test`, `prisma migrate deploy`, Vitest); **build** (needs both; `prisma generate`, `next build`, one-day `.next` + `public` artifact); **deploy-preview** for PRs; **deploy-production** for pushes to `main`, in the `production` environment. npm is the single package manager for CI and the VPS; `bun.lock` is no longer tracked.
 
 - `.github/workflows/deploy-hostinger.yml` runs the VPS deploy over SSH on pushes to `main` and `master`. Its job-level `if: ${{ secrets.VPS_HOST != '' }}` uses the `secrets` context where GitHub does not allow it, so the intended silent skip probably fails workflow validation; gate on repository `vars` or inside a step instead.
 - **Branch mismatch:** the local default is `master`, but Vercel production deploys only from `main`. A push to `master` builds/tests and deploys the VPS, not Vercel production.
 
 ### 10.4 Environment
 
-Required (uncommented) in `.env.example`: `DATABASE_URL` (PostgreSQL), `ADMIN_PASSWORD`, `ADMIN_SECRET`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `RESEND_API_KEY`, and `EMAIL_FROM`. `APP_URL` is commented but required in production for scheduled cache-warming absolute URLs. Optional groups: Quran/prayer upstream overrides, Upstash REST URL and token, storage (`BLOB_READ_WRITE_TOKEN` or S3), analytics (`NEXT_PUBLIC_GA_ID`, PostHog), Sentry, and public default location/prayer-method values. Two omissions: `LOG_LEVEL` is read by the logger but absent from `.env.example`, and Caddy's `SITE_ADDRESS` exists only in docs and `Caddyfile`.
+Required (uncommented) in `.env.example`: `DATABASE_URL` (PostgreSQL), `ADMIN_PASSWORD`, `ADMIN_SECRET`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `NEXT_PUBLIC_SITE_URL`, `RESEND_API_KEY`, and `EMAIL_FROM`. Production startup aborts if these are missing, too short, or placeholders. `TRUSTED_PROXY_COUNT=1` is required behind Caddy (otherwise IP rate limits share one bucket); `APP_URL` is commented but required in production for scheduled cache-warming absolute URLs; `ADMIN_TOKEN_VERSION` can be rotated to revoke all admin sessions. Optional groups: Quran/prayer upstream overrides, Upstash REST URL and token, storage (`BLOB_READ_WRITE_TOKEN` or S3), analytics (`NEXT_PUBLIC_GA_ID`, PostHog), Sentry, and public default location/prayer-method values. Caddy's `SITE_ADDRESS` exists only in docs and `Caddyfile`.
 
 ## 11. Known quirks and gotchas
 
@@ -353,14 +353,14 @@ Required (uncommented) in `.env.example`: `DATABASE_URL` (PostgreSQL), `ADMIN_PA
 2. **Windows Prisma engine lock and shared `.next/`.** A running dev server holds the Prisma query-engine DLL, so `prisma generate` and builds can fail until the server is stopped. `next dev` and `next build` also share `.next/`; stop the dev server before regenerating or building.
 3. **POSIX env syntax in `start`.** `NODE_ENV=production node .next/standalone/server.js` does not set the variable in Windows PowerShell. Use the systemd unit on the VPS or set the env explicitly on Windows.
 4. **Two routing definitions.** `src/i18n/routing.ts` (en/ru/ar with pathnames) versus `src/i18n/request.ts` (six locales, no pathnames). Client navigation helpers can accept locales the middleware never routes.
-5. **Root `lang` is always `en`.** Arabic and Russian `lang`/`dir` are applied client-side by `HtmlDirSync`; SSR output is monolingual.
+5. **Root `lang`/`dir` come from the proxy header.** `src/proxy.ts` sets `x-noor-locale` from the URL; the root layout reads it server-side. Any new rewrite path must preserve request headers (the internal-rewrite marker does), and non-localized routes fall back to English.
 6. **Headerless account page.** `/en/account` renders without the app-shell header because `AppLayout` is imported but unused (section 4.4). Admin is reachable at `/{locale}/admin` (fixed).
-7. **No CSP on the VPS.** CSP lives only in `vercel.json`; Caddy adds the other headers but not CSP.
+7. **Admin sessions are cookies.** Login sets `noor_admin_session` (HttpOnly, SameSite=Strict, 8h). JavaScript must not expect a token; API clients and tests may use the Bearer form. Rotate `ADMIN_TOKEN_VERSION` to revoke all sessions.
 8. **Service-worker caching is deliberately narrow.** `/sw.js` revalidates (Caddy + Vercel agree) and user-data APIs are network-only; any new public catalog route must be added to `CACHEABLE_API_PATHS` in `public/sw.js`, and per-user routes must never be.
 9. **Anonymous ownership is device-scoped.** Bookmark/collection/progress/prayer-log/dhikr rows written before the `anonymousId` migration have `anonymousId = NULL` and are no longer visible to any visitor (they were previously shared by everyone). The signed `noor_anon` cookie is the identity; `ANON_ID_SECRET` is optional (derived from `NEXTAUTH_SECRET` when unset).
 10. **JWT versus rememberMe.** The cookie is statically 7 days; `rememberMe` only extends the DB `UserSession` row to 30 days. A user who chose "remember me" is still signed out by the cookie after 7 days.
 11. **Route-level inconsistencies.** `/api/auth/reset-password/validate` has no `maxDuration`; `/api/quran/surah/[id]` lacks the numeric `id` validation its siblings have; cache-header style varies across public catalogs.
-12. **Minor stale declarations.** `[locale]/page.tsx` declares a `viewport` that is never exported, and the root layout and root page export conflicting `userScalable`/`maximumScale` values.
+12. **Prayer dates use two formats.** The client and cache key use `YYYY-MM-DD`; Aladhan's path expects `DD-MM-YYYY`, so `/api/prayer-times` converts before the upstream call (passing ISO through returns 2021 timings). The client also sends the date explicitly and keys its cache by location-local day (v3).
 13. **Hardcoded JSON-LD rating.** The root layout emits `aggregateRating` 4.8 with 1250 ratings regardless of real data. Update or remove it before claiming it is real.
 14. **Resend testing mode.** The Resend account is in testing mode, so mail only delivers to the account owner's address. Use the verified owner inbox when testing verification, reset, contact, and newsletter flows.
 15. **Service-worker allowlist drift and legacy copy.** Any new public catalog route must be added to `public/sw.js`; any new per-user route must not be. `messages/*.json` at the repo root (ar, bn, en, fr, id, ms, tr, ur) is a legacy next-intl copy; live catalogs are `src/messages/*.json` and `src/lib/i18n/locales`. AGENTS.md says change both when in doubt.

@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useNoorStore, type NoorViewType } from '@/stores/useNoorStore';
 import { SettingsProvider } from '@/lib/app-settings';
 import NoorShell from '@/components/noor/NoorShell';
+import { usePathname, useRouter } from '@/i18n/request';
 
 type AppViewType = 'prayer-times' | 'quran' | 'dhikr' | 'qibla' | 'ebooks' | 'calendar';
 
@@ -17,6 +18,25 @@ const routeToView: Record<AppViewType, NoorViewType> = {
   'calendar': 'calendar',
 };
 
+/** In-app view ↔ website route, so Back and deep links stay in sync. */
+const viewToPath: Partial<
+  Record<NoorViewType, '/prayer-times' | '/quran' | '/dhikr' | '/qibla' | '/calendar'>
+> = {
+  home: '/prayer-times',
+  quran: '/quran',
+  tasbeeh: '/dhikr',
+  qibla: '/qibla',
+  calendar: '/calendar',
+};
+
+const pathToView: Partial<Record<string, NoorViewType>> = {
+  '/prayer-times': 'home',
+  '/quran': 'quran',
+  '/dhikr': 'tasbeeh',
+  '/qibla': 'qibla',
+  '/calendar': 'calendar',
+};
+
 export default function NoorAppWrapper({
   locale,
   initialView
@@ -25,6 +45,10 @@ export default function NoorAppWrapper({
   initialView?: AppViewType
 }) {
   const setCurrentView = useNoorStore((s) => s.setCurrentView);
+  const currentView = useNoorStore((s) => s.currentView);
+  const pathname = usePathname();
+  const router = useRouter();
+  const syncedOnceRef = useRef(false);
 
   // The Quran views (ReaderView, SearchView, TafsirPanel, TranslationsLibrary)
   // use TanStack Query. Without this provider they crash at render with
@@ -48,6 +72,25 @@ export default function NoorAppWrapper({
       setCurrentView(routeToView[initialView]);
     }
   }, [initialView, setCurrentView]);
+
+  // URL → view (deep link or browser Back).
+  useEffect(() => {
+    const view = pathToView[pathname];
+    if (view && view !== currentView) setCurrentView(view);
+  }, [pathname, currentView, setCurrentView]);
+
+  // View → URL (bottom nav/sidebar). Skip the first render: the incoming URL
+  // already determines the initial view.
+  useEffect(() => {
+    if (!syncedOnceRef.current) {
+      syncedOnceRef.current = true;
+      return;
+    }
+    const target = viewToPath[currentView];
+    if (target && pathname !== target) {
+      router.push(target);
+    }
+  }, [currentView, pathname, router]);
 
   return (
     <QueryClientProvider client={queryClient}>

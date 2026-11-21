@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -76,12 +77,43 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const bookmark = await db.bookmark.create({
-      data: { ...owner, surahNumber, ayahNumber, collectionId, note },
+    // Idempotent retry: the same ayah in the same collection is one bookmark.
+    // A partial unique index backs this check against concurrent requests.
+    const where = {
+      ...owner,
+      surahNumber,
+      ayahNumber,
+      collectionId: collectionId ?? null,
+    };
+    const existing = await db.bookmark.findFirst({
+      where,
       include: { collection: true },
     });
+    if (existing) {
+      return NextResponse.json(existing);
+    }
 
-    return NextResponse.json(bookmark, { status: 201 });
+    try {
+      const bookmark = await db.bookmark.create({
+        data: { ...owner, surahNumber, ayahNumber, collectionId, note },
+        include: { collection: true },
+      });
+
+      return NextResponse.json(bookmark, { status: 201 });
+    } catch (error) {
+      // Concurrent retry lost the race — return the row that won.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const raced = await db.bookmark.findFirst({
+          where,
+          include: { collection: true },
+        });
+        if (raced) return NextResponse.json(raced);
+      }
+      throw error;
+    }
   } catch (error) {
     log.error('create failed', { error });
     return NextResponse.json({ error: 'Failed to create bookmark' }, { status: 500 });

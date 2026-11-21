@@ -24,6 +24,19 @@ export function isEmailConfigured(env: Env = process.env): boolean {
   );
 }
 
+/**
+ * Escape user-controlled values before interpolating them into HTML email.
+ * Contact-form fields would otherwise inject markup into the operator inbox.
+ */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export function buildVerificationUrl(token: string, env: Env = process.env): string {
   return `${getAppUrl(env)}/verify-email?token=${encodeURIComponent(token)}`;
 }

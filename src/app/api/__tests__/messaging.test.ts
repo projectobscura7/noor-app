@@ -247,6 +247,33 @@ describe('POST /api/contact', () => {
     expect(errorMock).toHaveBeenCalledWith('contact form failed', { error: expect.any(Error) });
   });
 
+  it('escapes HTML in the operator email and rejects CRLF in headers', async () => {
+    const res = await contactPost(
+      postJson('/api/contact', {
+        ...validContact,
+        name: '<b>Eve</b>',
+        subject: 'Hello <script>',
+        message: 'Line one\n<img src=x onerror=alert(1)>',
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const html = sendEmailMock.mock.calls[0][2];
+    expect(html).toContain('&lt;b&gt;Eve&lt;/b&gt;');
+    expect(html).toContain('&lt;script&gt;');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(html).not.toContain('<script>');
+    expect(html).not.toContain('<img src=x');
+
+    const bad = await contactPost(
+      postJson('/api/contact', {
+        ...validContact,
+        subject: 'Hi\r\nBcc: evil@example.com',
+      })
+    );
+    expect(bad.status).toBe(400);
+  });
+
   it('stores a CONTACT feedback row and trims/lowercases the submitted values', async () => {
     const res = await contactPost(
       postJson('/api/contact', {
