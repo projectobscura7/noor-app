@@ -160,7 +160,7 @@ Enums: `PostStatus` (DRAFT/PUBLISHED/ARCHIVED), `FeedbackType` (BUG/FEATURE/RATI
 
 ### 6.2 Admin auth
 
-- Admin is separate from NextAuth. `src/lib/admin-auth.ts` reads `ADMIN_PASSWORD`/`ADMIN_SECRET`; in production, missing env vars disable admin instead of falling back. Dev-only fallback credentials exist when `NODE_ENV !== 'production'`; never rely on them.
+- Admin is separate from NextAuth. `src/lib/admin-auth.ts` reads `ADMIN_PASSWORD`/`ADMIN_SECRET` from env only; empty strings and template placeholders (`change-me…`, `noor2024`, …) are treated as unset, so admin login is disabled until real values are configured. There are no hardcoded development fallbacks. Production startup additionally aborts via `src/lib/env.ts` / `src/instrumentation.ts` if these (or `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `RESEND_API_KEY`, `EMAIL_FROM`) are missing or placeholder.
 - Tokens are HMAC-SHA256 in the format `noor.<expMs>.<hexSig>`, with a 24h TTL, verified with `timingSafeEqual`. Routes require `Authorization: Bearer <token>`; login is limited to 5 attempts/min/IP.
 - Every `/api/admin/*` route except `POST /api/admin/auth` calls `checkAdminAuth()` and returns 401 otherwise.
 

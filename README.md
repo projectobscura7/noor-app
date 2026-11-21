@@ -54,12 +54,15 @@ npm run dev            # http://localhost:3000
 |-----|---------|
 | `DATABASE_URL` | PostgreSQL connection string |
 | `NEXTAUTH_SECRET` | next-auth session secret — `openssl rand -base64 32` |
-| `NEXTAUTH_URL` | `http://localhost:3000` in dev, your prod URL in prod |
-| `ADMIN_PASSWORD`, `ADMIN_SECRET` | Admin panel login (never use defaults in prod) |
+| `NEXTAUTH_URL` | `http://localhost:3000` in dev; in production a public `https://` URL |
+| `ADMIN_PASSWORD`, `ADMIN_SECRET` | Admin panel login — random values, never placeholders |
+| `NEXT_PUBLIC_SITE_URL` | Canonical URL for metadata and email links (falls back to `NEXTAUTH_URL`) |
+| `RESEND_API_KEY` + `EMAIL_FROM` | Required in production: signup verification and password reset (verified Resend domain) |
 
-Optional: `RESEND_API_KEY` + `EMAIL_FROM` (email verification/reset), `GOOGLE_*`/`GITHUB_*`
-(OAuth), `UPSTASH_REDIS_REST_URL/TOKEN` (caching + rate limiting), `SENTRY_*`, storage vars.
-See `.env.example` for the full annotated list.
+**Config is validated at startup** (`src/lib/env.ts` via `src/instrumentation.ts`). Production refuses to boot when a required secret is missing, shorter than 32 characters, left at a `.env.example` placeholder (`change-me…`, `noor2024`, …), or when `NEXTAUTH_URL` is not a public HTTPS URL. In development missing/failed email delivery returns a visible verification or reset link in the UI instead of silently creating an unverifiable account.
+
+OAuth (`GOOGLE_*`/`GITHUB_*`), `UPSTASH_REDIS_REST_URL/TOKEN` (caching + rate limiting),
+`SENTRY_*` and storage vars are optional. See `.env.example` for the full annotated list.
 
 > ⚠️ `.env` is gitignored and must never be committed. `.env.example` is the template.
 

@@ -21,6 +21,7 @@ export default function VerifyEmailForm() {
   const [error, setError] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [email, setEmail] = useState('');
+  const [devVerificationUrl, setDevVerificationUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (tokenFromUrl) {
@@ -74,7 +75,15 @@ export default function VerifyEmailForm() {
       });
 
       if (res.ok) {
-        toast.success('Verification email sent!');
+        const data = (await res.json().catch(() => ({}))) as {
+          devVerificationUrl?: string;
+        };
+        if (typeof data.devVerificationUrl === 'string') {
+          setDevVerificationUrl(data.devVerificationUrl);
+          toast.info('Email delivery is not configured here; use the development link below.');
+        } else {
+          toast.success('Verification email sent!');
+        }
         setResendCooldown(60);
       } else {
         const data = await res.json();
@@ -204,6 +213,18 @@ export default function VerifyEmailForm() {
                 : 'Resend verification email'}
             </Button>
           </div>
+
+          {devVerificationUrl && (
+            <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-200 space-y-2">
+              <p>Email delivery is not configured in this environment.</p>
+              <a
+                href={devVerificationUrl}
+                className="inline-flex font-medium text-amber-100 underline underline-offset-2 hover:text-white"
+              >
+                Open the development verification link
+              </a>
+            </div>
+          )}
         </div>
       )}
 

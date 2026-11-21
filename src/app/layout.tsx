@@ -10,6 +10,7 @@ import { AnalyticsProvider } from "@/components/analytics-provider";
 import { Analytics } from "@vercel/analytics/react";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
+import { getAppUrl } from "@/lib/env";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -43,7 +44,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  metadataBase: new URL(getAppUrl()),
   title: "Noor — Your Islamic Companion",
   description: "Prayer times, Quran, Dhikr counter, Qibla compass, and a curated Islamic ebook library — all in one beautiful app.",
   keywords: ["prayer times", "quran", "dhikr", "tasbih", "qibla", "islamic app", "hijri calendar", "islamic ebooks"],

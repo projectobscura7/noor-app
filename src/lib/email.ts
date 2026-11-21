@@ -1,11 +1,18 @@
 import { Resend } from 'resend';
+import { getAppUrl } from '@/lib/env';
+import {
+  EmailDeliveryError,
+  buildPasswordResetUrl,
+  buildVerificationUrl,
+  isEmailConfigured,
+} from '@/lib/email-shared';
 
-const apiKey = process.env.RESEND_API_KEY;
-const fromEmail = process.env.EMAIL_FROM || 'Noor <noreply@noor.app>';
-const appUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+const apiKey = process.env.RESEND_API_KEY?.trim();
+const fromEmail = process.env.EMAIL_FROM?.trim() || '';
 
-// Only initialize Resend if API key is provided and not a placeholder
-const resend = (apiKey && !apiKey.includes('placeholder')) ? new Resend(apiKey) : null;
+// Only initialize Resend when a real key AND sender address are configured.
+// Template placeholders count as unconfigured (see src/lib/email-shared.ts).
+const resend = isEmailConfigured() && apiKey ? new Resend(apiKey) : null;
 
 function baseTemplate(content: string, preheader: string): string {
   return `
@@ -56,25 +63,36 @@ function button(url: string, text: string): string {
 }
 
 export async function sendEmail(to: string, subject: string, html: string): Promise<void> {
-  if (!resend) {
-    console.warn('[Email] Resend not configured, skipping email to', to);
-    return;
+  if (!resend || !fromEmail) {
+    throw new EmailDeliveryError(
+      'not_configured',
+      'Email delivery is not configured (RESEND_API_KEY/EMAIL_FROM).'
+    );
   }
   try {
-    await resend.emails.send({
+    const result = await resend.emails.send({
       from: fromEmail,
       to,
       subject,
       html,
     });
+    if (result.error) {
+      throw new EmailDeliveryError(
+        'provider_rejected',
+        result.error.message || 'The email provider rejected the message.'
+      );
+    }
   } catch (error) {
-    console.error('[Email] Failed to send email:', error);
-    throw error;
+    if (error instanceof EmailDeliveryError) throw error;
+    throw new EmailDeliveryError(
+      'send_failed',
+      error instanceof Error ? error.message : 'Email delivery failed.'
+    );
   }
 }
 
 export async function sendVerificationEmail(email: string, name: string, token: string): Promise<void> {
-  const verifyUrl = `${appUrl}/verify-email?token=${token}`;
+  const verifyUrl = buildVerificationUrl(token);
   const html = baseTemplate(
     `
     <h1 style="margin: 0 0 16px; color: #F5F0E8; font-size: 24px;">Welcome to Noor, ${name}!</h1>
@@ -88,7 +106,7 @@ export async function sendVerificationEmail(email: string, name: string, token: 
 }
 
 export async function sendPasswordResetEmail(email: string, name: string, token: string): Promise<void> {
-  const resetUrl = `${appUrl}/reset-password?token=${token}`;
+  const resetUrl = buildPasswordResetUrl(token);
   const html = baseTemplate(
     `
     <h1 style="margin: 0 0 16px; color: #F5F0E8; font-size: 24px;">Reset your password, ${name}</h1>
@@ -102,7 +120,7 @@ export async function sendPasswordResetEmail(email: string, name: string, token:
 }
 
 export async function sendWelcomeEmail(email: string, name: string): Promise<void> {
-  const appLink = `${appUrl}/en/quran`;
+  const appLink = `${getAppUrl()}/en/quran`;
   const html = baseTemplate(
     `
     <h1 style="margin: 0 0 16px; color: #F5F0E8; font-size: 24px;">Welcome to Noor, ${name}!</h1>

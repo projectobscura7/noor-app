@@ -6,6 +6,10 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
 import { generateToken, hashToken, TOKEN_EXPIRY } from '@/lib/tokens';
 import { sendVerificationEmail } from '@/lib/email';
+import {
+  buildVerificationUrl,
+  isEmailConfigured,
+} from '@/lib/email-shared';
 
 const log = createLogger('auth/register');
 
@@ -23,6 +27,14 @@ export async function POST(request: NextRequest) {
   }
   if (!(await isDbAvailable())) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+  }
+  // Fail before creating an account that can never be verified. In
+  // development the route still works and returns a dev verification link.
+  if (process.env.NODE_ENV === 'production' && !isEmailConfigured()) {
+    return NextResponse.json(
+      { error: 'Email delivery is not configured. Registration is temporarily unavailable.' },
+      { status: 503 }
+    );
   }
 
   try {
@@ -55,11 +67,28 @@ export async function POST(request: NextRequest) {
         data: { token: tokenHash, email, userId: existing.id, expires },
       });
 
-      await sendVerificationEmail(existing.email, existing.name ?? 'User', plainToken);
+      let devVerificationUrl: string | undefined;
+      try {
+        await sendVerificationEmail(existing.email, existing.name ?? 'User', plainToken);
+      } catch (error) {
+        if (process.env.NODE_ENV !== 'production') {
+          // Any delivery failure (unconfigured, Resend testing-mode rejection,
+          // provider outage) must still leave a usable path in development.
+          devVerificationUrl = buildVerificationUrl(plainToken);
+          log.warn('verification email not delivered; returning development link', { error });
+        } else {
+          log.error('verification email failed (resend)', { error });
+          return NextResponse.json(
+            { error: 'Verification email could not be sent. Please try again later.' },
+            { status: 502 }
+          );
+        }
+      }
 
       return NextResponse.json({
         user: { id: existing.id, email: existing.email, name: existing.name },
-        message: 'Verification email resent. Please check your inbox.'
+        message: 'Verification email resent. Please check your inbox.',
+        ...(devVerificationUrl ? { devVerificationUrl } : {}),
       }, { status: 200 });
     }
 
@@ -82,20 +111,31 @@ export async function POST(request: NextRequest) {
       return { user: newUser, token: plainToken };
     });
 
-    // Best-effort: the account is created even if mail fails (L2).
-    // Dev fallback: print the verification link so local signups can always
-    // be completed even when the email provider is misconfigured.
+    // Best-effort: the account is created even if mail fails. In development
+    // return the verification link so local signups cannot dead-end; in
+    // production surface a provider failure instead of pretending it succeeded.
+    let devVerificationUrl: string | undefined;
     try {
       await sendVerificationEmail(user.user.email, user.user.name ?? 'User', user.token);
     } catch (error) {
-      const appUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
-      log.warn('verification email failed after successful registration', { error });
-      log.info('verification link (email failed)', {
-        url: `${appUrl}/verify-email?token=${encodeURIComponent(user.token)}`,
-      });
+      if (process.env.NODE_ENV !== 'production') {
+        // Any delivery failure (unconfigured, Resend testing-mode rejection,
+        // provider outage) must still leave a usable path in development.
+        devVerificationUrl = buildVerificationUrl(user.token);
+        log.warn('verification email not delivered; returning development link', { error });
+      } else {
+        log.error('verification email failed after successful registration', { error });
+        return NextResponse.json(
+          { error: 'Account created, but the verification email could not be sent. Please try again later.' },
+          { status: 502 }
+        );
+      }
     }
 
-    return NextResponse.json({ user: user.user }, { status: 201 });
+    return NextResponse.json(
+      { user: user.user, ...(devVerificationUrl ? { devVerificationUrl } : {}) },
+      { status: 201 }
+    );
   } catch (error) {
     log.error('registration failed', { error });
     return NextResponse.json({ error: 'Registration failed' }, { status: 500 });

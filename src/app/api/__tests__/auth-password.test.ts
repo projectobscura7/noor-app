@@ -220,7 +220,10 @@ describe('POST /api/auth/forgot-password', () => {
 
     const res = await forgotPasswordPost(postJson('/api/auth/forgot-password', { email: 'known@example.com' }, ip));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ success: true });
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    // Development exposes the reset link whenever delivery fails.
+    expect(typeof body.devResetUrl).toBe('string');
     expect(mockDb().passwordResetToken.create).toHaveBeenCalledTimes(1);
   });
 
@@ -610,7 +613,9 @@ describe('POST /api/auth/send-verification', () => {
 
     const res = await sendVerificationPost(postJson('/api/auth/send-verification', { token: 'old-token' }, ip));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ success: true });
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(typeof body.devVerificationUrl).toBe('string');
     expect(mockDb().emailVerificationToken.update).toHaveBeenCalledTimes(1);
   });
 
@@ -689,7 +694,9 @@ describe('POST /api/auth/send-verification', () => {
 
     const res = await sendVerificationPost(postJson('/api/auth/send-verification', { email: 'pending@example.com' }, ip));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ success: true });
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(typeof body.devVerificationUrl).toBe('string');
     expect(mockDb().emailVerificationToken.create).toHaveBeenCalledTimes(1);
   });
 

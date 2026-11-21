@@ -14,6 +14,7 @@ export default function ForgotPasswordForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [devResetUrl, setDevResetUrl] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,12 +27,20 @@ export default function ForgotPasswordForm() {
         body: JSON.stringify({ email }),
       });
 
-      const data = await res.json();
+      const data = (await res.json()) as {
+        error?: string;
+        devResetUrl?: string;
+      };
 
       if (res.ok) {
         setSent(true);
         setCooldown(60);
-        toast.success('If the email exists, a reset link has been sent');
+        if (typeof data.devResetUrl === 'string') {
+          setDevResetUrl(data.devResetUrl);
+          toast.info('Email delivery is not configured here; use the development link below.');
+        } else {
+          toast.success('If the email exists, a reset link has been sent');
+        }
       } else {
         toast.error(data.error || 'Failed to send reset email');
       }
@@ -52,8 +61,14 @@ export default function ForgotPasswordForm() {
         body: JSON.stringify({ email }),
       });
       if (res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { devResetUrl?: string };
+        if (typeof data.devResetUrl === 'string') {
+          setDevResetUrl(data.devResetUrl);
+          toast.info('Email delivery is not configured here; use the development link below.');
+        } else {
+          toast.success('Reset email sent again');
+        }
         setCooldown(60);
-        toast.success('Reset email sent again');
       }
     } catch (err) {
       toast.error('Failed to resend');
@@ -142,6 +157,18 @@ export default function ForgotPasswordForm() {
             </p>
             <p className="text-white/50 text-sm mt-2">The link expires in 1 hour.</p>
           </div>
+
+          {devResetUrl && (
+            <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-200 space-y-2">
+              <p>Email delivery is not configured in this environment.</p>
+              <a
+                href={devResetUrl}
+                className="inline-flex font-medium text-amber-100 underline underline-offset-2 hover:text-white"
+              >
+                Open the development reset link
+              </a>
+            </div>
+          )}
 
           <div className="text-center text-sm text-white/50">
             Didn&apos;t receive it?{' '}

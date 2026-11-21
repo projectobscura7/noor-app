@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
+import { assertValidEnv } from '@/lib/env';
 
 /**
  * Server-side Sentry init (Next.js `instrumentation.ts` convention).
@@ -14,7 +15,13 @@ import * as Sentry from '@sentry/nextjs';
  * bundle makes Sentry refuse to initialize.
  */
 export async function register(): Promise<void> {
-  if (process.env.NEXT_RUNTIME === 'nodejs') {
+  // Validate production secrets before serving traffic. Skip during the build
+  // (secrets may intentionally only exist on the runtime host) and on Edge.
+  if (
+    process.env.NEXT_RUNTIME === 'nodejs' &&
+    process.env.NEXT_PHASE !== 'phase-production-build'
+  ) {
+    assertValidEnv();
     Sentry.init({
       dsn: process.env.SENTRY_DSN,
       tracesSampleRate: 1.0,

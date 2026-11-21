@@ -1,22 +1,31 @@
 import { NextRequest } from 'next/server';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { isPlaceholderValue } from '@/lib/env';
 
 /**
  * Admin authentication — hardened (Phase A4).
  *
- * - Credentials come ONLY from env. In production, missing env vars disable
- *   admin access instead of falling back to known defaults.
+ * - Credentials come ONLY from env; there are no development fallbacks and
+ *   template placeholders (`change-me`, `noor2024`, …) are treated as unset.
  * - Issued tokens are HMAC-SHA256 signed and expire (default 24 h).
  * - Signature comparison uses crypto.timingSafeEqual.
  * - Login attempts are rate limited: 5 per minute per IP.
  */
 
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || (process.env.NODE_ENV === 'production' ? '' : 'noor2024');
-const ADMIN_SECRET = process.env.ADMIN_SECRET || process.env.ADMIN_TOKEN || (process.env.NODE_ENV === 'production' ? '' : 'noor-admin-token');
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD?.trim() || '';
+const ADMIN_SECRET = process.env.ADMIN_SECRET?.trim() || '';
 
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const TOKEN_PREFIX = 'noor.';
+
+function isUsableCredential(value: string): boolean {
+  return Boolean(value) && !isPlaceholderValue(value);
+}
+
+function adminConfigured(): boolean {
+  return isUsableCredential(ADMIN_PASSWORD) && isUsableCredential(ADMIN_SECRET);
+}
 
 function sign(data: string): string {
   return createHmac('sha256', ADMIN_SECRET).update(data).digest('hex');
@@ -41,7 +50,7 @@ export function issueAdminToken(): string {
 
 /** Validate a signed, expiring admin token. */
 export function verifyAdminToken(token: string): boolean {
-  if (!ADMIN_SECRET) return false;
+  if (!isUsableCredential(ADMIN_SECRET)) return false;
   if (!token.startsWith(TOKEN_PREFIX)) return false;
   const parts = token.slice(TOKEN_PREFIX.length).split('.');
   if (parts.length !== 2) return false;
@@ -53,7 +62,7 @@ export function verifyAdminToken(token: string): boolean {
 
 /** Check if a request has valid admin authorization. */
 export function checkAdminAuth(request: NextRequest): boolean {
-  if (!ADMIN_SECRET || !ADMIN_PASSWORD) return false;
+  if (!adminConfigured()) return false;
   const auth = request.headers.get('authorization') || '';
   if (!auth.startsWith('Bearer ')) return false;
   return verifyAdminToken(auth.slice(7).trim());
@@ -61,7 +70,7 @@ export function checkAdminAuth(request: NextRequest): boolean {
 
 /** Validate password and return a signed token (null if invalid). */
 export function validateAdminPassword(password: string): string | null {
-  if (!ADMIN_PASSWORD || !ADMIN_SECRET) return null;
+  if (!adminConfigured()) return null;
   if (!safeEqual(password, ADMIN_PASSWORD)) return null;
   return issueAdminToken();
 }

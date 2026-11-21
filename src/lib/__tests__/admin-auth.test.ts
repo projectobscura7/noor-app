@@ -92,4 +92,31 @@ describe('production lockdown', () => {
     expect(checkAdminAuth({ headers: new Headers() } as never)).toBe(false);
     expect(verifyAdminToken(issueAdminToken())).toBe(false);
   });
+
+  it('treats template placeholders as unset credentials', async () => {
+    vi.resetModules();
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('ADMIN_PASSWORD', 'change-me');
+    vi.stubEnv('ADMIN_SECRET', 'change-me-too');
+    const { validateAdminPassword, checkAdminAuth, issueAdminToken, verifyAdminToken } =
+      await import('@/lib/admin-auth');
+
+    expect(validateAdminPassword('change-me')).toBeNull();
+    expect(validateAdminPassword('change-me-too')).toBeNull();
+    expect(checkAdminAuth({ headers: new Headers() } as never)).toBe(false);
+    expect(verifyAdminToken(issueAdminToken())).toBe(false);
+  });
+
+  it('rejects the historical hardcoded fallback credentials', async () => {
+    vi.resetModules();
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('ADMIN_PASSWORD', 'noor2024');
+    vi.stubEnv('ADMIN_SECRET', 'noor-admin-token');
+    const { validateAdminPassword, checkAdminAuth, issueAdminToken, verifyAdminToken } =
+      await import('@/lib/admin-auth');
+
+    expect(validateAdminPassword('noor2024')).toBeNull();
+    expect(checkAdminAuth({ headers: new Headers() } as never)).toBe(false);
+    expect(verifyAdminToken(issueAdminToken())).toBe(false);
+  });
 });

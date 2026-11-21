@@ -74,10 +74,17 @@ Required values (generate secrets with `openssl rand -base64 32`):
 |---|---|
 | `DATABASE_URL` | Postgres URL from §2 |
 | `NEXTAUTH_SECRET` | random 32+ bytes |
-| `NEXTAUTH_URL` | `https://your-domain.com` |
-| `ADMIN_PASSWORD` / `ADMIN_SECRET` | random, not the defaults |
+| `NEXTAUTH_URL` | `https://your-domain.com` (public HTTPS; startup aborts otherwise) |
+| `ADMIN_PASSWORD` / `ADMIN_SECRET` | random 32+ chars — template placeholders abort startup |
+| `NEXT_PUBLIC_SITE_URL` | `https://your-domain.com` (metadata/email links) |
 | `APP_URL` | `https://your-domain.com` (scheduled cache-warming needs an absolute base) |
-| `RESEND_API_KEY` + `EMAIL_FROM` | for verification/reset emails |
+| `RESEND_API_KEY` + `EMAIL_FROM` | **required** — signup verification/reset; sender must use a domain verified at resend.com/domains |
+
+Startup config validation (`src/lib/env.ts`) aborts a production boot when any of
+the secrets above are missing, too short, or still set to a `.env.example`
+placeholder. After deploys, check `journalctl -u noor -n 50`; the service should be
+running without an `EnvValidationError`. Registration additionally returns 503
+instead of creating an unverifiable account when email delivery is not configured.
 
 Optional: `UPSTASH_REDIS_REST_URL/TOKEN` (shared cache/rate limits — on a single
 VPS the in-process fallback works without Redis), `SENTRY_*`, `LOG_LEVEL`.
@@ -155,6 +162,7 @@ Also rotate `ADMIN_PASSWORD`/`NEXTAUTH_SECRET` when the repo is shared/public
 ## 9. Security checklist
 
 - [ ] `.env` never committed; secrets random (no `change-me` defaults)
+- [ ] Service stays up after deploy (startup env validation would abort on missing/placeholder secrets)
 - [ ] UFW enabled: only 22/80/443 open — **5432/6379/3000 closed**
 - [ ] Postgres/Redis bound to 127.0.0.1 (docker-compose already does this)
 - [ ] Caddy runs with `SITE_ADDRESS` set → HTTPS only

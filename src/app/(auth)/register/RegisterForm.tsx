@@ -26,6 +26,7 @@ export default function RegisterForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [devVerificationUrl, setDevVerificationUrl] = useState<string | null>(null);
   const [passwordStrength, setPasswordStrength] = useState(0);
 
   const checkPasswordStrength = (pwd: string) => {
@@ -62,7 +63,10 @@ export default function RegisterForm() {
         body: JSON.stringify({ name, email, password }),
       });
 
-      const data = await res.json();
+      const data = (await res.json()) as {
+        error?: string;
+        devVerificationUrl?: string;
+      };
 
       if (!res.ok) {
         setError(data.error || 'Registration failed');
@@ -72,6 +76,15 @@ export default function RegisterForm() {
 
       trackFormSubmit('register', true);
       trackAuthEvent('register', 'email');
+
+      // Email delivery is not configured locally: show the verification link
+      // instead of pretending an email was sent (or attempting an unverified
+      // sign-in that can only fail).
+      if (data.devVerificationUrl) {
+        setDevVerificationUrl(data.devVerificationUrl);
+        toast.success('Account created. Use the development verification link below.');
+        return;
+      }
 
       toast.success('Account created! Please verify your email.');
 
@@ -244,6 +257,23 @@ export default function RegisterForm() {
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             {error}
           </motion.p>
+        )}
+
+        {devVerificationUrl && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-sm text-amber-200 bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 space-y-2"
+            role="status"
+          >
+            <p>Email delivery is not configured in this environment.</p>
+            <a
+              href={devVerificationUrl}
+              className="inline-flex font-medium text-amber-100 underline underline-offset-2 hover:text-white"
+            >
+              Verify this account now
+            </a>
+          </motion.div>
         )}
 
         <Button

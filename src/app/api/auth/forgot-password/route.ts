@@ -4,6 +4,10 @@ import { getDb } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { generateToken, hashToken, TOKEN_EXPIRY } from '@/lib/tokens';
 import { sendPasswordResetEmail } from '@/lib/email';
+import {
+  buildPasswordResetUrl,
+  isEmailConfigured,
+} from '@/lib/email-shared';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('auth/forgot-password');
@@ -18,6 +22,12 @@ export async function POST(req: NextRequest) {
     const ip = getClientIp(req);
     if (!(await checkRateLimit(`reset:send:${ip}`, { limit: 3, windowMs: 3600_000 }))) {
       return NextResponse.json({ error: 'Too many requests. Please try again later.' }, { status: 429 });
+    }
+    if (process.env.NODE_ENV === 'production' && !isEmailConfigured()) {
+      return NextResponse.json(
+        { error: 'Password reset email is temporarily unavailable. Please try again later.' },
+        { status: 503 }
+      );
     }
 
     const parsed = schema.safeParse(await req.json());
@@ -43,17 +53,26 @@ export async function POST(req: NextRequest) {
       data: { token: tokenHash, email: user.email, userId: user.id, expires },
     });
 
+    let devResetUrl: string | undefined;
     try {
       await sendPasswordResetEmail(user.email, user.name ?? 'User', plainToken);
     } catch (error) {
-      const appUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
-      log.warn('reset email failed', { error });
-      log.info('password reset link (email failed)', {
-        url: `${appUrl}/reset-password?token=${encodeURIComponent(plainToken)}`,
-      });
+      if (process.env.NODE_ENV !== 'production') {
+        // Any delivery failure (unconfigured, Resend testing-mode rejection,
+        // provider outage) must still leave a usable path in development.
+        devResetUrl = buildPasswordResetUrl(plainToken);
+        log.warn('reset email not delivered; returning development link', { error });
+      } else {
+        // Keep the response identical for every address (no account
+        // enumeration) but make the delivery failure visible in logs/Sentry.
+        log.error('reset email failed', { error });
+      }
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      ...(devResetUrl ? { devResetUrl } : {}),
+    });
   } catch (err) {
     log.error('forgot-password failed', { error: err });
     return NextResponse.json({ error: 'Failed to send reset email' }, { status: 500 });

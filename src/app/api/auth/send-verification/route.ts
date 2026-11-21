@@ -3,6 +3,10 @@ import { getDb } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { generateToken, hashToken, TOKEN_EXPIRY } from '@/lib/tokens';
 import { sendVerificationEmail } from '@/lib/email';
+import {
+  buildVerificationUrl,
+  isEmailConfigured,
+} from '@/lib/email-shared';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('auth/send-verification');
@@ -14,11 +18,18 @@ export async function POST(req: NextRequest) {
     if (!(await checkRateLimit(`verify:send:${ip}`, { limit: 3, windowMs: 60_000 }))) {
       return NextResponse.json({ error: 'Too many requests. Please wait a minute.' }, { status: 429 });
     }
+    if (process.env.NODE_ENV === 'production' && !isEmailConfigured()) {
+      return NextResponse.json(
+        { error: 'Email delivery is not configured. Please try again later.' },
+        { status: 503 }
+      );
+    }
 
     const { email, token } = await req.json();
     const db = getDb();
     let userEmail: string;
     let userName: string;
+    let devVerificationUrl: string | undefined;
 
     if (token) {
       // Resend using existing verification token (from expired link)
@@ -49,11 +60,16 @@ export async function POST(req: NextRequest) {
       try {
         await sendVerificationEmail(userEmail, userName, plainToken);
       } catch (error) {
-        const appUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
-        log.warn('verification email failed (resend)', { error });
-        log.info('verification link (email failed)', {
-          url: `${appUrl}/verify-email?token=${encodeURIComponent(plainToken)}`,
-        });
+        if (process.env.NODE_ENV !== 'production') {
+          devVerificationUrl = buildVerificationUrl(plainToken);
+          log.warn('verification email not delivered; returning development link', { error });
+        } else {
+          log.error('verification email failed (resend)', { error });
+          return NextResponse.json(
+            { error: 'Verification email could not be sent. Please try again later.' },
+            { status: 502 }
+          );
+        }
       }
     } else if (email) {
       // Original flow: resend by email
@@ -85,17 +101,25 @@ export async function POST(req: NextRequest) {
       try {
         await sendVerificationEmail(userEmail, userName, plainToken);
       } catch (error) {
-        const appUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
-        log.warn('verification email failed (resend by email)', { error });
-        log.info('verification link (email failed)', {
-          url: `${appUrl}/verify-email?token=${encodeURIComponent(plainToken)}`,
-        });
+        if (process.env.NODE_ENV !== 'production') {
+          devVerificationUrl = buildVerificationUrl(plainToken);
+          log.warn('verification email not delivered; returning development link', { error });
+        } else {
+          log.error('verification email failed (resend by email)', { error });
+          return NextResponse.json(
+            { error: 'Verification email could not be sent. Please try again later.' },
+            { status: 502 }
+          );
+        }
       }
     } else {
       return NextResponse.json({ error: 'Email or token required' }, { status: 400 });
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      ...(devVerificationUrl ? { devVerificationUrl } : {}),
+    });
   } catch (err) {
     console.error('[send-verification] error:', err);
     return NextResponse.json({ error: 'Failed to send verification email' }, { status: 500 });
