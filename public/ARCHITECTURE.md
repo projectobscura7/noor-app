@@ -340,8 +340,8 @@ TanStack Query is scoped to two islands: the admin panel (per-mount `QueryClient
 
 `.github/workflows/ci.yml` runs on push and PR to `main`, `develop`, and `master`: **lint-and-typecheck** (npm with `package-lock.json`, `prisma generate`, eslint, tsc); **test** (`postgres:16-alpine` service database `noor_test`, `prisma migrate deploy`, Vitest); **build** (needs both; `prisma generate`, `next build`, one-day `.next` + `public` artifact); **deploy-preview** for PRs; **deploy-production** for pushes to `main`, in the `production` environment. npm is the single package manager for CI and the VPS; `bun.lock` is no longer tracked.
 
-- `.github/workflows/deploy-hostinger.yml` runs the VPS deploy over SSH on pushes to `main` and `master`. Its job-level `if: ${{ secrets.VPS_HOST != '' }}` uses the `secrets` context where GitHub does not allow it, so the intended silent skip probably fails workflow validation; gate on repository `vars` or inside a step instead.
-- **Branch mismatch:** the local default is `master`, but Vercel production deploys only from `main`. A push to `master` builds/tests and deploys the VPS, not Vercel production.
+- `.github/workflows/deploy-hostinger.yml` runs the VPS deploy over SSH on pushes to `main`; the SSH step is skipped until the `VPS_*` secrets exist (the secret is exposed through a job-level `env` because GitHub does not allow `secrets` in an `if:` expression). It still deploys the branch tip rather than a CI-gated SHA and keeps no previous release for rollback.
+- **Branch note:** the repository default is `main` (local `master` was renamed); Vercel production and the VPS workflow both follow `main`. A push to `main` builds/tests and, when secrets are configured, deploys.
 
 ### 10.4 Environment
 

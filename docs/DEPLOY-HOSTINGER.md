@@ -147,9 +147,10 @@ sudo -u noor bash scripts/deploy-hostinger.sh --seed   # add --seed after conten
 ```
 
 Optional: GitHub Actions → VPS automation is in
-`.github/workflows/deploy-hostinger.yml` — set the repo secrets
-`VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_APP_DIR` and every push to
-`main`/`master` deploys automatically.
+`.github/workflows/deploy-hostinger.yml`. Set the repo secrets
+`VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_APP_DIR`; until `VPS_HOST` exists the
+SSH deploy step is skipped (the rest of CI still runs). The workflow follows
+`main`; it is not yet gated on CI success and does not keep a rollback release.
 
 ## 8. Backups
 

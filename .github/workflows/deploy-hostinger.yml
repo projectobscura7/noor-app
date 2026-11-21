@@ -1,26 +1,32 @@
 name: Deploy to Hostinger VPS
 
 # Optional SSH-based deployment to a Hostinger VPS (docs/DEPLOY-HOSTINGER.md).
-# The job is skipped silently until these repository secrets are configured:
+# The deploy step is skipped until these repository secrets are configured:
 #   VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_APP_DIR
-# Deploys on every push to main/master; the deploy script runs migrations,
-# builds, stages the standalone bundle and restarts the systemd service.
+# Deploys on every push to main (the repository's default branch). The deploy
+# script runs migrations, builds, stages the standalone bundle and restarts the
+# systemd service. This job is intentionally separate from CI; see §10.3 for the
+# remaining CI-gating/rollback gap.
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
 
 jobs:
   deploy-vps:
     name: Deploy to VPS
     runs-on: ubuntu-latest
-    if: ${{ secrets.VPS_HOST != '' }}
     environment: production
+    # `secrets` cannot be referenced in `if:` expressions; expose the one we
+    # gate on through the job environment instead.
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Deploy via SSH
+        if: ${{ env.VPS_HOST != '' }}
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.VPS_HOST }}
@@ -29,8 +35,8 @@ jobs:
           script: |
             cd ${{ secrets.VPS_APP_DIR }}
             git fetch origin
-            git checkout master
-            git pull --ff-only origin master
+            git checkout main
+            git pull --ff-only origin main
             npm ci
             npx prisma generate
             npx prisma migrate deploy
