@@ -137,20 +137,38 @@ curl -s http://127.0.0.1:3000/api/health
 
 ## 7. Deploy updates
 
-The script pulls, installs, migrates, builds, stages the standalone bundle and
-restarts the service:
+The script fetches `main`, installs, migrates, builds, stages the new standalone
+bundle, archives the previous one and restarts the service. The old release
+keeps serving during the build. If the health check fails, the previous release
+is restored automatically.
 
 ```bash
 cd /var/www/noor
-sudo -u noor bash scripts/deploy-hostinger.sh          # or: git pull origin master
+sudo -u noor bash scripts/deploy-hostinger.sh          # deploy main
+sudo -u noor bash scripts/deploy-hostinger.sh --sha <commit>   # exact commit
 sudo -u noor bash scripts/deploy-hostinger.sh --seed   # add --seed after content changes
 ```
 
-Optional: GitHub Actions → VPS automation is in
-`.github/workflows/deploy-hostinger.yml`. Set the repo secrets
-`VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_APP_DIR`; until `VPS_HOST` exists the
-SSH deploy step is skipped (the rest of CI still runs). The workflow follows
-`main`; it is not yet gated on CI success and does not keep a rollback release.
+Run it as the service user (`noor`) with passwordless `sudo systemctl`, or as
+root. Releases are kept in `/var/www/noor/releases` (default: 5). List and roll
+back:
+
+```bash
+sudo -u noor bash scripts/rollback-hostinger.sh --list
+sudo -u noor bash scripts/rollback-hostinger.sh 20261121T101500Z-3997743
+```
+
+Rollback restores the previous standalone bundle only — Prisma migrations are
+forward-only and are not reversed. Keep migrations backward-compatible with the
+release that is currently serving.
+
+**GitHub Actions → VPS:** `.github/workflows/deploy-hostinger.yml` runs only
+after the **CI/CD Pipeline** workflow succeeds for a push to `main`, and deploys
+that exact `head_sha` (manual `workflow_dispatch` deploys current `main`). Set
+the repo secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_APP_DIR`; until
+`VPS_HOST`/`VPS_APP_DIR` exist the SSH step is skipped. The VPS checkout needs a
+deploy key or credential for this private repository. PR/fork CI runs can never
+trigger a production deploy.
 
 ## 8. Backups
 
