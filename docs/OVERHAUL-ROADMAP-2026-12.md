@@ -19,7 +19,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 4. **Raise the product ceiling** — accessibility, motion, i18n completeness, and engagement features.
 5. **Protect the gains** — CI gates, observability, rollback, and documentation that matches reality.
 
-**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is committed (`7b1e045`, 8 files, +916/−22), the data-integrity slice is committed (`7ac289d`, 8 files, +147/−5), the seed-resurrection fix is committed (`586dc3d`, 9 files, +158/−23), and the analytics-privacy slice is committed (`9c348ef`, 6 files, +213/−18). Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Re-verified **640/640 tests, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `Es9-hYZQ8dM4LY3zu3h1k`). Remaining top gaps: prayer/dhikr sync, CI secret scoping/action pinning, and **the password hash in git history**.
+**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is committed (`7b1e045`, 8 files, +916/−22), the data-integrity slice is committed (`7ac289d`, 8 files, +147/−5), the seed-resurrection fix is committed (`586dc3d`, 9 files, +158/−23), the analytics-privacy slice is committed (`9c348ef`, 6 files, +213/−18), and the CI-hardening slice is committed (`90aa795`, 2 files, +52/−35). Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Re-verified **640/640 tests, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `Es9-hYZQ8dM4LY3zu3h1k`). Remaining top gaps: prayer/dhikr sync, performance/UX work, quality gates, and **the password hash in git history**.
 
 ---
 
@@ -98,7 +98,7 @@ Findings are merged into the register in §8. A finding is only accepted with a 
 | **Quran sync shipped; prayer/dhikr sync and conflict timestamps remain** (COR-05) | Bookmarks/collections/lastRead now survive device changes, but prayer logs, dhikr sessions and full read history are still local-only | B / C |
 | **SQLite DB blobs (password hashes) remain in git history** (SEC-05) | Irreversible credential exposure to anyone with repo read access; private today, one visibility change away from public | A / ops |
 | Dev/build dependency advisories (SEC-14) | Supply-chain hygiene; unreachable at runtime today, but expensive to ignore | A |
-| CI exposes all production secrets to every job; mutable action tags (SEC-06) | A compromised install script or action tag can exfiltrate the database/auth/OAuth/email secrets | A / G |
+| ~~CI exposes all production secrets to every job; mutable action tags~~ (SEC-06) | Fixed: secrets are per-job/step, actions are SHA-pinned, checkout credentials are not persisted, `contents: read` | A / G |
 | Analytics can receive reset/verify tokens and account PII (SEC-07) | Third-party property access becomes credential-harvesting access | A |
 | 59 routes without one response/error envelope (ARCH-05) | Contract drift, inconsistent client handling | B |
 | 50 `console.*` and 24 `any` | Weak observability and type safety at boundaries | B / G |
@@ -185,7 +185,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | SEC-01 | Validate every `callbackUrl`/redirect sink through one helper | auth forms | Unit tests cover absolute/protocol-relative/backslash payloads | ✅ Done |
 | SEC-02/03 | Close account pre-hijacking; fix OAuth session identity | register route, auth callbacks | Regression test proves the stored hash is replaced and `user.id` stays the DB id | ✅ Done |
 | SEC-04/09 | Rate-limit heavy public endpoints; reduce audio-bundle concurrency | audio, ZIP, prayer-times, search | 429 under load; peak memory bounded | ✅ Mitigated |
-| SEC-06/07 | CI secret scoping + pinned actions; analytics token/PII hygiene | workflows, analytics | Secrets only in deploy steps; no tokens/PII in analytics | Planned |
+| SEC-06/07 | CI secret scoping + pinned actions; analytics token/PII hygiene | workflows, analytics | Secrets only in deploy/build steps; no tokens/PII in analytics | ✅ Done |
 | SEC-08 | Escape user names in transactional email templates | `email.ts` | HTML injection payload renders as text | ✅ Done |
 | SEC-10 | Per-bucket rate-limit cleanup | `rate-limit.ts` | Mixed-window regression test passes | ✅ Done |
 | COR-01/02/03/04/15 | Fix verified correctness defects (timezone countdown, bookmark duplication, method codes, newsletter 404, blog ISR) | per finding | One regression test per fix | ✅ Done |
@@ -290,7 +290,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | SEC-03 | High | Returning OAuth users received the provider id (Google `sub`) as `session.user.id`; user-scoped APIs broke from the second login | `auth.ts:151-173`, `:200` | **Fixed** — `user.id = existingUser.id` |
 | SEC-04 | High | Audio-bundle endpoint buffered whole surahs with 40 upstream workers and no rate limit (remote OOM/bandwidth DoS) | `audio/bundle/.../route.ts:21,37-57` | **Mitigated** — 5/min/IP, concurrency 40→12; stream frames + global semaphore remain |
 | SEC-05 | High | SQLite blobs containing a scrypt password hash + emails remain reachable in git history (private repo confirmed) | 4 `prisma/prisma/dev.db` blobs | **Open — needs approval**; purge + rotate |
-| SEC-06 | Medium | CI exposes every production secret to all jobs and uses mutable action tags | `.github/workflows/ci.yml:9-24,151,178` | **Planned** — per-job secrets, SHA pins, `permissions: contents: read` |
+| SEC-06 | Medium | CI exposed every production secret to all jobs and used mutable action tags | `.github/workflows/ci.yml:9-24,151,178` | **Fixed** — workflow env removed; test DB job-level, Sentry build-step-only, Vercel tokens deploy-only; all actions SHA-pinned; `contents: read`; timeouts; committed `.env`/`*.db` guard |
 | SEC-07 | Medium | Analytics page-views sent reset/verify tokens (in URLs) and identify email/name to third parties; admin "disabled" toggle ignored | `analytics-provider.tsx:10-25`, `analytics.ts:37-94` | **Fixed** — query strings stripped, auth/account/admin paths skipped in all locales, auto-pageviews disabled, id-only identify, server-side `analytics_enabled` gate (default off); tests added |
 | SEC-08 | Medium | User name interpolated into email HTML unescaped (phishing from the verified sender domain) | `email.ts:98,112,126` | **Fixed** — `escapeHtml(name)` in all three templates |
 | SEC-09 | Medium | Unauthenticated cache-aside flood: arbitrary coords/queries mint upstream calls + Redis keys | `prayer-times/route.ts`, `quran/search/route.ts` | **Mitigated** — 60/min and 30/min limits; cardinality plan |
@@ -388,7 +388,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | ID | Sev | Finding | Evidence | Status / next |
 |---|---|---|---|---|
 | OPS-01 | Medium | Windows Prisma DLL lock blocks local production builds while the dev server runs | AGENTS.md, observed EPERM | **Mitigated** — documented; clean-build script pending |
-| OPS-02 | Medium | No coverage threshold, E2E, Lighthouse, secret-scan or runtime-audit gates | CI | **Planned** |
+| OPS-02 | Medium | No coverage threshold, E2E, Lighthouse, secret-scan or runtime-audit gates | CI | **Partially fixed** — committed-secret/database guard + index assertion added; gitleaks, coverage, E2E and Lighthouse remain |
 | OPS-03 | Low | `start` script used POSIX-only `NODE_ENV=...` (fails in PowerShell) | `package.json` | **Fixed** |
 | OPS-04 | Low | README/AGENTS drift (Prisma 6, 523 tests, `master`, Node 22+) | docs | **Fixed** |
 | OPS-05 | Low | Live sweep expected a JSON admin token after auth moved to an HttpOnly cookie | `scripts/verify-phase-d.js` | **Fixed** — cookie round-trip; 35/37 checks pass (2 environment failures) |
@@ -399,8 +399,8 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 2. **Finish per-user sync**: Quran bookmarks, collections and lastRead now pull/push; add prayer-log + dhikr sync, bulk read history, conflict timestamps, and an anonymous→account claim endpoint.
 3. ~~Fix collection deletion, the `Bookmark.collectionId` index and the CI index assertion~~ — done (`7ac289d`).
 4. ~~Stop lazy seeders from resurrecting deleted content~~ — done (`586dc3d`). Next: pagination for unbounded list reads (DATA-06) and admin bulk-write transactions (DATA-05).
-5. Harden **CI**: scope secrets per job/environment, pin actions to SHAs, add `permissions: contents: read`.
-6. ~~Fix analytics privacy (token/PII leakage + admin toggle)~~ — done (`9c348ef`). Next: scope CI secrets per job and pin actions to SHAs (SEC-06).
+5. ~~Harden CI: scope secrets per job/environment, pin actions to SHAs, add `permissions: contents: read`~~ — done (`90aa795`).
+6. ~~Fix analytics privacy (token/PII leakage + admin toggle)~~ — done (`9c348ef`). Next: dynamic imports, server-rendered MDX and ISR restoration (PERF-02/03/06).
 7. **Split heavy app views** (`dynamic()`), render MDX on the server, and move landing/CMS pages back to ISR.
 8. Localize the **in-app shell and auth/account flows**; add a locale-parity CI check (currently 0 missing keys).
 9. Add **quality gates**: coverage ≥80% for lib/API, Playwright smoke for critical flows, Lighthouse budgets, `npm audit --omit=dev`, dead-export scan.
@@ -501,6 +501,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Identify by id only:** the provider no longer sends email/name/provider; `identifyUser` defensively deletes `email`, `name` and `phone` from traits.
 - **Admin toggle honored:** the root layout reads `settings_analytics_enabled` server-side (60s cache, fail-closed to false) and passes it to the provider. Analytics is off unless an admin explicitly enables it.
 - **Tests:** 3 URL-hygiene tests (query stripping, localized auth paths, public paths). 640 tests total; build `Es9-hYZQ8dM4LY3zu3h1k`.
+
+### 2026-12-02 — CI hardening (committed `90aa795`)
+
+- **Secret scoping:** removed the workflow-level `env` block that exposed the database, auth, OAuth, Resend, Sentry and Upstash secrets to every job. The test job uses only its local service Postgres; Sentry source-map credentials are on the `next build` step only; Vercel tokens are scoped to the two deploy jobs.
+- **Least privilege:** `permissions: contents: read` workflow-wide; `persist-credentials: false` on every checkout; job timeouts; PR-only concurrency cancellation.
+- **Supply chain:** every action is pinned to a full commit SHA (`checkout`, `setup-node`, `upload/download-artifact`, `vercel-action`, `ssh-action`), with the human-readable tag in a comment.
+- **Recurrence guard:** the lint job now fails if a `.env` or `*.db`/`*.sqlite` file is tracked, and the test job already asserts the hand-written indexes after migration.
+- **Still open (OPS-02):** gitleaks, coverage threshold, Playwright E2E, Lighthouse budgets, and a runtime-audit gate.
 
 ---
 
