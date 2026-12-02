@@ -73,6 +73,7 @@ model Bookmark {
   collectionId String?
   note         String?
   createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
   collection   BookmarkCollection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
   user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -90,6 +91,7 @@ model BookmarkCollection {
   description String?
   color       String   @default("#059669")
   createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
   bookmarks   Bookmark[]
   user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 

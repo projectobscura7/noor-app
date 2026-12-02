@@ -23,16 +23,21 @@ import {
   mergeBookmarks,
   mergeCollections,
   mergeReadVerses,
+  pruneRemoteDeletions,
+  remoteBookmarkKeys,
+  remoteCollectionKeys,
   type LocalSnapshot,
   type RemoteBookmark,
   type RemoteCollection,
   type RemoteProgress,
+  type SyncedKeys,
 } from '@/lib/quran-sync';
 import { chunkReadVerses, missingReadVerses } from '@/lib/read-history-sync';
 
 const SYNC_USER_KEY = 'noor-quran-sync-user';
 const CLAIMED_USER_KEY = 'noor-claim-user';
 const PENDING_DELETES_KEY = 'noor-quran-pending-deletes';
+const SYNCED_KEYS_KEY = 'noor-quran-synced-keys';
 // Reading can change lastRead frequently; debounce stays under the 60/min
 // progress-write limit even during continuous scrolling.
 const SYNC_DEBOUNCE_MS = 1500;
@@ -72,6 +77,52 @@ function savePendingDeletes(pending: PendingDeletes): void {
 function snapshot(): LocalSnapshot {
   const state = useQuranStore.getState();
   return { bookmarks: state.bookmarks, collections: state.collections };
+}
+
+/** Natural keys that were on the server after the last successful sync. */
+function loadSyncedKeys(): SyncedKeys | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(SYNCED_KEYS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { bookmarks?: unknown; collections?: unknown };
+    return {
+      bookmarks: new Set(
+        Array.isArray(parsed.bookmarks)
+          ? parsed.bookmarks.filter((key): key is string => typeof key === 'string')
+          : []
+      ),
+      collections: new Set(
+        Array.isArray(parsed.collections)
+          ? parsed.collections.filter((key): key is string => typeof key === 'string')
+          : []
+      ),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveSyncedKeys(keys: SyncedKeys): void {
+  try {
+    localStorage.setItem(
+      SYNCED_KEYS_KEY,
+      JSON.stringify({
+        bookmarks: [...keys.bookmarks],
+        collections: [...keys.collections],
+      })
+    );
+  } catch {
+    // Storage can be unavailable; the in-memory set still works this session.
+  }
+}
+
+function clearSyncedKeys(): void {
+  try {
+    localStorage.removeItem(SYNCED_KEYS_KEY);
+  } catch {
+    // Best effort.
+  }
 }
 
 function readSyncUser(): string | null {
@@ -115,6 +166,9 @@ export function useQuranSync(): void {
   // Deletes that failed (offline) are retried on every reconcile and kept out
   // of the merge so the row is not resurrected locally.
   const pendingDeletesRef = useRef<PendingDeletes>(loadPendingDeletes());
+  // Rows the server had after the last successful sync; a row that disappears
+  // from this set was deleted on another device.
+  const syncedKeysRef = useRef<SyncedKeys | null>(loadSyncedKeys());
 
   useEffect(() => {
     let cancelled = false;
@@ -137,11 +191,16 @@ export function useQuranSync(): void {
         const userId = userIdRef.current;
         if (!userId || cancelled) return;
 
-        // Never upload another account's local data into this account.
+        // Never upload another account's local data into this account, and
+        // never replay its deletes against this account's rows.
         const deviceUser = readSyncUser();
         if (deviceUser && deviceUser !== userId) {
           applyLocal(() => useQuranStore.getState().resetUserData());
           snapshotRef.current = null;
+          pendingDeletesRef.current = { bookmarks: new Set(), collections: new Set() };
+          savePendingDeletes(pendingDeletesRef.current);
+          syncedKeysRef.current = null;
+          clearSyncedKeys();
         }
         if (deviceUser !== userId) writeSyncUser(userId);
 
@@ -158,6 +217,44 @@ export function useQuranSync(): void {
           ? ((await progressRes.json()) as RemoteProgress[])
           : [];
 
+        // 0. Drop local copies of rows that another device deleted, unless
+        //    this device edited them since the last sync (edit beats delete).
+        //    Their keys are remembered so the diff below does not mistake a
+        //    remote deletion for a local one (which would send a DELETE).
+        const prunedBookmarkKeys = new Set<string>();
+        const prunedCollectionKeys = new Set<string>();
+        if (syncedKeysRef.current) {
+          const before = {
+            bookmarks: useQuranStore.getState().bookmarks,
+            collections: useQuranStore.getState().collections,
+          };
+          const pruned = pruneRemoteDeletions(before, syncedKeysRef.current, {
+            bookmarks: remoteBookmarks,
+            collections: remoteCollections,
+          });
+          if (pruned.removedBookmarks > 0 || pruned.removedCollections > 0) {
+            applyLocal(() => {
+              const current = useQuranStore.getState();
+              current.setCollections(pruned.collections);
+              current.setBookmarks(pruned.bookmarks);
+            });
+            const keptBookmarkIds = new Set(pruned.bookmarks.map((bookmark) => bookmark.id));
+            const keptCollectionIds = new Set(
+              pruned.collections.map((collection) => collection.id)
+            );
+            for (const bookmark of before.bookmarks) {
+              if (!keptBookmarkIds.has(bookmark.id)) {
+                prunedBookmarkKeys.add(bookmarkKey(bookmark));
+              }
+            }
+            for (const collection of before.collections) {
+              if (!keptCollectionIds.has(collection.id)) {
+                prunedCollectionKeys.add(collectionKey(collection));
+              }
+            }
+          }
+        }
+
         const state = useQuranStore.getState();
         const previous = snapshotRef.current ?? {
           collections: state.collections,
@@ -167,12 +264,26 @@ export function useQuranSync(): void {
           collections: state.collections,
           bookmarks: state.bookmarks,
         });
+        const removedBookmarks = removed.bookmarks.filter(
+          (bookmark) => !prunedBookmarkKeys.has(bookmarkKey(bookmark))
+        );
+        const removedCollections = removed.collections.filter(
+          (collection) => !prunedCollectionKeys.has(collectionKey(collection))
+        );
 
         // 1. Queue local removals, then retry every pending delete (this also
         //    handles deletes that failed during an earlier offline reconcile).
         const pending = pendingDeletesRef.current;
-        for (const bookmark of removed.bookmarks) pending.bookmarks.add(bookmarkKey(bookmark));
-        for (const collection of removed.collections) pending.collections.add(collectionKey(collection));
+        // The GET above predates the deletes, so rows deleted successfully in
+        // this pass must also be filtered out of the merge; otherwise they
+        // resurrect locally until the next reconcile.
+        const deletedBookmarkKeys = new Set<string>();
+        const deletedCollectionKeys = new Set<string>();
+
+        for (const bookmark of removedBookmarks) pending.bookmarks.add(bookmarkKey(bookmark));
+        for (const collection of removedCollections) {
+          pending.collections.add(collectionKey(collection));
+        }
 
         for (const key of [...pending.bookmarks]) {
           const row = remoteBookmarks.find((remote) => bookmarkKey(remote) === key);
@@ -184,7 +295,10 @@ export function useQuranSync(): void {
             method: 'DELETE',
             credentials: 'same-origin',
           });
-          if (res.ok || res.status === 404) pending.bookmarks.delete(key);
+          if (res.ok || res.status === 404) {
+            pending.bookmarks.delete(key);
+            deletedBookmarkKeys.add(key);
+          }
         }
         for (const key of [...pending.collections]) {
           const row = remoteCollections.find((remote) => collectionKey(remote) === key);
@@ -196,18 +310,25 @@ export function useQuranSync(): void {
             method: 'DELETE',
             credentials: 'same-origin',
           });
-          if (res.ok || res.status === 404) pending.collections.delete(key);
+          if (res.ok || res.status === 404) {
+            pending.collections.delete(key);
+            deletedCollectionKeys.add(key);
+          }
         }
         savePendingDeletes(pending);
         if (cancelled) return;
 
-        // The GET above predates the deletes, so filter removed rows (including
-        // failed deletes, which stay pending) out of the merge.
+        // Filter removed rows (successful deletes and still-pending failures)
+        // out of the merge.
         const survivingRemoteBookmarks = remoteBookmarks.filter(
-          (row) => !pending.bookmarks.has(bookmarkKey(row))
+          (row) =>
+            !pending.bookmarks.has(bookmarkKey(row)) &&
+            !deletedBookmarkKeys.has(bookmarkKey(row))
         );
         const survivingRemoteCollections = remoteCollections.filter(
-          (row) => !pending.collections.has(collectionKey(row))
+          (row) =>
+            !pending.collections.has(collectionKey(row)) &&
+            !deletedCollectionKeys.has(collectionKey(row))
         );
 
         // 2. Merge the server state into local (server ids, notes, history).
@@ -232,6 +353,7 @@ export function useQuranSync(): void {
         // 3. Upload local-only collections, then normalise their ids so
         //    bookmarks can reference the server collection.
         const remoteCollectionNames = new Set(survivingRemoteCollections.map(collectionKey));
+        const uploadedCollectionKeys = new Set<string>();
         for (const collection of useQuranStore.getState().collections) {
           if (remoteCollectionNames.has(collectionKey(collection))) continue;
           const res = await fetch('/api/collections', {
@@ -247,11 +369,19 @@ export function useQuranSync(): void {
           if (!res.ok) continue;
           const saved = (await res.json()) as RemoteCollection;
           remoteCollectionNames.add(collectionKey(saved));
+          uploadedCollectionKeys.add(collectionKey(saved));
           applyLocal(() => {
             const current = useQuranStore.getState();
             current.setCollections(
               current.collections.map((item) =>
-                item.id === collection.id ? { ...item, id: saved.id } : item
+                item.id === collection.id
+                  ? {
+                      ...item,
+                      id: saved.id,
+                      updatedAt: saved.updatedAt ?? item.updatedAt,
+                      dirty: false,
+                    }
+                  : item
               )
             );
             current.setBookmarks(
@@ -264,25 +394,46 @@ export function useQuranSync(): void {
           });
         }
 
-        // 4. Upload local-only bookmarks and push local notes.
+        // 4. Upload local-only bookmarks and push local notes. Clearing
+        //    `dirty` only after a successful write keeps failed pushes
+        //    eligible for upload and safe from remote-deletion pruning.
         const remoteByKey = new Map(
           survivingRemoteBookmarks.map((row) => [bookmarkKey(row), row])
         );
+        const uploadedBookmarkKeys = new Set<string>();
+
+        const markClean = (key: string) => {
+          applyLocal(() => {
+            const current = useQuranStore.getState();
+            current.setBookmarks(
+              current.bookmarks.map((item) =>
+                bookmarkKey(item) === key ? { ...item, dirty: false } : item
+              )
+            );
+          });
+        };
+
         for (const bookmark of useQuranStore.getState().bookmarks) {
           const key = bookmarkKey(bookmark);
           const existing = remoteByKey.get(key);
           if (existing) {
             if ((bookmark.note ?? '') !== (existing.note ?? '')) {
-              await fetch(`/api/bookmarks?id=${encodeURIComponent(existing.id)}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'same-origin',
-                body: JSON.stringify({ note: bookmark.note ?? null }),
-              });
+              const res = await fetch(
+                `/api/bookmarks?id=${encodeURIComponent(existing.id)}`,
+                {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  credentials: 'same-origin',
+                  body: JSON.stringify({ note: bookmark.note ?? null }),
+                }
+              );
+              if (res.ok) markClean(key);
+            } else if (bookmark.dirty) {
+              markClean(key);
             }
             continue;
           }
-          await fetch('/api/bookmarks', {
+          const res = await fetch('/api/bookmarks', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'same-origin',
@@ -293,6 +444,10 @@ export function useQuranSync(): void {
               ...(bookmark.note ? { note: bookmark.note } : {}),
             }),
           });
+          if (res.ok) {
+            uploadedBookmarkKeys.add(key);
+            markClean(key);
+          }
         }
 
         // 4b. Upload read verses that exist only on this device. The bulk
@@ -334,6 +489,18 @@ export function useQuranSync(): void {
           }
         }
 
+        if (cancelled) return;
+
+        // Remember what the server now holds so a later reconcile can tell a
+        // remote deletion apart from a row that was never uploaded.
+        const nextSynced: SyncedKeys = {
+          bookmarks: remoteBookmarkKeys(survivingRemoteBookmarks),
+          collections: remoteCollectionKeys(survivingRemoteCollections),
+        };
+        for (const key of uploadedBookmarkKeys) nextSynced.bookmarks.add(key);
+        for (const key of uploadedCollectionKeys) nextSynced.collections.add(key);
+        syncedKeysRef.current = nextSynced;
+        saveSyncedKeys(nextSynced);
         snapshotRef.current = snapshot();
       } catch {
         // Offline or a server hiccup: keep local state and retry on next change.

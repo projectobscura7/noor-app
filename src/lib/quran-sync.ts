@@ -16,6 +16,7 @@ export interface RemoteBookmark {
   collectionId: string | null;
   note: string | null;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface RemoteCollection {
@@ -24,6 +25,7 @@ export interface RemoteCollection {
   description: string | null;
   color: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface RemoteProgress {
@@ -71,13 +73,36 @@ export function mergeCollections(
       idMap.set(match.id, row.id);
       const index = merged.findIndex((collection) => collection.id === match.id);
       if (index >= 0) {
-        const next: BookmarkCollection = {
-          id: row.id,
-          name: row.name,
-          description: row.description ?? match.description,
-          color: row.color || match.color,
-          createdAt: row.createdAt,
-        };
+        // Collection metadata has no write endpoint yet, so a matched name is
+        // considered in sync; only a newer server copy replaces the details.
+        const localTime = Date.parse(match.updatedAt ?? '');
+        const remoteTime = Date.parse(row.updatedAt ?? '');
+        const localWins =
+          !Number.isFinite(localTime) ||
+          !Number.isFinite(remoteTime) ||
+          localTime >= remoteTime;
+        const next: BookmarkCollection = localWins
+          ? {
+              ...match,
+              id: row.id,
+              name: row.name,
+              description: match.updatedAt
+                ? match.description
+                : (row.description ?? match.description),
+              color: match.updatedAt ? match.color : row.color || match.color,
+              createdAt: row.createdAt,
+              updatedAt: match.updatedAt ?? row.updatedAt,
+              dirty: false,
+            }
+          : {
+              id: row.id,
+              name: row.name,
+              description: row.description ?? undefined,
+              color: row.color,
+              createdAt: row.createdAt,
+              updatedAt: row.updatedAt ?? row.createdAt,
+              dirty: false,
+            };
         merged[index] = next;
         byName.set(key, next);
       }
@@ -88,6 +113,8 @@ export function mergeCollections(
         description: row.description ?? undefined,
         color: row.color,
         createdAt: row.createdAt,
+        updatedAt: row.updatedAt ?? row.createdAt,
+        dirty: false,
       };
       merged.push(next);
       byName.set(key, next);
@@ -135,13 +162,32 @@ export function mergeBookmarks(
     seen.add(key);
     const row = remoteByKey.get(key);
     if (row) {
+      // Newest edit wins. A local row with no `updatedAt` predates this
+      // feature and keeps the old rule (a non-empty local note wins, while the
+      // server fills an empty one) so offline notes are never dropped.
+      const localTime = Date.parse(bookmark.updatedAt ?? '');
+      const remoteTime = Date.parse(row.updatedAt ?? '');
+      const localWins =
+        !Number.isFinite(localTime) ||
+        !Number.isFinite(remoteTime) ||
+        localTime >= remoteTime;
+      const note = localWins
+        ? bookmark.updatedAt
+          ? (bookmark.note ?? undefined)
+          : bookmark.note?.trim()
+            ? bookmark.note
+            : (row.note ?? undefined)
+        : (row.note ?? undefined);
+
       merged.push({
         id: row.id,
         surahNumber: row.surahNumber,
         ayahNumber: row.ayahNumber,
         collectionId: row.collectionId ?? undefined,
-        note: bookmark.note?.trim() ? bookmark.note : (row.note ?? undefined),
+        note,
         createdAt: row.createdAt,
+        updatedAt: localWins ? (bookmark.updatedAt ?? row.updatedAt) : row.updatedAt,
+        dirty: localWins && (note ?? '') !== (row.note ?? ''),
       });
     } else {
       merged.push(bookmark);
@@ -159,10 +205,104 @@ export function mergeBookmarks(
       collectionId: row.collectionId ?? undefined,
       note: row.note ?? undefined,
       createdAt: row.createdAt,
+      updatedAt: row.updatedAt ?? row.createdAt,
+      dirty: false,
     });
   }
 
   return merged;
+}
+
+/**
+ * Pick the note for two copies of the same bookmark during an account claim.
+ * The newer revision wins (including a deliberate clear → null); on a tie or
+ * missing timestamps the account note is kept unless it is empty.
+ */
+export function resolveClaimedNote(
+  account: { note: string | null; updatedAt?: string | Date },
+  device: { note: string | null; updatedAt?: string | Date }
+): string | null {
+  const toTime = (value: string | Date | undefined): number => {
+    if (!value) return Number.NaN;
+    return value instanceof Date ? value.getTime() : Date.parse(value);
+  };
+  const accountTime = toTime(account.updatedAt);
+  const deviceTime = toTime(device.updatedAt);
+  if (Number.isFinite(deviceTime) && (!Number.isFinite(accountTime) || deviceTime > accountTime)) {
+    return device.note ?? null;
+  }
+  return account.note?.trim() ? account.note : (device.note ?? null);
+}
+
+export interface SyncedKeys {
+  bookmarks: Set<string>;
+  collections: Set<string>;
+}
+
+export function remoteBookmarkKeys(rows: RemoteBookmark[]): Set<string> {
+  return new Set(rows.map(bookmarkKey));
+}
+
+export function remoteCollectionKeys(rows: RemoteCollection[]): Set<string> {
+  return new Set(rows.map(collectionKey));
+}
+
+/**
+ * Remove local rows that were synced before but no longer exist on the server
+ * (deleted from another device). A row edited locally since then (`dirty`) is
+ * kept and re-uploaded — an edit is treated as newer than a delete.
+ *
+ * When a deleted collection is pruned, its bookmarks are uncategorized, which
+ * mirrors the server's DELETE behaviour and keeps their natural keys aligned
+ * with the remaining server rows.
+ */
+export function pruneRemoteDeletions(
+  local: { bookmarks: Bookmark[]; collections: BookmarkCollection[] },
+  previous: SyncedKeys,
+  remote: { bookmarks: RemoteBookmark[]; collections: RemoteCollection[] }
+): {
+  bookmarks: Bookmark[];
+  collections: BookmarkCollection[];
+  removedBookmarks: number;
+  removedCollections: number;
+} {
+  const remoteBookmarkKeySet = remoteBookmarkKeys(remote.bookmarks);
+  const remoteCollectionKeySet = remoteCollectionKeys(remote.collections);
+
+  const removedCollectionIds = new Set<string>();
+  const collections = local.collections.filter((collection) => {
+    const key = collectionKey(collection);
+    if (!previous.collections.has(key) || remoteCollectionKeySet.has(key)) return true;
+    if (collection.dirty) return true; // edited locally → keep and re-upload
+    removedCollectionIds.add(collection.id);
+    return false;
+  });
+
+  let removedBookmarks = 0;
+  const bookmarks: Bookmark[] = [];
+  for (const bookmark of local.bookmarks) {
+    const originalKey = bookmarkKey(bookmark);
+    const wasSynced = previous.bookmarks.has(originalKey);
+    const next =
+      bookmark.collectionId && removedCollectionIds.has(bookmark.collectionId)
+        ? { ...bookmark, collectionId: undefined }
+        : bookmark;
+    const stillRemote =
+      remoteBookmarkKeySet.has(bookmarkKey(next)) || remoteBookmarkKeySet.has(originalKey);
+
+    if (wasSynced && !stillRemote && !bookmark.dirty) {
+      removedBookmarks++;
+      continue;
+    }
+    bookmarks.push(next);
+  }
+
+  return {
+    bookmarks,
+    collections,
+    removedBookmarks,
+    removedCollections: removedCollectionIds.size,
+  };
 }
 
 /** Rows present in the previous synced snapshot but gone locally must be deleted. */

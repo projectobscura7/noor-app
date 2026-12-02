@@ -5,6 +5,7 @@ import { getSessionUserId } from '@/lib/auth';
 import { getAnonymousId } from '@/lib/anon-id';
 import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
+import { resolveClaimedNote } from '@/lib/quran-sync';
 
 const log = createLogger('claim');
 
@@ -129,7 +130,7 @@ export async function POST() {
           const existing = userBookmarkByKey.get(key);
 
           if (existing) {
-            const note = existing.note?.trim() ? existing.note : bookmark.note;
+            const note = resolveClaimedNote(existing, bookmark);
             if ((note ?? '') !== (existing.note ?? '')) {
               await tx.bookmark.update({
                 where: { id: existing.id },

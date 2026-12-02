@@ -6,6 +6,10 @@ import {
   mergeBookmarks,
   mergeCollections,
   mergeReadVerses,
+  pruneRemoteDeletions,
+  remoteBookmarkKeys,
+  remoteCollectionKeys,
+  resolveClaimedNote,
   type RemoteBookmark,
   type RemoteCollection,
   type RemoteProgress,
@@ -125,5 +129,200 @@ describe('quran sync reconciliation', () => {
   it('builds a stable natural key', () => {
     expect(bookmarkKey(localBookmark('x', 2, 255, 'c1'))).toBe('2:255:c1');
     expect(bookmarkKey(localBookmark('x', 2, 255))).toBe('2:255:');
+  });
+});
+
+describe('bookmark conflict timestamps', () => {
+  const baseLocal = (overrides: Partial<Bookmark>): Bookmark => ({
+    ...localBookmark('b-local', 1, 1, undefined, 'local note'),
+    ...overrides,
+  });
+  const baseRemote = (overrides: Partial<RemoteBookmark>): RemoteBookmark => ({
+    ...remoteBookmark('b-srv', 1, 1, null, 'server note'),
+    ...overrides,
+  });
+
+  it('lets the newer server note replace an older local edit', () => {
+    const merged = mergeBookmarks(
+      [baseLocal({ updatedAt: '2026-01-02T00:00:00.000Z' })],
+      [baseRemote({ updatedAt: '2026-01-03T00:00:00.000Z' })]
+    );
+
+    expect(merged[0]).toMatchObject({
+      note: 'server note',
+      updatedAt: '2026-01-03T00:00:00.000Z',
+      dirty: false,
+    });
+  });
+
+  it('keeps a newer local edit and marks it for upload', () => {
+    const merged = mergeBookmarks(
+      [baseLocal({ updatedAt: '2026-01-04T00:00:00.000Z', note: 'edited here' })],
+      [baseRemote({ updatedAt: '2026-01-03T00:00:00.000Z' })]
+    );
+
+    expect(merged[0]).toMatchObject({
+      note: 'edited here',
+      updatedAt: '2026-01-04T00:00:00.000Z',
+      dirty: true,
+    });
+  });
+
+  it('lets a newer local clear win over an older server note', () => {
+    const merged = mergeBookmarks(
+      [baseLocal({ updatedAt: '2026-01-04T00:00:00.000Z', note: undefined })],
+      [baseRemote({ updatedAt: '2026-01-03T00:00:00.000Z' })]
+    );
+
+    expect(merged[0].note).toBeUndefined();
+    expect(merged[0].dirty).toBe(true);
+  });
+
+  it('keeps the local copy on an equal timestamp', () => {
+    const merged = mergeBookmarks(
+      [baseLocal({ updatedAt: '2026-01-03T00:00:00.000Z', note: 'local tie' })],
+      [baseRemote({ updatedAt: '2026-01-03T00:00:00.000Z' })]
+    );
+
+    expect(merged[0]).toMatchObject({ note: 'local tie', dirty: true });
+  });
+
+  it('keeps the legacy rule for local rows without a timestamp', () => {
+    const merged = mergeBookmarks(
+      [baseLocal({ note: 'legacy note' })],
+      [baseRemote({ updatedAt: '2026-01-03T00:00:00.000Z', note: 'server note' })]
+    );
+
+    expect(merged[0]).toMatchObject({ note: 'legacy note', dirty: true });
+  });
+});
+
+describe('remote deletion pruning', () => {
+  const collection = (id: string, name: string, dirty = false): BookmarkCollection => ({
+    id,
+    name,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    ...(dirty ? { dirty: true } : {}),
+  });
+  const bookmark = (
+    id: string,
+    surah: number,
+    ayah: number,
+    collectionId?: string,
+    dirty = false
+  ): Bookmark => ({
+    id,
+    surahNumber: surah,
+    ayahNumber: ayah,
+    collectionId,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    ...(dirty ? { dirty: true } : {}),
+  });
+
+  it('removes clean rows that disappeared from the server', () => {
+    const result = pruneRemoteDeletions(
+      {
+        bookmarks: [bookmark('b1', 1, 1), bookmark('b2', 2, 2, undefined, true)],
+        collections: [],
+      },
+      {
+        bookmarks: new Set(['1:1:', '2:2:']),
+        collections: new Set(),
+      },
+      { bookmarks: [], collections: [] }
+    );
+
+    expect(result.bookmarks.map((row) => row.id)).toEqual(['b2']);
+    expect(result.removedBookmarks).toBe(1);
+  });
+
+  it('keeps rows that were never synced', () => {
+    const result = pruneRemoteDeletions(
+      { bookmarks: [bookmark('local-only', 3, 3)], collections: [] },
+      { bookmarks: new Set(), collections: new Set() },
+      { bookmarks: [], collections: [] }
+    );
+
+    expect(result.bookmarks).toHaveLength(1);
+    expect(result.removedBookmarks).toBe(0);
+  });
+
+  it('prunes a deleted collection and uncategorizes surviving bookmarks', () => {
+    const result = pruneRemoteDeletions(
+      {
+        bookmarks: [
+          bookmark('survivor', 1, 1, 'c1'),
+          bookmark('collided', 2, 2, 'c1'),
+        ],
+        collections: [collection('c1', 'Favorites')],
+      },
+      {
+        bookmarks: new Set(['1:1:c1', '2:2:c1']),
+        collections: new Set(['Favorites']),
+      },
+      {
+        bookmarks: [remoteBookmark('srv-survivor', 1, 1, null)],
+        collections: [],
+      }
+    );
+
+    expect(result.collections).toEqual([]);
+    expect(result.removedCollections).toBe(1);
+    expect(result.bookmarks).toEqual([
+      expect.objectContaining({ id: 'survivor', collectionId: undefined }),
+    ]);
+    expect(result.removedBookmarks).toBe(1);
+  });
+
+  it('keeps a dirty collection that was deleted elsewhere', () => {
+    const result = pruneRemoteDeletions(
+      { bookmarks: [], collections: [collection('c1', 'Renamed locally', true)] },
+      { bookmarks: new Set(), collections: new Set(['Renamed locally']) },
+      { bookmarks: [], collections: [] }
+    );
+
+    expect(result.collections).toHaveLength(1);
+    expect(result.removedCollections).toBe(0);
+  });
+
+  it('builds key sets for the persisted sync state', () => {
+    expect([...remoteBookmarkKeys([remoteBookmark('r1', 1, 1)])]).toEqual(['1:1:']);
+    expect([...remoteCollectionKeys([remoteCollection('r2', ' Favorites ')])]).toEqual([
+      'Favorites',
+    ]);
+  });
+});
+
+describe('claim note resolution', () => {
+  it('takes a newer device note', () => {
+    expect(
+      resolveClaimedNote(
+        { note: 'account', updatedAt: '2026-01-01T00:00:00.000Z' },
+        { note: 'device', updatedAt: '2026-01-02T00:00:00.000Z' }
+      )
+    ).toBe('device');
+  });
+
+  it('takes a newer device clear (null)', () => {
+    expect(
+      resolveClaimedNote(
+        { note: 'account', updatedAt: '2026-01-01T00:00:00.000Z' },
+        { note: null, updatedAt: '2026-01-02T00:00:00.000Z' }
+      )
+    ).toBeNull();
+  });
+
+  it('keeps a newer account note', () => {
+    expect(
+      resolveClaimedNote(
+        { note: 'account', updatedAt: '2026-01-03T00:00:00.000Z' },
+        { note: 'device', updatedAt: '2026-01-02T00:00:00.000Z' }
+      )
+    ).toBe('account');
+  });
+
+  it('falls back to the account note, then the device note, without timestamps', () => {
+    expect(resolveClaimedNote({ note: 'account' }, { note: 'device' })).toBe('account');
+    expect(resolveClaimedNote({ note: null }, { note: 'device' })).toBe('device');
   });
 });

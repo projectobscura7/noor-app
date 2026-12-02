@@ -144,9 +144,22 @@ export const useQuranStore = create<QuranState>()(
       // Bookmarks
       bookmarks: [],
       setBookmarks: (bookmarks) => set({ bookmarks }),
-      addBookmark: (bookmark) => set((state) => ({ bookmarks: [...state.bookmarks, bookmark] })),
+      addBookmark: (bookmark) => set((state) => ({
+        bookmarks: [
+          ...state.bookmarks,
+          {
+            ...bookmark,
+            updatedAt: bookmark.updatedAt ?? new Date().toISOString(),
+            dirty: true,
+          },
+        ],
+      })),
       updateBookmark: (id, updates) => set((state) => ({
-        bookmarks: state.bookmarks.map((b) => (b.id === id ? { ...b, ...updates } : b)),
+        bookmarks: state.bookmarks.map((b) =>
+          b.id === id
+            ? { ...b, ...updates, updatedAt: new Date().toISOString(), dirty: true }
+            : b
+        ),
       })),
       removeBookmark: (id) => set((state) => ({ bookmarks: state.bookmarks.filter(b => b.id !== id) })),
       isBookmarked: (surah, ayah) => get().bookmarks.some(b => b.surahNumber === surah && b.ayahNumber === ayah),
@@ -154,13 +167,26 @@ export const useQuranStore = create<QuranState>()(
       // Collections
       collections: [],
       setCollections: (collections) => set({ collections }),
-      addCollection: (collection) => set((state) => ({ collections: [...state.collections, collection] })),
+      addCollection: (collection) => set((state) => ({
+        collections: [
+          ...state.collections,
+          {
+            ...collection,
+            updatedAt: collection.updatedAt ?? new Date().toISOString(),
+            dirty: true,
+          },
+        ],
+      })),
       removeCollection: (id) => set((state) => ({
         collections: state.collections.filter(c => c.id !== id),
         bookmarks: state.bookmarks.filter(b => b.collectionId !== id),
       })),
       updateCollection: (id, updates) => set((state) => ({
-        collections: state.collections.map(c => c.id === id ? { ...c, ...updates } : c),
+        collections: state.collections.map(c =>
+          c.id === id
+            ? { ...c, ...updates, updatedAt: new Date().toISOString(), dirty: true }
+            : c
+        ),
       })),
       
       // Progress

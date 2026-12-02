@@ -19,7 +19,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 4. **Raise the product ceiling** — accessibility, motion, i18n completeness, and engagement features.
 5. **Protect the gains** — CI gates, observability, rollback, and documentation that matches reality.
 
-**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is committed (`7b1e045`, 8 files, +916/−22), the data-integrity slice is committed (`7ac289d`, 8 files, +147/−5), the seed-resurrection fix is committed (`586dc3d`, 9 files, +158/−23), the analytics-privacy slice is committed (`9c348ef`, 6 files, +213/−18), the CI-hardening slice is committed (`90aa795`, 2 files, +52/−35), the performance slice is committed (`e796396`, 7 files, +160/−42), the static-render slice is committed (`58b6b0b`, 7 files, +64/−41), the CMS-pagination slice is committed (`433eee6`, 6 files, +223/−95), the lazy-locale slice is committed (`3fa311a`, 2 files, +113/−35), the cover-image slice is committed (`eed4c68`, 5 files, +77/−11), the cache-header slice is committed (`72e1b0a`, 4 files, +47/−4), and the audio-streaming slice is committed (`5a66c4e`, 2 files, +226/−12). Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Added the quality gates (gitleaks, coverage floors, runtime audit, Playwright E2E), completed per-user sync for prayer logs, dhikr sessions and read history, and added the anonymous→account claim. Re-verified **706/706 tests, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `AUX11HAeEP157fmrqZPT7`). Remaining top gaps: UX/accessibility work, dependency refresh, and **the password hash in git history**.
+**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is committed (`7b1e045`, 8 files, +916/−22), the data-integrity slice is committed (`7ac289d`, 8 files, +147/−5), the seed-resurrection fix is committed (`586dc3d`, 9 files, +158/−23), the analytics-privacy slice is committed (`9c348ef`, 6 files, +213/−18), the CI-hardening slice is committed (`90aa795`, 2 files, +52/−35), the performance slice is committed (`e796396`, 7 files, +160/−42), the static-render slice is committed (`58b6b0b`, 7 files, +64/−41), the CMS-pagination slice is committed (`433eee6`, 6 files, +223/−95), the lazy-locale slice is committed (`3fa311a`, 2 files, +113/−35), the cover-image slice is committed (`eed4c68`, 5 files, +77/−11), the cache-header slice is committed (`72e1b0a`, 4 files, +47/−4), and the audio-streaming slice is committed (`5a66c4e`, 2 files, +226/−12). Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Added the quality gates (gitleaks, coverage floors, runtime audit, Playwright E2E), completed per-user sync for prayer logs, dhikr sessions and read history, added the anonymous→account claim, and finished cross-device deletion/conflict handling for bookmarks and collections. Re-verified **720/720 tests, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `o1oNK9ihjGoNFjwP-GJUY`). Remaining top gaps: UX/accessibility work, dependency refresh, and **the password hash in git history**.
 
 ---
 
@@ -46,7 +46,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 |---|---|---|
 | Lint | `npm run lint:baseline` | ✅ 0 errors / 0 warnings (baseline 0) |
 | Types | `npm run typecheck:baseline` | ✅ 0 errors (baseline 0) |
-| Tests | `npm test` | ✅ 37 files / 706 tests |
+| Tests | `npm test` | ✅ 37 files / 720 tests |
 | Coverage | `npm run test:coverage` | ✅ statements 61.46 / branches 59.66 / functions 52.94 / lines 63.91; floors 56/54/48/59 |
 | Build | `npm run build` | ✅ passes after clearing the stale `.next` junctions (BUILD_ID `PBLPfParJkZ9AwdMZomPL`) |
 | Bundle budget | `npm run check:bundle` | ✅ 4,013 KiB / 4,688 KiB (99 chunks) |
@@ -68,7 +68,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 | Pages | 36 |
 | React components | 119 |
 | Library modules | 80 |
-| Test files / tests | 37 / 706 |
+| Test files / tests | 37 / 720 |
 | Explicit `any` | 24 |
 | `console.*` calls | 50 |
 | TODO/FIXME/HACK | 2 |
@@ -94,14 +94,14 @@ Findings are merged into the register in §8. A finding is only accepted with a 
 - **Security architecture:** `next-auth` sessions with async scrypt hashing, timing-equalized login, HMAC admin tokens, rate limiting (L1 in-process → L2 Upstash), URL allowlists for SSRF, storage containment, CSP/security headers, startup env validation.
 - **Data layer:** PostgreSQL + Prisma 7 driver adapter, per-user scoping, offline-first local persistence with authenticated Quran sync (prayer/dhikr sync pending, COR-05), DB-first content with static fallback.
 - **Performance foundations:** LRU + Redis cache with stampede collapsing, streaming proxies, `maxDuration` on routes, CDN cache headers.
-- **Quality infrastructure:** strict TypeScript with zero-error baselines, 706 tests, CI (lint → typecheck → tests with coverage → build → Lighthouse → E2E), structured JSON logging with request IDs.
+- **Quality infrastructure:** strict TypeScript with zero-error baselines, 720 tests, CI (lint → typecheck → tests with coverage → build → Lighthouse → E2E), structured JSON logging with request IDs.
 - **Design foundations:** OKLCH token system with light/dark variants, Geist + Amiri fonts, Radix primitives, PWA shell, responsive landing.
 
 ### 3.2 Residual risks (what this program addresses)
 
 | Risk | Why it matters | Workstream |
 |---|---|---|
-| **Per-user sync shipped: Quran, prayer logs, dhikr, read history + claim** (COR-05) | Prayer logs merge by date; dhikr syncs idempotently by client id; read verses upload in chunks; anonymous rows are claimed transactionally on sign-in. Cross-device deletion timestamps remain | B / C |
+| **Per-user sync shipped: Quran, prayer logs, dhikr, read history + claim** (COR-05) | Prayer logs merge by date; dhikr syncs idempotently by client id; read verses upload in chunks; anonymous rows are claimed transactionally; bookmarks/collections use `updatedAt` newest-wins and remote-deletion pruning | B / C |
 | **SQLite DB blobs (password hashes) remain in git history** (SEC-05) | Irreversible credential exposure to anyone with repo read access; private today, one visibility change away from public | A / ops |
 | Dev/build dependency advisories (SEC-14) | Supply-chain hygiene; unreachable at runtime today, but expensive to ignore | A |
 | ~~CI exposes all production secrets to every job; mutable action tags~~ (SEC-06) | Fixed: secrets are per-job/step, actions are SHA-pinned, checkout credentials are not persisted, `contents: read` | A / G |
@@ -205,7 +205,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 
 ### Phase 2 — Contracts & data integrity
 
-- **Per-user data sync (COR-05) is shipped:** Quran (bookmarks, collections, lastRead), prayer logs, dhikr sessions and full read history now pull/push, and `POST /api/claim` moves device-anonymous rows onto the account on sign-in. Remaining: cross-device deletion/conflict timestamps where mutable.
+- **Per-user data sync (COR-05) is shipped:** Quran (bookmarks, collections, lastRead), prayer logs, dhikr sessions and full read history now pull/push; `POST /api/claim` moves device-anonymous rows onto the account; bookmark/collection rows carry `updatedAt` (newest wins) and remote deletions are pruned unless the local copy was edited (`dirty`).
 - **Fix collection deletion (COR-06):** merge/delete bookmarks that would collide on the partial unique index, inside one transaction; add the `Bookmark.collectionId` index.
 - **Seed resurrection (DATA-01):** ✅ shipped — persistent `AppConfig` seed markers stop restarts from re-inserting deleted curated rows; the static ebook merge only runs before a successful seed.
 - **Prayer-log dirty-entry queue (DATA-04):** POST the changed date, not the last array element.
@@ -402,7 +402,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 ### 8.8 Top 10 next actions
 
 1. **Approve and execute the git-history purge** (`prisma/prisma/dev.db`) and rotate every secret that lived in `.env`; gitleaks and the runtime audit now gate CI.
-2. ~~Per-user sync~~ — shipped: Quran bookmarks/collections/lastRead, prayer logs, dhikr sessions, bulk read history and the anonymous→account claim. Remaining follow-up: cross-device deletion/conflict timestamps for mutable rows.
+2. ~~Per-user sync~~ — shipped: Quran bookmarks/collections/lastRead, prayer logs, dhikr sessions, bulk read history, the anonymous→account claim and cross-device deletion/conflict timestamps.
 3. ~~Fix collection deletion, the `Bookmark.collectionId` index and the CI index assertion~~ — done (`7ac289d`).
 4. ~~Stop lazy seeders from resurrecting deleted content~~ — done (`586dc3d`). Next: pagination for unbounded list reads (DATA-06) and admin bulk-write transactions (DATA-05).
 5. ~~Harden CI: scope secrets per job/environment, pin actions to SHAs, add `permissions: contents: read`~~ — done (`90aa795`).
@@ -626,6 +626,17 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Tests:** 7 route tests — 401/429/503, no-cookie zero result, full re-own, duplicate merge (bookmark note, newest progress/prayer, dhikr dedupe, resume position), and transaction failure. **706 tests** total. Coverage floors pass (statements 60.89 / branches 58.80 / functions 53.02 / lines 63.36).
 - **Build:** `AUX11HAeEP157fmrqZPT7`; E2E 6/6; `/api/claim` returns 401 unauthenticated on the dev server.
 - **Remaining:** cross-device deletion/conflict timestamps for mutable rows (bookmarks/collections).
+
+### 2026-12-02 — Cross-device deletion & conflict timestamps (COR-05)
+
+- **Server timestamps:** `Bookmark` and `BookmarkCollection` gain `updatedAt @default(now()) @updatedAt` (migration `20261202154649_bookmark_sync_timestamps`), so every create/update (including the bookmark PATCH) produces a comparable revision time.
+- **Newest-wins merges:** bookmark notes and collection details now resolve by `updatedAt`; ties keep the local copy. Rows persisted before this change have no local timestamp, so they keep the old rule (a non-empty local note wins, the server fills an empty one) and adopt the server timestamp afterwards, which prevents a first-sync note loss.
+- **Dirty tracking:** `addBookmark`/`updateBookmark`/`addCollection`/`updateCollection` stamp `updatedAt` and set `dirty`. The sync clears `dirty` only after a successful POST/PATCH. A locally cleared note is now expressible: a newer local empty note wins and the PATCH sends `note: null`.
+- **Remote deletions:** the hook persists the natural keys the server held after each successful sync (`noor-quran-synced-keys`). On the next reconcile, keys that disappeared remotely are removed locally unless the row is `dirty` (edit beats delete). Deleting a collection remotely uncategorizes its surviving local bookmarks, matching the server's DELETE semantics.
+- **Two existing sync bugs fixed:** successfully deleted rows were no longer filtered from the stale GET and could resurrect for one cycle; and pending deletes were replayed after an account switch, potentially deleting the new account's matching rows. Both are now handled (deleted-key sets and a pending-queue reset).
+- **Claim consistency:** the claim flow reuses the same newest-wins rule through `resolveClaimedNote` (a newer device note or deliberate clear replaces an older account note).
+- **Tests:** 14 new reconciliation/note tests (timestamp conflicts, legacy fallback, prune rules, dirty edits, key sets, claim note resolution). **720 tests** total. Coverage floors pass (statements 61.13 / branches 59.29 / functions 53.33 / lines 63.61).
+- **Build:** `o1oNK9ihjGoNFjwP-GJUY`; E2E 6/6.
 
 ---
 
