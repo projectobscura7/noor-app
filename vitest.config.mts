@@ -38,17 +38,16 @@ export default defineConfig({
         'src/lib/postgres-migration.ts',
       ],
       /**
-       * Baseline measured 2026-12-02 (Node 24): lines 78.28, statements 75.93,
-       * functions 69.32, branches 73.49 after the server-lib/route test
-       * expansion. The floors sit ~5 points lower so Node-version/platform
-       * variance cannot make CI flaky; raise them as the hook/DOM suites grow
-       * toward the 80% lib/API target.
+       * Baseline measured 2026-12-02 (Node 24): lines 86.02, statements 83.78,
+       * functions 78.93, branches 78.50 after the jsdom hook suites. The floors
+       * sit ~5 points lower so Node/platform variance cannot make CI flaky.
+       * The 80% lib/API target is met on statements and lines.
        */
       thresholds: {
-        lines: 72,
-        statements: 70,
-        functions: 63,
-        branches: 68,
+        lines: 80,
+        statements: 78,
+        functions: 73,
+        branches: 73,
       },
     },
     env: {
