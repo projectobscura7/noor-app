@@ -8,6 +8,7 @@ import {
   isEmailConfigured,
 } from '@/lib/email-shared';
 import { createLogger } from '@/lib/logger';
+import { readJsonBody } from '@/lib/read-json';
 
 const log = createLogger('auth/send-verification');
 export const maxDuration = 30;
@@ -25,7 +26,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { email, token } = await req.json();
+    const body = await readJsonBody<{ email?: unknown; token?: unknown }>(req);
+    if (!body.ok) return body.response;
+    // Only strings are meaningful here; a JSON number/object falls through to
+    // the same validation path as a missing value.
+    const email = typeof body.data.email === 'string' ? body.data.email : '';
+    const token = typeof body.data.token === 'string' ? body.data.token : '';
     const db = getDb();
     let userEmail: string;
     let userName: string;

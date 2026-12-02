@@ -313,7 +313,7 @@ These use `getSessionUserId()` and fall back to a shared legacy `userId = null` 
 | `useDevToolsStore` | not persisted | UI toggle |
 | `useI18nStore` (in `src/lib/i18n`) | `noor-i18n-locale` | app-shell locale |
 
-TanStack Query is scoped to two islands: the admin panel (per-mount `QueryClient`) and the Noor app shell (`QueryClientProvider` in `NoorAppWrapper` with `staleTime` 60 s and `gcTime` 5 min). `src/hooks/` contains no TanStack Query hooks: it holds plain fetch/`useEffect` wrappers with static fallbacks (`usePrayerMethods`, `useReciters`, `useTajweedRules`, `useIslamicEvents`, `useLandingContent`) plus audio/translation/performance/toast utilities. `useLandingContent` is dead code (no importers) and points at an admin API path. `src/lib/use-prayer-times.ts` is the live prayer-times hook: it reads `SettingsProvider`, keys its cache by day + coordinates + method, and falls back API → cache → local calculation.
+TanStack Query is scoped to two islands: the admin panel (per-mount `QueryClient`) and the Noor app shell (`QueryClientProvider` in `NoorAppWrapper` with `staleTime` 60 s and `gcTime` 5 min). `src/hooks/` holds the live app hooks (`use-prayer-times`, `use-local-prayer-log`, `use-local-dhikr`, `use-verse-of-the-day`, `use-online-status`, `use-quran-sync`) plus catalog fetch wrappers with static fallbacks (`useReciters`, `useTajweedRules`, `useIslamicEvents`). `src/hooks/use-prayer-times.ts` is the live prayer-times hook: it reads `SettingsProvider`, keys its cache by day + coordinates + method, and falls back API → cache → local calculation.
 
 ## 9. PWA and offline
 
@@ -363,7 +363,7 @@ Required (uncommented) in `.env.example`: `DATABASE_URL` (PostgreSQL), `ADMIN_PA
 12. **Prayer dates use two formats.** The client and cache key use `YYYY-MM-DD`; Aladhan's path expects `DD-MM-YYYY`, so `/api/prayer-times` converts before the upstream call (passing ISO through returns 2021 timings). The client also sends the date explicitly and keys its cache by location-local day (v3).
 13. **Hardcoded JSON-LD rating.** The root layout emits `aggregateRating` 4.8 with 1250 ratings regardless of real data. Update or remove it before claiming it is real.
 14. **Resend testing mode.** The Resend account is in testing mode, so mail only delivers to the account owner's address. Use the verified owner inbox when testing verification, reset, contact, and newsletter flows.
-15. **Service-worker allowlist drift and legacy copy.** Any new public catalog route must be added to `public/sw.js`; any new per-user route must not be. `messages/*.json` at the repo root (ar, bn, en, fr, id, ms, tr, ur) is a legacy next-intl copy; live catalogs are `src/messages/*.json` and `src/lib/i18n/locales`. AGENTS.md says change both when in doubt.
+15. **Service-worker allowlist drift and legacy copy.** Any new public catalog route must be added to `public/sw.js`; any new per-user route must not be. Live catalogs are `src/messages/*.json` (website: en/ru/ar) and `src/lib/i18n/locales/*.ts` (app shell: en/az/tr/ka/ru). The legacy root `messages/` copy and `next-intl.config.ts` were removed.
 16. **Next 16 runs the proxy on internal rewrites.** next-intl rewrites `/ru/блог` → `/ru/blog`; Next 16 invokes the proxy again for that target, and next-intl would redirect back to the localized URL (infinite 307). `src/proxy.ts` marks requests with `x-noor-internal-rewrite` and no-ops on the second pass. Any new rewrite-returning proxy logic must respect the same marker.
 17. **Standalone deployment staging.** `next build` does not copy `.next/static` into `.next/standalone`; `scripts/deploy-hostinger.sh` copies `public/` and `.next/static` before restarting. Running `node .next/standalone/server.js` locally without that copy serves 404s for JS/CSS.
 
@@ -395,4 +395,4 @@ Required (uncommented) in `.env.example`: `DATABASE_URL` (PostgreSQL), `ADMIN_PA
 1. Create the component in `src/components/landing/` (server component unless it needs browser APIs).
 2. Import it into `src/components/landing/LandingPage.tsx` in the render order from section 8.3; add a nav anchor in `LandingNav` if it belongs in the top nav.
 3. Style for the permanent dark canvas (`bg-[#030208] text-white`, emerald/gold accents) rather than theme tokens.
-4. Add copy under the `home`, `common`, or `nav` namespaces in every shipped locale (`src/messages/*.json`, and `src/lib/i18n/locales/*.ts` if the app shell reads it; update the legacy root copy when in doubt), then run the full gate suite.
+4. Add copy under the `home`, `common`, or `nav` namespaces in every shipped locale (`src/messages/*.json`, and `src/lib/i18n/locales/*.ts` if the app shell reads it), then run the full gate suite.

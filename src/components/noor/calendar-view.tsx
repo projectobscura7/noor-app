@@ -13,7 +13,7 @@ import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAppSettings } from '@/lib/app-settings';
 import { getTimeZoneOffsetHours } from '@/lib/timezone';
-import { usePrayerTimes } from '@/lib/use-prayer-times';
+import { usePrayerTimes } from '@/hooks/use-prayer-times';
 import { getPrayerTimes, formatPrayerTime, type PrayerTimes } from '@/lib/prayer-times';
 import {
   generateCalendarGrid,
@@ -32,7 +32,7 @@ import {
 } from '@/lib/calendar';
 import { useIslamicEvents } from '@/hooks/useIslamicEvents';
 import { getEventColorProps } from '@/lib/event-color';
-import { useToday } from '@/lib/use-today';
+import { useToday } from '@/hooks/use-today';
 import { useT, useLocaleInfo } from '@/lib/i18n';
 
 const WEEKDAY_KEYS = [

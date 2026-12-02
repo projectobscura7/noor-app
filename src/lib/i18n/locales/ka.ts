@@ -434,6 +434,8 @@ const ka: TranslationDict = {
     noVerseResultsOnline: 'აიები ონლაინში არ მოიძებნა. ნაჩვენებია შესატყვისი სურების სახელები.',
     surahsMatched: 'სურა დაემთხვა',
     noMatchesFor: 'დამთხვევა არ არის "{{query}}"-თვის. სცადეთ სხვა საკვანძო სიტყვები.',
+    searchFailed: 'ძებნა დროებით მიუწვდომელია',
+    searchFailedDescription: 'ყურანის საძიებო სერვისთან დაკავშირება ვერ მოხერხდა. შეამოწმეთ კავშირი და სცადეთ ხელახლა.',
     quickMercy: 'წყალობა',
     quickPatience: 'მოთმინება',
     quickParadise: 'სამოთხე',

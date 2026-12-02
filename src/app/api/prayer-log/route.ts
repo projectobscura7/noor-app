@@ -1,3 +1,4 @@
+import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
   const userId = await getSessionUserId();
 
   try {
-    const parsed = postSchema.safeParse(await request.json());
+    const parsed = await parseJsonBody(request, postSchema);
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },

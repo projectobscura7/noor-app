@@ -12,7 +12,7 @@ import { jsonResponse } from '@/app/api/__tests__/test-db-mock';
 const h = vi.hoisted(() => ({ getSession: vi.fn() }));
 vi.mock('next-auth/react', () => ({ getSession: h.getSession }));
 
-import { useLocalPrayerLog, type PrayerLog } from '@/lib/use-local-prayer-log';
+import { useLocalPrayerLog, type PrayerLog } from '@/hooks/use-local-prayer-log';
 
 const LOGS_KEY = 'noor-prayer-logs';
 const DIRTY_KEY = 'noor-prayer-log-dirty';

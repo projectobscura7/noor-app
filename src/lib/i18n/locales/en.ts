@@ -435,6 +435,8 @@ const en: TranslationDict = {
     noVerseResultsOnline: 'No verse results found online. Showing matching surah names.',
     surahsMatched: 'surahs matched',
     noMatchesFor: 'No matches for "{{query}}". Try different keywords.',
+    searchFailed: 'Search is temporarily unavailable',
+    searchFailedDescription: 'The Quran search service could not be reached. Check your connection and try again.',
     quickMercy: 'Mercy',
     quickPatience: 'Patience',
     quickParadise: 'Paradise',

@@ -127,7 +127,7 @@ export interface AppSettings {
 }
 
 export type ViewType = 'surah-list' | 'juz-list' | 'reader' | 'search' | 'bookmarks' | 'settings' | 'collections' |
-'statistics' | 'memorization' | 'study-plan' | 'translations-library' | 'download-center';
+'statistics' | 'memorization' | 'translations-library' | 'download-center';
 
 // Tajweed rule identifiers (from quran-tajweed edition)
 export interface TajweedRule {

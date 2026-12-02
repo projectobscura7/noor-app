@@ -1,3 +1,4 @@
+import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
   }
   const userId = await getSessionUserId();
   try {
-    const parsed = createSchema.safeParse(await request.json());
+    const parsed = await parseJsonBody(request, createSchema);
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },

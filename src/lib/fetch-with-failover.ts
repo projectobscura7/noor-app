@@ -13,6 +13,8 @@
  * instead (L1 process LRU + L2 Redis) rather than buffering here.
  */
 
+import { getAppUrl } from './env';
+
 /** Result of a streaming failover fetch — body is passed through unbuffered. */
 export interface StreamResult {
   body: ReadableStream<Uint8Array> | null;
@@ -114,7 +116,7 @@ export async function fetchWithCache(url: string): Promise<Response | null> {
   // (job-queue.ts resolveAppUrl), but resolve here as defense in depth.
   const absolute = /^https?:\/\//i.test(url)
     ? url
-    : `${(process.env.APP_URL || `http://localhost:3000`).replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`;
+    : `${getAppUrl()}/${url.replace(/^\/+/, '')}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
 

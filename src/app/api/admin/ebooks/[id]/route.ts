@@ -1,7 +1,8 @@
+import { parseJsonBody } from '@/lib/read-json';
+import { requireAdmin } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
-import { checkAdminAuth } from '@/lib/admin-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { deleteObject } from '@/lib/storage';
 import { createLogger } from '@/lib/logger';
@@ -29,9 +30,8 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   if (!(await isDbAvailable())) {
     return NextResponse.json(
@@ -51,7 +51,7 @@ export async function PUT(
   }
 
   try {
-    const parsed = updateSchema.safeParse(await request.json());
+    const parsed = await parseJsonBody(request, updateSchema);
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
@@ -93,9 +93,8 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   if (!(await isDbAvailable())) {
     return NextResponse.json(

@@ -48,26 +48,50 @@ export default function QiblaDirection() {
     if (!useCompass || typeof window === 'undefined') return;
 
     const handleOrientation = (e: DeviceOrientationEvent) => {
-      if (e.alpha !== null) {
-        setDeviceHeading(360 - e.alpha);
-      }
+      // iOS reports an absolute magnetic heading; `alpha` alone is relative to
+      // wherever the device happened to start, so it can point anywhere.
+      const iosHeading = (e as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading;
+      const absolute = typeof iosHeading === 'number'
+        ? iosHeading
+        : e.absolute && e.alpha !== null
+          ? 360 - e.alpha
+          : null;
+      if (absolute === null) return;
+
+      // Compensate for the screen rotation so the arrow points at the Kaaba
+      // regardless of how the phone is held.
+      const screenAngle = typeof screen !== 'undefined' && screen.orientation
+        ? screen.orientation.angle
+        : (window as unknown as { orientation?: number }).orientation ?? 0;
+      setDeviceHeading(((absolute + screenAngle) % 360 + 360) % 360);
     };
 
+    // Chrome exposes an explicitly absolute event; iOS only has the relative
+    // one with `webkitCompassHeading`.
+    window.addEventListener('deviceorientationabsolute', handleOrientation as EventListener);
     window.addEventListener('deviceorientation', handleOrientation);
-    return () => window.removeEventListener('deviceorientation', handleOrientation);
+    return () => {
+      window.removeEventListener('deviceorientationabsolute', handleOrientation as EventListener);
+      window.removeEventListener('deviceorientation', handleOrientation);
+    };
   }, [useCompass]);
 
-  const handleUseCompass = () => {
-    if (typeof DeviceOrientationEvent !== 'undefined' && 'requestPermission' in DeviceOrientationEvent) {
-      (DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }).requestPermission()
-        .then((response: string) => {
-          if (response === 'granted') {
-            setUseCompass(true);
-          }
-        })
-        .catch(() => setCompassError(t('qibla.compassDenied')));
-    } else {
+  const handleUseCompass = async () => {
+    setCompassError(null);
+    try {
+      const orientationEvent = typeof DeviceOrientationEvent !== 'undefined'
+        ? (DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> })
+        : null;
+      if (typeof orientationEvent?.requestPermission === 'function') {
+        const response = await orientationEvent.requestPermission();
+        if (response !== 'granted') {
+          setCompassError(t('qibla.compassDenied'));
+          return;
+        }
+      }
       setUseCompass(true);
+    } catch {
+      setCompassError(t('qibla.compassDenied'));
     }
   };
 

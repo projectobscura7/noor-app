@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen, Search, Bookmark, Settings, Library,
-  FolderOpen, BarChart3, Brain, GraduationCap, ChevronLeft, Languages, Loader2,
+  FolderOpen, BarChart3, Brain, ChevronLeft, Languages, Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTheme } from 'next-themes';
@@ -98,7 +98,6 @@ const allNavItems: { id: ViewType; label: string; icon: typeof BookOpen; descrip
   { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark, description: 'Saved verses' },
   { id: 'juz-list', label: 'Juz Index', icon: Library, description: 'Browse 30 Juz of Quran' },
   { id: 'memorization', label: 'Memorize', icon: Brain, description: 'Practice memorization' },
-  { id: 'study-plan', label: 'Study Plan', icon: GraduationCap, description: 'Plan your study' },
   { id: 'collections', label: 'Collections', icon: FolderOpen, description: 'Organize bookmarks' },
   { id: 'translations-library', label: 'Translations', icon: Languages, description: 'Browse translations & languages' },
   { id: 'statistics', label: 'Statistics', icon: BarChart3, description: 'Track progress' },
@@ -130,12 +129,8 @@ export default function QuranApp() {
       case 'statistics': return <StatisticsView />;
       case 'memorization': return <MemorizationView />;
       case 'translations-library': return <TranslationsLibrary />;
-      // These two existed but were never wired: the dev-tools menu and the
-      // sidebar could navigate to them and silently fell back to the surah
-      // list, so "Settings" and "Download Center" looked broken.
       case 'settings': return <SettingsPanel />;
       case 'download-center': return <DownloadCenter />;
-      case 'study-plan': return null;
       default: return <SurahList />;
     }
   };

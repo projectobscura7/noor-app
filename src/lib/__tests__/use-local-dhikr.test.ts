@@ -9,7 +9,7 @@ import { jsonResponse } from '@/app/api/__tests__/test-db-mock';
 const h = vi.hoisted(() => ({ getSession: vi.fn() }));
 vi.mock('next-auth/react', () => ({ getSession: h.getSession }));
 
-import { useLocalDhikr } from '@/lib/use-local-dhikr';
+import { useLocalDhikr } from '@/hooks/use-local-dhikr';
 
 const SESSIONS_KEY = 'noor-dhikr-sessions';
 const USER_KEY = 'noor-dhikr-sync-user';

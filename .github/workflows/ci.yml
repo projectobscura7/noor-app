@@ -200,6 +200,7 @@ jobs:
           NEXT_PUBLIC_SITE_URL: https://noor.app
           EMAIL_FROM: "Noor <lighthouse@noor.app>"
           RESEND_API_KEY: re_lighthouse_ci_dummy
+          TRUSTED_PROXY_COUNT: '1'
 
       - name: Upload Lighthouse reports
         if: always()
@@ -225,6 +226,7 @@ jobs:
           NEXT_PUBLIC_SITE_URL: https://noor.app
           EMAIL_FROM: "Noor <lighthouse@noor.app>"
           RESEND_API_KEY: re_lighthouse_ci_dummy
+          TRUSTED_PROXY_COUNT: '1'
 
       - name: Upload Playwright report
         if: always()

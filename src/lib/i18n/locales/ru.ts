@@ -434,6 +434,8 @@ const ru: TranslationDict = {
     noVerseResultsOnline: 'Аяты не найдены онлайн. Показаны совпадающие названия сур.',
     surahsMatched: 'сур совпало',
     noMatchesFor: 'Нет совпадений для "{{query}}". Попробуйте другие ключевые слова.',
+    searchFailed: 'Поиск временно недоступен',
+    searchFailedDescription: 'Не удалось связаться со службой поиска Корана. Проверьте соединение и попробуйте снова.',
     quickMercy: 'Милость',
     quickPatience: 'Терпение',
     quickParadise: 'Рай',

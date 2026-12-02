@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Search, BookOpen, X, Info, Globe, Hash } from 'lucide-react';
+import { Search, BookOpen, X, Info, Globe, Hash, AlertCircle } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -63,13 +63,15 @@ export default function SearchView() {
       }));
   }, [debouncedQuery]);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['search', debouncedQuery, searchLang],
     queryFn: async () => {
       if (!debouncedQuery.trim()) return null;
       const res = await fetch(
         `/api/quran/search?q=${encodeURIComponent(debouncedQuery)}&lang=${searchLang}&size=50`
       );
+      // An upstream outage/rate limit is not "no results" — surface it.
+      if (!res.ok) throw new Error(`Search failed (${res.status})`);
       return res.json();
     },
     enabled: debouncedQuery.trim().length >= 2,
@@ -81,9 +83,9 @@ export default function SearchView() {
   const count = data?.data?.count || 0;
 
   // Determine display state
-  const showApiResults = matches.length > 0;
-  const showSurahFallback = !isLoading && !showApiResults && surahMatches.length > 0 && debouncedQuery.trim().length >= 2;
-  const showEmptyState = !isLoading && !showApiResults && !showSurahFallback && debouncedQuery.trim().length >= 2;
+  const showApiResults = !isError && matches.length > 0;
+  const showSurahFallback = !isLoading && !isError && !showApiResults && surahMatches.length > 0 && debouncedQuery.trim().length >= 2;
+  const showEmptyState = !isLoading && !isError && !showApiResults && !showSurahFallback && debouncedQuery.trim().length >= 2;
 
   const handleResultClick = useCallback((surahNum: number, ayahNum?: number) => {
     setCurrentSurah(surahNum);
@@ -103,8 +105,11 @@ export default function SearchView() {
     const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`(${escaped})`, 'gi');
     const parts = text.split(regex);
+    // `split` with a capturing group alternates: even = plain, odd = match.
+    // Testing a global regex here would advance lastIndex and skip every
+    // other occurrence.
     return parts.map((part, i) =>
-      regex.test(part) ? (
+      i % 2 === 1 ? (
         <mark key={i} className="bg-emerald-200 dark:bg-emerald-800/50 text-inherit rounded px-0.5">
           {part}
         </mark>
@@ -221,6 +226,19 @@ export default function SearchView() {
                   <Skeleton className="h-3 w-20" />
                 </div>
               ))}
+            </div>
+          ) : isError ? (
+            <div className="text-center py-20 text-muted-foreground">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-red-50 dark:bg-red-950/20 flex items-center justify-center">
+                <AlertCircle className="h-7 w-7 text-red-500/70" />
+              </div>
+              <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{t('quran.searchFailed')}</p>
+              <p className="text-xs mt-1.5 text-neutral-500 dark:text-neutral-500">
+                {t('quran.searchFailedDescription')}
+              </p>
+              <Button variant="outline" size="sm" className="mt-4" onClick={() => void refetch()}>
+                {t('common.retry')}
+              </Button>
             </div>
           ) : showApiResults ? (
             <>

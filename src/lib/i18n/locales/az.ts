@@ -434,6 +434,8 @@ const az: TranslationDict = {
     noVerseResultsOnline: 'Onlayn ayə nəticəsi tapılmadı. Uyğun surə adları göstərilir.',
     surahsMatched: 'surə uyğun gəldi',
     noMatchesFor: '"{{query}}" üçün uyğun nəticə tapılmadı. Fərqli açar sözlər sınayın.',
+    searchFailed: 'Axtarış müvəqqəti olaraq əlçatan deyil',
+    searchFailedDescription: 'Quran axtarış xidmətinə çatmaq mümkün olmadı. Bağlantınızı yoxlayın və yenidən cəhd edin.',
     quickMercy: 'Mərhəmət',
     quickPatience: 'Səbir',
     quickParadise: 'Cənnət',

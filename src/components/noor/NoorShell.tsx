@@ -29,7 +29,7 @@ const CalendarView = dynamic(() => import('@/components/noor/calendar-view'), {
   loading: () => <ShellViewLoading />,
 });
 import { Toaster } from 'sonner';
-import { useOnlineStatus } from '@/lib/use-online-status';
+import { useOnlineStatus } from '@/hooks/use-online-status';
 import { useT } from '@/lib/i18n';
 import LanguageSwitcher from '@/components/noor/LanguageSwitcher';
 

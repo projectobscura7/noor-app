@@ -12,7 +12,7 @@ import { surahs, getSurahByNumber, toArabicNumerals, COLLECTION_COLORS } from '@
 import { getSurahRukus, getSurahWords } from '@/data/surah-info';
 import SurahInfoPanel from '@/components/quran/SurahInfoPanel';
 import { getTodayOccasion } from '@/lib/verse-of-the-day';
-import { useVerseOfTheDay } from '@/lib/use-verse-of-the-day';
+import { useVerseOfTheDay } from '@/hooks/use-verse-of-the-day';
 import { useT, useLocale } from '@/lib/i18n';
 
 const FILTER_TAB_DATA = [

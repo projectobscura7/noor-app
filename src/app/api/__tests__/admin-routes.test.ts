@@ -29,7 +29,6 @@ vi.mock('@/lib/seed-helpers', () => ({
 }));
 
 import { validateAdminPassword } from '@/lib/admin-auth';
-import { GET as contentGet, POST as contentPost } from '@/app/api/admin/content/route';
 import { GET as ebooksGet, POST as ebooksPost } from '@/app/api/admin/ebooks/route';
 import { PUT as ebookPut, DELETE as ebookDelete } from '@/app/api/admin/ebooks/[id]/route';
 import { GET as mediaGet, DELETE as mediaDelete } from '@/app/api/admin/media/route';
@@ -70,8 +69,6 @@ describe('admin auth token', () => {
 
 describe('admin routes reject unauthenticated requests', () => {
   const cases: Array<[string, () => Promise<Response>]> = [
-    ['GET /api/admin/content', () => contentGet(req('/api/admin/content'))],
-    ['POST /api/admin/content', () => contentPost(postJson('/api/admin/content', {}))],
     ['GET /api/admin/ebooks', () => ebooksGet(req('/api/admin/ebooks'))],
     ['POST /api/admin/ebooks', () => ebooksPost(req('/api/admin/ebooks', { method: 'POST' }))],
     ['PUT /api/admin/ebooks/[id]', () => ebookPut(req('/api/admin/ebooks/x', { method: 'PUT' }), notFoundParams)],
@@ -142,14 +139,6 @@ describe('admin routes with a valid token', () => {
     const put = await settingsPut(postJson('/api/admin/settings', { site_name: 'Noor 2' }, true));
     expect(put.status).toBe(200);
     expect((await put.json()).success).toBe(true);
-  });
-
-  it('GET/POST /api/admin/content validates the payload shape', async () => {
-    expect((await contentGet(req('/api/admin/content', {}, true))).status).toBe(200);
-    expect((await contentPost(postJson('/api/admin/content', { value: 'x' }, true))).status).toBe(400);
-
-    const ok = await contentPost(postJson('/api/admin/content', { key: 'hero_title', value: 'Noor' }, true));
-    expect(ok.status).toBe(200);
   });
 
   it('GET/POST /api/admin/ebooks lists and validates uploads', async () => {

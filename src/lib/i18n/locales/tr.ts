@@ -434,6 +434,8 @@ const tr: TranslationDict = {
     noVerseResultsOnline: 'Çevrimiçi ayet sonucu bulunamadı. Eşleşen sure adları gösteriliyor.',
     surahsMatched: 'sure eşleşti',
     noMatchesFor: '"{{query}}" için sonuç bulunamadı. Farklı kelimeler deneyin.',
+    searchFailed: 'Arama geçici olarak kullanılamıyor',
+    searchFailedDescription: 'Kuran arama hizmetine ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.',
     quickMercy: 'Rahmet',
     quickPatience: 'Sabır',
     quickParadise: 'Cennet',

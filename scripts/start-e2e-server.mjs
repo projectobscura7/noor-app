@@ -31,6 +31,9 @@ process.env.HOSTNAME = process.env.E2E_HOSTNAME ?? '127.0.0.1';
 // test-only values unless the caller already provided them.
 process.env.NEXTAUTH_URL ??= 'https://e2e.noor.test';
 process.env.NEXT_PUBLIC_SITE_URL ??= 'https://e2e.noor.test';
+// Production startup requires an explicit proxy trust policy. Playwright talks
+// to the server directly, so one trusted hop keeps the rate limiter happy.
+process.env.TRUSTED_PROXY_COUNT ??= '1';
 
 // Deterministic admin credentials: the developer .env is not guaranteed to
 // contain a usable pair (and placeholders are rejected).

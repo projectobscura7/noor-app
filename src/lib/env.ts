@@ -57,12 +57,13 @@ function isSenderAddress(value: string): boolean {
   return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(address);
 }
 
-/** Canonical public URL used by metadata, auth and email links. */
+/** Canonical public URL used by metadata, auth, email links and job warming. */
 export function getAppUrl(env: Env = process.env): string {
   const raw =
     env.NEXT_PUBLIC_SITE_URL ||
     env.NEXTAUTH_URL ||
     env.APP_URL ||
+    (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : '') ||
     'http://localhost:3000';
   return raw.trim().replace(/\/+$/, '');
 }
@@ -118,13 +119,23 @@ export interface EnvValidationResult {
 
 function productionErrors(env: Env): string[] {
   const parsed = productionSchema.safeParse(env);
-  if (parsed.success) return [];
-
   const errors = new Set<string>();
-  for (const issue of parsed.error.issues) {
-    const variable = issue.path[0];
-    if (typeof variable === 'string') errors.add(variable);
+
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const variable = issue.path[0];
+      if (typeof variable === 'string') errors.add(variable);
+    }
   }
+
+  // Without a trust policy every X-Forwarded-For is ignored and all clients
+  // share one rate-limit bucket — a single attacker can lock everyone out.
+  // Vercel's edge sanitizes the header and implies one trusted hop; other
+  // deployments must declare their proxy chain explicitly.
+  if (!env.TRUSTED_PROXY_COUNT?.trim() && !env.VERCEL) {
+    errors.add('TRUSTED_PROXY_COUNT');
+  }
+
   // NEXTAUTH_URL is also the fallback for site metadata when
   // NEXT_PUBLIC_SITE_URL is unset.
   if (!env.NEXT_PUBLIC_SITE_URL && env.NEXTAUTH_URL && !isAnyUrl(env.NEXTAUTH_URL)) {
@@ -153,11 +164,7 @@ export function validateEnv(env: Env = process.env): EnvValidationResult {
     if (!env.DATABASE_URL) {
       warnings.push('DATABASE_URL is not set; database-backed features will be unavailable.');
     }
-    if (!env.TRUSTED_PROXY_COUNT && !env.VERCEL) {
-      warnings.push(
-        'TRUSTED_PROXY_COUNT is not set; IP rate limits ignore X-Forwarded-For and share one bucket. Set it to the number of proxies in front (1 for Caddy/nginx).'
-      );
-    }    return { ok: errors.length === 0, errors, warnings };
+    return { ok: errors.length === 0, errors, warnings };
   }
 
   const warnings: string[] = [];

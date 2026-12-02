@@ -5,7 +5,7 @@ import { CalendarDays, ChevronRight } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { generateCalendarGrid, getHijriForDate } from '@/lib/hijri-date';
 import { GREGORIAN_MONTH_KEYS, formatGregorianMonth } from '@/lib/calendar';
-import { useToday } from '@/lib/use-today';
+import { useToday } from '@/hooks/use-today';
 import { useT, useLocaleInfo } from '@/lib/i18n';
 
 const WEEKDAY_KEYS = [

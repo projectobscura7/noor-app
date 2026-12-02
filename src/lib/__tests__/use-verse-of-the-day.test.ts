@@ -41,7 +41,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 async function load() {
   vi.resetModules();
-  return import('@/lib/use-verse-of-the-day');
+  return import('@/hooks/use-verse-of-the-day');
 }
 
 beforeEach(() => {

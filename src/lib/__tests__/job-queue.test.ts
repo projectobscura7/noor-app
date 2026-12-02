@@ -364,9 +364,10 @@ describe('resolveAppUrl', () => {
     expect(resolveAppUrl('http://example.com/x')).toBe('http://example.com/x');
   });
 
-  it('prefers APP_URL, then NEXT_PUBLIC_SITE_URL, then VERCEL_URL, then localhost', async () => {
-    delete process.env.APP_URL;
+  it('resolves the canonical app URL in priority order', async () => {
     delete process.env.NEXT_PUBLIC_SITE_URL;
+    delete process.env.NEXTAUTH_URL;
+    delete process.env.APP_URL;
     delete process.env.VERCEL_URL;
 
     const { resolveAppUrl } = await load();
@@ -376,11 +377,14 @@ describe('resolveAppUrl', () => {
     process.env.VERCEL_URL = 'noor.vercel.app';
     expect(resolveAppUrl('/api/x')).toBe('https://noor.vercel.app/api/x');
 
-    process.env.NEXT_PUBLIC_SITE_URL = 'https://site.test/';
-    expect(resolveAppUrl('/api/x')).toBe('https://site.test/api/x');
-
     process.env.APP_URL = 'https://app.test//';
     expect(resolveAppUrl('api/x')).toBe('https://app.test/api/x');
+
+    process.env.NEXTAUTH_URL = 'https://auth.test/';
+    expect(resolveAppUrl('/api/x')).toBe('https://auth.test/api/x');
+
+    process.env.NEXT_PUBLIC_SITE_URL = 'https://site.test/';
+    expect(resolveAppUrl('/api/x')).toBe('https://site.test/api/x');
   });
 });
 

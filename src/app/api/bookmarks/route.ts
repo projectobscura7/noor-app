@@ -1,3 +1,4 @@
+import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
   }
   const userId = await getSessionUserId();
   try {
-    const parsed = createSchema.safeParse(await request.json());
+    const parsed = await parseJsonBody(request, createSchema);
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
@@ -149,7 +150,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'id is required' }, { status: 400 });
     }
 
-    const parsed = patchSchema.safeParse(await request.json());
+    const parsed = await parseJsonBody(request, patchSchema);
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },

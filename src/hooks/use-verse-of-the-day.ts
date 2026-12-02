@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { getVerseOfTheDay, type DailyVerse } from './verse-of-the-day';
-import { getAbsoluteAyahNumber } from './audio-cache';
-import { QURAN_API_BASE } from './api-config';
-import type { Locale } from './i18n/types';
+import { getVerseOfTheDay, type DailyVerse } from '@/lib/verse-of-the-day';
+import { getAbsoluteAyahNumber } from '@/lib/audio-cache';
+import { QURAN_API_BASE } from '@/lib/api-config';
+import type { Locale } from '@/lib/i18n/types';
 
 /**
  * Locale → Quran translation edition mapping.

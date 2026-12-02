@@ -211,7 +211,7 @@ export default function ContactClient({ locale }: ContactClientProps) {
                   </div>
                   <div>
                     <h3 className="font-semibold text-lg mb-1">{t('emailTitle') || 'Email Us'}</h3>
-                    <p className="text-muted-foreground">hello@noor.app</p>
+                    <p className="text-muted-foreground">{process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'hello@noor.app'}</p>
                     <p className="text-sm text-muted-foreground mt-1">{t('emailDesc') || 'For general inquiries and support'}</p>
                   </div>
                 </div>

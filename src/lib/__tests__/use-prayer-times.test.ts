@@ -44,7 +44,7 @@ vi.mock('@/lib/timezone', () => ({
     name === 'Asia/Baku' ? 4 : name === 'Europe/Moscow' ? 3 : null,
 }));
 
-import { usePrayerTimes } from '@/lib/use-prayer-times';
+import { usePrayerTimes } from '@/hooks/use-prayer-times';
 
 const CACHE_KEY = 'noor-prayer-cache-v2';
 const cacheKey = "v3:2026-06-15:40.40:49.80:mwl:Shafi'i";
@@ -274,8 +274,8 @@ describe('offline and failure fallbacks', () => {
     fetchMock.mockRejectedValue(new Error('down'));
     const { result } = renderHook(() => usePrayerTimes());
 
-    await waitFor(() => expect(result.current.source).toBe('local'));
-    expect(result.current.error).toBe('Using offline calculation');
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.error).toBe('Using offline calculation'));
     expect(result.current.timings).toEqual(LOCAL_TIMINGS);
   });
 

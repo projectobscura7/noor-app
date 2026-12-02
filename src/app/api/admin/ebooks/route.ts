@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/api-helpers';
 import { db, isDbAvailable } from '@/lib/db';
-import { checkAdminAuth } from '@/lib/admin-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { putObject } from '@/lib/storage';
 import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
 import { sanitizeRichHtml } from '@/lib/sanitize-html';
+import { parsePagination } from '@/lib/pagination';
 
 const log = createLogger('admin/ebooks');
 
@@ -24,9 +25,8 @@ const MAX_CATEGORY = 100;
 const MAX_LANGUAGE = 50;
 
 export async function GET(request: NextRequest) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   if (!(await isDbAvailable())) {
     // D3: no filesystem mirror any more — without a DB there is no catalog
@@ -34,8 +34,11 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const { limit, offset } = parsePagination(new URL(request.url).searchParams);
     const ebooks = await db.ebook.findMany({
       orderBy: { createdAt: 'desc' },
+      take: limit,
+      skip: offset,
     });
     return NextResponse.json(ebooks, { headers: NO_STORE });
   } catch (error) {
@@ -45,9 +48,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   if (!(await isDbAvailable())) {
     return NextResponse.json(

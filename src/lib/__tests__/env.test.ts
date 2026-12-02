@@ -18,6 +18,7 @@ const validProd: Env = {
   EMAIL_FROM: 'Noor <noreply@noor.example.org>',
   RESEND_API_KEY: 're_live_1234567890',
   DATABASE_URL: 'postgresql://user:pass@db.example.org:5432/noor',
+  TRUSTED_PROXY_COUNT: '1',
 };
 
 describe('environment validation', () => {
@@ -61,6 +62,17 @@ describe('environment validation', () => {
     const result = validateEnv(withoutSiteUrl);
     expect(result.ok).toBe(true);
     expect(getAppUrl(withoutSiteUrl)).toBe('https://noor.example.org');
+  });
+
+  it('requires an explicit proxy trust policy outside Vercel', () => {
+    const withoutTrust = { ...validProd };
+    delete withoutTrust.TRUSTED_PROXY_COUNT;
+    const result = validateEnv(withoutTrust);
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContain('TRUSTED_PROXY_COUNT');
+
+    // Vercel's edge sanitizes X-Forwarded-For, so one hop is implied.
+    expect(validateEnv({ ...withoutTrust, VERCEL: '1' }).ok).toBe(true);
   });
 
   it('warns but does not abort in development', () => {

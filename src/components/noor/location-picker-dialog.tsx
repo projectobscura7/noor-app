@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { LocationPicker, type LocationResult } from '@/components/noor/location-picker';
 import { useAppSettings } from '@/lib/app-settings';
-import { useOnlineStatus } from '@/lib/use-online-status';
+import { useOnlineStatus } from '@/hooks/use-online-status';
 import { useT } from '@/lib/i18n';
 
 /**

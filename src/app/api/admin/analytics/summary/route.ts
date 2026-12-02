@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth } from '@/lib/admin-auth';
+import { requireAdmin } from '@/lib/api-helpers';
 import { analyticsConfig } from '@/lib/analytics-config';
 import { getDb, isDbAvailable } from '@/lib/db';
 
@@ -13,9 +13,8 @@ export const maxDuration = 30;
  * present these numbers as full analytics.
  */
 export async function GET(request: NextRequest) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   let totalUsers = 0;
   let signupsLast7d = 0;

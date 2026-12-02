@@ -22,7 +22,7 @@ import { gregorianToHijri } from '@/lib/hijri-date';
 import { useQuranStore } from '@/stores/useQuranStore';
 import { useNoorStore } from '@/stores/useNoorStore';
 import { type AsrMethod } from '@/lib/prayer-times';
-import { usePrayerTimes } from '@/lib/use-prayer-times';
+import { usePrayerTimes } from '@/hooks/use-prayer-times';
 import { toast } from 'sonner';
 import { LocationPicker, type LocationResult } from '@/components/noor/location-picker';
 import { Slider } from '@/components/ui/slider';

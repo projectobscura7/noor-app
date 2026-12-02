@@ -62,17 +62,21 @@ export function createDbMock() {
   const db = {
     $connect: vi.fn(async () => undefined),
     $queryRaw: vi.fn(async () => [{ '1': 1 }]),
-    $transaction: vi.fn(async (fn: (tx: any) => any) =>
-      fn({
-        user,
-        emailVerificationToken,
-        bookmark,
-        bookmarkCollection,
-        readingProgress,
-        lastRead,
-        prayerLog,
-        dhikrSession,
-      })),
+    // Support both interactive transactions `$transaction(fn)` and atomic
+    // batch arrays `$transaction([op, ...])`.
+    $transaction: vi.fn(async (arg: unknown) =>
+      Array.isArray(arg)
+        ? Promise.all(arg)
+        : (arg as (tx: any) => any)({
+            user,
+            emailVerificationToken,
+            bookmark,
+            bookmarkCollection,
+            readingProgress,
+            lastRead,
+            prayerLog,
+            dhikrSession,
+          })),
     user,
     userSession: createModelMock(),
     bookmark,

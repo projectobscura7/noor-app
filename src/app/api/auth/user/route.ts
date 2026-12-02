@@ -1,3 +1,4 @@
+import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { z } from 'zod';
@@ -87,7 +88,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
 
-    const parsed = patchSchema.safeParse(await req.json());
+    const parsed = await parseJsonBody(req, patchSchema);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid request', details: parsed.error.issues.map(i => i.message) }, { status: 400 });
     }
@@ -170,7 +171,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
 
-    const parsed = deleteSchema.safeParse(await req.json());
+    const parsed = await parseJsonBody(req, deleteSchema);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid request', details: parsed.error.issues.map(i => i.message) }, { status: 400 });
     }

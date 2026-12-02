@@ -16,6 +16,9 @@ import { MoonStar, Mail, Lock, User, Bell, Moon, Palette, Save, Loader2, Eye, Ey
 import { toast } from 'sonner';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/request';
+import { useI18nStore, type Locale } from '@/lib/i18n';
+
+const APP_LANGUAGES = ['en', 'az', 'tr', 'ka', 'ru'] as const;
 
 // Session Manager Card Component
 function SessionManagerCard({ userId }: { userId: string }) {
@@ -342,6 +345,30 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
     setProfile({ name: user.name ?? '', email: user.email ?? '' });
   }, [user]);
 
+  // Prefill preferences from the account row. Without this, saving any
+  // preference overwrote every stored value with the defaults shown here.
+  const preferencesSeeded = useRef(false);
+  useEffect(() => {
+    if (!user || preferencesSeeded.current) return;
+    preferencesSeeded.current = true;
+    const stored = (user as { preferences?: Record<string, unknown> | null }).preferences;
+    if (!stored) return;
+    setPreferences((prev) => ({
+      theme:
+        stored.theme === 'light' || stored.theme === 'dark' || stored.theme === 'system'
+          ? stored.theme
+          : prev.theme,
+      emailNotifications:
+        typeof stored.emailNotifications === 'boolean' ? stored.emailNotifications : prev.emailNotifications,
+      prayerNotifications:
+        typeof stored.prayerNotifications === 'boolean' ? stored.prayerNotifications : prev.prayerNotifications,
+      language:
+        typeof stored.language === 'string' && (APP_LANGUAGES as readonly string[]).includes(stored.language)
+          ? stored.language
+          : prev.language,
+    }));
+  }, [user]);
+
   // Sync theme preference changes to next-themes. The first run is skipped so
   // mounting this page never overwrites the user's persisted theme.
   const themeSyncReady = useRef(false);
@@ -405,6 +432,13 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
         body: JSON.stringify({ preferences }),
       });
       if (!res.ok) throw new Error(t('preferencesSaveFailed'));
+      // Refresh the JWT so a reload/other tab sees the stored preferences.
+      await update({ preferences });
+      // The app shell keeps its own language store; apply the choice for the
+      // next in-app visit instead of leaving the selector inert.
+      if ((APP_LANGUAGES as readonly string[]).includes(preferences.language)) {
+        useI18nStore.getState().setLocale(preferences.language as Locale);
+      }
       toast.success(t('preferencesSaved'));
     } catch {
       toast.error(t('preferencesSaveFailed'));

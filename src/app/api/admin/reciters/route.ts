@@ -1,8 +1,9 @@
+import { parseJsonBody } from '@/lib/read-json';
+import { requireAdmin } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { db, isDbAvailable } from '@/lib/db';
-import { checkAdminAuth } from '@/lib/admin-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
@@ -40,9 +41,8 @@ async function checkDb() {
 }
 
 function requireAuth(request: NextRequest) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
   return null;
 }
 
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const parsed = upsertSchema.safeParse(await request.json());
+    const parsed = await parseJsonBody(request, upsertSchema);
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },

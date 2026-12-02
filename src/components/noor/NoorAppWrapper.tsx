@@ -6,7 +6,7 @@ import { useNoorStore, type NoorViewType } from '@/stores/useNoorStore';
 import { SettingsProvider } from '@/lib/app-settings';
 import NoorShell from '@/components/noor/NoorShell';
 import { useQuranSync } from '@/hooks/use-quran-sync';
-import { useLocalPrayerLog } from '@/lib/use-local-prayer-log';
+import { useLocalPrayerLog } from '@/hooks/use-local-prayer-log';
 import { usePathname, useRouter } from '@/i18n/request';
 
 type AppViewType = 'prayer-times' | 'quran' | 'dhikr' | 'qibla' | 'ebooks' | 'calendar';

@@ -1,3 +1,4 @@
+import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { sendEmail } from '@/lib/email';
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Too many requests. Please try again later.' }, { status: 429 });
     }
 
-    const parsed = schema.safeParse(await request.json());
+    const parsed = await parseJsonBody(request, schema);
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'All fields are required and valid' },

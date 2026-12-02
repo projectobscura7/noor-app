@@ -3,7 +3,6 @@
 import { motion } from 'framer-motion';
 import {
   LayoutDashboard,
-  FileText,
   Image,
   BookOpen,
   Settings,
@@ -20,7 +19,6 @@ import { cn } from '@/lib/utils';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'content', label: 'Content', icon: FileText },
   { id: 'media', label: 'Media', icon: Image },
   { id: 'books', label: 'Books', icon: BookOpen },
   { id: 'users', label: 'Users', icon: Users },

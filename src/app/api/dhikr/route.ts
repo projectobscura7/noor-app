@@ -5,6 +5,7 @@ import { getSessionUserId } from '@/lib/auth';
 import { resolveDataOwner } from '@/lib/anon-id';
 import { cdnCacheHeaders, NO_STORE } from '@/lib/cache-headers';
 import { createLogger } from '@/lib/logger';
+import { readJsonBody } from '@/lib/read-json';
 
 const log = createLogger('dhikr');
 
@@ -85,7 +86,15 @@ export async function POST(request: NextRequest) {
   const userId = await getSessionUserId();
 
   try {
-    const body = await request.json();
+    const read = await readJsonBody<{
+      type?: unknown;
+      count?: unknown;
+      target?: unknown;
+      date?: unknown;
+      clientId?: unknown;
+    }>(request);
+    if (!read.ok) return read.response;
+    const body = read.data;
     const { type, count, target } = body;
     const date = typeof body.date === 'string' ? body.date : new Date().toISOString().split('T')[0];
 
