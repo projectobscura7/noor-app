@@ -100,15 +100,39 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid date format (YYYY-MM-DD)' }, { status: 400 });
     }
 
-    const session = await db.dhikrSession.create({
-      data: {
-        ...(await resolveDataOwner(userId)),
-        type,
-        count: Math.floor(countNum),
-        target: clampTarget(target),
-        date,
-      },
-    });
+    // Offline clients retry uploads; a stable client id makes the write
+    // idempotent instead of appending the same session twice.
+    const clientId =
+      typeof body.clientId === 'string' && /^[A-Za-z0-9._:-]{1,100}$/.test(body.clientId)
+        ? body.clientId
+        : undefined;
+    if (body.clientId !== undefined && !clientId) {
+      return NextResponse.json({ error: 'Invalid client id' }, { status: 400 });
+    }
+
+    const owner = await resolveDataOwner(userId);
+    const data = {
+      ...owner,
+      type,
+      count: Math.floor(countNum),
+      target: clampTarget(target),
+      date,
+      ...(clientId ? { clientId } : {}),
+    };
+
+    const session = clientId
+      ? owner.userId
+        ? await db.dhikrSession.upsert({
+            where: { userId_clientId: { userId: owner.userId, clientId } },
+            create: data,
+            update: {},
+          })
+        : await db.dhikrSession.upsert({
+            where: { anonymousId_clientId: { anonymousId: owner.anonymousId!, clientId } },
+            create: data,
+            update: {},
+          })
+      : await db.dhikrSession.create({ data });
 
     return NextResponse.json(session, { status: 201 });
   } catch (error) {

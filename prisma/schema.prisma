@@ -159,6 +159,9 @@ model DhikrSession {
   id          String   @id @default(cuid())
   userId      String?
   anonymousId String?
+  // Stable client-generated id, so an offline upload retry cannot duplicate a
+  // session. Null for rows written by older clients.
+  clientId    String?
   type        String
   count       Int
   target      Int      @default(33)
@@ -166,6 +169,8 @@ model DhikrSession {
   createdAt   DateTime @default(now())
   user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, clientId])
+  @@unique([anonymousId, clientId])
   @@index([userId, date])
   @@index([anonymousId, date])
 }

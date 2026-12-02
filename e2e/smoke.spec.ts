@@ -11,6 +11,7 @@ const routes = [
   { path: '/en', title: /Noor/, name: 'English landing page' },
   { path: '/en/quran', title: /Quran/i, name: 'Quran' },
   { path: '/en/prayer-times', title: /Prayer Times/i, name: 'Prayer times' },
+  { path: '/en/dhikr', title: /Dhikr/i, name: 'Dhikr counter' },
   { path: '/en/login', title: /Login/i, name: 'Login' },
 ] as const;
 

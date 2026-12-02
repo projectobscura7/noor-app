@@ -1151,6 +1151,72 @@ describe('POST /api/dhikr', () => {
     });
   });
 
+  it('upserts on the client id for a signed-in user, making retries idempotent', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+
+    const res = await dhikrPost(
+      postJson('/api/dhikr', {
+        clientId: 'dhikr-123-abc',
+        type: 'subhanallah',
+        count: 33,
+        target: 33,
+        date: '2026-01-01',
+      })
+    );
+
+    expect(res.status).toBe(201);
+    expect(dbMock.dhikrSession.upsert).toHaveBeenCalledWith({
+      where: { userId_clientId: { userId: 'user-1', clientId: 'dhikr-123-abc' } },
+      create: expect.objectContaining({
+        userId: 'user-1',
+        anonymousId: null,
+        clientId: 'dhikr-123-abc',
+        type: 'subhanallah',
+        count: 33,
+      }),
+      update: {},
+    });
+    expect(dbMock.dhikrSession.create).not.toHaveBeenCalled();
+  });
+
+  it('upserts on the anonymous owner key when signed out', async () => {
+    const res = await dhikrPost(
+      postJson('/api/dhikr', {
+        clientId: 'dhikr-456-def',
+        type: 'astaghfirullah',
+        count: 100,
+        target: 100,
+      })
+    );
+
+    expect(res.status).toBe(201);
+    expect(dbMock.dhikrSession.upsert).toHaveBeenCalledWith({
+      where: { anonymousId_clientId: { anonymousId: ANON_ID, clientId: 'dhikr-456-def' } },
+      create: expect.objectContaining({
+        userId: null,
+        anonymousId: ANON_ID,
+        clientId: 'dhikr-456-def',
+        type: 'astaghfirullah',
+      }),
+      update: {},
+    });
+  });
+
+  it('rejects an invalid client id', async () => {
+    const bodies = [
+      { clientId: 'has spaces', type: 'subhanallah', count: 33 },
+      { clientId: '', type: 'subhanallah', count: 33 },
+      { clientId: 'x'.repeat(101), type: 'subhanallah', count: 33 },
+      { clientId: 42, type: 'subhanallah', count: 33 },
+    ];
+
+    for (const body of bodies) {
+      expect((await dhikrPost(postJson('/api/dhikr', body))).status).toBe(400);
+    }
+    expect(dbMock.dhikrSession.create).not.toHaveBeenCalled();
+    expect(dbMock.dhikrSession.upsert).not.toHaveBeenCalled();
+  });
+
   it('returns 500 when the create fails', async () => {
     dbMock.dhikrSession.create.mockRejectedValueOnce(new Error('boom'));
 

@@ -52,7 +52,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 | Bundle budget | `npm run check:bundle` | ✅ 4,013 KiB / 4,688 KiB (99 chunks) |
 | Lighthouse | CI (`npx @lhci/cli@0.16.1 autorun`) | Warn-level categories + LCP/CLS/TBT thresholds; first CI run pending |
 | Secret scan | CI (`gitleaks detect --no-git`) | ✅ clean locally with `.gitleaks.toml` (generated artefacts/test fixtures allowlisted) |
-| E2E smoke | `npm run e2e` (Playwright) | ✅ 5/5 pass against the standalone server and the dev server |
+| E2E smoke | `npm run e2e` (Playwright) | ✅ 6/6 pass against the standalone server and the dev server |
 | Live sweep | `npm run verify:live` (needs a server) | Run after Phase 1 |
 | Dependency audit | `npm audit` | 12 advisories: 1 critical, 4 high, 7 moderate — **all in dev/build tooling** (eslint, prisma config, Sentry bundler); none reachable from the HTTP runtime |
 | Runtime audit | `npm run audit:runtime` | ✅ 5 high/critical advisories, none imported by `src/` |
@@ -101,7 +101,7 @@ Findings are merged into the register in §8. A finding is only accepted with a 
 
 | Risk | Why it matters | Workstream |
 |---|---|---|
-| **Quran + prayer-log sync shipped; dhikr sync and bulk read history remain** (COR-05) | Prayer logs now merge by date with a dirty queue and account isolation; dhikr sessions and full read history are still local-only | B / C |
+| **Quran + prayer-log + dhikr sync shipped; bulk read history remains** (COR-05) | Prayer logs merge by date with a dirty queue; dhikr sessions sync idempotently by client id; both isolate accounts. Full read history is still local-only | B / C |
 | **SQLite DB blobs (password hashes) remain in git history** (SEC-05) | Irreversible credential exposure to anyone with repo read access; private today, one visibility change away from public | A / ops |
 | Dev/build dependency advisories (SEC-14) | Supply-chain hygiene; unreachable at runtime today, but expensive to ignore | A |
 | ~~CI exposes all production secrets to every job; mutable action tags~~ (SEC-06) | Fixed: secrets are per-job/step, actions are SHA-pinned, checkout credentials are not persisted, `contents: read` | A / G |
@@ -205,7 +205,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 
 ### Phase 2 — Contracts & data integrity
 
-- **Finish per-user data sync (COR-05):** the Quran slice (bookmarks, collections, lastRead) and prayer logs now pull/push. Remaining: dhikr-session sync, bulk read-history upload, deletion/conflict timestamps for dhikr, and an anonymous→account claim endpoint for data written while signed out.
+- **Finish per-user data sync (COR-05):** Quran (bookmarks, collections, lastRead), prayer logs and dhikr sessions now pull/push. Remaining: bulk read-history upload and an anonymous→account claim endpoint for server rows written while signed out.
 - **Fix collection deletion (COR-06):** merge/delete bookmarks that would collide on the partial unique index, inside one transaction; add the `Bookmark.collectionId` index.
 - **Seed resurrection (DATA-01):** ✅ shipped — persistent `AppConfig` seed markers stop restarts from re-inserting deleted curated rows; the static ebook merge only runs before a successful seed.
 - **Prayer-log dirty-entry queue (DATA-04):** POST the changed date, not the last array element.
@@ -315,7 +315,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | COR-02 | High | Saving a bookmark note or assigning a collection appended a duplicate; the collection picker never opened | `BookmarksView.tsx:38-53,256-288` | **Fixed** — `updateBookmark`, dialog keyed off selection |
 | COR-03 | High | Algerian/Moroccan/JAKIM prayer methods mapped to Egyptian/Singapore codes (wrong core timings) | `prayer-times/route.ts:12-15` | **Fixed** — 19/21/17, cache v3, test |
 | COR-04 | High | Newsletter confirmation links 404ed: root page rewritten to `/en/newsletter/verify`; "Resend" pointed at a nonexistent route | `email-shared.ts:53`, `proxy.ts`, `newsletter/verify/page.tsx` | **Fixed** — locale-agnostic path + working links; live-verified |
-| COR-05 | High | Bookmarks/collections/progress/dhikr/prayer logs never reached the server; per-user APIs/tables were unused | `useQuranStore.ts:117-316` | **Partially fixed** — Quran pull/push + `PATCH /api/bookmarks` and prayer-log pull/push with a dirty-date queue + account isolation; dhikr sessions and full history remain |
+| COR-05 | High | Bookmarks/collections/progress/dhikr/prayer logs never reached the server; per-user APIs/tables were unused | `useQuranStore.ts:117-316` | **Partially fixed** — Quran pull/push + `PATCH /api/bookmarks`, prayer-log pull/push with a dirty-date queue, and idempotent dhikr-session sync; bulk read history remains |
 | COR-06 | Medium | Deleting a collection could violate the partial unique bookmark index via `ON DELETE SET NULL` (500) | `schema.prisma:76`, migration `20261121090000` | **Fixed** — colliding rows merged/deleted in one transaction; two regression tests |
 | COR-07 | Medium | Forgot-password cooldown never decremented; resend failures silent | `ForgotPasswordForm.tsx:16,37,71,179` | **Fixed** — interval effect + error surface |
 | COR-08 | Medium | Account preferences never loaded; saving clobbers stored values; language selector inert | `account/page.client.tsx:305-310,390-405` | **Planned** — prefill from GET/session, wire locale/theme |
@@ -402,7 +402,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 ### 8.8 Top 10 next actions
 
 1. **Approve and execute the git-history purge** (`prisma/prisma/dev.db`) and rotate every secret that lived in `.env`; gitleaks and the runtime audit now gate CI.
-2. **Finish per-user sync**: Quran bookmarks/collections/lastRead and prayer logs now pull/push; add dhikr-session sync, bulk read-history upload, and an anonymous→account claim endpoint for server rows written while signed out.
+2. **Finish per-user sync**: Quran bookmarks/collections/lastRead, prayer logs and dhikr sessions now pull/push; add bulk read-history upload and an anonymous→account claim endpoint for server rows written while signed out.
 3. ~~Fix collection deletion, the `Bookmark.collectionId` index and the CI index assertion~~ — done (`7ac289d`).
 4. ~~Stop lazy seeders from resurrecting deleted content~~ — done (`586dc3d`). Next: pagination for unbounded list reads (DATA-06) and admin bulk-write transactions (DATA-05).
 5. ~~Harden CI: scope secrets per job/environment, pin actions to SHAs, add `permissions: contents: read`~~ — done (`90aa795`).
@@ -597,6 +597,16 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Mounted:** `NoorAppWrapper` runs the hook alongside the Quran sync, so reconciliation happens app-wide rather than only inside a prayer-log screen.
 - **Tests:** 9 reconciliation tests (`prayer-log-sync.test.ts`) plus 2 route tests for the new fields and their bounds. **664 tests** total; coverage floors still pass (statements 60.79 / branches 59.16 / functions 52.86 / lines 63.25).
 - **Remaining:** dhikr-session sync, bulk read-history upload, and a general anonymous→account claim for data already written to the server anonymously.
+
+### 2026-12-02 — Dhikr-session sync (COR-05)
+
+- **Idempotent server writes:** `DhikrSession` gains a nullable `clientId` with unique keys on `(userId, clientId)` and `(anonymousId, clientId)` (migration `20261202153000_dhikr_session_client_id`). `POST /api/dhikr` accepts a validated client id and upserts on the owner-specific key, so an offline retry after a lost response returns the existing row instead of appending a duplicate. POSTs without a client id still use the legacy create path.
+- **Set-union reconciliation:** new `src/lib/dhikr-sync.ts` merges by `clientId`; server rows unknown locally are imported as synced, legacy rows without a client id are keyed `server:<id>` and never re-uploaded, and local-only entries are returned for upload. Sessions are immutable, so no timestamp conflict resolution is needed.
+- **Hook:** `useLocalDhikr` now persists `clientId`, `createdAt` and a `synced` flag, pulls the account's sessions on mount, uploads unsynced ones sequentially (stopping on failure/429/`persisted:false`), and retries online/tab-focus. A `noor-dhikr-sync-user` marker clears the device copy when a different account signs in; anonymous sessions stay local and are claimed on first sign-in.
+- **Tests:** 8 reconciliation tests (`dhikr-sync.test.ts`) plus 3 route tests (user upsert, anonymous upsert, invalid client id). **675 tests** total. Coverage floors pass (statements 59.95 / branches 58.36 / functions 52.30 / lines 62.43).
+- **E2E:** the smoke suite now covers `/en/dhikr` too — 6/6 pass.
+- **Build:** `-cUJMjgIPBqSJRL3kJUgp`.
+- **Remaining:** bulk read-history upload and the anonymous→account claim for other data types.
 
 ---
 
