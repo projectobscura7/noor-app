@@ -19,7 +19,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 4. **Raise the product ceiling** — accessibility, motion, i18n completeness, and engagement features.
 5. **Protect the gains** — CI gates, observability, rollback, and documentation that matches reality.
 
-**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is committed (`7b1e045`, 8 files, +916/−22), the data-integrity slice is committed (`7ac289d`, 8 files, +147/−5), the seed-resurrection fix is committed (`586dc3d`, 9 files, +158/−23), the analytics-privacy slice is committed (`9c348ef`, 6 files, +213/−18), the CI-hardening slice is committed (`90aa795`, 2 files, +52/−35), the performance slice is committed (`e796396`, 7 files, +160/−42), the static-render slice is committed (`58b6b0b`, 7 files, +64/−41), the CMS-pagination slice is committed (`433eee6`, 6 files, +223/−95), the lazy-locale slice is committed (`3fa311a`, 2 files, +113/−35), the cover-image slice is committed (`eed4c68`, 5 files, +77/−11), the cache-header slice is committed (`72e1b0a`, 4 files, +47/−4), and the audio-streaming slice is committed (`5a66c4e`, 2 files, +226/−12). Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Re-verified **653/653 tests, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `PBLPfParJkZ9AwdMZomPL`). Remaining top gaps: prayer/dhikr sync, performance/UX work, quality gates, and **the password hash in git history**.
+**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is committed (`7b1e045`, 8 files, +916/−22), the data-integrity slice is committed (`7ac289d`, 8 files, +147/−5), the seed-resurrection fix is committed (`586dc3d`, 9 files, +158/−23), the analytics-privacy slice is committed (`9c348ef`, 6 files, +213/−18), the CI-hardening slice is committed (`90aa795`, 2 files, +52/−35), the performance slice is committed (`e796396`, 7 files, +160/−42), the static-render slice is committed (`58b6b0b`, 7 files, +64/−41), the CMS-pagination slice is committed (`433eee6`, 6 files, +223/−95), the lazy-locale slice is committed (`3fa311a`, 2 files, +113/−35), the cover-image slice is committed (`eed4c68`, 5 files, +77/−11), the cache-header slice is committed (`72e1b0a`, 4 files, +47/−4), and the audio-streaming slice is committed (`5a66c4e`, 2 files, +226/−12). Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Added the quality gates (gitleaks, coverage floors, runtime audit, Playwright E2E) and completed per-user sync for prayer logs, dhikr sessions and read history. Re-verified **699/699 tests, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `VUGuDK-0lna8iHK5oGkCJ`). Remaining top gaps: UX/accessibility work, the anonymous→account claim, dependency refresh, and **the password hash in git history**.
 
 ---
 
@@ -46,7 +46,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 |---|---|---|
 | Lint | `npm run lint:baseline` | ✅ 0 errors / 0 warnings (baseline 0) |
 | Types | `npm run typecheck:baseline` | ✅ 0 errors (baseline 0) |
-| Tests | `npm test` | ✅ 34 files / 653 tests |
+| Tests | `npm test` | ✅ 37 files / 699 tests |
 | Coverage | `npm run test:coverage` | ✅ statements 61.46 / branches 59.66 / functions 52.94 / lines 63.91; floors 56/54/48/59 |
 | Build | `npm run build` | ✅ passes after clearing the stale `.next` junctions (BUILD_ID `PBLPfParJkZ9AwdMZomPL`) |
 | Bundle budget | `npm run check:bundle` | ✅ 4,013 KiB / 4,688 KiB (99 chunks) |
@@ -68,7 +68,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 | Pages | 36 |
 | React components | 119 |
 | Library modules | 80 |
-| Test files / tests | 34 / 653 |
+| Test files / tests | 37 / 699 |
 | Explicit `any` | 24 |
 | `console.*` calls | 50 |
 | TODO/FIXME/HACK | 2 |
@@ -94,7 +94,7 @@ Findings are merged into the register in §8. A finding is only accepted with a 
 - **Security architecture:** `next-auth` sessions with async scrypt hashing, timing-equalized login, HMAC admin tokens, rate limiting (L1 in-process → L2 Upstash), URL allowlists for SSRF, storage containment, CSP/security headers, startup env validation.
 - **Data layer:** PostgreSQL + Prisma 7 driver adapter, per-user scoping, offline-first local persistence with authenticated Quran sync (prayer/dhikr sync pending, COR-05), DB-first content with static fallback.
 - **Performance foundations:** LRU + Redis cache with stampede collapsing, streaming proxies, `maxDuration` on routes, CDN cache headers.
-- **Quality infrastructure:** strict TypeScript with zero-error baselines, 653 tests, CI (lint → typecheck → tests → build), structured JSON logging with request IDs.
+- **Quality infrastructure:** strict TypeScript with zero-error baselines, 699 tests, CI (lint → typecheck → tests with coverage → build → Lighthouse → E2E), structured JSON logging with request IDs.
 - **Design foundations:** OKLCH token system with light/dark variants, Geist + Amiri fonts, Radix primitives, PWA shell, responsive landing.
 
 ### 3.2 Residual risks (what this program addresses)
