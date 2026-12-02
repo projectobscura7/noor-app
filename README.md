@@ -78,7 +78,7 @@ OAuth (`GOOGLE_*`/`GITHUB_*`), `UPSTASH_REDIS_REST_URL/TOKEN` (caching + rate li
 | `npm run typecheck` | `tsc --noEmit` (has a baseline: `scripts/typecheck-baseline.json` — reduce, never increase) |
 | `npm test` / `test:watch` | Vitest unit tests |
 | `npm run test:coverage` | Unit tests with v8 coverage and the CI floors |
-| `npm run e2e` | Playwright public-route smoke (set `E2E_BASE_URL=http://localhost:3000` to reuse the dev server) |
+| `npm run e2e` | Playwright public-route smoke + axe accessibility scans (set `E2E_BASE_URL=http://localhost:3000` to reuse the dev server) |
 | `npm run lint:baseline` / `typecheck:baseline` | Regression gates against the recorded baselines (both at 0) |
 | `npm run verify:live` | Live route sweep against a running server (default `http://localhost:3000`) |
 | `npm run check:bundle` | JS bundle budget gate — run after `npm run build` |

@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useTheme } from 'next-themes';
 import { useQuranStore } from '@/stores/useQuranStore';
+import { useT } from '@/lib/i18n';
 // The default view stays eager so opening the Quran never waits on a chunk.
 import SurahList from '@/components/quran/SurahList';
 import type { ViewType } from '@/lib/quran-types';
@@ -107,6 +108,7 @@ const allNavItems: { id: ViewType; label: string; icon: typeof BookOpen; descrip
 export default function QuranApp() {
   const { currentView, setCurrentView, setSidebarOpen, bookmarks, currentSurah } = useQuranStore();
   const { resolvedTheme } = useTheme();
+  const t = useT();
   const [showMore, setShowMore] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
@@ -185,6 +187,10 @@ export default function QuranApp() {
             size="icon"
             className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/60 shrink-0"
             onClick={() => setDesktopSidebarOpen(!desktopSidebarOpen)}
+            aria-label={
+              desktopSidebarOpen ? t('a11y.collapseSidebar') : t('a11y.expandSidebar')
+            }
+            aria-expanded={desktopSidebarOpen}
           >
             <ChevronLeft className={`h-4 w-4 transition-transform ${desktopSidebarOpen ? '' : 'rotate-180'}`} />
           </Button>
@@ -207,6 +213,7 @@ export default function QuranApp() {
                     : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
                 }`}
                 title={!desktopSidebarOpen ? item.label : undefined}
+                aria-label={!desktopSidebarOpen ? item.label : undefined}
               >
                 <div
                   className={`shrink-0 flex items-center justify-center rounded-lg transition-colors ${

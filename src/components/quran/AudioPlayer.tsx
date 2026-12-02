@@ -732,6 +732,7 @@ export default function AudioPlayer() {
             }`}
             onClick={handlePlayPause}
             disabled={loading}
+            aria-label={isPlaying ? 'Pause' : 'Play'}
           >
             {loading ? (
               <div className="h-3.5 w-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -779,6 +780,7 @@ export default function AudioPlayer() {
                   className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
                   onClick={handleReplay}
                   disabled={loading}
+                  aria-label="Replay ayah"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </Button>
@@ -798,6 +800,7 @@ export default function AudioPlayer() {
                 size="icon"
                 className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
                 onClick={() => setIsExpanded(true)}
+                aria-label="Playback options"
               >
                 <ChevronUp className="h-4 w-4" />
               </Button>
@@ -843,6 +846,7 @@ export default function AudioPlayer() {
                     size="icon"
                     className="h-7 w-7"
                     onClick={() => { setIsExpanded(false); }}
+                    aria-label="Close"
                   >
                     <X className="h-4 w-4" />
                   </Button>
@@ -869,6 +873,7 @@ export default function AudioPlayer() {
                     max={100}
                     step={0.5}
                     onValueChange={handleSeek}
+                    aria-label="Playback position"
                     className="[&_[role=slider]]:h-3.5 [&_[role=slider]]:w-3.5 [&_[role=slider]]:bg-emerald-500 [&_[role=slider]]:border-emerald-500 [&_[data-orientation=horizontal]>.bg-primary]:bg-emerald-500"
                   />
                   <div className="flex justify-between text-[10px] text-muted-foreground tabular-nums">
@@ -881,7 +886,7 @@ export default function AudioPlayer() {
                 <div className="flex items-center justify-center gap-3">
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-9 w-9" onClick={handlePrev}>
+                      <Button variant="ghost" size="icon" className="h-9 w-9" onClick={handlePrev} aria-label="Previous ayah">
                         <SkipBack className="h-4 w-4" />
                       </Button>
                     </TooltipTrigger>
@@ -897,6 +902,7 @@ export default function AudioPlayer() {
                         className="h-9 w-9 text-muted-foreground hover:text-amber-500"
                         onClick={handleReplay}
                         disabled={loading}
+                        aria-label="Replay ayah"
                       >
                         <RotateCcw className="h-4 w-4" />
                       </Button>
@@ -913,6 +919,7 @@ export default function AudioPlayer() {
                     }`}
                     onClick={handlePlayPause}
                     disabled={loading}
+                    aria-label={isPlaying ? 'Pause' : 'Play'}
                   >
                     {loading ? (
                       <div className="h-5 w-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -925,7 +932,7 @@ export default function AudioPlayer() {
 
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-9 w-9" onClick={handleNext}>
+                      <Button variant="ghost" size="icon" className="h-9 w-9" onClick={handleNext} aria-label="Next ayah">
                         <SkipForward className="h-4 w-4" />
                       </Button>
                     </TooltipTrigger>
@@ -939,6 +946,7 @@ export default function AudioPlayer() {
                         size="icon"
                         className="h-9 w-9 text-muted-foreground hover:text-red-500"
                         onClick={handleStop}
+                        aria-label="Stop"
                       >
                         <Square className="h-4 w-4" fill="currentColor" />
                       </Button>

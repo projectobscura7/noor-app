@@ -212,6 +212,7 @@ export default function CollectionsView() {
                             size="icon"
                             className="h-7 w-7 text-destructive/60 hover:text-destructive"
                             onClick={() => removeCollection(collection.id)}
+                            aria-label={t('a11y.deleteCollection')}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>

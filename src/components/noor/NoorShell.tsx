@@ -144,6 +144,7 @@ export default function NoorShell() {
             size="icon"
             className="h-8 w-8 text-muted-foreground hover:text-foreground"
             onClick={handleBackToNoor}
+            aria-label={t('common.back')}
           >
             <ChevronLeft className="h-5 w-5" />
           </Button>
@@ -162,6 +163,8 @@ export default function NoorShell() {
             size="icon"
             className="h-8 w-8 text-muted-foreground hover:text-foreground"
             onClick={() => setTheme(isDark ? 'light' : 'dark')}
+            aria-label={t('settings.theme')}
+            aria-pressed={isDark}
           >
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
@@ -226,6 +229,10 @@ export default function NoorShell() {
             size="icon"
             className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/60"
             onClick={() => setDesktopSidebarOpen(!desktopSidebarOpen)}
+            aria-label={
+              desktopSidebarOpen ? t('a11y.collapseSidebar') : t('a11y.expandSidebar')
+            }
+            aria-expanded={desktopSidebarOpen}
           >
             <ChevronLeft className={`h-4 w-4 transition-transform ${desktopSidebarOpen ? '' : 'rotate-180'}`} />
           </Button>
@@ -249,6 +256,7 @@ export default function NoorShell() {
                     : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
                 }`}
                 title={!desktopSidebarOpen ? item.label : undefined}
+                aria-label={!desktopSidebarOpen ? item.label : undefined}
               >
                 <div className={`shrink-0 flex items-center justify-center rounded-lg transition-colors ${
                   isActive ? 'bg-amber-100 dark:bg-amber-900/50' : 'group-hover:bg-muted/80'

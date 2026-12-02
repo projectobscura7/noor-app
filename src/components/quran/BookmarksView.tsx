@@ -127,6 +127,7 @@ export default function BookmarksView() {
                 size="icon"
                 className="text-white/80 hover:text-white hover:bg-white/10 h-8 w-8"
                 onClick={handleExport}
+                aria-label={t('a11y.exportBookmarks')}
               >
                 <Download className="h-4 w-4" />
               </Button>
@@ -135,6 +136,7 @@ export default function BookmarksView() {
                 size="icon"
                 className="text-white/80 hover:text-white hover:bg-white/10 h-8 w-8"
                 onClick={() => fileInputRef.current?.click()}
+                aria-label={t('a11y.importBookmarks')}
               >
                 <Upload className="h-4 w-4" />
               </Button>
@@ -217,7 +219,7 @@ export default function BookmarksView() {
                       <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                         <Dialog open={selectedBookmark === bm.id} onOpenChange={(open) => { if (!open) setSelectedBookmark(null); }}>
                           <DialogTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => { setSelectedBookmark(bm.id ?? ''); setNote(bm.note ?? ''); }}>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => { setSelectedBookmark(bm.id ?? ''); setNote(bm.note ?? ''); }} aria-label={t('a11y.editNote')}>
                               <MessageSquare className="h-3.5 w-3.5" />
                             </Button>
                           </DialogTrigger>
@@ -248,7 +250,7 @@ export default function BookmarksView() {
                         {collections.length > 0 && (
                           <Dialog open={selectedBookmark === `assign-${bm.id}`} onOpenChange={(open) => { if (!open) setSelectedBookmark(null); }}>
                             <DialogTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => setSelectedBookmark(`assign-${bm.id}`)}>
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => setSelectedBookmark(`assign-${bm.id}`)} aria-label={t('a11y.assignCollection')}>
                                 <FolderPlus className="h-3.5 w-3.5" />
                               </Button>
                             </DialogTrigger>
@@ -283,6 +285,7 @@ export default function BookmarksView() {
                           size="icon"
                           className="h-7 w-7 text-destructive/60 hover:text-destructive"
                           onClick={() => removeBookmark(bm.id!)}
+                          aria-label={t('a11y.deleteBookmark')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>

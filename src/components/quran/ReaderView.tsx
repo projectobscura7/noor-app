@@ -480,19 +480,23 @@ export default function ReaderView() {
                 className="text-white/80 hover:text-white hover:bg-white/10 h-8 w-8"
                 onClick={goPrev}
                 disabled={currentSurah <= 1}
+                aria-label={t('a11y.previousSurah')}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <span
+              <button
+                type="button"
                 className="text-xs text-white/60 px-2 cursor-pointer hover:text-white/90 transition-colors"
                 onClick={() => setShowJumpDialog(true)}
-              >{currentSurah}/114</span>
+                aria-label={t('a11y.jumpToSurah')}
+              >{currentSurah}/114</button>
               <Button
                 variant="ghost"
                 size="icon"
                 className="text-white/80 hover:text-white hover:bg-white/10 h-8 w-8"
                 onClick={goNext}
                 disabled={currentSurah >= 114}
+                aria-label={t('a11y.nextSurah')}
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>
@@ -503,6 +507,7 @@ export default function ReaderView() {
                     size="icon"
                     className="text-white/80 hover:text-white hover:bg-white/10 h-8 w-8"
                     onClick={() => setShowTranslationPicker(true)}
+                    aria-label={t('quran.translations')}
                   >
                     <Languages className="h-4 w-4" />
                   </Button>
@@ -516,6 +521,7 @@ export default function ReaderView() {
                     size="icon"
                     className="text-white/80 hover:text-white hover:bg-white/10 h-8 w-8"
                     onClick={() => useDevToolsStore.getState().open()}
+                    aria-label={t('a11y.pageSettings')}
                   >
                     <SlidersHorizontal className="h-4 w-4" />
                   </Button>
@@ -527,6 +533,7 @@ export default function ReaderView() {
                 size="icon"
                 className="text-white/80 hover:text-white hover:bg-white/10 h-8 w-8 ml-0.5"
                 onClick={() => setShowInfo(true)}
+                aria-label={t('a11y.surahInfo')}
               >
                 <Info className="h-4 w-4" />
               </Button>
@@ -883,6 +890,11 @@ export default function ReaderView() {
                               size="icon"
                               className="h-7 w-7"
                               onClick={() => toggleBookmark(ayah.numberInSurah)}
+                              aria-label={
+                                isBookmarkedVerse
+                                  ? t('quran.removeBookmark')
+                                  : t('quran.bookmark')
+                              }
                             >
                               {isBookmarkedVerse ? (
                                 <BookmarkCheck className="h-3.5 w-3.5 text-emerald-600" />
@@ -901,6 +913,7 @@ export default function ReaderView() {
                               size="icon"
                               className={`h-7 w-7 ${isPlayingVerse ? 'text-emerald-600' : 'text-muted-foreground'}`}
                               onClick={() => handlePlayAyah(ayah.numberInSurah)}
+                              aria-label={t('quran.play')}
                             >
                               <Play className="h-3.5 w-3.5" />
                             </Button>
@@ -915,6 +928,7 @@ export default function ReaderView() {
                               size="icon"
                               className="h-7 w-7 text-muted-foreground"
                               onClick={() => copyVerse(ayah, ayahTranslations[0])}
+                              aria-label={t('quran.copy')}
                             >
                               {isCopied ? (
                                 <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -933,6 +947,7 @@ export default function ReaderView() {
                               size="icon"
                               className="h-7 w-7 text-muted-foreground"
                               onClick={() => setTafsirAyah(ayah.numberInSurah)}
+                              aria-label={t('quran.tafsir')}
                             >
                               <BookText className="h-3.5 w-3.5" />
                             </Button>
@@ -954,6 +969,7 @@ export default function ReaderView() {
                                   translation: ayahTranslations[0]?.text,
                                 });
                               }}
+                              aria-label={t('quran.share')}
                             >
                               <Share2 className="h-3.5 w-3.5" />
                             </Button>
@@ -969,6 +985,7 @@ export default function ReaderView() {
                                 size="icon"
                                 className="h-7 w-7 text-muted-foreground"
                                 onClick={() => setShowTajweedLegend(true)}
+                                aria-label={t('quran.tajweed')}
                               >
                                 <Palette className="h-3.5 w-3.5 text-emerald-600" />
                               </Button>
@@ -1008,6 +1025,7 @@ export default function ReaderView() {
             size="icon"
             className="fixed bottom-20 right-4 h-10 w-10 rounded-full shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white z-40"
             onClick={scrollToTop}
+            aria-label={t('a11y.scrollToTop')}
           >
             <ArrowUp className="h-4 w-4" />
           </Button>

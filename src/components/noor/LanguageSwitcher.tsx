@@ -3,10 +3,11 @@
 import { useRef, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Globe, Check, ChevronDown } from 'lucide-react';
-import { useI18nStore, LOCALES, type Locale } from '@/lib/i18n';
+import { useI18nStore, useT, LOCALES, type Locale } from '@/lib/i18n';
 
 export default function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const { locale: currentLocale, setLocale } = useI18nStore();
+  const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -29,7 +30,10 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
         <button
           onClick={() => setOpen(!open)}
           className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-          title="Language"
+          title={t('settings.language')}
+          aria-label={t('settings.language')}
+          aria-expanded={open}
+          aria-haspopup="menu"
         >
           <span className="text-sm leading-none">{currentLocaleInfo.flag}</span>
           <span className="hidden sm:inline">{currentLocaleInfo.nativeName}</span>
@@ -81,6 +85,8 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
       <button
         onClick={() => setOpen(!open)}
         className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
+        aria-expanded={open}
+        aria-haspopup="menu"
       >
         <div className="w-8 h-8 rounded-lg flex items-center justify-center group-hover:bg-muted/80">
           <Globe className="h-4 w-4" />
