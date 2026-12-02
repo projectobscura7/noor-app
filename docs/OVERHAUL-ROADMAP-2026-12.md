@@ -19,7 +19,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 4. **Raise the product ceiling** — accessibility, motion, i18n completeness, and engagement features.
 5. **Protect the gains** — CI gates, observability, rollback, and documentation that matches reality.
 
-**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is committed (`7b1e045`, 8 files, +916/−22), the data-integrity slice is committed (`7ac289d`, 8 files, +147/−5), the seed-resurrection fix is committed (`586dc3d`, 9 files, +158/−23), the analytics-privacy slice is committed (`9c348ef`, 6 files, +213/−18), and the CI-hardening slice is committed (`90aa795`, 2 files, +52/−35). Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Re-verified **640/640 tests, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `Es9-hYZQ8dM4LY3zu3h1k`). Remaining top gaps: prayer/dhikr sync, performance/UX work, quality gates, and **the password hash in git history**.
+**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is committed (`7b1e045`, 8 files, +916/−22), the data-integrity slice is committed (`7ac289d`, 8 files, +147/−5), the seed-resurrection fix is committed (`586dc3d`, 9 files, +158/−23), the analytics-privacy slice is committed (`9c348ef`, 6 files, +213/−18), the CI-hardening slice is committed (`90aa795`, 2 files, +52/−35), and the performance slice is committed (`e796396`, 7 files, +160/−42). Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Re-verified **640/640 tests, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `fASSjGoRH8PAuP5hSmO0c`). Remaining top gaps: prayer/dhikr sync, performance/UX work, quality gates, and **the password hash in git history**.
 
 ---
 
@@ -47,7 +47,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 | Lint | `npm run lint:baseline` | ✅ 0 errors / 0 warnings (baseline 0) |
 | Types | `npm run typecheck:baseline` | ✅ 0 errors (baseline 0) |
 | Tests | `npm test` | ✅ 30 files / 640 tests |
-| Build | `npm run build` | ✅ passes after clearing the stale `.next` junctions (BUILD_ID `Es9-hYZQ8dM4LY3zu3h1k`) |
+| Build | `npm run build` | ✅ passes after clearing the stale `.next` junctions (BUILD_ID `fASSjGoRH8PAuP5hSmO0c`) |
 | Live sweep | `npm run verify:live` (needs a server) | Run after Phase 1 |
 | Dependency audit | `npm audit` | 12 advisories: 1 critical, 4 high, 7 moderate — **all in dev/build tooling** (eslint, prisma config, Sentry bundler); none reachable from the HTTP runtime |
 
@@ -173,7 +173,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - [x] Correct README/AGENTS drift (Prisma 7, 640 tests, branch, Node, `.env.example`).
 - [x] Add regression tests: safe redirect, locale routing, L1 byte bounds, zoned clock, prayer-method mapping, pre-hijack claim, mixed rate-limit windows.
 - [x] Live-verify the newsletter confirmation link and the admin HttpOnly-cookie round-trip.
-- [x] Re-run production build after clearing the stale `.next` junctions (BUILD_ID `Es9-hYZQ8dM4LY3zu3h1k`).
+- [x] Re-run production build after clearing the stale `.next` junctions (BUILD_ID `fASSjGoRH8PAuP5hSmO0c`).
 - **Gate:** all four checks green; baseline recorded in this document.
 
 ### Phase 1 — P0 security & correctness
@@ -358,8 +358,8 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | ID | Sev | Finding | Evidence | Status / next |
 |---|---|---|---|---|
 | PERF-01 | High | Sentry traced 100% and recorded 10% of sessions on every page | `instrumentation-client.ts`, `instrumentation.ts` | **Fixed** — 10% traces / 0% session replay / 100% error replay, env-tunable |
-| PERF-02 | High | Every app view imported eagerly (15 Quran views, 4 shell views); ~80–120 KB gzip first load | `QuranApp.tsx:12-26`, `NoorShell.tsx:13-16` | **Planned** — `dynamic()` per view |
-| PERF-03 | High | MDX compiler bundled and evaluated in the client on blog posts | `BlogPostClient.tsx:1,10,137` | **Planned** — render MDX server-side |
+| PERF-02 | High | Every app view imported eagerly (15 Quran views, 4 shell views); ~80–120 KB gzip first load | `QuranApp.tsx:12-26`, `NoorShell.tsx:13-16` | **Fixed** — 14 Quran views + 4 shell views split into per-view chunks; default surah list stays eager |
+| PERF-03 | High | MDX compiler bundled and evaluated in the client on blog posts | `BlogPostClient.tsx:1,10,137` | **Fixed** — MDX rendered in the server page; only metadata + rendered tree reach the client |
 | PERF-04 | High | Unbounded translation fan-out (up to 24 upstream fetches) + duplicated payload; raw key permutations | `quran-editions.ts:98`, `surah/[id]/route.ts:38-81` | **Fixed** — dedupe + cap 5 + 512-char bound; duplicate field retained for client contract (follow-up) |
 | PERF-05 | High | L1 cache bounded by entry count, not bytes (potential 200 MB–1.2 GB per process) | `kv.ts:62-84` | **Fixed** — 64 MB budget, >256 KB skips L1, tests |
 | PERF-06 | Medium | Root layout `headers()` opts every route into dynamic rendering; landing is `force-dynamic` | `layout.tsx:102`, `[locale]/page.tsx:7` | **Planned** — derive lang/dir from params; ISR |
@@ -367,7 +367,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | PERF-08 | Medium | All five in-app locale dictionaries ship in every app bundle (~37 KB gzip) | `lib/i18n/index.ts:5-11` | **Planned** — per-locale dynamic import |
 | PERF-09 | Medium | Public reads are CDN-only; landing `/api/content` uses `no-store`; no shared cache on standalone | `cache-headers.ts`, `useLandingContent.ts:144` | **Planned** |
 | PERF-10 | Medium | `next/image` never used; CMS covers are raw `<img>` with no dimensions | blog/guide cards | **Planned** |
-| PERF-11 | Low | Full-screen canvas animation ignores reduced motion / saveData | `GalaxyBackground.tsx:109-201` | **Planned** |
+| PERF-11 | Low | Full-screen canvas animation ignored reduced motion / saveData | `GalaxyBackground.tsx:109-201` | **Fixed** — both galaxy canvases draw one static frame and skip rAF/mouse parallax under `prefers-reduced-motion` |
 | PERF-12 | Low | Audio bundle buffers each ayah and runs 40 workers | bundle route | **Mitigated** — concurrency 12 + rate limit; streaming follow-up |
 
 ### 8.6 UX, i18n & accessibility
@@ -400,7 +400,8 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 3. ~~Fix collection deletion, the `Bookmark.collectionId` index and the CI index assertion~~ — done (`7ac289d`).
 4. ~~Stop lazy seeders from resurrecting deleted content~~ — done (`586dc3d`). Next: pagination for unbounded list reads (DATA-06) and admin bulk-write transactions (DATA-05).
 5. ~~Harden CI: scope secrets per job/environment, pin actions to SHAs, add `permissions: contents: read`~~ — done (`90aa795`).
-6. ~~Fix analytics privacy (token/PII leakage + admin toggle)~~ — done (`9c348ef`). Next: dynamic imports, server-rendered MDX and ISR restoration (PERF-02/03/06).
+6. ~~Fix analytics privacy (token/PII leakage + admin toggle)~~ — done (`9c348ef`).
+7. ~~Split eager app views, render MDX on the server, honor reduced motion~~ — done (`e796396`). Next performance work: ISR restoration (PERF-06), CMS list queries (PERF-07), per-locale dictionary chunks (PERF-08), `next/image` covers (PERF-10).
 7. **Split heavy app views** (`dynamic()`), render MDX on the server, and move landing/CMS pages back to ISR.
 8. Localize the **in-app shell and auth/account flows**; add a locale-parity CI check (currently 0 missing keys).
 9. Add **quality gates**: coverage ≥80% for lib/API, Playwright smoke for critical flows, Lighthouse budgets, `npm audit --omit=dev`, dead-export scan.
@@ -463,7 +464,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `npm run lint:baseline`: **0 errors / 0 warnings**.
 - `npm run typecheck:baseline`: **0 errors**.
 - Phase 1 commit: **58 files, +1302/−166** on `overhaul/phase-1` (`da8b034`).
-- Production build: **passes** (BUILD_ID `Es9-hYZQ8dM4LY3zu3h1k`). The earlier EPERM was a stale `.next` junction, not a live server; clearing the junctions resolved it. Dev server is serving on :3000.
+- Production build: **passes** (BUILD_ID `fASSjGoRH8PAuP5hSmO0c`). The earlier EPERM was a stale `.next` junction, not a live server; clearing the junctions resolved it. Dev server is serving on :3000.
 
 **Requires approval**
 - Git-history purge + rotation of every secret that lived in `.env` (destructive, outward-facing) — runbook prepared in `docs/SECURITY-HISTORY-PURGE.md`.
@@ -500,7 +501,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **No token/PII leakage:** page views now send the pathname only — query strings and fragments are stripped, and auth/account/admin paths are skipped in English, Russian and Arabic (`analytics-sanitize.ts`). Automatic pageview capture is disabled on GA4, PostHog and Mixpanel; one explicit, de-duplicated `trackPageView` runs on route changes.
 - **Identify by id only:** the provider no longer sends email/name/provider; `identifyUser` defensively deletes `email`, `name` and `phone` from traits.
 - **Admin toggle honored:** the root layout reads `settings_analytics_enabled` server-side (60s cache, fail-closed to false) and passes it to the provider. Analytics is off unless an admin explicitly enables it.
-- **Tests:** 3 URL-hygiene tests (query stripping, localized auth paths, public paths). 640 tests total; build `Es9-hYZQ8dM4LY3zu3h1k`.
+- **Tests:** 3 URL-hygiene tests (query stripping, localized auth paths, public paths). 640 tests total; build `fASSjGoRH8PAuP5hSmO0c`.
 
 ### 2026-12-02 — CI hardening (committed `90aa795`)
 
@@ -509,6 +510,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Supply chain:** every action is pinned to a full commit SHA (`checkout`, `setup-node`, `upload/download-artifact`, `vercel-action`, `ssh-action`), with the human-readable tag in a comment.
 - **Recurrence guard:** the lint job now fails if a `.env` or `*.db`/`*.sqlite` file is tracked, and the test job already asserts the hand-written indexes after migration.
 - **Still open (OPS-02):** gitleaks, coverage threshold, Playwright E2E, Lighthouse budgets, and a runtime-audit gate.
+
+### 2026-12-02 — Performance slice (committed `e796396`)
+
+- **App-view splitting (PERF-02):** `QuranApp` now loads 14 views through `next/dynamic` (reader, player, download center, statistics, memorization, search, bookmarks, collections, translations, settings, onboarding, command palette, dev tools, Juz index) instead of one eager import graph; `SurahList` stays eager so the default view has no chunk wait. `NoorShell` splits prayer, tasbeeh, qibla and calendar into per-view chunks.
+- **Server MDX (PERF-03):** the localized and root blog pages compile `<MDXRemote>` on the server and pass the rendered tree as children; `BlogPostClient` no longer imports the MDX compiler. `post.content` is also removed from the client prop, so the body no longer ships in the RSC payload.
+- **Reduced motion (PERF-11):** both galaxy canvases draw one static frame and skip the rAF loop, mouse parallax and shooting stars when `prefers-reduced-motion: reduce`; resize redraws the static frame.
+- **Verification:** 640 tests, lint/typecheck 0; production build `fASSjGoRH8PAuP5hSmO0c`; `/en/quran`, `/en/prayer-times` and `/en/blog` return 200.
 
 ---
 
