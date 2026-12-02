@@ -52,6 +52,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 | Bundle budget | `npm run check:bundle` | ✅ 4,013 KiB / 4,688 KiB (99 chunks) |
 | Lighthouse | CI (`npx @lhci/cli@0.16.1 autorun`) | Warn-level categories + LCP/CLS/TBT thresholds; first CI run pending |
 | Secret scan | CI (`gitleaks detect --no-git`) | ✅ clean locally with `.gitleaks.toml` (generated artefacts/test fixtures allowlisted) |
+| E2E smoke | `npm run e2e` (Playwright) | ✅ 5/5 pass against the standalone server and the dev server |
 | Live sweep | `npm run verify:live` (needs a server) | Run after Phase 1 |
 | Dependency audit | `npm audit` | 12 advisories: 1 critical, 4 high, 7 moderate — **all in dev/build tooling** (eslint, prisma config, Sentry bundler); none reachable from the HTTP runtime |
 | Runtime audit | `npm run audit:runtime` | ✅ 5 high/critical advisories, none imported by `src/` |
@@ -195,7 +196,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | SEC-10 | Per-bucket rate-limit cleanup | `rate-limit.ts` | Mixed-window regression test passes | ✅ Done |
 | COR-01/02/03/04/15 | Fix verified correctness defects (timezone countdown, bookmark duplication, method codes, newsletter 404, blog ISR) | per finding | One regression test per fix | ✅ Done |
 | DATA-03 | Lazy-seed catalogs with static fallback; never cache an empty list | four catalog routes | Empty DB serves static data; tests updated | ✅ Done |
-| OPS-02 | Add secret scan (gitleaks) + runtime audit + coverage + Lighthouse/bundle budgets | `.github/workflows/ci.yml` | All gates wired in CI; Playwright E2E is the last open item | Mostly done |
+| OPS-02 | Add secret scan (gitleaks) + runtime audit + coverage + Lighthouse/bundle budgets + E2E | `.github/workflows/ci.yml` | Secret scan, runtime audit, coverage floors, bundle budget, Lighthouse and Playwright smoke all gate CI | ✅ Done |
 | OPS-01 | Document the Windows Prisma build lock and add a clean-build script | scripts, README | `npm run build:clean` works from PowerShell | Planned |
 
 **Session result:** the verified P0/P1 set is fixed or mitigated; 653 tests pass; lint/typecheck 0. The remaining Phase 1 items require approval (history rewrite) or a dependency/CI window.
@@ -278,7 +279,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 
 **Definition of done for a task:** verified root cause → minimal fix → regression test → docs updated → gate run → diff reviewed for unrelated churn.
 
-**New gates:** ✅ JS bundle budget (`npm run check:bundle`, 4.8 MB uncompressed) · ✅ Lighthouse CI on `/en` (standalone server, warnings plus LCP/CLS/TBT thresholds) · remaining: coverage threshold (lib/API ≥ 80%), Playwright smoke (login, prayer times, Quran reader, bookmark, admin), gitleaks, `npm audit --omit=dev`, locale parity, dead-export check.
+**New gates:** ✅ JS bundle budget (`npm run check:bundle`, 4.8 MB uncompressed) · ✅ Lighthouse CI on `/en` (standalone server, warnings plus LCP/CLS/TBT thresholds) · ✅ gitleaks · ✅ coverage floors · ✅ runtime audit · ✅ Playwright public-route smoke · remaining: raise coverage toward lib/API ≥ 80%, authenticated E2E (bookmark, admin), locale parity, dead-export check.
 
 ---
 
@@ -393,14 +394,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | ID | Sev | Finding | Evidence | Status / next |
 |---|---|---|---|---|
 | OPS-01 | Medium | Windows Prisma DLL lock blocks local production builds while the dev server runs | AGENTS.md, observed EPERM | **Mitigated** — documented; clean-build script pending |
-| OPS-02 | Medium | No coverage threshold, E2E, Lighthouse, secret-scan or runtime-audit gates | CI | **Mostly fixed** — committed-secret/database guard, index assertion, bundle budget, Lighthouse, gitleaks, coverage floors and runtime audit are wired; Playwright E2E remains |
+| OPS-02 | Medium | No coverage threshold, E2E, Lighthouse, secret-scan or runtime-audit gates | CI | **Fixed** — committed-secret/database guard, index assertion, bundle budget, Lighthouse, gitleaks, coverage floors, runtime audit and Playwright smoke are wired into CI |
 | OPS-03 | Low | `start` script used POSIX-only `NODE_ENV=...` (fails in PowerShell) | `package.json` | **Fixed** |
 | OPS-04 | Low | README/AGENTS drift (Prisma 6, 523 tests, `master`, Node 22+) | docs | **Fixed** |
 | OPS-05 | Low | Live sweep expected a JSON admin token after auth moved to an HttpOnly cookie | `scripts/verify-phase-d.js` | **Fixed** — cookie round-trip; 35/37 checks pass (2 environment failures) |
 
 ### 8.8 Top 10 next actions
 
-1. **Approve and execute the git-history purge** (`prisma/prisma/dev.db`) and rotate every secret that lived in `.env`; add gitleaks to CI.
+1. **Approve and execute the git-history purge** (`prisma/prisma/dev.db`) and rotate every secret that lived in `.env`; gitleaks and the runtime audit now gate CI.
 2. **Finish per-user sync**: Quran bookmarks, collections and lastRead now pull/push; add prayer-log + dhikr sync, bulk read history, conflict timestamps, and an anonymous→account claim endpoint.
 3. ~~Fix collection deletion, the `Bookmark.collectionId` index and the CI index assertion~~ — done (`7ac289d`).
 4. ~~Stop lazy seeders from resurrecting deleted content~~ — done (`586dc3d`). Next: pagination for unbounded list reads (DATA-06) and admin bulk-write transactions (DATA-05).
@@ -409,7 +410,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 7. ~~Split eager app views, render MDX on the server, honor reduced motion~~ — done (`e796396`). ~~Restore ISR/SSG for the landing pages~~ — done (`58b6b0b`). ~~Paginate CMS lists and aggregate tags in SQL~~ — done (`433eee6`). ~~Split in-app locale dictionaries into on-demand chunks~~ — done (`3fa311a`). ~~Use `next/image` for CMS covers~~ — done (`eed4c68`). ~~Add browser max-age and reuse fresh prayer data~~ — done (`72e1b0a`). ~~Stream audio-bundle frames~~ — done (`5a66c4e`). Next performance work: Lighthouse CI + bundle budgets (PERF-05), then the remaining UX/i18n and quality-gate items.
 7. **Split heavy app views** (`dynamic()`), render MDX on the server, and move landing/CMS pages back to ISR.
 8. Localize the **in-app shell and auth/account flows**; add a locale-parity CI check (currently 0 missing keys).
-9. ~~Add Lighthouse budgets and a JS bundle budget~~ — done. Remaining quality gates: coverage ≥80% for lib/API, Playwright smoke for critical flows, gitleaks/`npm audit --omit=dev`, dead-export scan.
+9. ~~Add Lighthouse budgets and a JS bundle budget~~ — done. Quality gates now also include gitleaks, coverage floors, runtime audit and Playwright public-route smoke; remaining: raise coverage toward ≥80% for lib/API, authenticated E2E flows, dead-export scan.
 10. Finish the visible UX defects: account preferences loading, logged-out account redirect, search error states, Study Plan, Qibla heading, legal pages, icon ARIA labels.
 
 ---
@@ -584,8 +585,8 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Coverage:** `@vitest/coverage-v8` with `text` + `json-summary` reporters over `src/lib/**` and `src/app/api/**`. Baseline (Node 24): **statements 61.46%, branches 59.66%, functions 52.94%, lines 63.91%**. Floors are 56/54/48/59 (≈5-point margin for Node/platform variance) and will ratchet toward the 80% lib/API target. CI runs `npm run test:coverage` and uploads `coverage-summary.json`.
 - **Windows quirk:** launching Vitest through the npm/npx shim makes its coverage report-directory lock fail with `EPERM` in `%TEMP%` on this machine; invoking `node ./node_modules/vitest/vitest.mjs` directly works. The `test:coverage` script uses the direct entrypoint (identical on Linux).
 - **Runtime audit:** `scripts/check-runtime-audit.mjs` fails only when a high/critical advisory touches a package imported by `src/`. Current audit reports five advisory packages (`@prisma/config`, `cross-spawn`, `effect`, `minimatch`, `prisma`) — all transitive CLI/build tooling, none imported by runtime source.
-- **Verification:** 653 tests pass with coverage; lint/typecheck 0; `npm run audit:runtime` ✅; gitleaks ✅.
-- **Still open (OPS-02):** Playwright E2E smoke (landing, prayer-times, Quran, login).
+- **E2E smoke:** Playwright + Chromium runs five public-route checks — `/en`, `/en/quran`, `/en/prayer-times`, `/en/login` (status + document title) and the login credential form. CI installs Chromium in the build job, starts the standalone server on port 3100 through `scripts/start-e2e-server.mjs` against the migrated Postgres service, and uploads the HTML report on failure. Locally, `E2E_BASE_URL=http://localhost:3000 npm run e2e` reuses the dev server.
+- **Verification:** 653 tests pass with coverage; Playwright 5/5 against both the dev server and the standalone build; lint/typecheck 0; `npm run audit:runtime` ✅; gitleaks ✅ (5.39 MB scanned).
 
 ---
 
