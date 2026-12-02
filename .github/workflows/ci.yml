@@ -89,6 +89,11 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noor_test?schema=public
 
+      - name: Assert hand-written indexes survived the migration
+        run: npm run db:check-indexes
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noor_test?schema=public
+
       - name: Run tests
         run: npm test
         env:

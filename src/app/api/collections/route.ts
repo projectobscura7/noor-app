@@ -119,8 +119,47 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Collection not found' }, { status: 404 });
     }
 
-    await db.bookmarkCollection.delete({
-      where: { id },
+    // Deleting a collection normally lets the FK set bookmark.collectionId to
+    // NULL. That collides with the partial unique index when the owner also
+    // has an uncollected bookmark for the same ayah, so merge/delete those
+    // collisions inside one transaction before removing the collection.
+    const inCollection = await db.bookmark.findMany({
+      where: { ...owner, collectionId: id },
+      select: { id: true, surahNumber: true, ayahNumber: true, note: true },
+    });
+    const uncollected = await db.bookmark.findMany({
+      where: { ...owner, collectionId: null },
+      select: { id: true, surahNumber: true, ayahNumber: true, note: true },
+    });
+    const uncollectedByAyah = new Map(
+      uncollected.map((bookmark) => [
+        `${bookmark.surahNumber}:${bookmark.ayahNumber}`,
+        bookmark,
+      ])
+    );
+
+    await db.$transaction(async (tx) => {
+      for (const bookmark of inCollection) {
+        const duplicate = uncollectedByAyah.get(
+          `${bookmark.surahNumber}:${bookmark.ayahNumber}`
+        );
+        if (duplicate) {
+          // Keep a note from either row, then drop the collection copy.
+          if (bookmark.note && !duplicate.note) {
+            await tx.bookmark.update({
+              where: { id: duplicate.id },
+              data: { note: bookmark.note },
+            });
+          }
+          await tx.bookmark.delete({ where: { id: bookmark.id } });
+        } else {
+          await tx.bookmark.update({
+            where: { id: bookmark.id },
+            data: { collectionId: null },
+          });
+        }
+      }
+      await tx.bookmarkCollection.delete({ where: { id } });
     });
 
     return NextResponse.json({ success: true });

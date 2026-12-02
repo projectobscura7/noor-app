@@ -51,14 +51,17 @@ export function createDbMock() {
   // asserts against.
   const user = createModelMock();
   const emailVerificationToken = createModelMock();
+  const bookmark = createModelMock();
+  const bookmarkCollection = createModelMock();
   const db = {
     $connect: vi.fn(async () => undefined),
     $queryRaw: vi.fn(async () => [{ '1': 1 }]),
-    $transaction: vi.fn(async (fn: (tx: any) => any) => fn({ user, emailVerificationToken })),
+    $transaction: vi.fn(async (fn: (tx: any) => any) =>
+      fn({ user, emailVerificationToken, bookmark, bookmarkCollection })),
     user,
     userSession: createModelMock(),
-    bookmark: createModelMock(),
-    bookmarkCollection: createModelMock(),
+    bookmark,
+    bookmarkCollection,
     readingProgress: createModelMock(),
     lastRead: createModelMock(),
     prayerLog: createModelMock(),

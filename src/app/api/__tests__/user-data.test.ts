@@ -633,6 +633,47 @@ describe('DELETE /api/collections', () => {
     expect(dbMock.bookmarkCollection.delete).toHaveBeenCalledWith({ where: { id: 'col-1' } });
   });
 
+  it('merges into an uncollected duplicate instead of violating the unique index', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmarkCollection.findUnique.mockResolvedValueOnce({ id: 'col-1', userId: 'user-1', anonymousId: null });
+    dbMock.bookmark.findMany
+      .mockResolvedValueOnce([
+        { id: 'b-in-col', surahNumber: 2, ayahNumber: 255, note: 'note from collection' },
+      ])
+      .mockResolvedValueOnce([
+        { id: 'b-uncollected', surahNumber: 2, ayahNumber: 255, note: null },
+      ]);
+
+    const res = await collectionsDelete(del('/api/collections?id=col-1'));
+
+    expect(res.status).toBe(200);
+    expect(dbMock.bookmark.update).toHaveBeenCalledWith({
+      where: { id: 'b-uncollected' },
+      data: { note: 'note from collection' },
+    });
+    expect(dbMock.bookmark.delete).toHaveBeenCalledWith({ where: { id: 'b-in-col' } });
+    expect(dbMock.bookmarkCollection.delete).toHaveBeenCalledWith({ where: { id: 'col-1' } });
+  });
+
+  it('uncategorizes collection bookmarks with no uncollected duplicate', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmarkCollection.findUnique.mockResolvedValueOnce({ id: 'col-1', userId: 'user-1', anonymousId: null });
+    dbMock.bookmark.findMany
+      .mockResolvedValueOnce([
+        { id: 'b1', surahNumber: 1, ayahNumber: 1, note: null },
+      ])
+      .mockResolvedValueOnce([]);
+
+    const res = await collectionsDelete(del('/api/collections?id=col-1'));
+
+    expect(res.status).toBe(200);
+    expect(dbMock.bookmark.update).toHaveBeenCalledWith({
+      where: { id: 'b1' },
+      data: { collectionId: null },
+    });
+    expect(dbMock.bookmark.delete).not.toHaveBeenCalled();
+  });
+
   it('returns 500 when the delete fails', async () => {
     getSessionUserIdMock.mockResolvedValue('user-1');
     dbMock.bookmarkCollection.findUnique.mockRejectedValueOnce(new Error('boom'));

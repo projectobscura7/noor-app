@@ -20,6 +20,7 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
     "db:seed": "tsx src/lib/postgres-migration.ts",
+    "db:check-indexes": "node scripts/check-indexes.mjs",
     "db:reset": "prisma migrate reset",
     "postinstall": "prisma generate",
     "lint:baseline": "node scripts/lint-baseline.mjs",
