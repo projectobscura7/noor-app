@@ -533,8 +533,16 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Localized list pages** (blog, FAQ, guides, tutorials) now request only the nine visible rows and receive the real total.
 - **FAQ payload:** full HTML content is fetched only for the nine rendered FAQ rows, not for every FAQ.
 - **Tags:** `getAllTags` uses `SELECT DISTINCT unnest("tags") … ORDER BY tag` in Postgres instead of transferring every post's tags to Node.
-- **Tests:** new `cms.test.ts` asserts the select shape, skip/take, page-size cap, SQL tag aggregation and DB-failure fallback. 646 tests total.
-- **Verification:** production build `DAwM3NaH-qUG0d90G7777`; `/en/blog`, `/en/faq`, `/en/guides`, `/en/tutorials` return 200.
+- **Tests:** new `cms.test.ts` asserts the select shape, skip/take, page-size cap, SQL tag aggregation and DB-failure fallback. 644 tests total.
+- **Verification:** production build `A_GN7CpjIpaQRJ42OfGrS`; `/en/blog`, `/en/faq`, `/en/guides`, `/en/tutorials` return 200.
+
+### 2026-12-02 — Lazy locale dictionaries (committed `3fa311a`)
+
+- **Chunk split (PERF-08):** `src/lib/i18n/index.ts` keeps English static as the hydration/missing-key fallback; az/tr/ka/ru load through dynamic imports and are cached in a module map. Concurrent loads are deduped.
+- **Store integration:** `setLocale` and persist-rehydration start the import immediately; `setDictionary` swaps it in only if the locale still matches. A late chunk after a second switch is ignored. English renders until the chunk resolves, so the first client render matches SSR.
+- **Bundle evidence:** the production build emitted distinct locale chunks — Turkish 17.3 KB, Azerbaijani 17.9 KB, Russian 24.7 KB, Georgian 33.5 KB (uncompressed). The initial app bundle no longer carries all five dictionaries.
+- **Tests:** `lazy-locales.test.ts` proves the English fallback before load, on-demand load, and cache reuse. 646 tests total.
+- **Verification:** production build `DAwM3NaH-qUG0d90G7777`; `/en/quran` and `/en/prayer-times` return 200.
 
 ---
 
