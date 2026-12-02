@@ -215,16 +215,18 @@ export default function PrayerHome() {
                     </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-xl font-semibold text-foreground tabular-nums" suppressHydrationWarning>{timeStr}</p>
+                <div className="text-end">
+                  <p className="text-xl font-semibold text-foreground tabular-nums" suppressHydrationWarning><bdi dir="ltr">{timeStr}</bdi></p>
                   <p className="text-xs text-muted-foreground" suppressHydrationWarning>
-                    {(() => {
-                      const now = new Date();
-                      const dayIdx = now.getDay();
-                      const weekdayName = t(`home.weekDaysFull.${WEEKDAY_FULL_KEYS[dayIdx]}`);
-                      const dateStr = now.toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' });
-                      return `${weekdayName}, ${dateStr}`;
-                    })()}
+                    <bdi dir="ltr">
+                      {(() => {
+                        const now = new Date();
+                        const dayIdx = now.getDay();
+                        const weekdayName = t(`home.weekDaysFull.${WEEKDAY_FULL_KEYS[dayIdx]}`);
+                        const dateStr = now.toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' });
+                        return `${weekdayName}, ${dateStr}`;
+                      })()}
+                    </bdi>
                   </p>
                 </div>
               </div>
@@ -267,19 +269,19 @@ export default function PrayerHome() {
                       {t('location.defaultTitle')}
                     </p>
                     <p className="mt-1 text-xs text-amber-800 dark:text-amber-200">
-                      {t('location.defaultBody', { city: locationName })}
+                      <bdi dir="ltr">{t('location.defaultBody', { city: locationName })}</bdi>
                     </p>
                     {locationError && (
                       <p className="mt-1.5 text-xs text-destructive">
-                        {t(LOCATION_ERROR_KEYS[locationError])}
+                        <bdi dir="ltr">{t(LOCATION_ERROR_KEYS[locationError])}</bdi>
                       </p>
                     )}
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Button size="sm" variant="outline" onClick={() => void detectLocation()}>
-                        <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> {t('common.retry')}
+                        <RefreshCw className="h-3.5 w-3.5 me-1.5" /> {t('common.retry')}
                       </Button>
                       <Button size="sm" onClick={() => setLocationOpen(true)}>
-                        <MapPin className="h-3.5 w-3.5 mr-1.5" /> {t('settings.changeLocation')}
+                        <MapPin className="h-3.5 w-3.5 me-1.5" /> {t('settings.changeLocation')}
                       </Button>
                     </div>
                   </div>
@@ -312,7 +314,7 @@ export default function PrayerHome() {
                     <p className="text-lg sm:text-xl font-arabic text-foreground/90 leading-relaxed" dir="rtl">
                       {hijri.fullAr || ''}
                     </p>
-                    <p className="text-xs text-muted-foreground mt-1">{hijri.full || hijri.formatted}</p>
+                    <p className="text-xs text-muted-foreground mt-1"><bdi dir="ltr">{hijri.full || hijri.formatted}</bdi></p>
                   </div>
                 </Card>
               </motion.div>
@@ -353,14 +355,16 @@ export default function PrayerHome() {
                           {nextPrayerTomorrow ? ` (${t('home.tomorrow')})` : ''}
                         </p>
                         <p className="text-2xl sm:text-3xl font-light text-white/80 mt-1 tabular-nums">
-                          {formatPrayerTime(
-                            timings[nextPrayer as keyof typeof timings] || '',
-                            settings.timeFormat24h
-                          )}
+                          <bdi dir="ltr">
+                            {formatPrayerTime(
+                              timings[nextPrayer as keyof typeof timings] || '',
+                              settings.timeFormat24h
+                            )}
+                          </bdi>
                         </p>
                       </div>
-                      <div className="text-right">
-                        <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums">{countdown}</p>
+                      <div className="text-end">
+                        <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums"><bdi dir="ltr">{countdown}</bdi></p>
                         <p className="text-xs text-amber-200/70 mt-1">{t('home.remaining')}</p>
                       </div>
                     </div>
@@ -377,10 +381,10 @@ export default function PrayerHome() {
                     </p>
                     <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                       <Button size="sm" variant="outline" onClick={refresh}>
-                        <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> {t('common.retry')}
+                        <RefreshCw className="h-3.5 w-3.5 me-1.5" /> {t('common.retry')}
                       </Button>
                       <Button size="sm" onClick={() => setLocationOpen(true)}>
-                        <MapPin className="h-3.5 w-3.5 mr-1.5" /> {t('settings.changeLocation')}
+                        <MapPin className="h-3.5 w-3.5 me-1.5" /> {t('settings.changeLocation')}
                       </Button>
                     </div>
                   </div>
@@ -403,7 +407,7 @@ export default function PrayerHome() {
                         )}
                       </div>
                       <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground" onClick={refresh}>
-                        <RefreshCw className="h-3 w-3 mr-1" /> {t('common.refresh')}
+                        <RefreshCw className="h-3 w-3 me-1" /> {t('common.refresh')}
                       </Button>
                     </div>
                     <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -430,7 +434,7 @@ export default function PrayerHome() {
                             }`}
                           >
                             {isNext && (
-                              <div className="absolute -top-1.5 left-3">
+                              <div className="absolute -top-1.5 start-3">
                                 <span className="bg-amber-500 text-[#030208] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">{t('common.next')}</span>
                               </div>
                             )}
@@ -443,7 +447,7 @@ export default function PrayerHome() {
                               </div>
                             </div>
                             <p className={`text-lg font-bold tabular-nums ${isNext ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
-                              {formatPrayerTime(time, settings.timeFormat24h)}
+                              <bdi dir="ltr">{formatPrayerTime(time, settings.timeFormat24h)}</bdi>
                             </p>
                           </motion.div>
                         );

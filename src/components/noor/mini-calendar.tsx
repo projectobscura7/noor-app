@@ -37,7 +37,7 @@ export function MiniCalendar({
     <button
       type="button"
       onClick={onOpen}
-      className="w-full text-left"
+      className="w-full text-start"
       aria-label={t('calendar.open')}
     >
       <Card className="gap-0 overflow-hidden border-0 py-0 shadow-sm transition-shadow hover:shadow-md">

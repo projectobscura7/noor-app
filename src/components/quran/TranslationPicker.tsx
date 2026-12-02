@@ -215,7 +215,7 @@ export default function TranslationPicker() {
             />
             {searchQuery && (
               <button
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground/60 hover:text-foreground"
+                className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground/60 hover:text-foreground"
                 onClick={() => setSearchQuery('')}
               >
                 <X className="h-3 w-3" />

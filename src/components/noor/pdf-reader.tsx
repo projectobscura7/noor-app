@@ -162,7 +162,7 @@ export function PdfReader({ ebook, onClose }: PdfReaderProps) {
         <div className="flex-1 flex overflow-hidden">
           <AnimatePresence>
             {showThumbnails && totalPages > 0 && (
-              <motion.div initial={{ width: 0, opacity: 0 }} animate={{ width: 200, opacity: 1 }} exit={{ width: 0, opacity: 0 }} className={cn('border-r overflow-y-auto custom-scrollbar shrink-0', themeConfig.border, theme === 'dark' ? 'bg-zinc-950/50' : theme === 'sepia' ? 'bg-[#e8dcc0]' : 'bg-white/50')}>
+              <motion.div initial={{ width: 0, opacity: 0 }} animate={{ width: 200, opacity: 1 }} exit={{ width: 0, opacity: 0 }} className={cn('border-e overflow-y-auto custom-scrollbar shrink-0', themeConfig.border, theme === 'dark' ? 'bg-zinc-950/50' : theme === 'sepia' ? 'bg-[#e8dcc0]' : 'bg-white/50')}>
                 <div className="p-2 space-y-2">
                   {bookmarks.length > 0 && (
                     <div className="mb-3 p-2 rounded-lg bg-amber-500/10 border border-amber-500/20">

@@ -174,14 +174,14 @@ export default function ResetPasswordForm() {
                 {t('newPassword')}
               </Label>
               <div className="relative mt-1.5">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+                <Lock className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
                 <Input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={t('passwordHint')}
-                  className="pl-10 pr-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:border-emerald-500/50"
+                  className="ps-10 pe-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:border-emerald-500/50"
                   autoComplete="new-password"
                   required
                   disabled={isLoading}
@@ -189,7 +189,7 @@ export default function ResetPasswordForm() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors"
+                  className="absolute end-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors"
                   aria-label={showPassword ? ta('hidePassword') : ta('showPassword')}
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -202,14 +202,14 @@ export default function ResetPasswordForm() {
                 {t('confirmPassword')}
               </Label>
               <div className="relative mt-1.5">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+                <Lock className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
                 <Input
                   id="confirmPassword"
                   type={showPassword ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Confirm your password"
-                  className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:border-emerald-500/50"
+                  className="ps-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:border-emerald-500/50"
                   autoComplete="new-password"
                   required
                   disabled={isLoading}

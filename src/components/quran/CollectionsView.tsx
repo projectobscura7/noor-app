@@ -226,7 +226,7 @@ export default function CollectionsView() {
                             return (
                               <button
                                 key={bm.id}
-                                className="w-full flex items-center gap-2.5 p-2 rounded-lg hover:bg-muted/50 transition-colors text-left"
+                                className="w-full flex items-center gap-2.5 p-2 rounded-lg hover:bg-muted/50 transition-colors text-start"
                                 onClick={() => handleNavigate(bm.surahNumber, bm.ayahNumber)}
                               >
                                 <Bookmark className="h-3.5 w-3.5 flex-shrink-0" style={{ color: collection.color }} />
@@ -271,7 +271,7 @@ export default function CollectionsView() {
                         return (
                           <button
                             key={bm.id}
-                            className="w-full flex items-center gap-3 p-3 hover:bg-muted/30 transition-colors text-left"
+                            className="w-full flex items-center gap-3 p-3 hover:bg-muted/30 transition-colors text-start"
                             onClick={() => handleNavigate(bm.surahNumber, bm.ayahNumber)}
                           >
                             <Bookmark className="h-4 w-4 text-amber-500 flex-shrink-0" />

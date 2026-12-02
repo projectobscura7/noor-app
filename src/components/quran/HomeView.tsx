@@ -347,7 +347,7 @@ export default function HomeView() {
                     <button
                       key={action.id}
                       onClick={() => handleNav(action.id)}
-                      className="group flex items-center gap-3 p-3.5 rounded-xl bg-card border border-border/50 hover:shadow-md hover:border-emerald-200 dark:hover:border-emerald-800/60 transition-all duration-200 text-left"
+                      className="group flex items-center gap-3 p-3.5 rounded-xl bg-card border border-border/50 hover:shadow-md hover:border-emerald-200 dark:hover:border-emerald-800/60 transition-all duration-200 text-start"
                     >
                       <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${action.gradient} flex items-center justify-center shadow-sm flex-shrink-0 group-hover:scale-105 transition-transform`}>
                         <Icon className="h-4.5 w-4.5 text-white" />
@@ -379,7 +379,7 @@ export default function HomeView() {
                       <button
                         key={surah.number}
                         onClick={() => handleSurahClick(surah.number)}
-                        className="flex-shrink-0 w-[160px] sm:w-[170px] p-3.5 rounded-xl bg-card border border-border/50 hover:shadow-md hover:border-emerald-200 dark:hover:border-emerald-800/60 transition-all duration-200 text-left group"
+                        className="flex-shrink-0 w-[160px] sm:w-[170px] p-3.5 rounded-xl bg-card border border-border/50 hover:shadow-md hover:border-emerald-200 dark:hover:border-emerald-800/60 transition-all duration-200 text-start group"
                       >
                         <div className="flex items-center gap-2.5 mb-2">
                           <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center">
@@ -425,7 +425,7 @@ export default function HomeView() {
                       <button
                         key={bm.id}
                         onClick={() => handleSurahClick(bm.surahNumber)}
-                        className="w-full flex items-center gap-3 p-3 rounded-xl bg-card border border-border/50 hover:shadow-md hover:border-emerald-200 dark:hover:border-emerald-800/60 transition-all duration-200 text-left group"
+                        className="w-full flex items-center gap-3 p-3 rounded-xl bg-card border border-border/50 hover:shadow-md hover:border-emerald-200 dark:hover:border-emerald-800/60 transition-all duration-200 text-start group"
                       >
                         <div className="w-9 h-9 rounded-lg bg-rose-50 dark:bg-rose-900/20 flex items-center justify-center flex-shrink-0">
                           <Heart className="h-4 w-4 text-rose-500 dark:text-rose-400" />

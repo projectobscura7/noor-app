@@ -193,7 +193,7 @@ export default function QiblaDirection() {
                 <div className="flex flex-col items-center gap-2 mb-6">
                   {!useCompass ? (
                     <Button variant="outline" size="sm" onClick={handleUseCompass}>
-                      <Compass className="h-3.5 w-3.5 mr-1.5" /> {t('qibla.useCompass')}
+                      <Compass className="h-3.5 w-3.5 me-1.5" /> {t('qibla.useCompass')}
                     </Button>
                   ) : (
                     <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium">

@@ -127,14 +127,14 @@ export default function ForgotPasswordForm() {
               {t('email')}
             </Label>
             <div className="relative mt-1.5">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+              <Mail className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
               <Input
                 id="email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:border-emerald-500/50"
+                className="ps-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:border-emerald-500/50"
                 autoComplete="email"
                 required
                 disabled={isLoading}

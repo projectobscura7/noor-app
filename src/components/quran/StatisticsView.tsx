@@ -129,7 +129,7 @@ function ReadingHeatmap({ readDatesSet }: { readDatesSet: Set<string> }) {
   return (
     <div className="space-y-2">
       {/* Month labels */}
-      <div className="flex gap-[3px] pl-5">
+      <div className="flex gap-[3px] ps-5">
         {Array.from({ length: heatmapData.totalCols }).map((_, col) => {
           const monthInfo = heatmapData.months.find(m => m.col === col);
           return (

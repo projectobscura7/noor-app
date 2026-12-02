@@ -138,16 +138,16 @@ export default function SurahList() {
 
             {/* Search bar */}
             <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-cyan-300/70" />
+              <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-cyan-300/70" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('quran.surahSearchPlaceholder')}
-                className="pl-10 pr-10 bg-white/[0.12] border-white/[0.15] text-white placeholder:text-cyan-200/50 focus:bg-white/[0.18] focus:border-white/30 rounded-2xl h-11 text-sm"
+                className="ps-10 pe-10 bg-white/[0.12] border-white/[0.15] text-white placeholder:text-cyan-200/50 focus:bg-white/[0.18] focus:border-white/30 rounded-2xl h-11 text-sm"
               />
               {search && (
                 <button
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-cyan-200/60 hover:text-white transition-colors text-xs"
+                  className="absolute end-3 top-1/2 -translate-y-1/2 text-cyan-200/60 hover:text-white transition-colors text-xs"
                   onClick={() => setSearch('')}
                 >
                   {t('quran.clear')}
@@ -177,10 +177,10 @@ export default function SurahList() {
                   <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-emerald-400/10 dark:bg-emerald-500/5 pointer-events-none" />
                   <div className="absolute -bottom-8 -left-8 w-32 h-32 rounded-full bg-teal-400/10 dark:bg-teal-500/5 pointer-events-none" />
 
-                  {/* Left accent bar */}
-                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-emerald-500 via-teal-500 to-cyan-500" />
+                  {/* Start accent bar */}
+                  <div className="absolute start-0 top-0 bottom-0 w-1 bg-gradient-to-b from-emerald-500 via-teal-500 to-cyan-500" />
 
-                  <div className="relative p-4 sm:p-5 pl-5 sm:pl-6">
+                  <div className="relative p-4 sm:p-5 ps-5 sm:ps-6">
                     {/* Header */}
                     <div className="flex items-center gap-2 mb-3">
                       <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-md shadow-emerald-500/20">

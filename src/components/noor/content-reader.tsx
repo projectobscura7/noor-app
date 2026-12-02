@@ -41,7 +41,7 @@ const READER_CSS = `
         .reader-content ul { list-style: disc; }
         .reader-content ol { list-style: decimal; }
         .reader-content li { margin: 0.4em 0; }
-        .reader-content blockquote { border-left: 4px solid currentColor; padding: 0.8em 1.2em; margin: 1.2em 0; border-radius: 0 8px 8px 0; opacity: 0.9; }
+        .reader-content blockquote { border-inline-start: 4px solid currentColor; padding: 0.8em 1.2em; margin: 1.2em 0; border-start-start-radius: 8px; border-end-start-radius: 8px; opacity: 0.9; }
         .reader-content blockquote p { margin: 0; }
         .reader-content hr { border: 0; border-top: 1px solid currentColor; opacity: 0.2; margin: 2em 0; }
         .reader-content strong { font-weight: 700; }
@@ -124,11 +124,11 @@ export function ContentReader({ ebook, onClose }: ContentReaderProps) {
         <div className="flex-1 flex overflow-hidden">
           <AnimatePresence>
             {showToc && headings.length > 0 && (
-              <motion.div initial={{ width: 0, opacity: 0 }} animate={{ width: 240, opacity: 1 }} exit={{ width: 0, opacity: 0 }} className={cn('border-r overflow-y-auto custom-scrollbar shrink-0', themeConfig.border, theme === 'dark' ? 'bg-zinc-950/50' : theme === 'sepia' ? 'bg-[#e8dcc0]' : 'bg-white/50')}>
+              <motion.div initial={{ width: 0, opacity: 0 }} animate={{ width: 240, opacity: 1 }} exit={{ width: 0, opacity: 0 }} className={cn('border-e overflow-y-auto custom-scrollbar shrink-0', themeConfig.border, theme === 'dark' ? 'bg-zinc-950/50' : theme === 'sepia' ? 'bg-[#e8dcc0]' : 'bg-white/50')}>
                 <div className="p-3">
                   <div className="text-[10px] font-semibold opacity-60 mb-2 uppercase tracking-wide">Contents</div>
                   {headings.map((h) => (
-                    <button key={h.id} onClick={() => scrollToHeading(h.id)} className={cn('w-full text-left py-1.5 px-2 rounded-md text-xs transition-colors hover:bg-black/5 dark:hover:bg-white/5', h.level === 1 && 'font-bold', h.level === 2 && 'font-semibold pl-4', h.level === 3 && 'pl-6', h.level === 4 && 'pl-8 opacity-70')}>{h.text}</button>
+                    <button key={h.id} onClick={() => scrollToHeading(h.id)} className={cn('w-full text-start py-1.5 px-2 rounded-md text-xs transition-colors hover:bg-black/5 dark:hover:bg-white/5', h.level === 1 && 'font-bold', h.level === 2 && 'font-semibold ps-4', h.level === 3 && 'ps-6', h.level === 4 && 'ps-8 opacity-70')}>{h.text}</button>
                   ))}
                 </div>
               </motion.div>

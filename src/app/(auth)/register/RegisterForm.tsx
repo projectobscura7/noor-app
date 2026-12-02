@@ -138,14 +138,14 @@ export default function RegisterForm() {
             {t('name')}
           </Label>
           <div className="relative">
-            <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <User className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
             <Input
               id="name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name"
-              className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              className="ps-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
               autoComplete="name"
               disabled={isLoading}
             />
@@ -157,14 +157,14 @@ export default function RegisterForm() {
             {t('email')}
           </Label>
           <div className="relative">
-            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <Mail className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
             <Input
               id="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              className="ps-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
               autoComplete="email"
               required
               disabled={isLoading}
@@ -177,7 +177,7 @@ export default function RegisterForm() {
             {t('password')}
           </Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <Lock className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
             <Input
               id="password"
               type={showPassword ? 'text' : 'password'}
@@ -187,7 +187,7 @@ export default function RegisterForm() {
                 checkPasswordStrength(e.target.value);
               }}
               placeholder={t('passwordHint')}
-              className="pl-10 pr-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              className="ps-10 pe-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
               autoComplete="new-password"
               required
               disabled={isLoading}
@@ -195,7 +195,7 @@ export default function RegisterForm() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors"
+              className="absolute end-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors"
               aria-label={showPassword ? ta('hidePassword') : ta('showPassword')}
             >
               {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -229,14 +229,14 @@ export default function RegisterForm() {
             {t('confirmPassword')}
           </Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <Lock className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
             <Input
               id="confirmPassword"
               type={showPassword ? 'text' : 'password'}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Confirm your password"
-              className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              className="ps-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
               autoComplete="new-password"
               required
               disabled={isLoading}

@@ -171,12 +171,12 @@ export default function ContactClient({ locale }: ContactClientProps) {
                   <Button type="submit" className="w-full" disabled={status === 'loading'}>
                     {status === 'loading' ? (
                       <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        <Loader2 className="w-4 h-4 me-2 animate-spin" />
                         {t('sending') || 'Sending...'}
                       </>
                     ) : (
                       <>
-                        <Send className="w-4 h-4 mr-2" />
+                        <Send className="w-4 h-4 me-2" />
                         {t('send') || 'Send Message'}
                       </>
                     )}

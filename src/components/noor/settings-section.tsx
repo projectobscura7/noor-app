@@ -164,7 +164,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
 
   // ── Sub-components (inline to avoid separate file imports) ───────
   const TranslationsDownloadList = () => (
-    <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
+    <div className="space-y-1.5 max-h-64 overflow-y-auto pe-1 custom-scrollbar">
       {translationOptions.map(translOpt => {
         const isCached = cachedTranslations.has(translOpt.id);
         const prog = translationProgress[translOpt.id];
@@ -314,7 +314,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
         <Card className="overflow-hidden">
           <button
             onClick={() => setShowMethodList(!showMethodList)}
-            className="w-full text-left"
+            className="w-full text-start"
           >
             <CardContent className="p-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -335,16 +335,16 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
           {showMethodList && (
             <div className="border-t border-border px-4 py-3 bg-muted/20 space-y-3">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                 <Input
                   placeholder={t('common.search')}
                   value={methodSearch}
                   onChange={(e) => setMethodSearch(e.target.value)}
-                  className="pl-9 h-9 text-sm"
+                  className="ps-9 h-9 text-sm"
                 />
               </div>
 
-              <div className="max-h-[320px] overflow-y-auto space-y-1.5 pr-1">
+              <div className="max-h-[320px] overflow-y-auto space-y-1.5 pe-1">
                 {filteredMethods.map((method) => {
                   const isSelected = settings.methodId === method.id;
                   return (
@@ -354,7 +354,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
                         updateSettings({ methodId: method.id });
                         toast.success(`${t('settings.calculationMethod')}: ${method.shortName}`);
                       }}
-                      className={`w-full text-left rounded-lg p-3 transition-colors border ${
+                      className={`w-full text-start rounded-lg p-3 transition-colors border ${
                         isSelected
                           ? 'bg-primary/5 border-primary/30'
                           : 'border-transparent hover:bg-muted'
@@ -422,7 +422,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
                     updateSettings({ asrMethod: opt.value });
                     toast.success(`Asr: ${opt.label}`);
                   }}
-                  className={`rounded-xl p-3 border text-left transition-colors ${
+                  className={`rounded-xl p-3 border text-start transition-colors ${
                     isSelected
                       ? 'bg-amber-500/5 border-amber-500/30'
                       : 'border-transparent bg-muted/50 hover:bg-muted'
@@ -444,7 +444,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
         <Card className="overflow-hidden">
           <button
             onClick={() => setShowLocationPicker(!showLocationPicker)}
-            className="w-full text-left"
+            className="w-full text-start"
           >
             <CardContent className="p-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -491,7 +491,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
         <Card className="overflow-hidden">
           <button
             onClick={() => setCurrentView('calendar')}
-            className="w-full text-left"
+            className="w-full text-start"
           >
             <CardContent className="p-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -635,7 +635,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
       <motion.div {...item(5)}>
         <Card className="overflow-hidden">
           <button
-            className="w-full text-left"
+            className="w-full text-start"
             onClick={() => setShowQuranSettings(!showQuranSettings)}
           >
             <CardContent className="p-4 flex items-center gap-3">

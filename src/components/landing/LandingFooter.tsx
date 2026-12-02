@@ -73,7 +73,7 @@ export function LandingFooter({ t }: LandingFooterProps) {
               </span>
             </div>
             <p className="text-sm text-white/25 max-w-xs leading-relaxed">
-              {t.tagline || 'Your complete Islamic companion — prayer, Quran, dhikr, and more.'}
+              {t('tagline')}
             </p>
           </div>
 
@@ -90,7 +90,7 @@ export function LandingFooter({ t }: LandingFooterProps) {
               >
                 {link.label}
                 {/* Underline animation */}
-                <span className="absolute -bottom-1 left-0 w-0 h-px bg-gradient-to-r from-emerald-500 to-[#D4A574] group-hover:w-full transition-all duration-300" />
+                <span className="absolute -bottom-1 start-0 w-0 h-px bg-gradient-to-r from-emerald-500 to-[#D4A574] group-hover:w-full transition-all duration-300" />
               </a>
             ))}
             <Link
@@ -129,7 +129,7 @@ export function LandingFooter({ t }: LandingFooterProps) {
         <div className="mt-12 pt-8 border-t border-white/[0.04] flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex flex-col items-center sm:items-start gap-0.5">
             <p className="text-xs text-white/20">
-              {t.madeWithLove || 'Made with ❤️ for the Ummah'}
+              {t('madeWithLove')}
             </p>
             <p className="font-[family-name:var(--font-amiri)] text-xs text-[#D4A574]/25">
               صنع بحب للأمة

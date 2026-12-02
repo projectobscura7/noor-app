@@ -204,7 +204,7 @@ export default function NoorShell() {
 
       {/* ═══════════ DESKTOP SIDEBAR ═══════════ */}
       <aside
-        className={`hidden lg:flex flex-col bg-card border-r border-border/50 transition-all duration-300 shrink-0 ${
+        className={`hidden lg:flex flex-col bg-card border-e border-border/50 transition-all duration-300 shrink-0 ${
           desktopSidebarOpen ? 'w-64' : 'w-[72px]'
         }`}
       >
@@ -266,7 +266,7 @@ export default function NoorShell() {
                   <Icon className={`${desktopSidebarOpen ? 'h-4 w-4' : 'h-5 w-5'} ${isActive ? 'text-amber-600 dark:text-amber-400' : ''}`} strokeWidth={isActive ? 2.2 : 1.8} />
                 </div>
                 {desktopSidebarOpen && (
-                  <div className="flex-1 min-w-0 text-left">
+                  <div className="flex-1 min-w-0 text-start">
                     <p className="text-sm font-medium truncate">{item.label}</p>
                   </div>
                 )}

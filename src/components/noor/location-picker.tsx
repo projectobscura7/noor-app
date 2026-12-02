@@ -164,21 +164,21 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
       {isOnline && (
         <div ref={searchRef} className="relative z-[1100]">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
               onFocus={() => searchResults.length > 0 && setShowResults(true)}
               placeholder="Search city, village, or place..."
-              className="pl-9 pr-9 h-10 text-sm"
+              className="ps-9 pe-9 h-10 text-sm"
             />
             {isSearching && (
-              <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-primary animate-spin" />
+              <Loader2 className="absolute end-3 top-1/2 -translate-y-1/2 w-4 h-4 text-primary animate-spin" />
             )}
             {!isSearching && searchQuery && (
               <button
                 onClick={() => { setSearchQuery(''); setSearchResults([]); setShowResults(false); }}
-                className="absolute right-3 top-1/2 -translate-y-1/2"
+                className="absolute end-3 top-1/2 -translate-y-1/2"
               >
                 <X className="w-4 h-4 text-muted-foreground hover:text-foreground" />
               </button>
@@ -193,7 +193,7 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
                   <button
                     key={i}
                     onClick={() => handleResultSelect(result)}
-                    className="w-full text-left px-3 py-2.5 hover:bg-muted transition-colors border-b border-border/50 last:border-0 flex items-start gap-2.5"
+                    className="w-full text-start px-3 py-2.5 hover:bg-muted transition-colors border-b border-border/50 last:border-0 flex items-start gap-2.5"
                   >
                     <MapPin className="w-4 h-4 text-primary mt-0.5 shrink-0" />
                     <div className="min-w-0">

@@ -204,9 +204,9 @@ export default function ShareSheet({
           {/* Preview Card */}
           <div className="relative rounded-xl border border-border/60 bg-muted/30 p-4 sm:p-5 overflow-hidden">
             {/* Emerald left border gradient */}
-            <div className="absolute left-0 top-0 bottom-0 w-[3px] bg-gradient-to-b from-emerald-400 via-emerald-600 to-emerald-500 rounded-l-xl" />
+            <div className="absolute start-0 top-0 bottom-0 w-[3px] bg-gradient-to-b from-emerald-400 via-emerald-600 to-emerald-500 rounded-s-xl" />
 
-            <div className="pl-3">
+            <div className="ps-3">
               {/* Arabic Text */}
               <p
                 className="font-arabic text-right leading-[2] text-foreground/90 mb-3"

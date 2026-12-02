@@ -136,20 +136,20 @@ export default function SearchView() {
           </div>
 
           <div className="relative mt-4">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-cyan-300" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-cyan-300" />
             <Input
               ref={inputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={searchLang === 'en' ? t('quran.searchPlaceholder') : 'ابحث في القرآن...'}
-              className="pl-10 pr-10 bg-white/15 border-white/20 text-white placeholder:text-cyan-200/60 focus:bg-white/20 focus:border-white/40 rounded-xl h-11"
+              className="ps-10 pe-10 bg-white/15 border-white/20 text-white placeholder:text-cyan-200/60 focus:bg-white/20 focus:border-white/40 rounded-xl h-11"
               dir={searchLang === 'ar' ? 'rtl' : 'ltr'}
             />
             {query && (
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-white/70 hover:text-white hover:bg-white/10"
+                className="absolute end-1 top-1/2 -translate-y-1/2 h-8 w-8 text-white/70 hover:text-white hover:bg-white/10"
                 onClick={() => setQuery('')}
               >
                 <X className="h-4 w-4" />

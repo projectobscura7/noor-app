@@ -62,6 +62,7 @@
     "welcomeBack": "Welcome back",
     "welcome": "Welcome",
     "feedback": "Feedback",
+    "scrollToTop": "Scroll to top",
     "openApp": "Open App",
     "madeWithLove": "Made with ❤️ for the Ummah",
     "minRead": "min read",
@@ -644,7 +645,17 @@
     "success": "Thanks for subscribing! Check your inbox to confirm.",
     "error": "Something went wrong. Please try again.",
     "alreadySubscribed": "Already subscribed",
-    "verifyEmail": "Please verify your email to complete subscription"
+    "verifyEmail": "Please verify your email to complete subscription",
+    "invalidEmail": "Please enter a valid email address",
+    "subscribed": "Subscribed!",
+    "failed": "Failed to subscribe. Please try again.",
+    "devNotConfigured": "Email delivery is not configured in this environment.",
+    "devUseLink": "Use the development confirmation link below.",
+    "checkInbox": "Check your inbox",
+    "checkInboxDesc": "We've sent a verification email. Please confirm your subscription.",
+    "openDevLink": "Open the development confirmation link",
+    "noSpam": "No spam. Unsubscribe anytime.",
+    "privacyPolicy": "Privacy Policy"
   },
   "feedback": {
     "title": "Feedback",

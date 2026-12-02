@@ -44,14 +44,17 @@ test.describe('account session', () => {
     await page.getByRole('button', { name: 'Logout' }).click();
     // NextAuth's redirect callback absolutizes the callback URL against
     // NEXTAUTH_URL, which must be an https placeholder for production env
-    // validation. The sign-out POST still clears the cookie; the follow-up
-    // navigation targets that placeholder, so come back to the local origin.
+    // validation. The sign-out POST still clears the cookie; the original tab
+    // navigates to that placeholder, so verify the cleared session in a fresh
+    // tab from the same context instead of racing that navigation.
     await signOutRequest;
-    await page.goto('/en');
-    await expect(page).toHaveURL(/\/en\/?$/);
+    const guest = await page.context().newPage();
+    await guest.goto('/en', { waitUntil: 'domcontentloaded' });
+    await expect(guest).toHaveURL(/\/en\/?$/);
 
     // The session cookie is gone: the protected area redirects again.
-    await page.goto('/en/account');
-    await expect(page).toHaveURL(/\/en\/login/);
+    await guest.goto('/en/account');
+    await expect(guest).toHaveURL(/\/en\/login/);
+    await guest.close();
   });
 });

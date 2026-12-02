@@ -103,21 +103,21 @@ export function FAQSection() {
               >
                 {/* Animated gradient left border on active */}
                 <div
-                  className="absolute left-0 top-0 bottom-0 w-[3px] rounded-l-xl opacity-0 group-data-[state=open]:opacity-100 transition-opacity duration-500"
+                  className="absolute start-0 top-0 bottom-0 w-[3px] rounded-s-xl opacity-0 group-data-[state=open]:opacity-100 transition-opacity duration-500"
                   style={{
                     background: 'linear-gradient(180deg, #059669, #D4A574)',
                   }}
                 />
                 {/* Subtle glow behind active item */}
-                <div className="absolute left-0 top-0 bottom-0 w-20 opacity-0 group-data-[state=open]:opacity-100 transition-opacity duration-500 pointer-events-none"
+                <div className="absolute start-0 top-0 bottom-0 w-20 opacity-0 group-data-[state=open]:opacity-100 transition-opacity duration-500 pointer-events-none"
                   style={{
                     background: 'linear-gradient(90deg, rgba(16,185,129,0.06), transparent)',
                   }}
                 />
-                <AccordionTrigger className="text-white/70 hover:text-white hover:no-underline text-left text-sm sm:text-base font-medium py-5 px-5 pl-6 transition-colors duration-300 [&>svg]:text-[#D4A574]/50 [&>svg]:data-[state=open]:text-[#D4A574]/80">
+                <AccordionTrigger className="text-white/70 hover:text-white hover:no-underline text-start text-sm sm:text-base font-medium py-5 px-5 ps-6 transition-colors duration-300 [&>svg]:text-[#D4A574]/50 [&>svg]:data-[state=open]:text-[#D4A574]/80">
                   {t(`${key}.question`)}
                 </AccordionTrigger>
-                <AccordionContent className="text-white/35 text-sm leading-relaxed px-5 pl-6 pb-5">
+                <AccordionContent className="text-white/35 text-sm leading-relaxed px-5 ps-6 pb-5">
                   {t(`${key}.answer`)}
                 </AccordionContent>
               </AccordionItem>

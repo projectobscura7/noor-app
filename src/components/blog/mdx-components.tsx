@@ -51,7 +51,7 @@ export const mdxComponents = {
     </li>
   ),
   blockquote: ({ children }) => (
-    <blockquote className="border-l-4 border-emerald-500 pl-6 py-2 my-6 italic text-foreground/70 text-lg">
+    <blockquote className="border-s-4 border-emerald-500 ps-6 py-2 my-6 italic text-foreground/70 text-lg">
       {children}
     </blockquote>
   ),
@@ -99,7 +99,7 @@ export const mdxComponents = {
     </div>
   ),
   th: ({ children }) => (
-    <th className="border border-border/30 px-4 py-3 text-left font-semibold text-foreground bg-emerald-500/10">
+    <th className="border border-border/30 px-4 py-3 text-start font-semibold text-foreground bg-emerald-500/10">
       {children}
     </th>
   ),

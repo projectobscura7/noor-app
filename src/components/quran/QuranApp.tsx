@@ -156,7 +156,7 @@ export default function QuranApp() {
 
       {/* ═══════════ DESKTOP SIDEBAR ═══════════ */}
       <aside
-        className={`hidden lg:flex flex-col bg-card border-r border-border/50 transition-all duration-300 shrink-0 ${
+        className={`hidden lg:flex flex-col bg-card border-e border-border/50 transition-all duration-300 shrink-0 ${
           desktopSidebarOpen ? 'w-64' : 'w-[72px]'
         }`}
       >
@@ -230,7 +230,7 @@ export default function QuranApp() {
                   />
                 </div>
                 {desktopSidebarOpen && (
-                  <div className="flex-1 min-w-0 text-left">
+                  <div className="flex-1 min-w-0 text-start">
                     <p className="text-sm font-medium truncate">{item.label}</p>
                     <p className="text-[10px] text-muted-foreground truncate">{item.description}</p>
                   </div>
@@ -293,7 +293,7 @@ export default function QuranApp() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 20, scale: 0.95 }}
                 transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                className="fixed bottom-16 left-2 right-2 sm:left-auto sm:right-4 sm:w-80 z-50 bg-card rounded-2xl shadow-2xl border border-border/50 overflow-hidden lg:hidden"
+                className="fixed bottom-16 start-2 end-2 sm:start-auto sm:end-4 sm:w-80 z-50 bg-card rounded-2xl shadow-2xl border border-border/50 overflow-hidden lg:hidden"
               >
                 <div className="p-3">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-2">More Options</p>
@@ -305,7 +305,7 @@ export default function QuranApp() {
                         return (
                           <button
                             key={item.id}
-                            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-muted/60 transition-colors text-left group"
+                            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-muted/60 transition-colors text-start group"
                             onClick={() => handleNav(item.id)}
                           >
                             <div className="w-9 h-9 rounded-xl bg-muted/60 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/30 flex items-center justify-center transition-colors">

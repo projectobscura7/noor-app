@@ -248,7 +248,7 @@ function SurahSettings({ onOpenGlobal }: { onOpenGlobal: () => void }) {
                       <div className="border rounded-md p-1.5 space-y-0.5 max-h-40 overflow-y-auto" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                         {translationOptions.filter(t => !settings.selectedTranslations.includes(t.id)).map(t => (
                           <button key={t.id} onClick={(e: React.MouseEvent) => { e.stopPropagation(); updateSettings({ selectedTranslations: [...settings.selectedTranslations, t.id] }); setShowAddTrans(false); }}
-                            className="w-full flex items-center gap-1.5 py-1.5 px-1.5 rounded text-[11px] text-left hover:bg-muted/60 transition-colors">
+                            className="w-full flex items-center gap-1.5 py-1.5 px-1.5 rounded text-[11px] text-start hover:bg-muted/60 transition-colors">
                             <span className="text-sm">{getLangFlag(t.language)}</span>
                             <span className="flex-1 font-medium truncate">{t.name}</span>
                             <span className="text-muted-foreground">({t.language})</span>
@@ -278,7 +278,7 @@ function SurahSettings({ onOpenGlobal }: { onOpenGlobal: () => void }) {
       <div className="space-y-1.5">
         <button
           onClick={markAllRead}
-          className="w-full flex items-center gap-2 py-2 px-2.5 rounded-lg text-xs text-left hover:bg-muted/60 transition-colors group"
+          className="w-full flex items-center gap-2 py-2 px-2.5 rounded-lg text-xs text-start hover:bg-muted/60 transition-colors group"
         >
           <div className="w-6 h-6 rounded-md bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center flex-shrink-0">
             <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
@@ -288,7 +288,7 @@ function SurahSettings({ onOpenGlobal }: { onOpenGlobal: () => void }) {
 
         <button
           onClick={openSurahInfo}
-          className="w-full flex items-center gap-2 py-2 px-2.5 rounded-lg text-xs text-left hover:bg-muted/60 transition-colors group"
+          className="w-full flex items-center gap-2 py-2 px-2.5 rounded-lg text-xs text-start hover:bg-muted/60 transition-colors group"
         >
           <div className="w-6 h-6 rounded-md bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center flex-shrink-0">
             <Info className="h-3 w-3 text-sky-600 dark:text-sky-400" />
@@ -443,7 +443,7 @@ function GlobalSettings({ onOpenReader }: { onOpenReader: () => void }) {
             <div className="border rounded-md p-1.5 space-y-0.5 max-h-40 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
               {translationOptions.filter(t => !settings.selectedTranslations.includes(t.id)).map(t => (
                 <button key={t.id} onClick={(e) => { e.stopPropagation(); updateSettings({ selectedTranslations: [...settings.selectedTranslations, t.id] }); setShowTransAdd(false); }}
-                  className="w-full flex items-center gap-1.5 py-1.5 px-1.5 rounded text-[11px] text-left hover:bg-muted/60 transition-colors">
+                  className="w-full flex items-center gap-1.5 py-1.5 px-1.5 rounded text-[11px] text-start hover:bg-muted/60 transition-colors">
                   <span className="text-sm">{getLangFlag(t.language)}</span>
                   <span className="flex-1 font-medium truncate">{t.name}</span>
                 </button>
@@ -538,7 +538,7 @@ export default function DevToolsMenu() {
             exit={{ scale: 0, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 400, damping: 25 }}
             onClick={toggle}
-            className="fixed bottom-[5.5rem] lg:bottom-6 right-4 z-[60] w-12 h-12 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-lg shadow-emerald-500/25 flex items-center justify-center hover:from-emerald-400 hover:to-emerald-600 transition-all duration-200 hover:scale-105 active:scale-95"
+            className="fixed bottom-[5.5rem] lg:bottom-6 end-4 z-[60] w-12 h-12 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-lg shadow-emerald-500/25 flex items-center justify-center hover:from-emerald-400 hover:to-emerald-600 transition-all duration-200 hover:scale-105 active:scale-95"
             aria-label="Open settings"
           >
             <SlidersHorizontal className="h-5 w-5" />

@@ -108,13 +108,13 @@ export default function FAQClient({
             <form onSubmit={handleSearch} className="flex gap-2 w-full sm:w-[400px]" role="search">
               <label htmlFor="faq-search" className="sr-only">{t.searchPlaceholder || 'Search FAQs'}</label>
               <div className="relative w-full">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Search className="absolute start-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <Input
                   id="faq-search"
                   name="search"
                   placeholder={t.searchPlaceholder || 'Search FAQs...'}
                   defaultValue={currentSearch}
-                  className="pl-12 pr-4"
+                  className="ps-12 pe-4"
                 />
               </div>
               <Button type="submit" className="whitespace-nowrap">
@@ -127,7 +127,7 @@ export default function FAQClient({
               <select
                 defaultValue={currentTag || 'all'}
                 onChange={(e) => handleTagChange(e.target.value)}
-                className="bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30 appearance-none bg-no-repeat bg-right pr-10"
+                className="bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30 appearance-none bg-no-repeat bg-[position:right_0.5rem_center] pe-10 rtl:bg-[position:left_0.5rem_center]"
                 style={{
                   backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")`,
                   backgroundPosition: 'right 0.5rem center',
@@ -189,7 +189,7 @@ export default function FAQClient({
               <Accordion type="single" collapsible className="w-full space-y-4">
                 {posts.map((post) => (
                   <AccordionItem key={post.id} value={post.slug}>
-                    <AccordionTrigger className="text-left px-0 py-4 font-semibold text-lg text-foreground hover:text-blue-400 transition-colors flex items-center justify-between">
+                    <AccordionTrigger className="text-start px-0 py-4 font-semibold text-lg text-foreground hover:text-blue-400 transition-colors flex items-center justify-between">
                       <span>{post.title}</span>
                       <ChevronDown className="w-5 h-5 text-muted-foreground" />
                     </AccordionTrigger>

@@ -92,11 +92,11 @@ export default function KnowledgeHubClient({ locale, knowledgeHub }: KnowledgeHu
             <form className="flex gap-2" role="search">
               <label htmlFor="kb-search" className="sr-only">{t.searchPlaceholder || 'Search knowledge base'}</label>
               <div className="relative w-full flex-1">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Search className="absolute start-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <Input
                   id="kb-search"
                   placeholder={t.searchPlaceholder || 'Search guides, FAQs, tutorials...'}
-                  className="pl-12 pr-4"
+                  className="ps-12 pe-4"
                 />
               </div>
               <Button type="submit" className="whitespace-nowrap">

@@ -120,10 +120,10 @@ export default function TasbeehCounter() {
             {/* Action buttons */}
             <div className="flex items-center gap-3 mb-6">
               <Button variant="outline" size="sm" className="flex-1" onClick={resetTasbeeh}>
-                <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> {t('common.reset')}
+                <RotateCcw className="h-3.5 w-3.5 me-1.5" /> {t('common.reset')}
               </Button>
               <Button variant="outline" size="sm" className="flex-1" onClick={() => setShowSettings(!showSettings)}>
-                <Settings2 className="h-3.5 w-3.5 mr-1.5" /> {t('common.change')}
+                <Settings2 className="h-3.5 w-3.5 me-1.5" /> {t('common.change')}
               </Button>
             </div>
 
@@ -146,7 +146,7 @@ export default function TasbeehCounter() {
                             <button
                               key={dhikr.label}
                               onClick={() => { setTasbeehDhikr(dhikr.label); }}
-                              className={`w-full text-left p-2.5 rounded-lg transition-colors ${
+                              className={`w-full text-start p-2.5 rounded-lg transition-colors ${
                                 tasbeehDhikr === dhikr.label
                                   ? 'bg-amber-50 dark:bg-amber-950/30 border border-amber-300/50 dark:border-amber-700/50'
                                   : 'hover:bg-muted/50 border border-transparent'

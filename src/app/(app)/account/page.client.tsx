@@ -490,7 +490,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                 {initials}
               </AvatarFallback>
             </Avatar>
-            <div className="flex-1 text-center sm:text-left">
+            <div className="flex-1 text-center sm:text-start">
               <h1 className="text-2xl font-bold bg-gradient-to-r from-amber-700 dark:from-[#D4A574] to-amber-500 dark:to-[#F5DEB3] bg-clip-text text-transparent">
                 {user?.name ?? 'User'}
               </h1>
@@ -617,7 +617,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                 <p className="text-xs text-muted-foreground/80">{t('emailLocked')}</p>
               </div>
               <Button onClick={handleProfileSave} disabled={isSaving} className="w-full sm:w-auto">
-                {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}{t('saveChanges')}
+                {isSaving ? <Loader2 className="w-4 h-4 me-2 animate-spin" /> : <Save className="w-4 h-4 me-2" />}{t('saveChanges')}
               </Button>
             </CardContent>
           </Card>
@@ -752,7 +752,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
           </Card>
 
           <Button onClick={handlePreferencesSave} disabled={isSaving} className="w-full sm:w-auto">
-            {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}{t('savePreferences')}
+            {isSaving ? <Loader2 className="w-4 h-4 me-2 animate-spin" /> : <Save className="w-4 h-4 me-2" />}{t('savePreferences')}
           </Button>
         </motion.div>
       )}
@@ -779,13 +779,13 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                         value={security.currentPassword}
                         onChange={(e) => setSecurity({ ...security, currentPassword: e.target.value })}
                         placeholder={t('enterCurrentPassword')}
-                        className="bg-muted/40 border-border pr-10"
+                        className="bg-muted/40 border-border pe-10"
                       />
                       <button
                         type="button"
                         onClick={() => setSecurity({ ...security, showCurrent: !security.showCurrent })}
                         aria-label={security.showCurrent ? tAuth('hidePassword') : tAuth('showPassword')}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-muted-foreground"
+                        className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-muted-foreground"
                       >
                         {security.showCurrent ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
@@ -800,13 +800,13 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                         value={security.newPassword}
                         onChange={(e) => setSecurity({ ...security, newPassword: e.target.value })}
                         placeholder={ta('passwordHint')}
-                        className="bg-muted/40 border-border pr-10"
+                        className="bg-muted/40 border-border pe-10"
                       />
                       <button
                         type="button"
                         onClick={() => setSecurity({ ...security, showNew: !security.showNew })}
                         aria-label={security.showNew ? tAuth('hidePassword') : tAuth('showPassword')}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-muted-foreground"
+                        className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-muted-foreground"
                       >
                         {security.showNew ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
@@ -821,20 +821,20 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                         value={security.confirmPassword}
                         onChange={(e) => setSecurity({ ...security, confirmPassword: e.target.value })}
                         placeholder={t('confirmNewPassword')}
-                        className="bg-muted/40 border-border pr-10"
+                        className="bg-muted/40 border-border pe-10"
                       />
                       <button
                         type="button"
                         onClick={() => setSecurity({ ...security, showConfirm: !security.showConfirm })}
                         aria-label={security.showConfirm ? tAuth('hidePassword') : tAuth('showPassword')}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-muted-foreground"
+                        className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-muted-foreground"
                       >
                         {security.showConfirm ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
                     </div>
                   </div>
                   <Button onClick={handlePasswordChange} disabled={isSaving} className="w-full sm:w-auto">
-                    {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Key className="w-4 h-4 mr-2" />}{t('changePassword')}
+                    {isSaving ? <Loader2 className="w-4 h-4 me-2 animate-spin" /> : <Key className="w-4 h-4 me-2" />}{t('changePassword')}
                   </Button>
                 </CardContent>
               </Card>
@@ -872,7 +872,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                 disabled={isSaving}
                 className="w-full sm:w-auto bg-red-600/20 border-red-500/30 hover:bg-red-600/30"
               >
-                {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Shield className="w-4 h-4 mr-2" />}{t('deleteAccount')}
+                {isSaving ? <Loader2 className="w-4 h-4 me-2 animate-spin" /> : <Shield className="w-4 h-4 me-2" />}{t('deleteAccount')}
               </Button>
             </CardContent>
           </Card>

@@ -229,12 +229,12 @@ export function BooksSection() {
 
       {/* Search */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
           placeholder={t('books.searchPlaceholder')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="pl-9"
+          className="ps-9"
         />
       </div>
 
@@ -297,7 +297,7 @@ export function BooksSection() {
               >
                 <button
                   onClick={() => setReadingBook(book)}
-                  className="block w-32 shrink-0 text-left"
+                  className="block w-32 shrink-0 text-start"
                 >
                   <div className={`w-32 h-44 rounded-xl bg-gradient-to-br ${getCoverColor(book.title)} flex flex-col items-center justify-center p-3 shadow-md book-card relative overflow-hidden`}>
                     <div className="absolute inset-0 bg-black/10" />
@@ -604,7 +604,7 @@ export function BooksSection() {
                       {bookNotes.map(note => (
                         <div
                           key={note.id}
-                          className="flex items-start gap-2 p-2 rounded-lg border-l-2 border-emerald-500 bg-muted/30"
+                          className="flex items-start gap-2 p-2 rounded-lg border-s-2 border-s-emerald-500 bg-muted/30"
                         >
                           <div className="flex-1 min-w-0">
                             {note.highlight && (

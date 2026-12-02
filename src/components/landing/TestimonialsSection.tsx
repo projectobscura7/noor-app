@@ -208,7 +208,7 @@ function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
       </div>
       <Quote className="w-8 h-8 text-emerald-500/20 mb-4" />
       <p className="text-white/50 mb-6 leading-relaxed text-sm">
-        &ldquo;{testimonial.content}&rdquo;
+        <bdi dir="ltr">&ldquo;{testimonial.content}&rdquo;</bdi>
       </p>
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-500/20 flex items-center justify-center text-emerald-400 font-semibold">

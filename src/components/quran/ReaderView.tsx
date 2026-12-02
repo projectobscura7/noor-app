@@ -833,18 +833,18 @@ export default function ReaderView() {
                             const isRtl = tr.language === 'Urdu';
                             const flag = getLangFlag(tr.language);
                             const borderColor = ti === 0
-                              ? 'border-l-blue-400 dark:border-l-blue-500'
+                              ? 'border-s-blue-400 dark:border-s-blue-500'
                               : ti === 1
-                                ? 'border-l-emerald-400 dark:border-l-emerald-500'
+                                ? 'border-s-emerald-400 dark:border-s-emerald-500'
                                 : ti === 2
-                                  ? 'border-l-amber-400 dark:border-l-amber-500'
+                                  ? 'border-s-amber-400 dark:border-s-amber-500'
                                   : ti === 3
-                                    ? 'border-l-purple-400 dark:border-l-purple-500'
-                                    : 'border-l-rose-400 dark:border-l-rose-500';
+                                    ? 'border-s-purple-400 dark:border-s-purple-500'
+                                    : 'border-s-rose-400 dark:border-s-rose-500';
                             return (
                               <div
                                 key={tr.id}
-                                className={`border-l-2 ${borderColor} pl-3 py-0.5 rounded-r-lg`}
+                                className={`border-s-2 ${borderColor} ps-3 py-0.5 rounded-e-lg`}
                               >
                                 <div className="flex items-center gap-1.5 mb-0.5">
                                   <span className="text-xs">{flag}</span>
@@ -1023,7 +1023,7 @@ export default function ReaderView() {
         {showScrollTop && (
           <Button
             size="icon"
-            className="fixed bottom-20 right-4 h-10 w-10 rounded-full shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white z-40"
+            className="fixed bottom-20 end-4 h-10 w-10 rounded-full shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white z-40"
             onClick={scrollToTop}
             aria-label={t('a11y.scrollToTop')}
           >
@@ -1087,7 +1087,7 @@ export default function ReaderView() {
                         : translationIds;
                     updateSettings({ selectedTranslations: next });
                   }}
-                  className={`w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors ${
+                  className={`w-full flex items-center gap-3 p-3 rounded-lg text-start transition-colors ${
                     isActive
                       ? 'bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800'
                       : 'hover:bg-muted/50 border border-transparent'

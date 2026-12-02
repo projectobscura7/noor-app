@@ -260,7 +260,7 @@ export default function BookmarksView() {
                               </DialogHeader>
                               <div className="space-y-1.5 py-2">
                                 <button
-                                  className="w-full flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 text-left text-sm text-muted-foreground"
+                                  className="w-full flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 text-start text-sm text-muted-foreground"
                                   onClick={() => { updateBookmark(bm.id, { collectionId: undefined }); setSelectedBookmark(null); }}
                                 >
                                   <span className="text-xs">Uncategorized</span>
@@ -268,7 +268,7 @@ export default function BookmarksView() {
 {collections.map(col => (
                                     <button
                                       key={col.id}
-                                      className="w-full flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 text-left text-sm"
+                                      className="w-full flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 text-start text-sm"
                                       onClick={() => handleAssignToCollection(bm.id, col.id)}
                                     >
                                     <div className="w-3 h-3 rounded-full" style={{ backgroundColor: col.color }} />

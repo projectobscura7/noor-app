@@ -231,7 +231,7 @@ export default function SurahInfoPanel({
                       {t('quran.themeSummary')}
                     </h3>
                   </div>
-                  <p className="border-l-[3px] border-l-emerald-500 bg-muted/30 pl-4 text-sm leading-relaxed text-muted-foreground rounded-r-lg pr-3 py-2">
+                  <p className="border-s-[3px] border-s-emerald-500 bg-muted/30 ps-4 text-sm leading-relaxed text-muted-foreground rounded-e-lg pe-3 py-2">
                     {info.themeSummary}
                   </p>
                 </motion.section>
