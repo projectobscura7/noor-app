@@ -2,12 +2,21 @@
 
 import { useRef, useEffect, useState } from 'react';
 import { motion, useInView } from 'framer-motion';
+import { useTranslations } from 'next-intl';
 
-const stats = [
-  { value: 114, label: 'Surahs', labelAr: 'سورة', target: 114 },
-  { value: 6236, label: 'Ayahs', labelAr: 'آية', target: 6236, display: '6,236' },
-  { value: 7, label: 'Reciters', labelAr: 'قارئ', target: 7 },
-  { value: 30, label: 'Juz', labelAr: 'جزء', target: 30 },
+interface Stat {
+  value: number;
+  key: 'surahs' | 'ayahs' | 'reciters' | 'juz';
+  labelAr: string;
+  target: number;
+  display?: string;
+}
+
+const stats: Stat[] = [
+  { value: 114, key: 'surahs', labelAr: 'سورة', target: 114 },
+  { value: 6236, key: 'ayahs', labelAr: 'آية', target: 6236, display: '6,236' },
+  { value: 7, key: 'reciters', labelAr: 'قارئ', target: 7 },
+  { value: 30, key: 'juz', labelAr: 'جزء', target: 30 },
 ];
 
 function AnimatedCounter({
@@ -100,6 +109,7 @@ const statVariants = {
 } as any;
 
 export function StatsSection() {
+  const t = useTranslations('home.stats');
   const ref = useRef<HTMLElement>(null);
   const isInView = useInView(ref, { once: true, margin: '-60px' });
 
@@ -108,7 +118,7 @@ export function StatsSection() {
       ref={ref}
       id="stats"
       className="relative py-24 sm:py-32 overflow-hidden"
-      aria-label="Quran statistics"
+      aria-label={t('kicker')}
     >
       {/* Animated gradient mesh background */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -164,24 +174,18 @@ export function StatsSection() {
             animate={isInView ? { opacity: 1, letterSpacing: '0.3em' } : {}}
             transition={{ duration: 0.8, delay: 0.2 }}
           >
-            The Numbers
+            {t('kicker')}
           </motion.span>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
-            The Holy Quran{' '}
-            <span className="bg-gradient-to-r from-emerald-400 to-[#D4A574] bg-clip-text text-transparent">
-              at a Glance
-            </span>
+            {t('title')}
           </h2>
-          <p className="font-[family-name:var(--font-amiri)] text-[#D4A574]/60 text-xl sm:text-2xl">
-            القرآن الكريم في نظرة واحدة
-          </p>
         </motion.div>
 
         {/* Stats grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-10 md:gap-6">
           {stats.map((stat, i) => (
             <motion.div
-              key={stat.label}
+              key={stat.key}
               custom={i}
               variants={statVariants}
               initial="hidden"
@@ -195,7 +199,7 @@ export function StatsSection() {
                 index={i}
               />
               <span className="text-sm sm:text-base text-white/50 mt-3 tracking-wide font-medium">
-                {stat.label}
+                {t(stat.key)}
               </span>
               <span className="font-[family-name:var(--font-amiri)] text-xs text-[#D4A574]/30 mt-1">
                 {stat.labelAr}

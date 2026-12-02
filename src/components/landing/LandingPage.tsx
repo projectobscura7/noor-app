@@ -112,7 +112,7 @@ export default function LandingPage({ onOpenApp, locale }: LandingPageProps) {
           scrollIndicator={t('hero.scrollIndicator')}
           locale={locale}
         />
-        <FeaturesSection t={t} />
+        <FeaturesSection />
         <HowItWorksSection />
         <ScreenshotsSection />
         <StatsSection />

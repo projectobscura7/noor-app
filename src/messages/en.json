@@ -122,13 +122,88 @@
       "calendar": {
         "title": "Hijri Calendar",
         "description": "Track Islamic dates, events, and special occasions"
-      }
+      },
+      "kicker": "Features"
     },
     "cta": {
       "title": "Ready to begin?",
       "subtitle": "Start your spiritual journey today",
       "description": "Join thousands of Muslims using Noor daily",
       "button": "Start Your Journey"
+    },
+    "howItWorks": {
+      "kicker": "How It Works",
+      "title": "Get Started in Seconds",
+      "subtitle": "No app store needed — open Noor in your browser and install it in a tap.",
+      "visit": {
+        "title": "Visit & Explore",
+        "description": "Open the app in your browser and discover all features"
+      },
+      "install": {
+        "title": "Install as App",
+        "description": "Add to home screen for a native app experience"
+      },
+      "anywhere": {
+        "title": "Use Anywhere",
+        "description": "Works offline, syncs your progress, always with you"
+      }
+    },
+    "screenshots": {
+      "kicker": "Preview",
+      "title": "Beautiful Design, Powerful Features",
+      "subtitle": "Every screen crafted for a calm, focused experience.",
+      "home": "Home Dashboard",
+      "quran": "Quran Reader",
+      "prayerTimes": "Prayer Times",
+      "dhikr": "Dhikr Counter",
+      "shortQuran": "Quran",
+      "shortPrayer": "Prayer",
+      "shortDhikr": "Dhikr",
+      "shortQibla": "Qibla"
+    },
+    "stats": {
+      "kicker": "The Numbers",
+      "title": "The Holy Quran at a Glance",
+      "surahs": "Surahs",
+      "ayahs": "Ayahs",
+      "reciters": "Reciters",
+      "juz": "Juz"
+    },
+    "testimonials": {
+      "badge": "Trusted by 100,000+ Muslims worldwide",
+      "title": "What our community says",
+      "subtitle": "Join thousands of Muslims who have made Noor their daily companion for worship and learning.",
+      "previous": "Previous testimonial",
+      "next": "Next testimonial",
+      "group": "Go to testimonial group {number}"
+    },
+    "faq": {
+      "kicker": "FAQ",
+      "title": "Frequently Asked Questions",
+      "q1": {
+        "question": "What is Noor and how is it different from other Islamic apps?",
+        "answer": "Noor is a Progressive Web App (PWA) that combines Quran reading with translations, prayer times, dhikr counter, Qibla compass, and an Islamic library — all in one beautifully designed app. Unlike native apps, you don't need to visit an app store; just open it in your browser and install it to your home screen."
+      },
+      "q2": {
+        "question": "Does Noor work offline?",
+        "answer": "Yes! Once installed as a PWA, Noor caches essential data and works offline. Your prayer times, dhikr progress, and previously loaded Quran pages remain accessible without an internet connection."
+      },
+      "q3": {
+        "question": "How do I install Noor on my device?",
+        "answer": "On Android, tap the \"Install App\" button or use your browser's \"Add to Home Screen\" menu. On iOS (Safari), tap the Share button and select \"Add to Home Screen.\" On desktop Chrome/Edge, click the install icon in the address bar."
+      },
+      "q4": {
+        "question": "Is Noor completely free?",
+        "answer": "Yes, Noor is 100% free with no ads, no subscriptions, and no hidden fees. It is built as a service to the Ummah and will always remain free."
+      },
+      "q5": {
+        "question": "Which Quran translations are available?",
+        "answer": "Noor offers multiple English translations including Sahih International, Yusuf Ali, Pickthall, and more. Arabic Uthmani text is always displayed alongside translations for a complete reading experience."
+      },
+      "q6": {
+        "question": "How accurate are the prayer times?",
+        "answer": "Prayer times are calculated using your device's GPS location with multiple calculation methods supported (MWL, ISNA, Egyptian, etc.). You can also manually set your location in the settings for maximum accuracy."
+      }
     }
   },
   "blog": {

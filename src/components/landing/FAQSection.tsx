@@ -2,6 +2,7 @@
 
 import { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
+import { useTranslations } from 'next-intl';
 import {
   Accordion,
   AccordionContent,
@@ -9,38 +10,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 
-const faqs = [
-  {
-    question: 'What is Noor and how is it different from other Islamic apps?',
-    answer:
-      'Noor is a Progressive Web App (PWA) that combines Quran reading with translations, prayer times, dhikr counter, Qibla compass, and an Islamic library — all in one beautifully designed app. Unlike native apps, you don\'t need to visit an app store; just open it in your browser and install it to your home screen.',
-  },
-  {
-    question: 'Does Noor work offline?',
-    answer:
-      'Yes! Once installed as a PWA, Noor caches essential data and works offline. Your prayer times, dhikr progress, and previously loaded Quran pages remain accessible without an internet connection.',
-  },
-  {
-    question: 'How do I install Noor on my device?',
-    answer:
-      'On Android, tap the "Install App" button or use your browser\'s "Add to Home Screen" menu. On iOS (Safari), tap the Share button and select "Add to Home Screen." On desktop Chrome/Edge, click the install icon in the address bar.',
-  },
-  {
-    question: 'Is Noor completely free?',
-    answer:
-      'Yes, Noor is 100% free with no ads, no subscriptions, and no hidden fees. It is built as a service to the Ummah and will always remain free.',
-  },
-  {
-    question: 'Which Quran translations are available?',
-    answer:
-      'Noor offers multiple English translations including Sahih International, Yusuf Ali, Pickthall, and more. Arabic Uthmani text is always displayed alongside translations for a complete reading experience.',
-  },
-  {
-    question: 'How accurate are the prayer times?',
-    answer:
-      'Prayer times are calculated using your device\'s GPS location with multiple calculation methods supported (MWL, ISNA, Egyptian, etc.). You can also manually set your location in the settings for maximum accuracy.',
-  },
-];
+const faqKeys = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6'] as const;
 
 /* Simple SVG Islamic geometric pattern as watermark */
 function IslamicPatternWatermark() {
@@ -74,6 +44,7 @@ function IslamicPatternWatermark() {
 }
 
 export function FAQSection() {
+  const t = useTranslations('home.faq');
   const ref = useRef<HTMLElement>(null);
   const isInView = useInView(ref, { once: true, margin: '-80px' });
 
@@ -82,7 +53,7 @@ export function FAQSection() {
       ref={ref}
       id="faq"
       className="relative py-28 sm:py-36 overflow-hidden"
-      aria-label="Frequently asked questions"
+      aria-label={t('title')}
     >
       {/* Background accents */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -107,17 +78,11 @@ export function FAQSection() {
             animate={isInView ? { opacity: 1, letterSpacing: '0.3em' } : {}}
             transition={{ duration: 0.8, delay: 0.2 }}
           >
-            FAQ
+            {t('kicker')}
           </motion.span>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
-            Frequently Asked{' '}
-            <span className="bg-gradient-to-r from-emerald-400 to-[#D4A574] bg-clip-text text-transparent">
-              Questions
-            </span>
+            {t('title')}
           </h2>
-          <p className="font-[family-name:var(--font-amiri)] text-[#D4A574]/60 text-xl sm:text-2xl">
-            كل ما تحتاج معرفته
-          </p>
         </motion.div>
 
         {/* Accordion */}
@@ -127,9 +92,9 @@ export function FAQSection() {
           transition={{ duration: 0.7, delay: 0.25 }}
         >
           <Accordion type="single" collapsible className="w-full space-y-3">
-            {faqs.map((faq, i) => (
+            {faqKeys.map((key, i) => (
               <AccordionItem
-                key={i}
+                key={key}
                 value={`faq-${i}`}
                 className="group relative rounded-xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm overflow-hidden data-[state=open]:border-white/[0.12] transition-colors duration-300"
                 style={{
@@ -150,10 +115,10 @@ export function FAQSection() {
                   }}
                 />
                 <AccordionTrigger className="text-white/70 hover:text-white hover:no-underline text-left text-sm sm:text-base font-medium py-5 px-5 pl-6 transition-colors duration-300 [&>svg]:text-[#D4A574]/50 [&>svg]:data-[state=open]:text-[#D4A574]/80">
-                  {faq.question}
+                  {t(`${key}.question`)}
                 </AccordionTrigger>
                 <AccordionContent className="text-white/35 text-sm leading-relaxed px-5 pl-6 pb-5">
-                  {faq.answer}
+                  {t(`${key}.answer`)}
                 </AccordionContent>
               </AccordionItem>
             ))}
