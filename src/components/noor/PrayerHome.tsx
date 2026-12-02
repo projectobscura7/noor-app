@@ -24,10 +24,6 @@ import { LOCATION_ERROR_KEYS } from '@/lib/geolocation';
 import { LocationPickerDialog } from '@/components/noor/location-picker-dialog';
 import { MiniCalendar } from '@/components/noor/mini-calendar';
 
-const PRAYER_LABELS: Record<string, string> = {
-  fajr: 'Fajr', sunrise: 'Sunrise', dhuhr: 'Dhuhr',
-  asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha',
-};
 
 /** Shown until the persisted settings are loaded, avoiding a wrong-city flash. */
 function PrayerHomeSkeleton() {
@@ -215,7 +211,7 @@ export default function PrayerHome() {
                     </div>
                     <div>
                       <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">نور</h1>
-                      <p className="text-xs text-muted-foreground font-medium">Noor · Islamic Companion</p>
+                      <p className="text-xs text-muted-foreground font-medium">Noor · {t('nav.islamicCompanion')}</p>
                     </div>
                   </div>
                 </div>
@@ -226,7 +222,7 @@ export default function PrayerHome() {
                       const now = new Date();
                       const dayIdx = now.getDay();
                       const weekdayName = t(`home.weekDaysFull.${WEEKDAY_FULL_KEYS[dayIdx]}`);
-                      const dateStr = now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+                      const dateStr = now.toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' });
                       return `${weekdayName}, ${dateStr}`;
                     })()}
                   </p>
@@ -348,12 +344,13 @@ export default function PrayerHome() {
                       <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center">
                         <Clock className="h-4 w-4 text-white" />
                       </div>
-                      <p className="text-xs font-semibold text-amber-100 uppercase tracking-wider">Next Prayer</p>
+                      <p className="text-xs font-semibold text-amber-100 uppercase tracking-wider">{t('home.nextPrayer')}</p>
                     </div>
                     <div className="flex items-end justify-between">
                       <div>
                         <p className="text-3xl sm:text-4xl font-bold text-white leading-tight">
-                          {PRAYER_LABELS[nextPrayer] ? PRAYER_LABELS[nextPrayer] + (nextPrayerTomorrow ? ' (tomorrow)' : '') : nextPrayer}
+                          {t(`prayer.names.${nextPrayer}`)}
+                          {nextPrayerTomorrow ? ` (${t('home.tomorrow')})` : ''}
                         </p>
                         <p className="text-2xl sm:text-3xl font-light text-white/80 mt-1 tabular-nums">
                           {formatPrayerTime(
@@ -364,7 +361,7 @@ export default function PrayerHome() {
                       </div>
                       <div className="text-right">
                         <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums">{countdown}</p>
-                        <p className="text-xs text-amber-200/70 mt-1">remaining</p>
+                        <p className="text-xs text-amber-200/70 mt-1">{t('home.remaining')}</p>
                       </div>
                     </div>
                   </div>
@@ -398,7 +395,7 @@ export default function PrayerHome() {
                   <div className="p-4">
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-2">
-                        <h2 className="text-sm font-semibold text-foreground">Prayer Times</h2>
+                        <h2 className="text-sm font-semibold text-foreground">{t('home.prayerTimes')}</h2>
                         {!loading && source !== 'api' && (
                           <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
                             {source === 'cache' ? t('common.cached') : t('common.offline')}
@@ -406,7 +403,7 @@ export default function PrayerHome() {
                         )}
                       </div>
                       <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground" onClick={refresh}>
-                        <RefreshCw className="h-3 w-3 mr-1" /> Refresh
+                        <RefreshCw className="h-3 w-3 mr-1" /> {t('common.refresh')}
                       </Button>
                     </div>
                     <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -434,7 +431,7 @@ export default function PrayerHome() {
                           >
                             {isNext && (
                               <div className="absolute -top-1.5 left-3">
-                                <span className="bg-amber-500 text-[#030208] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">Next</span>
+                                <span className="bg-amber-500 text-[#030208] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">{t('common.next')}</span>
                               </div>
                             )}
                             <div className="flex items-center gap-2.5 mb-1.5">
@@ -442,7 +439,7 @@ export default function PrayerHome() {
                                 <Icon className="h-4 w-4 text-white" />
                               </div>
                               <div className="min-w-0">
-                                <p className="text-xs font-semibold text-foreground">{PRAYER_LABELS[name] || name}</p>
+                                <p className="text-xs font-semibold text-foreground">{t(`prayer.names.${name}`)}</p>
                               </div>
                             </div>
                             <p className={`text-lg font-bold tabular-nums ${isNext ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
@@ -473,7 +470,7 @@ export default function PrayerHome() {
                     <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center">
                       <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                     </div>
-                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Verse of the Day</p>
+                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">{t('quran.verseOfTheDay')}</p>
                   </div>
                   <p className="text-xl sm:text-2xl font-arabic text-foreground/90 leading-relaxed mb-2" dir="rtl">
                     {dailyVerse.arabic}
@@ -485,7 +482,7 @@ export default function PrayerHome() {
                     <p className="text-xs text-muted-foreground font-medium">{dailyVerse.name}</p>
                     <div className="flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                       <BookOpen className="h-3.5 w-3.5" />
-                      <span>Read</span>
+                      <span>{t('common.read')}</span>
                       <ChevronRight className="h-3 w-3" />
                     </div>
                   </div>
@@ -504,8 +501,8 @@ export default function PrayerHome() {
                         <BookOpen className="h-4.5 w-4.5 text-emerald-600 dark:text-emerald-400" />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-foreground">Continue Reading</p>
-                        <p className="text-[11px] text-muted-foreground">Holy Quran</p>
+                        <p className="text-sm font-semibold text-foreground">{t('home.continueReading')}</p>
+                        <p className="text-[11px] text-muted-foreground">{t('home.holyQuran')}</p>
                       </div>
                     </div>
                     {lastReadSurahInfo ? (
@@ -513,17 +510,17 @@ export default function PrayerHome() {
                         <div className="flex-1">
                           <p className="text-2xl font-arabic text-foreground/90" dir="rtl">{lastReadSurahInfo.name}</p>
                           <p className="text-sm font-semibold text-foreground mt-1">{lastReadSurahInfo.englishName}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">Ayah {lastReadAyah || 1}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{t('quran.ayah')} {lastReadAyah || 1}</p>
                         </div>
                         <div className="mt-3 flex items-center justify-center gap-1.5 bg-emerald-600 text-white text-xs font-semibold px-4 py-2.5 rounded-xl hover:bg-emerald-700 transition-colors w-full">
                           <BookOpen className="h-3.5 w-3.5" />
-                          <span>Resume</span>
+                          <span>{t('home.resume')}</span>
                           <ChevronRight className="h-3.5 w-3.5" />
                         </div>
                       </>
                     ) : (
                       <div className="flex-1 flex flex-col items-center justify-center text-center min-h-[100px]">
-                        <p className="text-sm text-muted-foreground">Start reading the Quran</p>
+                        <p className="text-sm text-muted-foreground">{t('home.startReading')}</p>
                       </div>
                     )}
                   </div>
@@ -539,9 +536,11 @@ export default function PrayerHome() {
                         <Sun className="h-4.5 w-4.5 text-orange-500 dark:text-orange-400" />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-foreground">Reading Goal</p>
+                        <p className="text-sm font-semibold text-foreground">{t('home.readingGoal')}</p>
                         <p className="text-[11px] text-muted-foreground">
-                          {streak > 0 ? `${streak} day streak 🔥` : 'Start your streak!'}
+                          {streak > 0
+                            ? t('home.dayStreak', { count: streak })
+                            : t('home.startStreak')}
                         </p>
                       </div>
                     </div>
@@ -553,7 +552,7 @@ export default function PrayerHome() {
                         </svg>
                         <div className="absolute inset-0 flex flex-col items-center justify-center">
                           <span className="text-lg font-bold text-foreground leading-none">{dailyGoal.percent}%</span>
-                          <span className="text-[9px] text-muted-foreground">complete</span>
+                          <span className="text-[9px] text-muted-foreground">{t('home.complete')}</span>
                         </div>
                       </div>
                       <div className="min-w-0 flex-1 space-y-2">
@@ -565,7 +564,9 @@ export default function PrayerHome() {
                           <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${Math.min(dailyGoal.percent, 100)}%` }} />
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          {dailyGoal.percent >= 100 ? '✨ Goal complete!' : `${dailyGoal.goal - dailyGoal.read} verses to go`}
+                          {dailyGoal.percent >= 100
+                            ? t('home.goalComplete')
+                            : t('home.versesToGo', { count: dailyGoal.goal - dailyGoal.read })}
                         </p>
                       </div>
                     </div>
@@ -576,14 +577,14 @@ export default function PrayerHome() {
 
             {/* ── Quick Access Grid ── */}
             <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-5">
-              <h2 className="text-sm font-semibold text-foreground mb-3 px-0.5">Quick Access</h2>
+              <h2 className="text-sm font-semibold text-foreground mb-3 px-0.5">{t('home.quickActions')}</h2>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 {([
-                  { id: 'quran' as NoorViewType, label: 'Quran', icon: BookOpen, gradient: 'from-emerald-500 to-emerald-700' },
-                  { id: 'tasbeeh' as NoorViewType, label: 'Tasbeeh', icon: Hand, gradient: 'from-amber-500 to-orange-600' },
-                  { id: 'qibla' as NoorViewType, label: 'Qibla', icon: Compass, gradient: 'from-teal-500 to-cyan-700' },
-                  { id: 'ebooks' as NoorViewType, label: 'Ebooks', icon: Library, gradient: 'from-sky-500 to-blue-700' },
-                  { id: 'more' as NoorViewType, label: 'Settings', icon: Settings, gradient: 'from-stone-500 to-stone-700' },
+                  { id: 'quran' as NoorViewType, labelKey: 'nav.quran', icon: BookOpen, gradient: 'from-emerald-500 to-emerald-700' },
+                  { id: 'tasbeeh' as NoorViewType, labelKey: 'nav.dhikr', icon: Hand, gradient: 'from-amber-500 to-orange-600' },
+                  { id: 'qibla' as NoorViewType, labelKey: 'nav.qibla', icon: Compass, gradient: 'from-teal-500 to-cyan-700' },
+                  { id: 'ebooks' as NoorViewType, labelKey: 'nav.books', icon: Library, gradient: 'from-sky-500 to-blue-700' },
+                  { id: 'more' as NoorViewType, labelKey: 'nav.settings', icon: Settings, gradient: 'from-stone-500 to-stone-700' },
                 ]).map((item) => {
                   const Icon = item.icon;
                   return (
@@ -601,7 +602,7 @@ export default function PrayerHome() {
                       <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${item.gradient} flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform`}>
                         <Icon className="h-5 w-5 text-white" />
                       </div>
-                      <span className="text-sm font-medium text-foreground">{item.label}</span>
+                      <span className="text-sm font-medium text-foreground">{t(item.labelKey)}</span>
                     </button>
                   );
                 })}

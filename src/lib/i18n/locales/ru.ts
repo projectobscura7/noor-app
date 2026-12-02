@@ -2,6 +2,9 @@ import type { TranslationDict } from '../types';
 
 const ru: TranslationDict = {
   common: {
+    refresh: 'Обновить',
+    change: 'Изменить',
+    read: 'Читать',
     loading: 'Загрузка Нур...',
     offline: 'Оффлайн',
     back: 'Назад',
@@ -68,6 +71,17 @@ const ru: TranslationDict = {
   },
 
   home: {
+    remaining: 'осталось',
+    tomorrow: 'завтра',
+    holyQuran: 'Священный Коран',
+    resume: 'Продолжить',
+    startReading: 'Начните читать Коран',
+    readingGoal: 'Цель чтения',
+    dayStreak: 'Серия {{count}} дн. 🔥',
+    startStreak: 'Начните серию!',
+    complete: 'выполнено',
+    goalComplete: '✨ Цель достигнута!',
+    versesToGo: 'осталось аятов: {{count}}',
     greeting: 'Ассаляму алейкум',
     fridayGreeting: 'Джум\'а Мубарак',
     detectingLocation: 'Определение вашего местоположения...',
@@ -110,6 +124,14 @@ const ru: TranslationDict = {
   },
 
   prayer: {
+    names: {
+      fajr: 'Фаджр',
+      sunrise: 'Восход',
+      dhuhr: 'Зухр',
+      asr: 'Аср',
+      maghrib: 'Магриб',
+      isha: 'Иша',
+    },
     title: 'Намаз',
     tracker: 'Трекер',
     calendar: 'Календарь',
@@ -156,6 +178,24 @@ const ru: TranslationDict = {
   },
 
   dhikr: {
+    tasbeehTitle: 'Тасбих',
+    digitalCounter: 'Цифровой счётчик зикра',
+    currentDhikr: 'Текущий зикр',
+    complete: 'Завершено!',
+    ofTarget: 'из {{target}}',
+    percentComplete: '{{percent}}% выполнено',
+    sessionsCompleted: 'Сессий завершено: {{count}}',
+    targetCount: 'Целевое количество',
+    dhikrLabel: 'Зикр',
+    descriptions: {
+      subhanallah: 'Прославление Аллаха',
+      alhamdulillah: 'Вся хвала — Аллаху',
+      allahuakbar: 'Аллах Велик',
+      lailahaillallah: 'Нет бога, кроме Аллаха',
+      astaghfirullah: 'Прошу прощения у Аллаха',
+      lahawla: 'Сила только от Аллаха',
+      subhanallahiwabihamdihi: 'Слава и хвала Аллаху',
+    },
     title: 'Счётчик зикра',
     subtitle: 'Пусть ваш язык не перестаёт поминать Аллаха',
     todayCount: 'сегодня',
@@ -171,6 +211,11 @@ const ru: TranslationDict = {
   },
 
   qibla: {
+    bearingLine: '{{angle}}° от севера · до Мекки {{distance}} км',
+    north: 'С',
+    east: 'В',
+    south: 'Ю',
+    west: 'З',
     title: 'Направление Киблы',
     subtitle: 'Обратитесь лицом к Каабе во время намаза',
     direction: 'Направление',

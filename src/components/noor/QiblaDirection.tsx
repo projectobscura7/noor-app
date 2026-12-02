@@ -106,8 +106,8 @@ export default function QiblaDirection() {
 
             {/* Header */}
             <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="pt-6 pb-6">
-              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">Qibla</h1>
-              <p className="text-xs text-muted-foreground mt-0.5">Direction to Kaaba</p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">{t('qibla.title')}</h1>
+              <p className="text-xs text-muted-foreground mt-0.5">{t('qibla.subtitle')}</p>
             </motion.div>
 
             <>
@@ -119,18 +119,19 @@ export default function QiblaDirection() {
                     <div className="absolute inset-2 rounded-full border border-border/30" />
 
                     {/* Direction markers */}
-                    {['N', 'E', 'S', 'W'].map((dir, i) => {
+                    {(['qibla.north', 'qibla.east', 'qibla.south', 'qibla.west'] as const).map((key, i) => {
                       const angle = i * 90;
+                      const dir = t(key);
                       return (
                         <div
-                          key={dir}
+                          key={key}
                           className="absolute text-xs font-bold text-muted-foreground"
                           style={{
                             top: '50%', left: '50%',
                             transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(-108px) rotate(-${angle}deg)`,
                           }}
                         >
-                          {dir === 'N' ? <span className="text-rose-500">N</span> : dir}
+                          {i === 0 ? <span className="text-rose-500">{dir}</span> : dir}
                         </div>
                       );
                     })}
@@ -181,7 +182,10 @@ export default function QiblaDirection() {
                     {`${Math.round(qiblaAngle)}°`}
                   </p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    from North · {distance.toLocaleString()} km to Makkah
+                    {t('qibla.bearingLine', {
+                      angle: Math.round(qiblaAngle),
+                      distance: distance.toLocaleString(),
+                    })}
                   </p>
                 </div>
 

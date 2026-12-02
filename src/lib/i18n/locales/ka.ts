@@ -2,6 +2,9 @@ import type { TranslationDict } from '../types';
 
 const ka: TranslationDict = {
   common: {
+    refresh: 'განახლება',
+    change: 'შეცვლა',
+    read: 'წაკითხვა',
     loading: 'ნური იტვირთება...',
     offline: 'ოფლაინში არაა',
     back: 'უკან',
@@ -68,6 +71,17 @@ const ka: TranslationDict = {
   },
 
   home: {
+    remaining: 'დარჩა',
+    tomorrow: 'ხვალ',
+    holyQuran: 'წმინდა ყურანი',
+    resume: 'გაგრძელება',
+    startReading: 'დაიწყე ყურანის კითხვა',
+    readingGoal: 'კითხვის მიზანი',
+    dayStreak: '{{count}}-დღიანი სერია 🔥',
+    startStreak: 'დაიწყე სერია!',
+    complete: 'დასრულებული',
+    goalComplete: '✨ მიზანი შესრულდა!',
+    versesToGo: '{{count}} აია დარჩა',
     greeting: 'ასსალამუ ალაიკუმი',
     fridayGreeting: 'ჯუმა მუბარაკი',
     detectingLocation: 'თქვენი მდებარეობის განსაზღვრა...',
@@ -110,6 +124,14 @@ const ka: TranslationDict = {
   },
 
   prayer: {
+    names: {
+      fajr: 'ფაჯრი',
+      sunrise: 'მზის ამოსვლა',
+      dhuhr: 'ზუჰრი',
+      asr: 'ასრი',
+      maghrib: 'მაღრიბი',
+      isha: 'იშა',
+    },
     title: 'ნამაზი',
     tracker: 'ტრეკერი',
     calendar: 'კალენდარი',
@@ -156,6 +178,24 @@ const ka: TranslationDict = {
   },
 
   dhikr: {
+    tasbeehTitle: 'თასბიჰი',
+    digitalCounter: 'ციფრული დიქრის მთვლელი',
+    currentDhikr: 'მიმდინარე დიქრი',
+    complete: 'დასრულდა!',
+    ofTarget: '{{target}}-დან',
+    percentComplete: '{{percent}}% დასრულებული',
+    sessionsCompleted: '{{count}} სესია დასრულდა',
+    targetCount: 'სამიზნე რაოდენობა',
+    dhikrLabel: 'დიქრი',
+    descriptions: {
+      subhanallah: 'ალლაჰის დიდება',
+      alhamdulillah: 'ყოველი ქება ალლაჰს ეკუთვნის',
+      allahuakbar: 'ალლაჰი უდიდესია',
+      lailahaillallah: 'არ არის ღმერთი ალლაჰის გარდა',
+      astaghfirullah: 'ალლაჰს შენდობას ვთხოვ',
+      lahawla: 'ძალა მხოლოდ ალლაჰისგანაა',
+      subhanallahiwabihamdihi: 'დიდება და ქება ალლაჰს',
+    },
     title: 'ზიქრის მთვარე',
     subtitle: 'დაიტანეთ თქვენი ენა ალაჰის სახსენებლად',
     todayCount: 'დღეს',
@@ -171,6 +211,11 @@ const ka: TranslationDict = {
   },
 
   qibla: {
+    bearingLine: '{{angle}}° ჩრდილოეთიდან · მექასთან {{distance}} კმ',
+    north: 'ჩ',
+    east: 'ა',
+    south: 'ს',
+    west: 'დ',
     title: 'ყიბლის მიმართულება',
     subtitle: 'მიმართეთ ქააბას ნამაზისას',
     direction: 'მიმართულება',

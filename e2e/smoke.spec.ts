@@ -51,8 +51,18 @@ test('restores the persisted in-app locale without a hydration mismatch', async 
 
   await page.goto('/en/prayer-times', { waitUntil: 'domcontentloaded' });
 
-  // The persisted locale applies after mount: the shell nav is Turkish, not
-  // the English SSR fallback (UX-05).
+  // The persisted locale applies after mount: the shell nav and the app
+  // screens are Turkish, not the English SSR fallback (UX-01/UX-05).
   await expect(page.getByText('Takvim', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Namaz Vakitleri', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Hızlı İşlemler', { exact: true }).first()).toBeVisible();
+
+  await page.goto('/en/dhikr');
+  await expect(page.getByText('Tesbih', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Mevcut zikir', { exact: true }).first()).toBeVisible();
+
+  await page.goto('/en/qibla');
+  await expect(page.getByText('Kıble Yönü', { exact: true }).first()).toBeVisible();
+
   expect(hydrationErrors).toEqual([]);
 });
