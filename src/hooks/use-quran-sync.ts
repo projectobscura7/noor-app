@@ -31,6 +31,7 @@ import {
 import { chunkReadVerses, missingReadVerses } from '@/lib/read-history-sync';
 
 const SYNC_USER_KEY = 'noor-quran-sync-user';
+const CLAIMED_USER_KEY = 'noor-claim-user';
 const PENDING_DELETES_KEY = 'noor-quran-pending-deletes';
 // Reading can change lastRead frequently; debounce stays under the 60/min
 // progress-write limit even during continuous scrolling.
@@ -86,6 +87,22 @@ function writeSyncUser(userId: string): void {
     localStorage.setItem(SYNC_USER_KEY, userId);
   } catch {
     // Storage can be unavailable (private mode); sync still works this session.
+  }
+}
+
+function readClaimedUser(): string | null {
+  try {
+    return localStorage.getItem(CLAIMED_USER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeClaimedUser(userId: string): void {
+  try {
+    localStorage.setItem(CLAIMED_USER_KEY, userId);
+  } catch {
+    // The claim is idempotent; a lost marker only causes a harmless retry.
   }
 }
 
@@ -345,6 +362,18 @@ export function useQuranSync(): void {
         const userId = (session?.user as { id?: string } | undefined)?.id;
         if (!userId || cancelled) return;
         userIdRef.current = userId;
+
+        // Move server-side rows written while this device was signed out onto
+        // the account before pulling, so this reconcile sees them. One attempt
+        // per account; the endpoint itself is idempotent.
+        if (readClaimedUser() !== userId) {
+          const claimed = await fetch('/api/claim', {
+            method: 'POST',
+            credentials: 'same-origin',
+          });
+          if (claimed.ok) writeClaimedUser(userId);
+        }
+
         await reconcile();
         if (cancelled) return;
         unsubscribe = useQuranStore.subscribe((state, prev) => {
