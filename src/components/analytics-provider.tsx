@@ -1,28 +1,38 @@
 'use client';
 
 import { useEffect } from 'react';
-import { initAnalytics, identifyUser, resetUser } from '@/lib/analytics';
+import { initAnalytics, identifyUser, resetUser, trackPageView } from '@/lib/analytics';
 import { useSession } from 'next-auth/react';
+import { usePathname } from 'next/navigation';
 
-export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
+export function AnalyticsProvider({
+  children,
+  enabled = false,
+}: {
+  children: React.ReactNode;
+  enabled?: boolean;
+}) {
   const { data: session, status } = useSession();
+  const pathname = usePathname();
 
   useEffect(() => {
-    initAnalytics();
-  }, []);
+    if (enabled) initAnalytics();
+  }, [enabled]);
 
-  // Identify user when session changes
+  // Explicit, sanitized page views (providers' automatic capture is off).
   useEffect(() => {
+    if (enabled) trackPageView(pathname);
+  }, [enabled, pathname]);
+
+  // Identify by id only; email/name are never sent to analytics providers.
+  useEffect(() => {
+    if (!enabled) return;
     if (status === 'authenticated' && session?.user) {
-      identifyUser(session.user.id!, {
-        email: session.user.email,
-        name: session.user.name,
-        provider: (session.user as { provider?: string }).provider,
-      });
+      identifyUser(session.user.id!);
     } else if (status === 'unauthenticated') {
       resetUser();
     }
-  }, [session, status]);
+  }, [enabled, session, status]);
 
   return <>{children}</>;
 }

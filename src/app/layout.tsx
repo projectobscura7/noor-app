@@ -7,6 +7,7 @@ import { InstallPrompt } from "@/components/install-prompt";
 import Script from "next/script";
 import { HtmlDirSync } from "@/components/html-dir-sync";
 import { AnalyticsProvider } from "@/components/analytics-provider";
+import { analyticsEnabled } from "@/lib/analytics-server";
 import { Analytics } from "@vercel/analytics/react";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
@@ -106,6 +107,7 @@ export default async function RootLayout({
       ? headerLocale
       : routing.defaultLocale;
   const dir = locale === "ar" ? "rtl" : "ltr";
+  const analyticsOn = await analyticsEnabled();
   return (
     <html lang={locale} dir={dir} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
@@ -161,7 +163,7 @@ export default async function RootLayout({
         />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <SessionProviderWrapper>
-            <AnalyticsProvider>
+            <AnalyticsProvider enabled={analyticsOn}>
               <PwaRegister />
               <InstallPrompt />
               <HtmlDirSync />
