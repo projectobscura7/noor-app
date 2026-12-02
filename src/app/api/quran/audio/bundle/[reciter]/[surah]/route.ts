@@ -11,6 +11,7 @@ import {
   VALID_QUALITIES,
 } from '@/lib/audio-upstreams';
 import { createLogger } from '@/lib/logger';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const log = createLogger('quran/audio/bundle');
 
@@ -18,7 +19,9 @@ const log = createLogger('quran/audio/bundle');
 // so a whole surah arrives as ONE browser request instead of up to 286.
 export const maxDuration = 60;
 
-const FETCH_CONCURRENCY = 40;
+// Heavy: each worker buffers a whole ayah. 12 keeps peak memory bounded on
+// the documented single-VPS standalone deployment.
+const FETCH_CONCURRENCY = 12;
 const FETCH_TIMEOUT_MS = 10000;
 /** If this many ayahs fail before any succeeds, assume the upstream is down. */
 const FAILURE_CIRCUIT_THRESHOLD = 20;
@@ -69,6 +72,11 @@ export async function GET(
   { params }: { params: Promise<{ reciter: string; surah: string }> }
 ) {
   const { reciter, surah } = await params;
+
+  // Whole-surah downloads relay hundreds of MB from upstream.
+  if (!(await checkRateLimit(`audio-bundle:${getClientIp(request)}`, { limit: 10, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
 
   if (!isKnownReciter(reciter)) {
     return NextResponse.json({ error: 'Unknown reciter' }, { status: 400 });

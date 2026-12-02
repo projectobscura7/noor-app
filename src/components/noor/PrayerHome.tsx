@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
   Sun, Moon, Sunrise, Sunset, Clock, MapPin, RefreshCw,
-  BookOpen, Sparkles, Compass, Hand, Settings,
+  BookOpen, Sparkles, Compass, Hand, Settings, Library,
   ChevronRight, AlertCircle, Star, Loader2,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
@@ -18,6 +18,7 @@ import { useVerseOfTheDay } from '@/lib/use-verse-of-the-day';
 import { useAppSettings } from '@/lib/app-settings';
 import { usePrayerTimes } from '@/lib/use-prayer-times';
 import { formatPrayerTime } from '@/lib/prayer-times';
+import { normalizeTimeZone, zonedClock } from '@/lib/timezone';
 import { getHijriDayOffset, fromLocalDateKey } from '@/lib/calendar';
 import { LOCATION_ERROR_KEYS } from '@/lib/geolocation';
 import { LocationPickerDialog } from '@/components/noor/location-picker-dialog';
@@ -95,6 +96,7 @@ export default function PrayerHome() {
   const [nextPrayer, setNextPrayer] = useState<string>('');
   const [nextPrayerTomorrow, setNextPrayerTomorrow] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [zoneMinutes, setZoneMinutes] = useState<number | null>(null);
   const [locationOpen, setLocationOpen] = useState(false);
   const miniHijriOffset = useMemo(() => {
     const apiDate = hijriDate ? fromLocalDateKey(hijriDate) : null;
@@ -117,17 +119,22 @@ export default function PrayerHome() {
     const update = () => {
       const now = new Date();
       setCurrentTime(now);
-      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+      // Prayer clock times belong to the selected city, not the device zone.
+      const clock = zonedClock(now, settings.timezoneName);
+      const currentMinutes = clock?.minutes ?? now.getHours() * 60 + now.getMinutes();
+      const currentSeconds = clock?.seconds ?? now.getSeconds();
+      setZoneMinutes(currentMinutes);
 
       const prayerOrder = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
       let found = false;
       for (const prayer of prayerOrder) {
         const prayerMinutes = timeToMinutes(timings[prayer as keyof typeof timings]);
         if (prayerMinutes > currentMinutes) {
-          const diff = prayerMinutes - currentMinutes;
-          const hours = Math.floor(diff / 60);
-          const mins = diff % 60;
-          const secs = now.getSeconds();
+          // Count down the true remaining seconds, not the current second-of-minute.
+          const remaining = prayerMinutes * 60 - (currentMinutes * 60 + currentSeconds);
+          const hours = Math.floor(remaining / 3600);
+          const mins = Math.floor((remaining % 3600) / 60);
+          const secs = remaining % 60;
           setCountdown(`${hours}h ${mins}m ${secs}s`);
           setNextPrayer(prayer);
           found = true;
@@ -136,9 +143,10 @@ export default function PrayerHome() {
       }
       if (!found) {
         const fajrMinutes = timeToMinutes(timings.fajr);
-        const diff = (24 * 60 - currentMinutes) + fajrMinutes;
-        const hours = Math.floor(diff / 60);
-        const mins = diff % 60;
+        const remaining =
+          (24 * 60 - currentMinutes) * 60 - currentSeconds + fajrMinutes * 60;
+        const hours = Math.floor(remaining / 3600);
+        const mins = Math.floor((remaining % 3600) / 60);
         setCountdown(`${hours}h ${mins}m`);
         setNextPrayer('fajr');
         setNextPrayerTomorrow(true);
@@ -152,7 +160,7 @@ export default function PrayerHome() {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [timings]);
+  }, [timings, settings.timezoneName]);
 
   const handleOpenQuran = (surah?: number) => {
     if (surah) {
@@ -167,10 +175,15 @@ export default function PrayerHome() {
   // Localized verse of the day — synced to app language
   const { verse: dailyVerse } = useVerseOfTheDay(locale);
   const lastReadSurahInfo = lastReadSurah ? getSurahByNumber(lastReadSurah) : null;
+  const displayTimeZone = useMemo(
+    () => normalizeTimeZone(settings.timezoneName),
+    [settings.timezoneName]
+  );
   const timeStr = currentTime.toLocaleTimeString('en-US', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: !settings.timeFormat24h,
+    ...(displayTimeZone ? { timeZone: displayTimeZone } : {}),
   });
 
   // Hydration-safe: read persisted progress only after mount.
@@ -403,7 +416,8 @@ export default function PrayerHome() {
                         const Icon = iconData.icon;
                         const isNext = name === nextPrayer;
                         const prayerMins = timeToMinutes(time);
-                        const nowMins = currentTime.getHours() * 60 + currentTime.getMinutes();
+                        const nowMins =
+                          zoneMinutes ?? currentTime.getHours() * 60 + currentTime.getMinutes();
                         const isPassed = !isNext && (name === 'fajr' && nowMins > 12 * 60 ? false : prayerMins < nowMins);
 
                         return (
@@ -563,11 +577,12 @@ export default function PrayerHome() {
             {/* ── Quick Access Grid ── */}
             <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-5">
               <h2 className="text-sm font-semibold text-foreground mb-3 px-0.5">Quick Access</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 {([
                   { id: 'quran' as NoorViewType, label: 'Quran', icon: BookOpen, gradient: 'from-emerald-500 to-emerald-700' },
                   { id: 'tasbeeh' as NoorViewType, label: 'Tasbeeh', icon: Hand, gradient: 'from-amber-500 to-orange-600' },
                   { id: 'qibla' as NoorViewType, label: 'Qibla', icon: Compass, gradient: 'from-teal-500 to-cyan-700' },
+                  { id: 'ebooks' as NoorViewType, label: 'Ebooks', icon: Library, gradient: 'from-sky-500 to-blue-700' },
                   { id: 'more' as NoorViewType, label: 'Settings', icon: Settings, gradient: 'from-stone-500 to-stone-700' },
                 ]).map((item) => {
                   const Icon = item.icon;

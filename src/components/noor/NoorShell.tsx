@@ -34,6 +34,16 @@ const QuranApp = dynamic(
   }
 );
 
+// The ebook library (search, filters, PDF/content readers, notes) is heavy and
+// only mounts on /ebooks.
+const BooksSection = dynamic(
+  () =>
+    import('@/components/noor/books-section').then((m) => ({
+      default: m.BooksSection,
+    })),
+  { ssr: false, loading: () => <SettingsLoading /> }
+);
+
 const SettingsSection = dynamic(
   () =>
     import('@/components/noor/settings-section').then((m) => ({
@@ -149,6 +159,7 @@ export default function NoorShell() {
       case 'tasbeeh': return <TasbeehCounter />;
       case 'qibla': return <QiblaDirection />;
       case 'calendar': return <CalendarView />;
+      case 'ebooks': return <BooksSection />;
       case 'more':
         return (
           <div className="h-full overflow-y-auto reader-scroll">

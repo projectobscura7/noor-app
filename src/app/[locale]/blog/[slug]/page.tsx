@@ -5,6 +5,10 @@ import { getTranslations } from 'next-intl/server';
 import { getDb } from '@/lib/db';
 import BlogPostClient from '@/app/blog/[slug]/BlogPostClient';
 
+// Editorial updates must appear without a redeploy; prebuilt slugs would
+// otherwise stay frozen forever after `generateStaticParams`.
+export const revalidate = 60;
+
 interface BlogPostPageProps {
   params: Promise<{ locale: string; slug: string }>;
 }

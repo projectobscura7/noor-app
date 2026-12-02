@@ -177,7 +177,7 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
               Security
             </Link>
             <Link
-              href="/account/preferences"
+              href="/account?tab=preferences"
               onClick={() => setIsOpen(false)}
               className="flex items-center gap-2 px-3 py-2 text-sm text-foreground/80 hover:text-foreground hover:bg-accent/60 rounded-lg transition-colors"
             >

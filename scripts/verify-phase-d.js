@@ -133,18 +133,25 @@ async function run() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ password: adminPassword }),
       });
-      const loginBody = await login.json();
-      const token = loginBody.token;
-      if (!token) throw new Error(`login returned ${login.status}`);
+      // Admin auth moved to an HttpOnly cookie (no token in the JSON body).
+      const setCookies = typeof login.headers.getSetCookie === 'function'
+        ? login.headers.getSetCookie()
+        : [login.headers.get('set-cookie')].filter(Boolean);
+      const sessionCookie = setCookies
+        .map((cookie) => cookie.split(';')[0])
+        .find((cookie) => cookie.startsWith('noor_admin_session='));
+      if (!login.ok || !sessionCookie) {
+        throw new Error(`login returned ${login.status} (cookie ${sessionCookie ? 'present' : 'missing'})`);
+      }
 
       const stats = await fetch(`${BASE}/api/admin/stats`, {
-        headers: { authorization: `Bearer ${token}` },
+        headers: { cookie: sessionCookie },
       });
       if (stats.status !== 200) throw new Error(`authed stats returned ${stats.status}`);
-      results.push({ name: 'admin login → token → authed stats', ms: Date.now() - started, ok: true, problems: [] });
+      results.push({ name: 'admin login → cookie → authed stats', ms: Date.now() - started, ok: true, problems: [] });
     } catch (error) {
       failures++;
-      results.push({ name: 'admin login → token → authed stats', ms: Date.now() - started, ok: false, problems: [error.message] });
+      results.push({ name: 'admin login → cookie → authed stats', ms: Date.now() - started, ok: false, problems: [error.message] });
     }
   } else {
     results.push({ name: 'admin login → token → authed stats', ms: 0, ok: true, problems: ['skipped (ADMIN_PASSWORD not set)'] });

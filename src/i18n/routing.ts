@@ -114,3 +114,14 @@ export const routing = defineRouting({
 
 export type Locale = (typeof routing.locales)[number];
 export type Pathnames = typeof routing.pathnames;
+
+/**
+ * Paths whose links are generated outside the locale tree (email confirmation
+ * links, external integrations). With `localePrefix: 'always'` these would be
+ * redirected to `/{locale}/...` and 404; the proxy lets them render directly.
+ */
+export const LOCALE_AGNOSTIC_PATHS = ['/newsletter/verify'] as const;
+
+export function isLocaleAgnosticPath(pathname: string): boolean {
+  return (LOCALE_AGNOSTIC_PATHS as readonly string[]).includes(pathname);
+}

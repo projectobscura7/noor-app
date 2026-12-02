@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type NoorViewType = 'home' | 'quran' | 'tasbeeh' | 'qibla' | 'calendar' | 'more';
+export type NoorViewType = 'home' | 'quran' | 'tasbeeh' | 'qibla' | 'calendar' | 'ebooks' | 'more';
 
 interface NoorState {
   // Navigation

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { reciters as RECITERS } from '@/data/surahs';
 import { cachedJson } from '@/lib/kv';
+import { RECITERS_PUBLIC_CACHE_KEY } from '@/lib/cache-keys';
+import { ensureReciters } from '@/lib/seed-helpers';
 
 export const maxDuration = 30;
 
@@ -23,12 +25,15 @@ export async function GET() {
   }
 
   try {
-    const reciters = await cachedJson('reciters:public:v2', 3600, async () => {
+    // A fresh/restored DB has no rows until this runs once per process.
+    await ensureReciters();
+    const reciters = await cachedJson(RECITERS_PUBLIC_CACHE_KEY, 3600, async () => {
       const rows = await db.reciter.findMany({
         where: { isActive: true },
         orderBy: { sortOrder: 'asc' },
         select: { id: true, name: true, nameArabic: true, style: true, quality: true, folder: true, surahUrl: true },
       });
+      if (rows.length === 0) return null; // static fallback, not negatively cached
       return rows.map(r => {
         const base = STATIC_BY_ID.get(r.id);
         const folder = r.folder ?? base?.folder;

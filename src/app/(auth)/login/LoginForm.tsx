@@ -12,12 +12,13 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 import { trackFormSubmit, trackAuthEvent } from '@/lib/analytics';
+import { safeCallbackUrl } from '@/lib/safe-redirect';
 import AuthLayout from '@/components/auth/AuthLayout';
 
 export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get('callbackUrl') || '/account';
+  const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'), '/account');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

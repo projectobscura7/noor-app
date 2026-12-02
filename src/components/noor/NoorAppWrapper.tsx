@@ -14,19 +14,20 @@ const routeToView: Record<AppViewType, NoorViewType> = {
   'quran': 'quran',
   'dhikr': 'tasbeeh',
   'qibla': 'qibla',
-  'ebooks': 'home', // Ebooks are in the 'more' menu
+  'ebooks': 'ebooks',
   'calendar': 'calendar',
 };
 
 /** In-app view ↔ website route, so Back and deep links stay in sync. */
 const viewToPath: Partial<
-  Record<NoorViewType, '/prayer-times' | '/quran' | '/dhikr' | '/qibla' | '/calendar'>
+  Record<NoorViewType, '/prayer-times' | '/quran' | '/dhikr' | '/qibla' | '/calendar' | '/ebooks'>
 > = {
   home: '/prayer-times',
   quran: '/quran',
   tasbeeh: '/dhikr',
   qibla: '/qibla',
   calendar: '/calendar',
+  ebooks: '/ebooks',
 };
 
 const pathToView: Partial<Record<string, NoorViewType>> = {
@@ -35,6 +36,7 @@ const pathToView: Partial<Record<string, NoorViewType>> = {
   '/dhikr': 'tasbeeh',
   '/qibla': 'qibla',
   '/calendar': 'calendar',
+  '/ebooks': 'ebooks',
 };
 
 export default function NoorAppWrapper({

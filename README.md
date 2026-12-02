@@ -19,18 +19,18 @@ and [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md) (API-by-API security/perf a
 |------------|------|
 | Framework  | Next.js 16 (App Router, Turbopack, `output: "standalone"`), React 19, TypeScript 5.8 |
 | Styling    | Tailwind CSS v4 + Radix UI + shadcn-style components, framer-motion |
-| Data       | PostgreSQL + Prisma 6 (`prisma/schema.prisma`), optional Upstash Redis (L2 cache/rate limit) |
+| Data       | PostgreSQL + Prisma 7 (`prisma/schema.prisma`), optional Upstash Redis (L2 cache/rate limit) |
 | Auth       | next-auth v4 + @auth/prisma-adapter |
 | i18n       | Custom zustand i18n (`src/lib/i18n`) + next-intl for `[locale]` routes — locales: `en, az, tr, ka, ar, ru` |
 | State      | Zustand stores (`src/stores/`), TanStack Query |
 | Email      | Resend |
 | Observability | Sentry (`src/instrumentation*.ts`) |
-| Tests      | Vitest (523 unit/integration tests, pure backend logic, no real DB/network) |
+| Tests      | Vitest (605 unit/integration tests, pure backend logic, no real DB/network) |
 | CI         | GitHub Actions (`.github/workflows/ci.yml`) — lint, typecheck, test, build, Vercel deploy |
 
 ## Quick start (local)
 
-Requirements: **Node 22+**, **Docker** (for Postgres/Redis) or a managed Postgres (Neon/Supabase).
+Requirements: **Node 20.9+** (CI uses Node 22 LTS), **Docker** (for Postgres/Redis) or a managed Postgres (Neon/Supabase).
 
 ```bash
 # 1. Install dependencies (postinstall runs `prisma generate`)

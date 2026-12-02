@@ -47,14 +47,15 @@ export function createModelMock(): ModelMock {
 
 /** Factory used by `vi.mock('@/lib/db', ...)` — must not reference outer scope. */
 export function createDbMock() {
+  // Hoisted so interactive transactions operate on the same mocks the test
+  // asserts against.
+  const user = createModelMock();
+  const emailVerificationToken = createModelMock();
   const db = {
     $connect: vi.fn(async () => undefined),
     $queryRaw: vi.fn(async () => [{ '1': 1 }]),
-    $transaction: vi.fn(async (fn: (tx: any) => any) => fn({
-      user: createModelMock(),
-      emailVerificationToken: createModelMock(),
-    })),
-    user: createModelMock(),
+    $transaction: vi.fn(async (fn: (tx: any) => any) => fn({ user, emailVerificationToken })),
+    user,
     userSession: createModelMock(),
     bookmark: createModelMock(),
     bookmarkCollection: createModelMock(),
@@ -72,6 +73,7 @@ export function createDbMock() {
     tajweedRule: createModelMock(),
     islamicEvent: createModelMock(),
     appConfig: createModelMock(),
+    emailVerificationToken,
   };
 
   return {

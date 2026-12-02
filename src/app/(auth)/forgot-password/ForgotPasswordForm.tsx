@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Mail, Loader2, MoonStar, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
@@ -69,6 +69,9 @@ export default function ForgotPasswordForm() {
           toast.success('Reset email sent again');
         }
         setCooldown(60);
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        toast.error(data.error || 'Failed to resend');
       }
     } catch (err) {
       toast.error('Failed to resend');
@@ -76,6 +79,15 @@ export default function ForgotPasswordForm() {
       setIsLoading(false);
     }
   };
+
+  // Count the cooldown down so the resend button becomes usable again.
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setInterval(() => {
+      setCooldown((value) => (value <= 1 ? 0 : value - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldown]);
 
   return (
     <motion.div

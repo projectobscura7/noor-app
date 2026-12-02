@@ -1,6 +1,6 @@
 import createMiddleware from 'next-intl/middleware';
 import { NextRequest, NextResponse } from 'next/server';
-import { routing } from './i18n/routing';
+import { isLocaleAgnosticPath, routing } from './i18n/routing';
 import { proxy as requestProxy } from '@/lib/request-proxy';
 import { ensureInitialized } from '@/lib/app-init';
 
@@ -42,6 +42,12 @@ export default async function proxy(request: NextRequest) {
   // Request-id correlation for the API.
   if (request.nextUrl.pathname.startsWith('/api/')) {
     return requestProxy(request);
+  }
+
+  // Email confirmation links carry no locale prefix; render the root page
+  // instead of 307-ing to a non-existent `/en/newsletter/verify`.
+  if (isLocaleAgnosticPath(request.nextUrl.pathname)) {
+    return NextResponse.next();
   }
 
   // next-intl copies request headers into its rewrite response, so the marker

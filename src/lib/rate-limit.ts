@@ -11,6 +11,8 @@ import { incrWithWindow, kvEnabled } from '@/lib/kv';
 
 interface Bucket {
   timestamps: number[];
+  /** Largest window seen for this key; cleanup must not shorten a strict bucket. */
+  windowMs: number;
 }
 
 const buckets = new Map<string, Bucket>();
@@ -19,12 +21,14 @@ const buckets = new Map<string, Bucket>();
 const CLEANUP_INTERVAL = 5 * 60 * 1000;
 let lastCleanup = Date.now();
 
-function cleanup(windowMs: number) {
+function cleanup() {
   const now = Date.now();
   if (now - lastCleanup < CLEANUP_INTERVAL) return;
   lastCleanup = now;
+  // Prune each bucket with its own window. Using the current request's window
+  // here let a 60s route purge 3/h and 24h buckets, bypassing their limits.
   for (const [key, bucket] of buckets) {
-    bucket.timestamps = bucket.timestamps.filter((t) => now - t < windowMs);
+    bucket.timestamps = bucket.timestamps.filter((t) => now - t < bucket.windowMs);
     if (bucket.timestamps.length === 0) buckets.delete(key);
   }
 }
@@ -55,10 +59,11 @@ export function checkRateLimitLocal(
   key: string,
   { limit = 30, windowMs = 60_000 }: { limit?: number; windowMs?: number } = {}
 ): boolean {
-  cleanup(windowMs);
+  cleanup();
   const now = Date.now();
-  const bucket = buckets.get(key) ?? { timestamps: [] };
-  bucket.timestamps = bucket.timestamps.filter((t) => now - t < windowMs);
+  const bucket = buckets.get(key) ?? { timestamps: [], windowMs };
+  bucket.windowMs = Math.max(bucket.windowMs, windowMs);
+  bucket.timestamps = bucket.timestamps.filter((t) => now - t < bucket.windowMs);
 
   if (bucket.timestamps.length >= limit) {
     buckets.set(key, bucket);

@@ -29,6 +29,15 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  // The id feeds both the upstream URL and the cache key — reject anything
+  // outside the 114 canonical surahs before either is built.
+  const surahId = Number(id);
+  if (!Number.isInteger(surahId) || surahId < 1 || surahId > 114) {
+    return NextResponse.json(
+      { code: 400, status: 'Bad Request', data: null },
+      { status: 400 }
+    );
+  }
   const { searchParams } = new URL(request.url);
   // Phase C3: load the DB edition catalog (static + admin-added) into the
   // in-process allowlist before sanitizing — no deploy needed for new editions
@@ -38,14 +47,14 @@ export async function GET(
   const translationIds = sanitizeTranslations(searchParams.get('translations'), 'en.sahih');
   const translationsParam = translationIds.join(',');
 
-  const cacheKey = `surah-detail:${id}:${edition}:${translationsParam}`;
+  const cacheKey = `surah-detail:${surahId}:${edition}:${translationsParam}`;
   // D2: L1 (process) → L2 (Redis, shared across instances) read-through cache
   const cached = await getCachedJson<SurahPayload>(cacheKey);
   if (cached) return NextResponse.json(cached, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
 
   try {
     // Fetch Arabic text
-    const arabicRes = await fetch(`${API_BASE}/surah/${id}/${edition}`, { next: { revalidate: 3600 } });
+    const arabicRes = await fetch(`${API_BASE}/surah/${surahId}/${edition}`, { next: { revalidate: 3600 } });
     if (!arabicRes.ok) {
       return NextResponse.json({ code: 404, status: 'Not Found' }, { status: 404 });
     }
@@ -53,7 +62,7 @@ export async function GET(
 
     // Fetch all translations in parallel
     const translationPromises = translationIds.map(tid =>
-      fetch(`${API_BASE}/surah/${id}/${tid}`, { next: { revalidate: 3600 } })
+      fetch(`${API_BASE}/surah/${surahId}/${tid}`, { next: { revalidate: 3600 } })
         .then(res => res.ok ? res.json() : null)
         .catch(() => null)
     );
@@ -80,7 +89,7 @@ export async function GET(
     await setCachedJson(cacheKey, result, CACHE_TTL_SEC);
     return NextResponse.json(result, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
   } catch (error) {
-    log.error('surah detail failed', { id, error });
+    log.error('surah detail failed', { id: surahId, error });
     return NextResponse.json({ code: 500, status: 'Error' }, { status: 500 });
   }
 }

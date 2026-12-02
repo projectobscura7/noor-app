@@ -47,6 +47,24 @@ describe('checkRateLimitLocal', () => {
     vi.setSystemTime(new Date('2026-01-01T00:00:02.000Z'));
     expect(checkRateLimitLocal(key, { limit: 2, windowMs: 1000 })).toBe(true);
   });
+
+  it('does not purge long-window buckets during a short-window cleanup', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-01T00:00:00.000Z'));
+    const key = 'test:long-window';
+    const day = 24 * 60 * 60 * 1000;
+
+    expect(checkRateLimitLocal(key, { limit: 2, windowMs: day })).toBe(true);
+    expect(checkRateLimitLocal(key, { limit: 2, windowMs: day })).toBe(true);
+    expect(checkRateLimitLocal(key, { limit: 2, windowMs: day })).toBe(false);
+
+    // Past the cleanup interval: a 60s request triggers the global sweep.
+    vi.setSystemTime(new Date('2027-01-01T00:06:00.000Z'));
+    expect(checkRateLimitLocal('test:short-window', { limit: 5, windowMs: 60_000 })).toBe(true);
+
+    // The 24h bucket must still remember its two hits.
+    expect(checkRateLimitLocal(key, { limit: 2, windowMs: day })).toBe(false);
+  });
 });
 
 describe('checkRateLimit (async facade)', () => {

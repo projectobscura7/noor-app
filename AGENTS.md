@@ -40,7 +40,7 @@ Setup, env vars, scripts: `README.md`.
 
 ## Git
 
-- Default branch: `master` locally; CI triggers on `main` and `develop` (push to `main` for CI/deploy).
+- Default branch: `main` (the local `master` name is historical); CI triggers on `main`, `develop` and `master` — push to `main` for CI/deploy.
 - Style: imperative-mood, scoped commit messages, e.g. `feat(quran): add word-by-word highlight`, `fix(auth): rate-limit reset endpoint`.
 - Before pushing a large refactor, run the full check suite (rule 4).
 

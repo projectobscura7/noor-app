@@ -96,7 +96,7 @@ export function LandingFooter({ t, locale }: LandingFooterProps) {
           </nav>
 
           {/* Newsletter */}
-          <div className="w-full md:w-1/3">
+          <div id="newsletter" className="w-full md:w-1/3 scroll-mt-24">
             <NewsletterSignup variant="card" />
           </div>
 

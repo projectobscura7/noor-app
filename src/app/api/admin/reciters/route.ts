@@ -7,6 +7,7 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
 import { kvDelete } from '@/lib/kv';
+import { RECITERS_PUBLIC_CACHE_KEY } from '@/lib/cache-keys';
 
 const log = createLogger('admin/reciters');
 
@@ -125,7 +126,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    await kvDelete(['reciters:public']);
+    await kvDelete([RECITERS_PUBLIC_CACHE_KEY]);
 
     log.info('reciter upserted', { id });
     return NextResponse.json({ reciter }, { status: 201 });
@@ -159,7 +160,7 @@ export async function DELETE(request: NextRequest) {
 
   try {
     await db.reciter.delete({ where: { id } });
-    await kvDelete(['reciters:public']);
+    await kvDelete([RECITERS_PUBLIC_CACHE_KEY]);
     log.info('reciter deleted', { id });
     return NextResponse.json({ success: true });
   } catch (error) {

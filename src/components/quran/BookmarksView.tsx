@@ -16,11 +16,10 @@ import { getSurahByNumber, COLLECTION_COLORS } from '@/data/surahs';
 
 export default function BookmarksView() {
   const t = useT();
-  const { bookmarks, removeBookmark, setCurrentSurah, setCurrentView, setSidebarOpen, addBookmark, collections, addCollection } = useQuranStore();
+  const { bookmarks, removeBookmark, updateBookmark, setCurrentSurah, setCurrentView, setSidebarOpen, addBookmark, collections, addCollection } = useQuranStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedBookmark, setSelectedBookmark] = useState<string | null>(null);
   const [note, setNote] = useState('');
-  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
 
   const sortedBookmarks = [...bookmarks].sort((a, b) =>
     new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -36,20 +35,14 @@ export default function BookmarksView() {
   };
 
   const handleSaveNote = (id: string) => {
-    const bm = bookmarks.find(b => b.id === id);
-    if (bm) {
-      addBookmark({ ...bm, note: note.trim() || undefined, createdAt: bm.createdAt });
-      setSelectedBookmark(null);
-      setNote('');
-    }
+    updateBookmark(id, { note: note.trim() || undefined });
+    setSelectedBookmark(null);
+    setNote('');
   };
 
   const handleAssignToCollection = (bookmarkId: string, collectionId: string) => {
-    const bm = bookmarks.find(b => b.id === bookmarkId);
-    if (bm) {
-      addBookmark({ ...bm, collectionId, createdAt: bm.createdAt });
-      setAssignDialogOpen(false);
-    }
+    updateBookmark(bookmarkId, { collectionId });
+    setSelectedBookmark(null);
   };
 
   const handleExport = () => {
@@ -253,7 +246,7 @@ export default function BookmarksView() {
                         </Dialog>
 
                         {collections.length > 0 && (
-                          <Dialog open={assignDialogOpen && selectedBookmark === `assign-${bm.id}`} onOpenChange={(open) => { if (!open) setSelectedBookmark(null); }}>
+                          <Dialog open={selectedBookmark === `assign-${bm.id}`} onOpenChange={(open) => { if (!open) setSelectedBookmark(null); }}>
                             <DialogTrigger asChild>
                               <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => setSelectedBookmark(`assign-${bm.id}`)}>
                                 <FolderPlus className="h-3.5 w-3.5" />
@@ -266,7 +259,7 @@ export default function BookmarksView() {
                               <div className="space-y-1.5 py-2">
                                 <button
                                   className="w-full flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 text-left text-sm text-muted-foreground"
-                                  onClick={() => { addBookmark({ ...bm, collectionId: undefined, createdAt: bm.createdAt }); setAssignDialogOpen(false); setSelectedBookmark(null); }}
+                                  onClick={() => { updateBookmark(bm.id, { collectionId: undefined }); setSelectedBookmark(null); }}
                                 >
                                   <span className="text-xs">Uncategorized</span>
                                 </button>
@@ -274,10 +267,7 @@ export default function BookmarksView() {
                                     <button
                                       key={col.id}
                                       className="w-full flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 text-left text-sm"
-                                      onClick={() => {
-                                        // @ts-ignore
-                                        handleAssignToCollection(bm.id, col.id);
-                                      }}
+                                      onClick={() => handleAssignToCollection(bm.id, col.id)}
                                     >
                                     <div className="w-3 h-3 rounded-full" style={{ backgroundColor: col.color }} />
                                     <span>{col.name}</span>

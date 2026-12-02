@@ -54,12 +54,12 @@ export default async function NewsletterVerifyPage({ searchParams }: NewsletterV
                 Check your inbox for a welcome email. If you don't see it, check your spam folder.
               </p>
               <div className="flex gap-2">
-                <Link href="/blog" className="flex-1">
+                <Link href="/en/blog" className="flex-1">
                   <Button className="w-full">
                     Read Latest Articles
                   </Button>
                 </Link>
-                <Link href="/knowledge-hub" className="flex-1">
+                <Link href="/en/knowledge-hub" className="flex-1">
                   <Button variant="outline" className="w-full">
                     Browse Guides
                   </Button>
@@ -73,12 +73,12 @@ export default async function NewsletterVerifyPage({ searchParams }: NewsletterV
                 The verification link may have expired or already been used.
               </p>
               <div className="flex gap-2">
-                <Link href="/newsletter/resend" className="flex-1">
+                <Link href="/en#newsletter" className="flex-1">
                   <Button variant="outline" className="w-full">
                     Resend Verification
                   </Button>
                 </Link>
-                <Link href="/" className="flex-1">
+                <Link href="/en" className="flex-1">
                   <Button className="w-full">
                     Go Home
                   </Button>

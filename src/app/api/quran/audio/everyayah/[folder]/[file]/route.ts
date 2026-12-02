@@ -8,6 +8,7 @@ import {
   resolveArchiveBase,
 } from '@/lib/audio-upstreams';
 import { createLogger } from '@/lib/logger';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const log = createLogger('quran/audio/everyayah');
 
@@ -37,6 +38,10 @@ export async function GET(
   { params }: { params: Promise<{ folder: string; file: string }> },
 ) {
   const { folder, file } = await params;
+
+  if (!(await checkRateLimit(`audio-everyayah:${getClientIp(request)}`, { limit: 120, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
 
   if (!/^[a-zA-Z0-9_-]+$/.test(folder)) {
     return NextResponse.json({ error: 'Invalid folder' }, { status: 400 });

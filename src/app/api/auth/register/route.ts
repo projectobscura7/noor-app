@@ -57,19 +57,32 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Account exists but not verified - resend verification email
+      // Account exists but is not verified. Whoever clicks the verification
+      // link owns the inbox, so this registration is the authoritative claim:
+      // replace the password (closes the pre-hijacking path where an attacker
+      // registers the victim's email first) and rotate the token atomically.
+      // The response deliberately never echoes the existing id/name.
+      const passwordHash = await hashPassword(password);
       const plainToken = generateToken();
       const tokenHash = hashToken(plainToken);
       const expires = new Date(Date.now() + TOKEN_EXPIRY.EMAIL_VERIFICATION);
 
-      await db.emailVerificationToken.deleteMany({ where: { userId: existing.id } });
-      await db.emailVerificationToken.create({
-        data: { token: tokenHash, email, userId: existing.id, expires },
+      await db.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: existing.id },
+          data: { passwordHash, ...(name ? { name } : {}) },
+        });
+        await tx.emailVerificationToken.deleteMany({ where: { userId: existing.id } });
+        await tx.emailVerificationToken.create({
+          data: { token: tokenHash, email, userId: existing.id, expires },
+        });
       });
+
+      log.info('unverified account claimed; password replaced', { userId: existing.id });
 
       let devVerificationUrl: string | undefined;
       try {
-        await sendVerificationEmail(existing.email, existing.name ?? 'User', plainToken);
+        await sendVerificationEmail(existing.email, name ?? existing.name ?? 'User', plainToken);
       } catch (error) {
         if (process.env.NODE_ENV !== 'production') {
           // Any delivery failure (unconfigured, Resend testing-mode rejection,
@@ -86,8 +99,7 @@ export async function POST(request: NextRequest) {
       }
 
       return NextResponse.json({
-        user: { id: existing.id, email: existing.email, name: existing.name },
-        message: 'Verification email resent. Please check your inbox.',
+        message: 'Verification email sent. Please check your inbox.',
         ...(devVerificationUrl ? { devVerificationUrl } : {}),
       }, { status: 200 });
     }

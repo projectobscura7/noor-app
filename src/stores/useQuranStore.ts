@@ -29,6 +29,7 @@ interface QuranState {
   bookmarks: Bookmark[];
   setBookmarks: (bookmarks: Bookmark[]) => void;
   addBookmark: (bookmark: Bookmark) => void;
+  updateBookmark: (id: string, updates: Partial<Bookmark>) => void;
   removeBookmark: (id: string) => void;
   isBookmarked: (surah: number, ayah: number) => boolean;
   
@@ -142,6 +143,9 @@ export const useQuranStore = create<QuranState>()(
       bookmarks: [],
       setBookmarks: (bookmarks) => set({ bookmarks }),
       addBookmark: (bookmark) => set((state) => ({ bookmarks: [...state.bookmarks, bookmark] })),
+      updateBookmark: (id, updates) => set((state) => ({
+        bookmarks: state.bookmarks.map((b) => (b.id === id ? { ...b, ...updates } : b)),
+      })),
       removeBookmark: (id) => set((state) => ({ bookmarks: state.bookmarks.filter(b => b.id !== id) })),
       isBookmarked: (surah, ayah) => get().bookmarks.some(b => b.surahNumber === surah && b.ayahNumber === ayah),
       

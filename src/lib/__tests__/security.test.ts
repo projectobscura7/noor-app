@@ -44,6 +44,19 @@ describe('quran edition allowlist', () => {
     expect(sanitizeTranslations(null, 'az.musayev')).toEqual(['az.musayev']);
   });
 
+  it('dedupes and caps a translation list at five ids', () => {
+    expect(sanitizeTranslations('en.sahih,en.sahih,az.musayev')).toEqual([
+      'en.sahih',
+      'az.musayev',
+    ]);
+
+    const ids = Array.from({ length: 8 }, (_, i) => `xx.cap-${i}`);
+    for (const id of ids) {
+      expect(registerEdition({ id, kind: 'translation' })).toBe(true);
+    }
+    expect(sanitizeTranslations(ids.join(','))).toEqual(ids.slice(0, 5));
+  });
+
   it('registers DB-backed editions at runtime and validates their ids', () => {
     expect(registerEdition({ id: 'xx.custom-translation', kind: 'translation' })).toBe(true);
     expect(isValidTranslationEdition('xx.custom-translation')).toBe(true);

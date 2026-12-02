@@ -4,6 +4,7 @@ import { QURAN_API_BASE } from '@/lib/api-config';
 import { getCachedJson, setCachedJson } from '@/lib/kv';
 import { cdnCacheHeaders } from '@/lib/cache-headers';
 import { createLogger } from '@/lib/logger';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 const API_BASE = QURAN_API_BASE;
 
 const log = createLogger('quran/search');
@@ -15,6 +16,12 @@ export const maxDuration = 30;
 const CACHE_TTL_SEC = 5 * 60;
 
 export async function GET(request: NextRequest) {
+  // Arbitrary query strings are part of the shared cache key; throttle before
+  // they can mint unbounded upstream calls and Redis entries.
+  if (!(await checkRateLimit(`quran-search:${getClientIp(request)}`, { limit: 30, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
+
   const { searchParams } = new URL(request.url);
   const query = (searchParams.get('q') || '').trim().slice(0, 200);
   const lang = searchParams.get('lang') === 'ar' ? 'ar' : 'en';
