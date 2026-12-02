@@ -525,7 +525,16 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Root route:** `/` no longer renders a second provider-less English landing; it redirects to `/en` (the proxy already did this). This let static generation complete.
 - **Analytics on static pages:** the admin opt-in is read at runtime from the new public `GET /api/analytics-enabled` (CDN-cached 60s, fail-closed); the root layout no longer queries the DB at build time.
 - **Trade-off:** no-JS clients and non-JS crawlers see `lang="en"` on `/ar`/`/ru` until the pre-hydration script runs; JS crawlers and all users see the correct attributes before paint.
-- **Verification:** build `A_GN7CpjIpaQRJ42OfGrS`; `/` → 307 `/en`; `/en`, `/ru`, `/ar` → 200; `/api/analytics-enabled` → `{enabled:false}` with the DB down.
+- **Verification:** build `Bgwc6LwJopgqNybn_micH`; `/` → 307 `/en`; `/en`, `/ru`, `/ar` → 200; `/api/analytics-enabled` → `{enabled:false}` with the DB down.
+
+### 2026-12-02 — CMS pagination (committed `433eee6`)
+
+- **SQL pagination (PERF-07):** new `getPublishedPostsPage` / `getFAQsPage` / `getGuidesPage` / `getTutorialsPage` helpers run one `findMany` with `skip`/`take` and a parallel `count` instead of fetching every row and slicing in memory. Page size is capped at 100.
+- **Localized list pages** (blog, FAQ, guides, tutorials) now request only the nine visible rows and receive the real total.
+- **FAQ payload:** full HTML content is fetched only for the nine rendered FAQ rows, not for every FAQ.
+- **Tags:** `getAllTags` uses `SELECT DISTINCT unnest("tags") … ORDER BY tag` in Postgres instead of transferring every post's tags to Node.
+- **Tests:** new `cms.test.ts` asserts the select shape, skip/take, page-size cap, SQL tag aggregation and DB-failure fallback. 644 tests total.
+- **Verification:** production build `A_GN7CpjIpaQRJ42OfGrS`; `/en/blog`, `/en/faq`, `/en/guides`, `/en/tutorials` return 200.
 
 ---
 
