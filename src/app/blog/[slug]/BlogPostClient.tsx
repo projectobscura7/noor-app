@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
+import { CmsCoverImage } from '@/components/blog/cms-cover-image';
 
 interface BlogPostClientProps {
   post: {
@@ -116,10 +117,12 @@ export default function BlogPostClient({ post, locale, children }: BlogPostClien
         
         {post.coverImage && (
           <div className="relative aspect-video rounded-2xl overflow-hidden mb-12">
-            <img
+            <CmsCoverImage
               src={post.coverImage}
               alt={post.title}
-              className="w-full h-full object-cover"
+              className="object-cover"
+              sizes="(max-width: 768px) 100vw, 768px"
+              priority
             />
           </div>
         )}

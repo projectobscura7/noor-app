@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Pagination } from '@/components/ui/pagination';
+import { CmsCoverImage } from '@/components/blog/cms-cover-image';
 
 interface Post {
   id: string;
@@ -190,11 +191,11 @@ export default function TutorialsClient({
                     <Card className="h-full overflow-hidden bg-white/5 border-white/10 hover:border-purple-500/20 hover:bg-white/10 transition-all duration-300">
                       {post.coverImage && (
                         <div className="relative aspect-video overflow-hidden">
-                          <img
+                          <CmsCoverImage
                             src={post.coverImage}
                             alt={post.title}
-                            className="w-full h-48 object-cover transition-transform duration-500 group-hover:scale-105"
-                            loading="lazy"
+                            className="object-cover transition-transform duration-500 group-hover:scale-105"
+                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                           />
                         </div>
                       )}
