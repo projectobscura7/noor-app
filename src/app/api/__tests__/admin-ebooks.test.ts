@@ -33,6 +33,7 @@ vi.mock('@/lib/auth', () => ({
 
 vi.mock('@/lib/seed-helpers', () => ({
   ensureCuratedEbooks: vi.fn(async () => undefined),
+  curatedEbooksSeeded: () => false,
   ensureEditions: vi.fn(async () => undefined),
   ensureVersePool: vi.fn(async () => undefined),
 }));

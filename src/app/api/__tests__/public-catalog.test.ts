@@ -25,6 +25,7 @@ vi.mock('@/lib/db', async () => {
 
 vi.mock('@/lib/seed-helpers', () => ({
   ensureCuratedEbooks: vi.fn(async () => undefined),
+  curatedEbooksSeeded: () => false,
   ensureEditions: vi.fn(async () => undefined),
   ensureVersePool: vi.fn(async () => undefined),
   ensurePrayerMethods: vi.fn(async () => undefined),

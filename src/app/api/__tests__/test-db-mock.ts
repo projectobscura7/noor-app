@@ -16,6 +16,7 @@ type ModelMock = {
   findFirst: Mock;
   findUnique: Mock;
   create: Mock;
+  createMany: Mock;
   update: Mock;
   updateMany: Mock;
   upsert: Mock;
@@ -33,6 +34,7 @@ export function createModelMock(): ModelMock {
       id: 'mock-id',
       ...(args.data ?? {}),
     })),
+    createMany: vi.fn(async () => ({ count: 0 })),
     update: vi.fn(async () => ({ id: 'mock-id' })),
     updateMany: vi.fn(async () => ({ count: 0 })),
     upsert: vi.fn(async (args: { create?: Record<string, unknown> } = {}) => ({
