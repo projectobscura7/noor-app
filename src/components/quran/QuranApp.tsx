@@ -1,30 +1,86 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen, Search, Bookmark, Settings, Library,
-  FolderOpen, BarChart3, Brain, GraduationCap, ChevronLeft, Languages,
+  FolderOpen, BarChart3, Brain, GraduationCap, ChevronLeft, Languages, Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTheme } from 'next-themes';
 import { useQuranStore } from '@/stores/useQuranStore';
+// The default view stays eager so opening the Quran never waits on a chunk.
 import SurahList from '@/components/quran/SurahList';
-import JuzList from '@/components/quran/JuzList';
-import ReaderView from '@/components/quran/ReaderView';
-import AudioPlayer from '@/components/quran/AudioPlayer';
-import SearchView from '@/components/quran/SearchView';
-import BookmarksView from '@/components/quran/BookmarksView';
-import CollectionsView from '@/components/quran/CollectionsView';
-import StatisticsView from '@/components/quran/StatisticsView';
-import MemorizationView from '@/components/quran/MemorizationView';
-import TranslationsLibrary from '@/components/quran/TranslationsLibrary';
-import SettingsPanel from '@/components/quran/SettingsPanel';
-import DownloadCenter from '@/components/quran/DownloadCenter';
-import OnboardingScreen from '@/components/quran/OnboardingScreen';
-import CommandPalette from '@/components/quran/CommandPalette';
-import DevToolsMenu from '@/components/quran/DevToolsMenu';
 import type { ViewType } from '@/lib/quran-types';
+
+function ViewLoading() {
+  return (
+    <div className="flex h-full min-h-[240px] items-center justify-center">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
+// One chunk per view: the reader/player/download center are heavy and only
+// needed when the user actually opens them. The previous eager import graph
+// put all 15 views in the first /quran chunk.
+const JuzList = dynamic(() => import('@/components/quran/JuzList'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const ReaderView = dynamic(() => import('@/components/quran/ReaderView'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const AudioPlayer = dynamic(() => import('@/components/quran/AudioPlayer'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const SearchView = dynamic(() => import('@/components/quran/SearchView'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const BookmarksView = dynamic(() => import('@/components/quran/BookmarksView'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const CollectionsView = dynamic(() => import('@/components/quran/CollectionsView'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const StatisticsView = dynamic(() => import('@/components/quran/StatisticsView'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const MemorizationView = dynamic(() => import('@/components/quran/MemorizationView'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const TranslationsLibrary = dynamic(
+  () => import('@/components/quran/TranslationsLibrary'),
+  { ssr: false, loading: () => <ViewLoading /> }
+);
+const SettingsPanel = dynamic(() => import('@/components/quran/SettingsPanel'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const DownloadCenter = dynamic(() => import('@/components/quran/DownloadCenter'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const OnboardingScreen = dynamic(() => import('@/components/quran/OnboardingScreen'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const CommandPalette = dynamic(() => import('@/components/quran/CommandPalette'), {
+  ssr: false,
+  loading: () => null,
+});
+const DevToolsMenu = dynamic(() => import('@/components/quran/DevToolsMenu'), {
+  ssr: false,
+  loading: () => null,
+});
 
 const mainNavItems: { id: ViewType; label: string; icon: typeof BookOpen }[] = [
   { id: 'surah-list', label: 'Surahs', icon: BookOpen },

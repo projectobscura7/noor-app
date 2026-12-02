@@ -1,6 +1,8 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { MDXRemote } from 'next-mdx-remote/rsc';
 import { getDb } from '@/lib/db';
+import { mdxComponents } from '@/components/blog/mdx-components';
 import BlogPostClient from './BlogPostClient';
 
 interface BlogPostPageProps {
@@ -113,5 +115,11 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   
   if (!isPublished) notFound();
   
-  return <BlogPostClient post={post} locale="en" />;
+  const { content, ...postForClient } = post;
+
+  return (
+    <BlogPostClient post={postForClient} locale="en">
+      <MDXRemote source={content} components={mdxComponents} />
+    </BlogPostClient>
+  );
 }

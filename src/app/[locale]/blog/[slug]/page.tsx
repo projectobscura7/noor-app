@@ -2,7 +2,9 @@ import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { routing } from '@/i18n/routing';
 import { getTranslations } from 'next-intl/server';
+import { MDXRemote } from 'next-mdx-remote/rsc';
 import { getDb } from '@/lib/db';
+import { mdxComponents } from '@/components/blog/mdx-components';
 import BlogPostClient from '@/app/blog/[slug]/BlogPostClient';
 
 // Editorial updates must appear without a redeploy; prebuilt slugs would
@@ -125,5 +127,14 @@ export default async function BlogPostPage({ params }: { params: Promise<{ local
   
   if (!isPublished) notFound();
   
-  return <BlogPostClient post={post} locale={locale} />;
+  // Compile MDX on the server; the client receives only the metadata and the
+  // already-rendered tree. This removes the MDX compiler from the browser
+  // bundle and keeps the post body out of the RSC payload.
+  const { content, ...postForClient } = post;
+
+  return (
+    <BlogPostClient post={postForClient} locale={locale}>
+      <MDXRemote source={content} components={mdxComponents} />
+    </BlogPostClient>
+  );
 }

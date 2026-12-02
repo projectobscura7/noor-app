@@ -10,10 +10,24 @@ import { Button } from '@/components/ui/button';
 import { useTheme } from 'next-themes';
 import { useNoorStore, type NoorViewType } from '@/stores/useNoorStore';
 import { useQuranStore } from '@/stores/useQuranStore';
-import PrayerHome from '@/components/noor/PrayerHome';
-import TasbeehCounter from '@/components/noor/TasbeehCounter';
-import QiblaDirection from '@/components/noor/QiblaDirection';
-import CalendarView from '@/components/noor/calendar-view';
+// Shell views are split into their own chunks: every /prayer-times, /qibla
+// and /calendar visit previously paid for all four statically.
+const PrayerHome = dynamic(() => import('@/components/noor/PrayerHome'), {
+  ssr: false,
+  loading: () => <ShellViewLoading />,
+});
+const TasbeehCounter = dynamic(() => import('@/components/noor/TasbeehCounter'), {
+  ssr: false,
+  loading: () => <ShellViewLoading />,
+});
+const QiblaDirection = dynamic(() => import('@/components/noor/QiblaDirection'), {
+  ssr: false,
+  loading: () => <ShellViewLoading />,
+});
+const CalendarView = dynamic(() => import('@/components/noor/calendar-view'), {
+  ssr: false,
+  loading: () => <ShellViewLoading />,
+});
 import { Toaster } from 'sonner';
 import { useOnlineStatus } from '@/lib/use-online-status';
 import { useT, useLocaleInfo } from '@/lib/i18n';
@@ -51,6 +65,14 @@ const SettingsSection = dynamic(
     })),
   { ssr: false, loading: () => <SettingsLoading /> }
 );
+
+function ShellViewLoading() {
+  return (
+    <div className="flex h-full min-h-[240px] items-center justify-center">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
 
 function SettingsLoading() {
   return (
