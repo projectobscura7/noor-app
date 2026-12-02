@@ -1,0 +1,455 @@
+/**
+ * NextAuth configuration tests — credential login, OAuth account linking,
+ * JWT/session callbacks and server-side session revocation.
+ *
+ * The DB, password hashing, rate limiter and session utilities are mocked, so
+ * these tests exercise the security-critical branching in `lib/auth.ts`
+ * without a database or Next.js runtime.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const h = vi.hoisted(() => {
+  function model() {
+    return {
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    };
+  }
+  return {
+    user: model(),
+    userSession: model(),
+    verifyPassword: vi.fn(),
+    getDummyPasswordHash: vi.fn(),
+    checkRateLimit: vi.fn(),
+    getClientIp: vi.fn(),
+    getClientInfo: vi.fn(),
+    createUserSession: vi.fn(),
+    getServerSession: vi.fn(),
+  };
+});
+
+vi.mock('@/lib/db', () => ({
+  getDb: () => ({ user: h.user, userSession: h.userSession }),
+}));
+vi.mock('@/lib/password', () => ({
+  verifyPassword: h.verifyPassword,
+  getDummyPasswordHash: h.getDummyPasswordHash,
+}));
+vi.mock('@/lib/rate-limit', () => ({
+  checkRateLimit: h.checkRateLimit,
+  getClientIp: h.getClientIp,
+}));
+vi.mock('@/lib/session-utils', () => ({
+  getClientInfo: h.getClientInfo,
+  createUserSession: h.createUserSession,
+}));
+vi.mock('next-auth', () => ({
+  getServerSession: h.getServerSession,
+}));
+
+import { authOptions, getSessionUserId } from '@/lib/auth';
+
+type CredentialsAuthorize = (
+  credentials: Record<string, string> | undefined,
+  req: unknown
+) => Promise<Record<string, unknown> | null>;
+
+// next-auth provider factories keep the caller's configuration under
+// `options`; the top-level functions are the built-in defaults.
+const credentials = authOptions.providers[0] as unknown as {
+  options: { authorize: CredentialsAuthorize };
+};
+const google = authOptions.providers[1] as unknown as {
+  options: { profile: (profile: Record<string, unknown>) => Record<string, unknown> };
+};
+const github = authOptions.providers[2] as unknown as {
+  options: { profile: (profile: Record<string, unknown>) => Record<string, unknown> };
+};
+
+const authorize = credentials.options.authorize;
+
+const callbacks = authOptions.callbacks!;
+const events = authOptions.events!;
+
+const verifiedUser = {
+  id: 'user-1',
+  email: 'user@example.com',
+  name: 'User',
+  image: null,
+  emailVerified: new Date('2026-01-01T00:00:00Z'),
+  passwordHash: 'scrypt-hash',
+  provider: null,
+  providerAccountId: null,
+};
+
+beforeEach(() => {
+  h.user.findUnique.mockReset().mockResolvedValue(null);
+  h.user.create.mockReset().mockResolvedValue({ id: 'new-user' });
+  h.user.update.mockReset().mockResolvedValue({});
+  h.userSession.updateMany.mockReset().mockResolvedValue({ count: 0 });
+  h.verifyPassword.mockReset().mockResolvedValue(false);
+  h.getDummyPasswordHash.mockReset().mockResolvedValue('dummy-hash');
+  h.checkRateLimit.mockReset().mockResolvedValue(true);
+  h.getClientIp.mockReset().mockReturnValue('203.0.113.9');
+  h.getClientInfo.mockReset().mockReturnValue({
+    ip: '203.0.113.9',
+    userAgent: 'UA',
+    deviceInfo: 'Chrome on Windows 10/11 (Desktop)',
+  });
+  h.createUserSession.mockReset().mockResolvedValue('session-1');
+  h.getServerSession.mockReset().mockResolvedValue(null);
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+describe('credentials authorize', () => {
+  it('rejects missing credentials without touching the database', async () => {
+    expect(await authorize(undefined, undefined)).toBeNull();
+    expect(await authorize({ email: '', password: 'x' }, undefined)).toBeNull();
+    expect(await authorize({ email: 'a@b.co' }, undefined)).toBeNull();
+    expect(h.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('throws the rate-limit sentinel when the login bucket is exhausted', async () => {
+    h.checkRateLimit.mockResolvedValue(false);
+    await expect(authorize({ email: 'a@b.co', password: 'pw' }, {})).rejects.toThrow('RATE_LIMIT');
+    expect(h.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('normalizes the email and computes a successful login', async () => {
+    h.user.findUnique.mockResolvedValue(verifiedUser);
+    h.verifyPassword.mockResolvedValue(true);
+
+    const result = await authorize(
+      { email: '  User@Example.COM ', password: 'pw', rememberMe: 'true' },
+      {}
+    );
+
+    expect(h.user.findUnique).toHaveBeenCalledWith({ where: { email: 'user@example.com' } });
+    expect(h.checkRateLimit).toHaveBeenCalledWith('login:203.0.113.9', { limit: 10 });
+    expect(h.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: { lastLoginAt: expect.any(Date), rememberMe: true },
+    });
+    expect(h.createUserSession).toHaveBeenCalledWith(
+      'user-1',
+      { ip: '203.0.113.9', userAgent: 'UA', deviceInfo: 'Chrome on Windows 10/11 (Desktop)' },
+      true
+    );
+    expect(result).toMatchObject({
+      id: 'user-1',
+      email: 'user@example.com',
+      emailVerified: verifiedUser.emailVerified,
+      rememberMe: true,
+      sessionId: 'session-1',
+    });
+  });
+
+  it('treats rememberMe=on as true and anything else as false', async () => {
+    h.user.findUnique.mockResolvedValue(verifiedUser);
+    h.verifyPassword.mockResolvedValue(true);
+
+    await authorize({ email: 'user@example.com', password: 'pw', rememberMe: 'on' }, {});
+    expect(h.user.update.mock.calls[0][0].data.rememberMe).toBe(true);
+
+    await authorize({ email: 'user@example.com', password: 'pw', rememberMe: 'no' }, {});
+    expect(h.user.update.mock.calls[1][0].data.rememberMe).toBe(false);
+  });
+
+  it('verifies the dummy hash for an unknown account (timing parity)', async () => {
+    h.verifyPassword.mockResolvedValue(false);
+    expect(await authorize({ email: 'ghost@example.com', password: 'pw' }, {})).toBeNull();
+    expect(h.getDummyPasswordHash).toHaveBeenCalledTimes(1);
+    expect(h.verifyPassword).toHaveBeenCalledWith('pw', 'dummy-hash');
+  });
+
+  it('rejects a wrong password and a password-less social account', async () => {
+    h.user.findUnique.mockResolvedValueOnce(verifiedUser);
+    h.verifyPassword.mockResolvedValueOnce(false);
+    expect(await authorize({ email: 'user@example.com', password: 'nope' }, {})).toBeNull();
+
+    h.user.findUnique.mockResolvedValueOnce({ ...verifiedUser, passwordHash: null });
+    // Even if the hash technically matched, no stored password means no login.
+    h.verifyPassword.mockResolvedValueOnce(true);
+    expect(await authorize({ email: 'user@example.com', password: 'pw' }, {})).toBeNull();
+    expect(h.user.update).not.toHaveBeenCalled();
+  });
+
+  it('surfaces EMAIL_NOT_VERIFIED as a sentinel error', async () => {
+    h.user.findUnique.mockResolvedValue({ ...verifiedUser, emailVerified: null });
+    h.verifyPassword.mockResolvedValue(true);
+    await expect(authorize({ email: 'user@example.com', password: 'pw' }, {})).rejects.toThrow(
+      'EMAIL_NOT_VERIFIED'
+    );
+    expect(h.user.update).not.toHaveBeenCalled();
+  });
+
+  it('returns null and logs on an unexpected database failure', async () => {
+    h.user.findUnique.mockRejectedValue(new Error('db down'));
+    expect(await authorize({ email: 'user@example.com', password: 'pw' }, {})).toBeNull();
+    expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe('OAuth profile mapping', () => {
+  it('maps a Google profile and derives emailVerified', () => {
+    expect(
+      google.options.profile({
+        sub: 'google-1',
+        email: 'g@example.com',
+        email_verified: true,
+        name: 'G',
+        picture: 'https://img/g.png',
+      })
+    ).toEqual({
+      id: 'google-1',
+      email: 'g@example.com',
+      name: 'G',
+      image: 'https://img/g.png',
+      emailVerified: expect.any(Date),
+      provider: 'google',
+      providerAccountId: 'google-1',
+    });
+    expect(
+      google.options.profile({ sub: 'google-2', email: 'g2@example.com', email_verified: false })
+    ).toMatchObject({ emailVerified: null, name: undefined });
+  });
+
+  it('maps a GitHub profile with login fallbacks', () => {
+    expect(
+      github.options.profile({
+        id: 42,
+        login: 'octo',
+        email: null,
+        name: null,
+        avatar_url: 'https://img/octo.png',
+        verified: false,
+      })
+    ).toEqual({
+      id: '42',
+      email: 'octo@github.local',
+      name: 'octo',
+      image: 'https://img/octo.png',
+      emailVerified: null,
+      provider: 'github',
+      providerAccountId: '42',
+    });
+  });
+});
+
+describe('signIn callback (OAuth account linking)', () => {
+  const account = { provider: 'google', providerAccountId: 'google-1' };
+
+  it('accepts credentials without a DB lookup', async () => {
+    const result = await callbacks.signIn!({
+      user: { email: 'user@example.com' },
+      account: { provider: 'credentials', providerAccountId: 'x' },
+    } as never);
+    expect(result).toBe(true);
+    expect(h.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('rejects an account whose email belongs to another provider', async () => {
+    h.user.findUnique.mockResolvedValue({ ...verifiedUser, provider: 'github' });
+    const result = await callbacks.signIn!({
+      user: { email: 'user@example.com' },
+      account,
+    } as never);
+    expect(result).toBe(false);
+    expect(h.user.update).not.toHaveBeenCalled();
+  });
+
+  it('links an existing verified account, keeps the password and re-keys the user id', async () => {
+    h.user.findUnique.mockResolvedValue(verifiedUser);
+    const user = { email: 'user@example.com', name: null, image: null, emailVerified: null };
+
+    const result = await callbacks.signIn!({ user, account } as never);
+
+    expect(result).toBe(true);
+    const update = h.user.update.mock.calls[0][0];
+    expect(update.where).toEqual({ id: 'user-1' });
+    expect(update.data.provider).toBe('google');
+    expect(update.data.providerAccountId).toBe('google-1');
+    expect(update.data.emailVerified).toBe(verifiedUser.emailVerified);
+    expect(update.data).not.toHaveProperty('passwordHash');
+    expect((user as { id?: string }).id).toBe('user-1');
+    expect((user as { sessionId?: string }).sessionId).toBe('session-1');
+  });
+
+  it('clears the password when linking an unverified password account', async () => {
+    h.user.findUnique.mockResolvedValue({ ...verifiedUser, emailVerified: null });
+    const verifiedAt = new Date();
+    await callbacks.signIn!({
+      user: { email: 'user@example.com', emailVerified: verifiedAt },
+      account,
+    } as never);
+    expect(h.user.update.mock.calls[0][0].data.passwordHash).toBeNull();
+    expect(h.user.update.mock.calls[0][0].data.emailVerified).toBe(verifiedAt);
+  });
+
+  it('creates a user on first OAuth login', async () => {
+    h.user.findUnique.mockResolvedValue(null);
+    const user = {
+      email: 'new@example.com',
+      name: 'New',
+      image: 'https://img/new.png',
+      emailVerified: null,
+    };
+
+    const result = await callbacks.signIn!({ user, account: { provider: 'github', providerAccountId: '7' } } as never);
+
+    expect(result).toBe(true);
+    expect(h.user.create).toHaveBeenCalledWith({
+      data: {
+        email: 'new@example.com',
+        name: 'New',
+        image: 'https://img/new.png',
+        emailVerified: null,
+        provider: 'github',
+        providerAccountId: '7',
+      },
+    });
+    expect((user as { id?: string }).id).toBe('new-user');
+    expect((user as { sessionId?: string }).sessionId).toBe('session-1');
+  });
+});
+
+describe('jwt callback', () => {
+  const future = new Date(Date.now() + 60_000);
+
+  it('copies the user profile into the token and enforces the session row', async () => {
+    h.userSession.findUnique.mockResolvedValue({ revokedAt: null, expiresAt: future });
+    const token = await callbacks.jwt!({
+      token: {},
+      user: {
+        ...verifiedUser,
+        emailVerified: verifiedUser.emailVerified,
+        preferences: { theme: 'dark' },
+        provider: 'google',
+        providerAccountId: 'g1',
+        rememberMe: true,
+        createdAt: new Date('2025-01-01'),
+        sessionId: 'session-1',
+      },
+    } as never);
+
+    expect(token).toMatchObject({
+      id: 'user-1',
+      email: 'user@example.com',
+      name: 'User',
+      emailVerified: verifiedUser.emailVerified,
+      preferences: { theme: 'dark' },
+      provider: 'google',
+      providerAccountId: 'g1',
+      rememberMe: true,
+      sessionId: 'session-1',
+    });
+    expect(typeof token.lastRevCheck).toBe('number');
+    expect(h.userSession.findUnique).toHaveBeenCalledWith({
+      where: { id: 'session-1' },
+      select: { revokedAt: true, expiresAt: true },
+    });
+  });
+
+  it('lets the account override the provider fields', async () => {
+    const token = await callbacks.jwt!({
+      token: { sessionId: null },
+      account: { provider: 'github', providerAccountId: '7' },
+    } as never);
+    expect(token.provider).toBe('github');
+    expect(token.providerAccountId).toBe('7');
+  });
+
+  it('applies a session update trigger', async () => {
+    const token = await callbacks.jwt!({
+      token: { sessionId: null, name: 'Old', image: null, preferences: null },
+      trigger: 'update',
+      session: { name: 'New', image: 'img', preferences: { lang: 'az' } },
+    } as never);
+    expect(token).toMatchObject({ name: 'New', image: 'img', preferences: { lang: 'az' } });
+  });
+
+  it('destroys the session when the DB row is missing, revoked or expired', async () => {
+    for (const row of [null, { revokedAt: new Date(), expiresAt: future }, { revokedAt: null, expiresAt: new Date(0) }]) {
+      h.userSession.findUnique.mockResolvedValue(row);
+      const result = await callbacks.jwt!({ token: { sessionId: 'session-1' } } as never);
+      expect(result).toBeNull();
+    }
+  });
+
+  it('fails open when the revocation check throws', async () => {
+    h.userSession.findUnique.mockRejectedValue(new Error('db down'));
+    const token = await callbacks.jwt!({ token: { sessionId: 'session-1' } } as never);
+    expect(token).toMatchObject({ sessionId: 'session-1' });
+    expect(token.lastRevCheck).toBeUndefined();
+  });
+
+  it('throttles the revocation check to once a minute per session', async () => {
+    const token = await callbacks.jwt!({
+      token: { sessionId: 'session-1', lastRevCheck: Date.now() },
+    } as never);
+    expect(token).toMatchObject({ sessionId: 'session-1' });
+    expect(h.userSession.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('skips the DB entirely without a session id', async () => {
+    await callbacks.jwt!({ token: {} } as never);
+    expect(h.userSession.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe('session callback', () => {
+  it('maps the token onto session.user', async () => {
+    const session = await callbacks.session!({
+      session: { user: {} },
+      token: {
+        id: 'user-1',
+        email: 'user@example.com',
+        name: 'User',
+        image: null,
+        emailVerified: null,
+        preferences: { theme: 'dark' },
+        provider: 'google',
+        createdAt: new Date('2025-01-01'),
+        sessionId: 'session-1',
+      },
+    } as never);
+
+    expect(session.user).toMatchObject({
+      id: 'user-1',
+      email: 'user@example.com',
+      name: 'User',
+      provider: 'google',
+      currentSessionId: 'session-1',
+    });
+  });
+});
+
+describe('signOut event', () => {
+  it('revokes the server-side session row', async () => {
+    await events.signOut!({ token: { sessionId: 'session-1' } } as never);
+    expect(h.userSession.updateMany).toHaveBeenCalledWith({
+      where: { id: 'session-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+  });
+
+  it('is a no-op without a session id and never blocks logout on failure', async () => {
+    await events.signOut!({ token: {} } as never);
+    expect(h.userSession.updateMany).not.toHaveBeenCalled();
+
+    h.userSession.updateMany.mockRejectedValue(new Error('db down'));
+    await expect(events.signOut!({ token: { sessionId: 'session-1' } } as never)).resolves.toBeUndefined();
+  });
+});
+
+describe('getSessionUserId', () => {
+  it('returns the id from the server session, or null', async () => {
+    h.getServerSession.mockResolvedValue({ user: { id: 'user-9' } });
+    expect(await getSessionUserId()).toBe('user-9');
+
+    h.getServerSession.mockResolvedValue(null);
+    expect(await getSessionUserId()).toBeNull();
+  });
+});

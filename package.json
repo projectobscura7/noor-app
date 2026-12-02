@@ -112,6 +112,7 @@
     "eslint": "^9.24.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "fake-indexeddb": "^6.2.8",
     "prisma": "^7.10.1",
     "tailwindcss": "^4.1.0",
     "tsx": "^4.23.15",
