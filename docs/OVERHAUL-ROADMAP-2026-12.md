@@ -19,7 +19,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 4. **Raise the product ceiling** — accessibility, motion, i18n completeness, and engagement features.
 5. **Protect the gains** — CI gates, observability, rollback, and documentation that matches reality.
 
-**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is in the working tree. Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Re-verified **633/633 tests, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `KR7ID6aRqRa3P0Whjcr5L`). Remaining top gaps: prayer/dhikr sync, CI/analytics hardening, and **the password hash in git history**.
+**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is committed (`7b1e045`, 8 files, +916/−22). Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Re-verified **633/633 tests, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `yIPXMHBHus6NipYroU3_n`). Remaining top gaps: prayer/dhikr sync, CI/analytics hardening, and **the password hash in git history**.
 
 ---
 
@@ -47,7 +47,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 | Lint | `npm run lint:baseline` | ✅ 0 errors / 0 warnings (baseline 0) |
 | Types | `npm run typecheck:baseline` | ✅ 0 errors (baseline 0) |
 | Tests | `npm test` | ✅ 28 files / 633 tests |
-| Build | `npm run build` | ✅ passes after clearing the stale `.next` junctions (BUILD_ID `KR7ID6aRqRa3P0Whjcr5L`) |
+| Build | `npm run build` | ✅ passes after clearing the stale `.next` junctions (BUILD_ID `yIPXMHBHus6NipYroU3_n`) |
 | Live sweep | `npm run verify:live` (needs a server) | Run after Phase 1 |
 | Dependency audit | `npm audit` | 12 advisories: 1 critical, 4 high, 7 moderate — **all in dev/build tooling** (eslint, prisma config, Sentry bundler); none reachable from the HTTP runtime |
 
@@ -173,7 +173,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - [x] Correct README/AGENTS drift (Prisma 7, 633 tests, branch, Node, `.env.example`).
 - [x] Add regression tests: safe redirect, locale routing, L1 byte bounds, zoned clock, prayer-method mapping, pre-hijack claim, mixed rate-limit windows.
 - [x] Live-verify the newsletter confirmation link and the admin HttpOnly-cookie round-trip.
-- [x] Re-run production build after clearing the stale `.next` junctions (BUILD_ID `KR7ID6aRqRa3P0Whjcr5L`).
+- [x] Re-run production build after clearing the stale `.next` junctions (BUILD_ID `yIPXMHBHus6NipYroU3_n`).
 - **Gate:** all four checks green; baseline recorded in this document.
 
 ### Phase 1 — P0 security & correctness
@@ -463,13 +463,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `npm run lint:baseline`: **0 errors / 0 warnings**.
 - `npm run typecheck:baseline`: **0 errors**.
 - Phase 1 commit: **58 files, +1302/−166** on `overhaul/phase-1` (`da8b034`).
-- Production build: **passes** (BUILD_ID `KR7ID6aRqRa3P0Whjcr5L`). The earlier EPERM was a stale `.next` junction, not a live server; clearing the junctions resolved it. Dev server is serving on :3000.
+- Production build: **passes** (BUILD_ID `yIPXMHBHus6NipYroU3_n`). The earlier EPERM was a stale `.next` junction, not a live server; clearing the junctions resolved it. Dev server is serving on :3000.
 
 **Requires approval**
 - Git-history purge + rotation of every secret that lived in `.env` (destructive, outward-facing) — runbook prepared in `docs/SECURITY-HISTORY-PURGE.md`.
 - Dependency refresh (dev-only advisories; deferred to avoid mutating `node_modules` under a running server).
 
-### 2026-12-02 — Phase 2 slice: Quran user-data sync
+### 2026-12-02 — Phase 2 slice: Quran user-data sync (committed `7b1e045`)
 
 - **Server:** new `PATCH /api/bookmarks?id=` updates a note or moves a bookmark between collections; moving onto an occupied `(surah, ayah, collection)` merges the two rows instead of violating the partial unique index. Five route tests added.
 - **Client engine:** `src/lib/quran-sync.ts` (pure merge/diff helpers) + `src/hooks/use-quran-sync.ts` (authenticated pull/push).
