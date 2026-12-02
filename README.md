@@ -25,7 +25,7 @@ and [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md) (API-by-API security/perf a
 | State      | Zustand stores (`src/stores/`), TanStack Query |
 | Email      | Resend |
 | Observability | Sentry (`src/instrumentation*.ts`) |
-| Tests      | Vitest (637 unit/integration tests, pure backend logic, no real DB/network) |
+| Tests      | Vitest (640 unit/integration tests, pure backend logic, no real DB/network) |
 | CI         | GitHub Actions (`.github/workflows/ci.yml`) — lint, typecheck, test, build, Vercel deploy |
 
 ## Quick start (local)
