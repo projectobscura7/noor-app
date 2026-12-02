@@ -141,7 +141,8 @@ export function useLandingContent() {
 
       // Public endpoint — /api/admin/content requires an admin token and
       // answered 401 for every visitor.
-      const res = await fetch('/api/content', { cache: 'no-store' });
+      // The endpoint sends max-age/s-maxage; let the browser reuse it.
+      const res = await fetch('/api/content');
 
       if (!res.ok) {
         throw new Error(`Content request failed (${res.status})`);

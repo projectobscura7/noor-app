@@ -45,6 +45,8 @@ interface PrayerTimesResult {
 // city can never be shown after the user selects another city.
 const CACHE_KEY = 'noor-prayer-cache-v2';
 const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
+/** Reuse a same-day API response for this long before refetching. */
+const CACHE_FRESH_MS = 30 * 60 * 1000; // 30 minutes
 
 function loadCache(): Record<string, CachedEntry> {
   try {
@@ -174,6 +176,13 @@ export function usePrayerTimes(): PrayerTimesResult {
         setHijri(cached.hijri);
         setHijriDate(cached.date || null);
         setSource('cache');
+      }
+
+      // Same-day API data stays valid all day; only re-fetch on an explicit
+      // refresh (refreshKey > 0), a location/method change, or after 30 min.
+      if (cached && refreshKey === 0 && Date.now() - cached.timestamp < CACHE_FRESH_MS) {
+        if (!cancelled) setLoading(false);
+        return;
       }
 
       const calculateLocal = () => {
