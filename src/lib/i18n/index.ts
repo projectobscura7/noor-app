@@ -86,6 +86,8 @@ interface I18nState {
   setDictionary: (locale: Locale, dictionary: TranslationDict) => void;
 }
 
+const LOCALE_STORAGE_KEY = 'noor-i18n-locale';
+
 export const useI18nStore = create<I18nState>()(
   persist(
     (set, get) => ({
@@ -112,10 +114,13 @@ export const useI18nStore = create<I18nState>()(
       },
     }),
     {
-      name: 'noor-i18n-locale',
+      name: LOCALE_STORAGE_KEY,
       partialize: (state) => ({ locale: state.locale }),
-      // Rehydrate from stored value but validate it; also start loading the
-      // dictionary for the restored locale.
+      // The server always renders English. Hydrating the persisted locale
+      // synchronously would make the first client render differ from the SSR
+      // markup, so restoration is deferred to `rehydrateLocale()` in an effect.
+      skipHydration: true,
+      // Validate the restored locale; also start loading its dictionary.
       onRehydrateStorage: () => (state) => {
         if (!state) return;
         const stored = state.locale;
@@ -128,6 +133,29 @@ export const useI18nStore = create<I18nState>()(
     }
   )
 );
+
+/**
+ * Restore the persisted in-app locale after hydration. Calling this during
+ * module evaluation or render would re-introduce the SSR/client mismatch
+ * (the server always renders the English fallback), so it belongs in a
+ * mount effect. First-time visitors fall back to their browser language.
+ */
+export async function rehydrateLocale(): Promise<void> {
+  if (typeof window === 'undefined') return;
+
+  let hadStoredLocale = false;
+  try {
+    hadStoredLocale = Boolean(localStorage.getItem(LOCALE_STORAGE_KEY));
+  } catch {
+    // Storage blocked (private mode): fall through to browser detection.
+  }
+
+  await useI18nStore.persist.rehydrate();
+
+  if (!hadStoredLocale) {
+    useI18nStore.getState().setLocale(detectLocale());
+  }
+}
 
 // ─── Translation Function ────────────────────────────────────────
 
@@ -168,19 +196,6 @@ export function useLocale() {
 export function useLocaleInfo() {
   const locale = useI18nStore((s) => s.locale);
   return LOCALES.find(l => l.code === locale) ?? LOCALES[0];
-}
-
-// Initialize locale from browser on first load (client-side only)
-if (typeof window !== 'undefined') {
-  const stored = localStorage.getItem('noor-i18n-locale');
-  const parsed = stored ? JSON.parse(stored) : null;
-  const initial = parsed?.state?.locale || null;
-  const detected = detectLocale(initial);
-  // Only set if not already persisted (first visit). Persisted locales are
-  // handled by onRehydrateStorage above.
-  if (!parsed?.state?.locale) {
-    useI18nStore.getState().setLocale(detected);
-  }
 }
 
 export { LOCALES, DEFAULT_LOCALE, type Locale, type LocaleInfo };

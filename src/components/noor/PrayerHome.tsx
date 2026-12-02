@@ -247,7 +247,7 @@ export default function PrayerHome() {
                     <MapPin className="h-3.5 w-3.5" />
                     <span>{locationName || `${settings.latitude.toFixed(2)}°, ${settings.longitude.toFixed(2)}°`}</span>
                     {!settings.locationDetected && (
-                      <span className="text-amber-600 dark:text-amber-400">· {t('location.defaultTitle')}</span>
+                      <span className="text-amber-800 dark:text-amber-300">· {t('location.defaultTitle')}</span>
                     )}
                     <Button
                       variant="ghost"
@@ -270,7 +270,7 @@ export default function PrayerHome() {
                     <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">
                       {t('location.defaultTitle')}
                     </p>
-                    <p className="mt-1 text-xs text-amber-700/80 dark:text-amber-300/80">
+                    <p className="mt-1 text-xs text-amber-800 dark:text-amber-200">
                       {t('location.defaultBody', { city: locationName })}
                     </p>
                     {locationError && (
@@ -293,7 +293,7 @@ export default function PrayerHome() {
 
             {settings.locationDetected && locationError && !detecting && (
               <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
-                <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-amber-600 dark:text-amber-400">
+                <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-amber-800 dark:text-amber-300">
                   <AlertCircle className="h-3.5 w-3.5" />
                   <span>{t('location.updateFailed', { city: locationName })}</span>
                   <Button

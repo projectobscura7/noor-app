@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -30,7 +30,7 @@ const CalendarView = dynamic(() => import('@/components/noor/calendar-view'), {
 });
 import { Toaster } from 'sonner';
 import { useOnlineStatus } from '@/lib/use-online-status';
-import { useT, useLocaleInfo } from '@/lib/i18n';
+import { useT } from '@/lib/i18n';
 import LanguageSwitcher from '@/components/noor/LanguageSwitcher';
 
 // The Quran feature graph (reader, search, tafsir, downloads, pdf.js) is heavy.
@@ -101,12 +101,14 @@ export default function NoorShell() {
   const isDark = themeMounted && resolvedTheme === 'dark';
   const isOnline = useOnlineStatus();
   const t = useT();
-  const localeInfo = useLocaleInfo();
 
-  const mainNavItems = useMemo(() =>
-    navKeys.map((item) => ({ ...item, label: t(item.labelKey) })),
-    [localeInfo.code],
-  );
+  // Recomputed on render: `t` is bound to the lazily loaded dictionary, so a
+  // memo keyed only on the locale code would keep the English fallback labels
+  // after the chunk for the persisted locale arrives.
+  const mainNavItems = navKeys.map((item) => ({
+    ...item,
+    label: t(item.labelKey),
+  }));
 
   const handleNav = (view: NoorViewType) => {
     if (view === 'more') {

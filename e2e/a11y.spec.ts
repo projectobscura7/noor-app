@@ -29,6 +29,10 @@ for (const path of routes) {
         impact: violation.impact,
         nodes: violation.nodes.length,
         help: violation.help,
+        // First few selectors/markup make a failure actionable in CI output.
+        targets: violation.nodes
+          .slice(0, 3)
+          .map((node) => `${node.target.join(' ')} :: ${node.html.slice(0, 120)}`),
       }));
 
     expect(blocking).toEqual([]);

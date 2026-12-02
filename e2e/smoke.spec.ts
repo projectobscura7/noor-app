@@ -30,3 +30,27 @@ test('login page renders the credential form', async ({ page }) => {
   await expect(page.locator('#email')).toBeVisible();
   await expect(page.locator('#password')).toBeVisible();
 });
+
+test('restores the persisted in-app locale without a hydration mismatch', async ({ page }) => {
+  const hydrationErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return;
+    const text = message.text();
+    // Dev builds name the mismatch; production builds report #418/#423.
+    if (/hydrat|did not match|#418|#423/i.test(text)) hydrationErrors.push(text);
+  });
+
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'noor-i18n-locale',
+      JSON.stringify({ state: { locale: 'tr' }, version: 0 })
+    );
+  });
+
+  await page.goto('/en/prayer-times', { waitUntil: 'domcontentloaded' });
+
+  // The persisted locale applies after mount: the shell nav is Turkish, not
+  // the English SSR fallback (UX-05).
+  await expect(page.getByText('Takvim', { exact: true }).first()).toBeVisible();
+  expect(hydrationErrors).toEqual([]);
+});

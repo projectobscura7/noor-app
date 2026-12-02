@@ -270,7 +270,7 @@ export default function SurahList() {
                           <TrendingUp className="h-5 w-5 text-white" />
                         </div>
                         <div>
-                          <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('quran.yourProgress')}</p>
+                          <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider">{t('quran.yourProgress')}</p>
                           <p className="text-2xl font-bold tabular-nums text-foreground mt-0.5">{readPercent}%</p>
                         </div>
                       </div>
@@ -305,7 +305,7 @@ export default function SurahList() {
                           <Star className="h-5 w-5 text-white" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('quran.startReading')}</p>
+                          <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider">{t('quran.startReading')}</p>
                           <p className="font-bold text-sm text-foreground mt-0.5">{t('quran.beginWithAlFatihah')}</p>
                           <p className="text-xs text-muted-foreground mt-0.5">{t('quran.theOpening7Verses')}</p>
                         </div>
@@ -342,7 +342,7 @@ export default function SurahList() {
                       <span className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded-full ${
                         isActive
                           ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 font-bold'
-                          : 'bg-muted/80 text-muted-foreground/70'
+                          : 'bg-muted text-muted-foreground'
                       }`}>
                         {tab.count}
                       </span>

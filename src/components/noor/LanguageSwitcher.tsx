@@ -30,8 +30,8 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
         <button
           onClick={() => setOpen(!open)}
           className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-          title={t('settings.language')}
-          aria-label={t('settings.language')}
+          title={t('settings.appLanguage')}
+          aria-label={t('settings.appLanguage')}
           aria-expanded={open}
           aria-haspopup="menu"
         >

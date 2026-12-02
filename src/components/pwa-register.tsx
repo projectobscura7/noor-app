@@ -18,6 +18,10 @@ export function PwaRegister() {
 
     (async () => {
       try {
+        // A first visit has no controller; the `controllerchange` that fires
+        // when the new worker claims the page must not reload it (that caused
+        // a visible flash and interrupted in-flight work).
+        const hadController = Boolean(navigator.serviceWorker.controller);
         // NOTE: never unregister/clear caches in dev — the service worker +
         // manifest is exactly what makes `beforeinstallprompt` fire, so
         // wiping it here is what broke the Install button on localhost.
@@ -41,7 +45,7 @@ export function PwaRegister() {
 
         let refreshing = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (refreshing) return;
+          if (refreshing || !hadController) return;
           refreshing = true;
           clearInterval(interval);
           window.location.reload();
