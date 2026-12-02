@@ -39,6 +39,11 @@ jobs:
             exit 1
           fi
 
+      - name: Secret scan (gitleaks)
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 detect \
+            --source=/repo --no-git --config=/repo/.gitleaks.toml --redact
+
       - name: Verify download ZIP is fresh
         run: python3 scripts/create-zip.py --check
 
@@ -53,6 +58,9 @@ jobs:
 
       - name: Generate Prisma Client
         run: npm run db:generate
+
+      - name: Runtime dependency audit
+        run: npm run audit:runtime
 
       - name: Run ESLint
         run: npm run lint
@@ -104,8 +112,17 @@ jobs:
       - name: Assert hand-written indexes survived the migration
         run: npm run db:check-indexes
 
-      - name: Run tests
-        run: npm test
+      - name: Run tests with coverage
+        run: npm run test:coverage
+
+      - name: Upload coverage summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-summary
+          path: coverage/coverage-summary.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   build:
     name: Build
