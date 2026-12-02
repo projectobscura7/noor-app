@@ -24,6 +24,10 @@ const postSchema = z
     asr: z.boolean().optional(),
     maghrib: z.boolean().optional(),
     isha: z.boolean().optional(),
+    // Additional per-day details tracked by the offline client.
+    sunnah: z.number().int().min(0).max(50).optional(),
+    quranPages: z.number().int().min(0).max(1000).optional(),
+    notes: z.string().trim().max(2000).optional(),
   })
   .strict();
 
@@ -91,11 +95,23 @@ export async function POST(request: NextRequest) {
     const { date } = parsed.data;
     const owner = await resolveDataOwner(userId);
 
-    const data: Record<string, boolean> = {};
+    const data: {
+      fajr?: boolean;
+      dhuhr?: boolean;
+      asr?: boolean;
+      maghrib?: boolean;
+      isha?: boolean;
+      sunnah?: number;
+      quranPages?: number;
+      notes?: string;
+    } = {};
     for (const prayer of PRAYERS) {
       const value = parsed.data[prayer];
       if (typeof value === 'boolean') data[prayer] = value;
     }
+    if (typeof parsed.data.sunnah === 'number') data.sunnah = parsed.data.sunnah;
+    if (typeof parsed.data.quranPages === 'number') data.quranPages = parsed.data.quranPages;
+    if (typeof parsed.data.notes === 'string') data.notes = parsed.data.notes;
 
     // Atomic upsert on the non-null owner key (F261): anonymous uniqueness is
     // enforced by (date, anonymousId); users by (date, userId).
@@ -110,6 +126,9 @@ export async function POST(request: NextRequest) {
           asr: data.asr ?? false,
           maghrib: data.maghrib ?? false,
           isha: data.isha ?? false,
+          sunnah: data.sunnah ?? 0,
+          quranPages: data.quranPages ?? 0,
+          notes: data.notes ?? '',
         },
         update: data,
       });
@@ -126,6 +145,9 @@ export async function POST(request: NextRequest) {
         asr: data.asr ?? false,
         maghrib: data.maghrib ?? false,
         isha: data.isha ?? false,
+        sunnah: data.sunnah ?? 0,
+        quranPages: data.quranPages ?? 0,
+        notes: data.notes ?? '',
       },
       update: data,
     });

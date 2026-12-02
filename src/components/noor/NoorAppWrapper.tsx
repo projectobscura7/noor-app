@@ -6,6 +6,7 @@ import { useNoorStore, type NoorViewType } from '@/stores/useNoorStore';
 import { SettingsProvider } from '@/lib/app-settings';
 import NoorShell from '@/components/noor/NoorShell';
 import { useQuranSync } from '@/hooks/use-quran-sync';
+import { useLocalPrayerLog } from '@/lib/use-local-prayer-log';
 import { usePathname, useRouter } from '@/i18n/request';
 
 type AppViewType = 'prayer-times' | 'quran' | 'dhikr' | 'qibla' | 'ebooks' | 'calendar';
@@ -55,6 +56,8 @@ export default function NoorAppWrapper({
 
   // Pull/push bookmarks, collections and reading progress for signed-in users.
   useQuranSync();
+  // Reconcile prayer logs (dirty-date uploads + account isolation).
+  useLocalPrayerLog();
 
   // The Quran views (ReaderView, SearchView, TafsirPanel, TranslationsLibrary)
   // use TanStack Query. Without this provider they crash at render with

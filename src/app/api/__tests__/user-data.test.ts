@@ -960,6 +960,43 @@ describe('POST /api/prayer-log', () => {
     });
   });
 
+  it('round-trips voluntary prayers, Quran pages and a trimmed note', async () => {
+    const res = await prayerLogPost(
+      postJson('/api/prayer-log', {
+        date: '2026-01-01',
+        fajr: true,
+        sunnah: 4,
+        quranPages: 6,
+        notes: '  good day  ',
+      })
+    );
+
+    expect(res.status).toBe(200);
+    expect(dbMock.prayerLog.upsert).toHaveBeenCalledWith({
+      where: { date_anonymousId: { date: '2026-01-01', anonymousId: ANON_ID } },
+      create: expect.objectContaining({
+        sunnah: 4,
+        quranPages: 6,
+        notes: 'good day',
+      }),
+      update: { fajr: true, sunnah: 4, quranPages: 6, notes: 'good day' },
+    });
+  });
+
+  it('rejects negative, fractional or oversized details', async () => {
+    const bodies = [
+      { date: '2026-01-01', sunnah: -1 },
+      { date: '2026-01-01', sunnah: 1.5 },
+      { date: '2026-01-01', quranPages: 1001 },
+      { date: '2026-01-01', notes: 'x'.repeat(2001) },
+    ];
+
+    for (const body of bodies) {
+      expect((await prayerLogPost(postJson('/api/prayer-log', body))).status).toBe(400);
+    }
+    expect(dbMock.prayerLog.upsert).not.toHaveBeenCalled();
+  });
+
   it('returns 500 when the write fails', async () => {
     dbMock.prayerLog.upsert.mockRejectedValueOnce(new Error('boom'));
 
