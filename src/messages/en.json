@@ -65,7 +65,10 @@
     "openApp": "Open App",
     "madeWithLove": "Made with ❤️ for the Ummah",
     "minRead": "min read",
-    "subscribe": "Subscribe"
+    "subscribe": "Subscribe",
+    "rights": "© {year} Noor. All rights reserved.",
+    "footer": "Footer",
+    "footerNav": "Footer navigation"
   },
   "nav": {
     "home": "Home",

@@ -13,6 +13,8 @@ const routes = [
   { path: '/en/prayer-times', title: /Prayer Times/i, name: 'Prayer times' },
   { path: '/en/dhikr', title: /Dhikr/i, name: 'Dhikr counter' },
   { path: '/en/login', title: /Login/i, name: 'Login' },
+  { path: '/en/terms', title: /Terms of Service/i, name: 'Terms of service' },
+  { path: '/en/privacy', title: /Privacy Policy/i, name: 'Privacy policy' },
 ] as const;
 
 for (const route of routes) {

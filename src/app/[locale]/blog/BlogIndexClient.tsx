@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { useTranslations } from 'next-intl';
-import { usePathname } from '@/i18n/request';
+import { Link as LocaleLink, usePathname } from '@/i18n/request';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Calendar, Clock, Tag, ArrowLeft, Search, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -50,6 +50,7 @@ export default function BlogIndexClient({
 }: BlogIndexClientProps) {
   const t = useTranslations('blog') as any;
   const tCommon = useTranslations('common') as any;
+  const tAuth = useTranslations('auth.register');
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -280,7 +281,9 @@ export default function BlogIndexClient({
             </form>
             <p className="text-sm text-muted-foreground mt-4">
               No spam. Unsubscribe anytime.{' '}
-              <Link href="/privacy" className="underline hover:text-emerald-400">Privacy Policy</Link>
+              <LocaleLink href="/privacy" className="underline hover:text-emerald-400">
+                {tAuth('privacyPolicy')}
+              </LocaleLink>
             </p>
           </div>
         </div>

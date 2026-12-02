@@ -65,7 +65,10 @@
     "openApp": "Open App",
     "madeWithLove": "Made with ❤️ for the Ummah",
     "signIn": "Войти",
-    "minRead": "мин чтения"
+    "minRead": "мин чтения",
+    "rights": "© {year} Noor. Все права защищены.",
+    "footer": "Подвал сайта",
+    "footerNav": "Навигация в подвале"
   },
   "nav": {
     "home": "Home",

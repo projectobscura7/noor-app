@@ -8,7 +8,15 @@ import { expect, test } from '@playwright/test';
  * Colour contrast is included: the palette is part of the design system, so a
  * regression there is a real defect rather than noise.
  */
-const routes = ['/en', '/en/quran', '/en/prayer-times', '/en/dhikr', '/en/login'];
+const routes = [
+  '/en',
+  '/en/quran',
+  '/en/prayer-times',
+  '/en/dhikr',
+  '/en/login',
+  '/en/terms',
+  '/en/privacy',
+];
 
 for (const path of routes) {
   test(`${path} has no critical or serious accessibility violations`, async ({ page }) => {

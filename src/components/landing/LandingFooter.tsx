@@ -1,9 +1,10 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { MoonStar, Github, Twitter, Instagram } from 'lucide-react';
+import { MoonStar } from 'lucide-react';
 import { NewsletterSignup } from '@/components/newsletter/NewsletterSignup';
 import { useTranslations } from 'next-intl';
+import { Link } from '@/i18n/request';
 import { Reveal } from './Reveal';
 
 interface LandingFooterProps {
@@ -11,25 +12,21 @@ interface LandingFooterProps {
   locale: string;
 }
 
-export function LandingFooter({ t, locale }: LandingFooterProps) {
+export function LandingFooter({ t }: LandingFooterProps) {
   const tNav = useTranslations('nav');
-  const links = [
+  const tCommon = useTranslations('common');
+  const tAuth = useTranslations('auth.register');
+  const hashLinks = [
     { label: tNav('features'), href: '#features' },
     { label: tNav('howItWorks'), href: '#how-it-works' },
     { label: tNav('faq'), href: '#faq' },
-    { label: tNav('contact'), href: `/${locale}/contact` },
-    { label: tNav('blog'), href: `/${locale}/blog` },
-    { label: tNav('guides'), href: `/${locale}/guides` },
-  ];
-
-  const socialLinks = [
-    { icon: Github, label: 'GitHub', href: '#' },
-    { icon: Twitter, label: 'Twitter', href: '#' },
-    { icon: Instagram, label: 'Instagram', href: '#' },
   ];
 
   return (
-    <footer className="relative bg-[#030208]/80 backdrop-blur-md overflow-hidden" aria-label="Footer">
+    <footer
+      className="relative bg-[#030208]/80 backdrop-blur-md overflow-hidden"
+      aria-label={tCommon('footer')}
+    >
       {/* Animated gradient line at top */}
       <div className="relative h-px">
         <motion.div
@@ -81,8 +78,11 @@ export function LandingFooter({ t, locale }: LandingFooterProps) {
           </div>
 
           {/* Links */}
-          <nav className="flex flex-wrap gap-x-8 gap-y-2" aria-label="Footer navigation">
-            {links.map((link) => (
+          <nav
+            className="flex flex-wrap gap-x-8 gap-y-2"
+            aria-label={tCommon('footerNav')}
+          >
+            {hashLinks.map((link) => (
               <a
                 key={link.label}
                 href={link.href}
@@ -93,6 +93,27 @@ export function LandingFooter({ t, locale }: LandingFooterProps) {
                 <span className="absolute -bottom-1 left-0 w-0 h-px bg-gradient-to-r from-emerald-500 to-[#D4A574] group-hover:w-full transition-all duration-300" />
               </a>
             ))}
+            <Link
+              href="/contact"
+              className="text-sm text-white/30 hover:text-white/60 transition-all duration-300 relative group"
+            >
+              {tNav('contact')}
+              <span className="absolute -bottom-1 left-0 w-0 h-px bg-gradient-to-r from-emerald-500 to-[#D4A574] group-hover:w-full transition-all duration-300" />
+            </Link>
+            <Link
+              href="/blog"
+              className="text-sm text-white/30 hover:text-white/60 transition-all duration-300 relative group"
+            >
+              {tNav('blog')}
+              <span className="absolute -bottom-1 left-0 w-0 h-px bg-gradient-to-r from-emerald-500 to-[#D4A574] group-hover:w-full transition-all duration-300" />
+            </Link>
+            <Link
+              href="/guides"
+              className="text-sm text-white/30 hover:text-white/60 transition-all duration-300 relative group"
+            >
+              {tNav('guides')}
+              <span className="absolute -bottom-1 left-0 w-0 h-px bg-gradient-to-r from-emerald-500 to-[#D4A574] group-hover:w-full transition-all duration-300" />
+            </Link>
           </nav>
 
           {/* Newsletter */}
@@ -100,22 +121,6 @@ export function LandingFooter({ t, locale }: LandingFooterProps) {
             <NewsletterSignup variant="card" />
           </div>
 
-          {/* Social */}
-          <div className="flex items-center gap-3">
-            {socialLinks.map((social) => {
-              const Icon = social.icon;
-              return (
-                <a
-                  key={social.label}
-                  href={social.href}
-                  aria-label={social.label}
-                  className="w-10 h-10 rounded-xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm flex items-center justify-center text-white/25 hover:text-white/60 hover:border-white/[0.15] hover:bg-white/[0.04] hover:shadow-lg hover:shadow-emerald-500/5 transition-all duration-300"
-                >
-                  <Icon className="w-4 h-4" />
-                </a>
-              );
-            })}
-          </div>
         </div>
         </Reveal>
 
@@ -130,9 +135,15 @@ export function LandingFooter({ t, locale }: LandingFooterProps) {
               صنع بحب للأمة
             </p>
           </div>
-          <p className="text-xs text-white/15">
-            © {new Date().getFullYear()} Noor. All rights reserved.
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-white/20">
+            <span>{tCommon('rights', { year: new Date().getFullYear() })}</span>
+            <Link href="/terms" className="hover:text-white/50 transition-colors">
+              {tAuth('termsOfService')}
+            </Link>
+            <Link href="/privacy" className="hover:text-white/50 transition-colors">
+              {tAuth('privacyPolicy')}
+            </Link>
+          </div>
         </div>
         </Reveal>
       </div>

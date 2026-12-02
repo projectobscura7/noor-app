@@ -434,7 +434,7 @@ export default function PrayerHome() {
                           >
                             {isNext && (
                               <div className="absolute -top-1.5 left-3">
-                                <span className="bg-amber-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">Next</span>
+                                <span className="bg-amber-500 text-[#030208] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">Next</span>
                               </div>
                             )}
                             <div className="flex items-center gap-2.5 mb-1.5">

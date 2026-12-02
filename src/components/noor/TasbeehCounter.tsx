@@ -163,7 +163,7 @@ export default function TasbeehCounter() {
                               onClick={() => setTasbeehTarget(t)}
                               className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                                 tasbeehTarget === t
-                                  ? 'bg-amber-500 text-white'
+                                  ? 'bg-amber-500 text-[#030208]'
                                   : 'bg-muted/60 text-foreground hover:bg-muted'
                               }`}
                             >
