@@ -319,7 +319,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | COR-06 | Medium | Deleting a collection could violate the partial unique bookmark index via `ON DELETE SET NULL` (500) | `schema.prisma:76`, migration `20261121090000` | **Fixed** — colliding rows merged/deleted in one transaction; two regression tests |
 | COR-07 | Medium | Forgot-password cooldown never decremented; resend failures silent | `ForgotPasswordForm.tsx:16,37,71,179` | **Fixed** — interval effect + error surface |
 | COR-08 | Medium | Account preferences never loaded; saving clobbers stored values; language selector inert | `account/page.client.tsx:305-310,390-405` | **Planned** — prefill from GET/session, wire locale/theme |
-| COR-09 | Medium | Logged-out `/account` is a dead end (guard only on the unreachable non-localized route) | `(app)/layout.tsx:22-26`, `[locale]/account/page.tsx` | **Planned** — server-side check + localized redirect |
+| COR-09 | Medium | Logged-out `/account` is a dead end (guard only on the unreachable non-localized route) | `(app)/layout.tsx:22-26`, `[locale]/account/page.tsx` | **Fixed** — the localized account page now renders `AppLayout`, so guests are redirected to `/en/login`; covered by `e2e/auth.spec.ts` |
 | COR-10 | Medium | Quran search shows upstream 502 as "no results"; highlight regex only marks alternating matches | `SearchView.tsx:81-84,127-136` | **Planned** |
 | COR-11 | Medium | "Study Plan" nav item renders `null` | `QuranApp.tsx:44,80` | **Planned** |
 | COR-12 | Medium | Qibla heading uses relative `e.alpha` and ignores denied permission | `QiblaDirection.tsx:50-70` | **Planned** |
