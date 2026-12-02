@@ -111,7 +111,7 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     needs: [lint-and-typecheck, test]
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       # Non-secret placeholder; the build never connects to a database.
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noor_test?schema=public
@@ -142,6 +142,37 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+
+      - name: Check JS bundle budget
+        run: npm run check:bundle
+
+      # `next build` does not copy these into the standalone output; the VPS
+      # deploy script does the same staging before starting the server.
+      - name: Stage standalone static assets
+        run: |
+          cp -r public .next/standalone/public
+          cp -r .next/static .next/standalone/.next/static
+
+      - name: Lighthouse budgets (landing page)
+        run: npx --yes @lhci/cli@0.16.1 autorun
+        env:
+          # Dummy, non-secret values required by the production startup guard.
+          # The landing page is static; nothing here reaches a real provider.
+          NEXTAUTH_SECRET: lighthouse-ci-only-nextauth-secret-0123456789
+          ADMIN_SECRET: lighthouse-ci-only-admin-secret-0123456789
+          ADMIN_PASSWORD: lighthouse-ci-admin-password
+          NEXTAUTH_URL: https://noor.app
+          NEXT_PUBLIC_SITE_URL: https://noor.app
+          EMAIL_FROM: "Noor <lighthouse@noor.app>"
+          RESEND_API_KEY: re_lighthouse_ci_dummy
+
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci
+          retention-days: 7
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
