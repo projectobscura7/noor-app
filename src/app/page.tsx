@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import LandingPageClient from './LandingPageClient';
-
-export const dynamic = 'force-dynamic';
+import { redirect } from 'next/navigation';
 
 export const viewport: Viewport = {
   themeColor: '#059669',
@@ -89,6 +87,11 @@ export const metadata: Metadata = {
   },
 };
 
+/**
+ * The proxy already redirects `/` to `/en` (localePrefix: 'always'). Keep this
+ * as a fallback redirect so the page can be statically generated without a
+ * second, provider-less English landing render.
+ */
 export default function Page() {
-  return <LandingPageClient locale="en" />;
+  redirect('/en');
 }
