@@ -22,6 +22,10 @@ jobs:
     name: Lint & TypeCheck
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Non-secret placeholder so `prisma generate` always has a datasource
+      # shape. Nothing connects to it in this job.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noor_test?schema=public
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -108,6 +112,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [lint-and-typecheck, test]
     timeout-minutes: 25
+    env:
+      # Non-secret placeholder; the build never connects to a database.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noor_test?schema=public
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
