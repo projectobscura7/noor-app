@@ -19,7 +19,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 4. **Raise the product ceiling** — accessibility, motion, i18n completeness, and engagement features.
 5. **Protect the gains** — CI gates, observability, rollback, and documentation that matches reality.
 
-**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is committed (`7b1e045`, 8 files, +916/−22), the data-integrity slice is committed (`7ac289d`, 8 files, +147/−5), the seed-resurrection fix is committed (`586dc3d`, 9 files, +158/−23), the analytics-privacy slice is committed (`9c348ef`, 6 files, +213/−18), the CI-hardening slice is committed (`90aa795`, 2 files, +52/−35), the performance slice is committed (`e796396`, 7 files, +160/−42), the static-render slice is committed (`58b6b0b`, 7 files, +64/−41), the CMS-pagination slice is committed (`433eee6`, 6 files, +223/−95), and the lazy-locale slice is committed (`3fa311a`, 2 files, +113/−35). Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Re-verified **646/646 tests, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `DAwM3NaH-qUG0d90G7777`). Remaining top gaps: prayer/dhikr sync, performance/UX work, quality gates, and **the password hash in git history**.
+**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is committed (`7b1e045`, 8 files, +916/−22), the data-integrity slice is committed (`7ac289d`, 8 files, +147/−5), the seed-resurrection fix is committed (`586dc3d`, 9 files, +158/−23), the analytics-privacy slice is committed (`9c348ef`, 6 files, +213/−18), the CI-hardening slice is committed (`90aa795`, 2 files, +52/−35), the performance slice is committed (`e796396`, 7 files, +160/−42), the static-render slice is committed (`58b6b0b`, 7 files, +64/−41), the CMS-pagination slice is committed (`433eee6`, 6 files, +223/−95), the lazy-locale slice is committed (`3fa311a`, 2 files, +113/−35), and the cover-image slice is committed (`eed4c68`, 5 files, +77/−11). Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Re-verified **646/646 tests, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `Rpj863DL44XGxdcoXtiuR`). Remaining top gaps: prayer/dhikr sync, performance/UX work, quality gates, and **the password hash in git history**.
 
 ---
 
@@ -47,7 +47,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 | Lint | `npm run lint:baseline` | ✅ 0 errors / 0 warnings (baseline 0) |
 | Types | `npm run typecheck:baseline` | ✅ 0 errors (baseline 0) |
 | Tests | `npm test` | ✅ 32 files / 646 tests |
-| Build | `npm run build` | ✅ passes after clearing the stale `.next` junctions (BUILD_ID `DAwM3NaH-qUG0d90G7777`) |
+| Build | `npm run build` | ✅ passes after clearing the stale `.next` junctions (BUILD_ID `Rpj863DL44XGxdcoXtiuR`) |
 | Live sweep | `npm run verify:live` (needs a server) | Run after Phase 1 |
 | Dependency audit | `npm audit` | 12 advisories: 1 critical, 4 high, 7 moderate — **all in dev/build tooling** (eslint, prisma config, Sentry bundler); none reachable from the HTTP runtime |
 
@@ -173,7 +173,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - [x] Correct README/AGENTS drift (Prisma 7, 646 tests, branch, Node, `.env.example`).
 - [x] Add regression tests: safe redirect, locale routing, L1 byte bounds, zoned clock, prayer-method mapping, pre-hijack claim, mixed rate-limit windows.
 - [x] Live-verify the newsletter confirmation link and the admin HttpOnly-cookie round-trip.
-- [x] Re-run production build after clearing the stale `.next` junctions (BUILD_ID `DAwM3NaH-qUG0d90G7777`).
+- [x] Re-run production build after clearing the stale `.next` junctions (BUILD_ID `Rpj863DL44XGxdcoXtiuR`).
 - **Gate:** all four checks green; baseline recorded in this document.
 
 ### Phase 1 — P0 security & correctness
@@ -366,7 +366,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | PERF-07 | Medium | CMS list queries selected full post content and re-scanned every row for tags | `cms.ts:28-36,68-77,107-123` | **Fixed** — list pages use SQL `skip`/`take` + parallel `count` (9 rows, content only for FAQs); tags aggregate via `DISTINCT unnest(tags)`; page size capped at 100; tests added |
 | PERF-08 | Medium | All five in-app locale dictionaries shipped in every app bundle (~37 KB gzip) | `lib/i18n/index.ts:5-11` | **Fixed** — English stays static as the fallback; az/tr/ka/ru are on-demand chunks (verified 17.3/17.9/24.7/33.5 KB uncompressed chunks), loaded once and cached |
 | PERF-09 | Medium | Public reads are CDN-only; landing `/api/content` uses `no-store`; no shared cache on standalone | `cache-headers.ts`, `useLandingContent.ts:144` | **Planned** |
-| PERF-10 | Medium | `next/image` never used; CMS covers are raw `<img>` with no dimensions | blog/guide cards | **Planned** |
+| PERF-10 | Medium | `next/image` never used; CMS covers were raw `<img>` with no dimensions | blog/guide cards | **Fixed** — shared `CmsCoverImage` uses `fill` + responsive `sizes` and AVIF/WebP for local/allowed hosts, with an `unoptimized` fallback for arbitrary admin URLs; hero uses `priority` |
 | PERF-11 | Low | Full-screen canvas animation ignored reduced motion / saveData | `GalaxyBackground.tsx:109-201` | **Fixed** — both galaxy canvases draw one static frame and skip rAF/mouse parallax under `prefers-reduced-motion` |
 | PERF-12 | Low | Audio bundle buffers each ayah and runs 40 workers | bundle route | **Mitigated** — concurrency 12 + rate limit; streaming follow-up |
 
@@ -401,7 +401,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 4. ~~Stop lazy seeders from resurrecting deleted content~~ — done (`586dc3d`). Next: pagination for unbounded list reads (DATA-06) and admin bulk-write transactions (DATA-05).
 5. ~~Harden CI: scope secrets per job/environment, pin actions to SHAs, add `permissions: contents: read`~~ — done (`90aa795`).
 6. ~~Fix analytics privacy (token/PII leakage + admin toggle)~~ — done (`9c348ef`).
-7. ~~Split eager app views, render MDX on the server, honor reduced motion~~ — done (`e796396`). ~~Restore ISR/SSG for the landing pages~~ — done (`58b6b0b`). ~~Paginate CMS lists and aggregate tags in SQL~~ — done (`433eee6`). ~~Split in-app locale dictionaries into on-demand chunks~~ — done (`3fa311a`). Next performance work: `next/image` covers (PERF-10), browser cache headers (PERF-09), then Lighthouse/bundle budgets.
+7. ~~Split eager app views, render MDX on the server, honor reduced motion~~ — done (`e796396`). ~~Restore ISR/SSG for the landing pages~~ — done (`58b6b0b`). ~~Paginate CMS lists and aggregate tags in SQL~~ — done (`433eee6`). ~~Split in-app locale dictionaries into on-demand chunks~~ — done (`3fa311a`). ~~Use `next/image` for CMS covers~~ — done (`eed4c68`). Next performance work: browser cache headers (PERF-09), audio-bundle streaming (PERF-12), then Lighthouse/bundle budgets.
 7. **Split heavy app views** (`dynamic()`), render MDX on the server, and move landing/CMS pages back to ISR.
 8. Localize the **in-app shell and auth/account flows**; add a locale-parity CI check (currently 0 missing keys).
 9. Add **quality gates**: coverage ≥80% for lib/API, Playwright smoke for critical flows, Lighthouse budgets, `npm audit --omit=dev`, dead-export scan.
@@ -464,7 +464,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `npm run lint:baseline`: **0 errors / 0 warnings**.
 - `npm run typecheck:baseline`: **0 errors**.
 - Phase 1 commit: **58 files, +1302/−166** on `overhaul/phase-1` (`da8b034`).
-- Production build: **passes** (BUILD_ID `DAwM3NaH-qUG0d90G7777`). The earlier EPERM was a stale `.next` junction, not a live server; clearing the junctions resolved it. Dev server is serving on :3000.
+- Production build: **passes** (BUILD_ID `Rpj863DL44XGxdcoXtiuR`). The earlier EPERM was a stale `.next` junction, not a live server; clearing the junctions resolved it. Dev server is serving on :3000.
 
 **Requires approval**
 - Git-history purge + rotation of every secret that lived in `.env` (destructive, outward-facing) — runbook prepared in `docs/SECURITY-HISTORY-PURGE.md`.
@@ -501,7 +501,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **No token/PII leakage:** page views now send the pathname only — query strings and fragments are stripped, and auth/account/admin paths are skipped in English, Russian and Arabic (`analytics-sanitize.ts`). Automatic pageview capture is disabled on GA4, PostHog and Mixpanel; one explicit, de-duplicated `trackPageView` runs on route changes.
 - **Identify by id only:** the provider no longer sends email/name/provider; `identifyUser` defensively deletes `email`, `name` and `phone` from traits.
 - **Admin toggle honored:** the root layout reads `settings_analytics_enabled` server-side (60s cache, fail-closed to false) and passes it to the provider. Analytics is off unless an admin explicitly enables it.
-- **Tests:** 3 URL-hygiene tests (query stripping, localized auth paths, public paths). 646 tests total; build `DAwM3NaH-qUG0d90G7777`.
+- **Tests:** 3 URL-hygiene tests (query stripping, localized auth paths, public paths). 640 tests total; build `Es9-hYZQ8dM4LY3zu3h1k`.
 
 ### 2026-12-02 — CI hardening (committed `90aa795`)
 
@@ -543,6 +543,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Bundle evidence:** the production build emitted distinct locale chunks — Turkish 17.3 KB, Azerbaijani 17.9 KB, Russian 24.7 KB, Georgian 33.5 KB (uncompressed). The initial app bundle no longer carries all five dictionaries.
 - **Tests:** `lazy-locales.test.ts` proves the English fallback before load, on-demand load, and cache reuse. 646 tests total.
 - **Verification:** production build `DAwM3NaH-qUG0d90G7777`; `/en/quran` and `/en/prayer-times` return 200.
+
+### 2026-12-02 — CMS cover images (committed `eed4c68`)
+
+- **next/image (PERF-10):** new `CmsCoverImage` renders covers through `next/image` with `fill` + responsive `sizes`; local uploads and the hosts configured in `next.config.ts` get AVIF/WebP optimization, while arbitrary admin-pasted https URLs use `unoptimized` so they never fail the optimizer's remotePatterns check.
+- **Live call sites:** blog index cards, guides cards, tutorials cards and the blog-post hero (with `priority`). The old fixed `h-48` inside `aspect-video` was removed, eliminating distortion.
+- **Verification:** 646 tests, lint/typecheck 0; production build `Rpj863DL44XGxdcoXtiuR`; `/en/blog`, `/en/guides`, `/en/tutorials`, `/en/faq` return 200.
 
 ---
 
