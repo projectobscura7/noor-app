@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/api-helpers';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { db, isDbAvailable } from '@/lib/db';
-import { checkAdminAuth } from '@/lib/admin-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
 import { kvDelete } from '@/lib/kv';
+import { readJsonBody } from '@/lib/read-json';
 
 const log = createLogger('admin/islamic-events');
 
@@ -35,9 +36,8 @@ async function checkDb() {
 }
 
 function requireAuth(request: NextRequest) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
   return null;
 }
 
@@ -77,7 +77,9 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const raw = await request.json();
+    const body = await readJsonBody<Record<string, unknown>>(request);
+    if (!body.ok) return body.response;
+    const raw = body.data;
     // Accept numeric strings from form inputs without loosening the schema.
     const normalized = {
       ...raw,

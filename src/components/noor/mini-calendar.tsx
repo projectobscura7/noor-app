@@ -5,7 +5,7 @@ import { CalendarDays, ChevronRight } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { generateCalendarGrid, getHijriForDate } from '@/lib/hijri-date';
 import { GREGORIAN_MONTH_KEYS, formatGregorianMonth } from '@/lib/calendar';
-import { useToday } from '@/lib/use-today';
+import { useToday } from '@/hooks/use-today';
 import { useT, useLocaleInfo } from '@/lib/i18n';
 
 const WEEKDAY_KEYS = [
@@ -37,7 +37,7 @@ export function MiniCalendar({
     <button
       type="button"
       onClick={onOpen}
-      className="w-full text-left"
+      className="w-full text-start"
       aria-label={t('calendar.open')}
     >
       <Card className="gap-0 overflow-hidden border-0 py-0 shadow-sm transition-shadow hover:shadow-md">

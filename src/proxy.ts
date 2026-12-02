@@ -1,6 +1,6 @@
 import createMiddleware from 'next-intl/middleware';
 import { NextRequest, NextResponse } from 'next/server';
-import { routing } from './i18n/routing';
+import { isLocaleAgnosticPath, routing } from './i18n/routing';
 import { proxy as requestProxy } from '@/lib/request-proxy';
 import { ensureInitialized } from '@/lib/app-init';
 
@@ -44,16 +44,16 @@ export default async function proxy(request: NextRequest) {
     return requestProxy(request);
   }
 
+  // Email confirmation links carry no locale prefix; render the root page
+  // instead of 307-ing to a non-existent `/en/newsletter/verify`.
+  if (isLocaleAgnosticPath(request.nextUrl.pathname)) {
+    return NextResponse.next();
+  }
+
   // next-intl copies request headers into its rewrite response, so the marker
-  // survives into the second invocation. Record the URL locale for the root
-  // layout (server-rendered lang/dir) before next-intl rewrites the path.
+  // survives into the second invocation.
   const markedHeaders = new Headers(request.headers);
   markedHeaders.set(INTERNAL_REWRITE_HEADER, '1');
-  const firstSegment = request.nextUrl.pathname.split('/')[1] || '';
-  const locale = (routing.locales as readonly string[]).includes(firstSegment)
-    ? firstSegment
-    : routing.defaultLocale;
-  markedHeaders.set('x-noor-locale', locale);
   const markedRequest = new NextRequest(request, { headers: markedHeaders });
   return intlMiddleware(markedRequest);
 }

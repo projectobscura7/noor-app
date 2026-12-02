@@ -2,6 +2,9 @@ import type { TranslationDict } from '../types';
 
 const ru: TranslationDict = {
   common: {
+    refresh: 'Обновить',
+    change: 'Изменить',
+    read: 'Читать',
     loading: 'Загрузка Нур...',
     offline: 'Оффлайн',
     back: 'Назад',
@@ -30,6 +33,29 @@ const ru: TranslationDict = {
     cached: 'Кешировано',
   },
 
+  a11y: {
+    collapseSidebar: 'Свернуть боковую панель',
+    expandSidebar: 'Развернуть боковую панель',
+    previousSurah: 'Предыдущая сура',
+    nextSurah: 'Следующая сура',
+    jumpToSurah: 'Перейти к суре',
+    surahInfo: 'О суре',
+    pageSettings: 'Настройки страницы',
+    exportBookmarks: 'Экспортировать закладки',
+    importBookmarks: 'Импортировать закладки',
+    editNote: 'Редактировать заметку',
+    assignCollection: 'Назначить коллекцию',
+    deleteBookmark: 'Удалить закладку',
+    deleteCollection: 'Удалить коллекцию',
+    playbackOptions: 'Параметры воспроизведения',
+    replayAyah: 'Повторить аят',
+    previousAyah: 'Предыдущий аят',
+    nextAyah: 'Следующий аят',
+    stop: 'Остановить',
+    playbackPosition: 'Позиция воспроизведения',
+    scrollToTop: 'Наверх',
+  },
+
   nav: {
     home: 'Главная',
     prayer: 'Намаз',
@@ -45,6 +71,17 @@ const ru: TranslationDict = {
   },
 
   home: {
+    remaining: 'осталось',
+    tomorrow: 'завтра',
+    holyQuran: 'Священный Коран',
+    resume: 'Продолжить',
+    startReading: 'Начните читать Коран',
+    readingGoal: 'Цель чтения',
+    dayStreak: 'Серия {{count}} дн. 🔥',
+    startStreak: 'Начните серию!',
+    complete: 'выполнено',
+    goalComplete: '✨ Цель достигнута!',
+    versesToGo: 'осталось аятов: {{count}}',
     greeting: 'Ассаляму алейкум',
     fridayGreeting: 'Джум\'а Мубарак',
     detectingLocation: 'Определение вашего местоположения...',
@@ -87,6 +124,14 @@ const ru: TranslationDict = {
   },
 
   prayer: {
+    names: {
+      fajr: 'Фаджр',
+      sunrise: 'Восход',
+      dhuhr: 'Зухр',
+      asr: 'Аср',
+      maghrib: 'Магриб',
+      isha: 'Иша',
+    },
     title: 'Намаз',
     tracker: 'Трекер',
     calendar: 'Календарь',
@@ -133,6 +178,24 @@ const ru: TranslationDict = {
   },
 
   dhikr: {
+    tasbeehTitle: 'Тасбих',
+    digitalCounter: 'Цифровой счётчик зикра',
+    currentDhikr: 'Текущий зикр',
+    complete: 'Завершено!',
+    ofTarget: 'из {{target}}',
+    percentComplete: '{{percent}}% выполнено',
+    sessionsCompleted: 'Сессий завершено: {{count}}',
+    targetCount: 'Целевое количество',
+    dhikrLabel: 'Зикр',
+    descriptions: {
+      subhanallah: 'Прославление Аллаха',
+      alhamdulillah: 'Вся хвала — Аллаху',
+      allahuakbar: 'Аллах Велик',
+      lailahaillallah: 'Нет бога, кроме Аллаха',
+      astaghfirullah: 'Прошу прощения у Аллаха',
+      lahawla: 'Сила только от Аллаха',
+      subhanallahiwabihamdihi: 'Слава и хвала Аллаху',
+    },
     title: 'Счётчик зикра',
     subtitle: 'Пусть ваш язык не перестаёт поминать Аллаха',
     todayCount: 'сегодня',
@@ -148,6 +211,11 @@ const ru: TranslationDict = {
   },
 
   qibla: {
+    bearingLine: '{{angle}}° от севера · до Мекки {{distance}} км',
+    north: 'С',
+    east: 'В',
+    south: 'Ю',
+    west: 'З',
     title: 'Направление Киблы',
     subtitle: 'Обратитесь лицом к Каабе во время намаза',
     direction: 'Направление',
@@ -286,6 +354,8 @@ const ru: TranslationDict = {
     verse: 'Аят',
     verses: 'аятов',
     bookmarks: 'Закладки',
+    bookmark: 'Закладка',
+    removeBookmark: 'Удалить закладку',
     noBookmarks: 'Закладок пока нет',
     noBookmarksDesc: 'Добавляйте закладки на аяты во время чтения',
     addNote: 'Добавить заметку',
@@ -364,6 +434,8 @@ const ru: TranslationDict = {
     noVerseResultsOnline: 'Аяты не найдены онлайн. Показаны совпадающие названия сур.',
     surahsMatched: 'сур совпало',
     noMatchesFor: 'Нет совпадений для "{{query}}". Попробуйте другие ключевые слова.',
+    searchFailed: 'Поиск временно недоступен',
+    searchFailedDescription: 'Не удалось связаться со службой поиска Корана. Проверьте соединение и попробуйте снова.',
     quickMercy: 'Милость',
     quickPatience: 'Терпение',
     quickParadise: 'Рай',

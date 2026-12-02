@@ -212,6 +212,7 @@ export default function CollectionsView() {
                             size="icon"
                             className="h-7 w-7 text-destructive/60 hover:text-destructive"
                             onClick={() => removeCollection(collection.id)}
+                            aria-label={t('a11y.deleteCollection')}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -225,7 +226,7 @@ export default function CollectionsView() {
                             return (
                               <button
                                 key={bm.id}
-                                className="w-full flex items-center gap-2.5 p-2 rounded-lg hover:bg-muted/50 transition-colors text-left"
+                                className="w-full flex items-center gap-2.5 p-2 rounded-lg hover:bg-muted/50 transition-colors text-start"
                                 onClick={() => handleNavigate(bm.surahNumber, bm.ayahNumber)}
                               >
                                 <Bookmark className="h-3.5 w-3.5 flex-shrink-0" style={{ color: collection.color }} />
@@ -270,7 +271,7 @@ export default function CollectionsView() {
                         return (
                           <button
                             key={bm.id}
-                            className="w-full flex items-center gap-3 p-3 hover:bg-muted/30 transition-colors text-left"
+                            className="w-full flex items-center gap-3 p-3 hover:bg-muted/30 transition-colors text-start"
                             onClick={() => handleNavigate(bm.surahNumber, bm.ayahNumber)}
                           >
                             <Bookmark className="h-4 w-4 text-amber-500 flex-shrink-0" />

@@ -8,7 +8,7 @@
  * These tests are the contract the frontend depends on. They are complementary
  * to the unit tests in `src/lib/__tests__/` (sanitizers, rate limiter, tokens).
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { NextRequest } from 'next/server';
 import { jsonResponse, binaryResponse } from './test-db-mock';
 
@@ -34,6 +34,7 @@ vi.mock('@/lib/anon-id', () => ({
 
 vi.mock('@/lib/seed-helpers', () => ({
   ensureCuratedEbooks: vi.fn(async () => undefined),
+  curatedEbooksSeeded: () => false,
   ensureEditions: vi.fn(async () => undefined),
   ensureVersePool: vi.fn(async () => undefined),
 }));
@@ -61,8 +62,14 @@ import { GET as prayerLogGet, POST as prayerLogPost } from '@/app/api/prayer-log
 import { GET as editionsGet } from '@/app/api/editions/route';
 import { GET as verseGet } from '@/app/api/verse-of-the-day/route';
 import { POST as registerPost } from '@/app/api/auth/register/route';
+import { db } from '@/lib/db';
 import { TRANSLATION_EDITIONS } from '@/data/translation-editions';
 import { TAFSIR_EDITIONS } from '@/data/tafsir-editions';
+
+const mockedDb = db as unknown as {
+  user: { findUnique: Mock; update: Mock };
+  emailVerificationToken: { create: Mock; deleteMany: Mock };
+};
 
 /** Minimal request builder (absolute URL is required by the handlers). */
 type NextInit = ConstructorParameters<typeof NextRequest>[1];
@@ -144,6 +151,15 @@ describe('quran proxy routes', () => {
     expect(body.data.number).toBe(1);
     expect(body.translations).toHaveLength(1);
     expect(body.translation).toEqual({ number: 1, name: 'Al-Fatihah', ayahs: [{ numberInSurah: 1 }] });
+  });
+
+  it('GET /api/quran/surah/[id] rejects ids outside 1–114', async () => {
+    for (const id of ['0', '115', '1e3', '../1']) {
+      const res = await surahDetailGet(req(`/api/quran/surah/${id}`), {
+        params: Promise.resolve({ id }),
+      });
+      expect(res.status).toBe(400);
+    }
   });
 
   it('GET /api/quran/search returns an empty result without a query', async () => {
@@ -289,6 +305,34 @@ describe('prayer-times + ebooks', () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain('/timings/21-11-2026');
   });
 
+  it('maps Algerian, Moroccan and JAKIM slugs to the correct Aladhan method ids', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) =>
+      jsonResponse({
+        code: 200,
+        status: 'OK',
+        data: {
+          timings: { Fajr: '05:00', Sunrise: '06:20', Dhuhr: '12:00', Asr: '15:30', Maghrib: '18:00', Isha: '19:30' },
+          date: { hijri: { day: '1', month: { en: 'Rabi' }, year: '1448' } },
+          meta: { method: { name: 'MWL' }, timezone: 'UTC' },
+        },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    for (const [slug, code] of [
+      ['algerian', '19'],
+      ['moroccan', '21'],
+      ['jakim', '17'],
+    ] as const) {
+      const res = await prayerTimesGet(
+        req(`/api/prayer-times?latitude=10&longitude=10&method=${slug}`)
+      );
+      expect(res.status).toBe(200);
+      const url = String(fetchMock.mock.calls.at(-1)?.[0]);
+      expect(url).toContain(`method=${code}`);
+    }
+  });
+
   it('GET /api/ebooks falls back to the static catalog and filters', async () => {
     const res = await ebooksGet(req('/api/ebooks?category=All'));
     expect(res.status).toBe(200);
@@ -412,5 +456,45 @@ describe('auth registration', () => {
     expect(ok.status).toBe(201);
     const body = await ok.json();
     expect(body.user.email).toBe('user@example.com');
+  });
+
+  it('replaces the password when an unverified account is re-registered', async () => {
+    mockedDb.user.findUnique.mockResolvedValue({
+      id: 'u1',
+      email: 'pending@example.com',
+      name: 'Old Name',
+      emailVerified: null,
+      passwordHash: 'attacker-chosen-hash',
+    });
+
+    const request = req('/api/auth/register', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        // Distinct bucket so this test cannot exhaust the register rate limit.
+        'x-forwarded-for': '203.0.113.55',
+      },
+      body: JSON.stringify({
+        email: 'pending@example.com',
+        password: 'victim-password-1',
+        name: 'Victim',
+      }),
+    });
+
+    const res = await registerPost(request);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+
+    // No account enumeration: the response must not echo the stored identity.
+    expect(body.user).toBeUndefined();
+
+    const update = mockedDb.user.update.mock.calls.at(-1)?.[0] as {
+      where: { id: string };
+      data: { passwordHash?: string; name?: string };
+    };
+    expect(update.where).toEqual({ id: 'u1' });
+    expect(update.data.passwordHash).not.toBe('attacker-chosen-hash');
+    expect(update.data.passwordHash).toMatch(/^scrypt\$/);
+    expect(update.data.name).toBe('Victim');
   });
 });

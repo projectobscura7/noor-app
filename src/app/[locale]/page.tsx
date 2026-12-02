@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { routing } from '@/i18n/routing';
 import LandingPageClient from '@/app/LandingPageClient';
-
-export const dynamic = 'force-dynamic';
+import { getAppUrl } from '@/lib/env';
 
 export async function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -13,6 +12,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   if (!routing.locales.includes(locale as any)) notFound();
+  setRequestLocale(locale);
 
   const t = await getTranslations({ locale, namespace: 'seo' });
 
@@ -51,7 +51,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     openGraph: {
       type: 'website',
       locale: locale === 'en' ? 'en_US' : `${locale}_${locale.toUpperCase()}`,
-      url: `https://noor.app/${locale}`,
+      url: `${getAppUrl()}/${locale}`,
       siteName: 'Noor',
       title: t('defaultTitle'),
       description: t('defaultDescription'),
@@ -106,6 +106,7 @@ const viewport: Viewport = {
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!routing.locales.includes(locale as any)) notFound();
+  setRequestLocale(locale);
 
   return <LandingPageClient locale={locale} />;
 }

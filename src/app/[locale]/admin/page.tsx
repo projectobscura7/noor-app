@@ -17,7 +17,7 @@ export default function AdminPage() {
   // Admin is a dark-designed surface; the scoped `dark` class keeps all
   // theme tokens inside it resolving to dark values in both site themes.
   return (
-    <div className="dark min-h-screen bg-background text-foreground">
+    <div dir="ltr" className="dark min-h-screen bg-background text-foreground">
       <AdminPanel onBack={() => router.push(`/${locale}`)} />
     </div>
   );

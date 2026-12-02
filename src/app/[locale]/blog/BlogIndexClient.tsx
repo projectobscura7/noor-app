@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { useTranslations } from 'next-intl';
-import { usePathname } from '@/i18n/request';
+import { Link as LocaleLink, usePathname } from '@/i18n/request';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Calendar, Clock, Tag, ArrowLeft, Search, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Pagination } from '@/components/ui/pagination';
+import { CmsCoverImage } from '@/components/blog/cms-cover-image';
 
 interface Post {
   id: string;
@@ -49,6 +50,7 @@ export default function BlogIndexClient({
 }: BlogIndexClientProps) {
   const t = useTranslations('blog') as any;
   const tCommon = useTranslations('common') as any;
+  const tAuth = useTranslations('auth.register');
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -138,13 +140,13 @@ export default function BlogIndexClient({
             <form onSubmit={handleSearch} className="flex gap-2 w-full sm:w-[400px]" role="search">
               <label htmlFor="blog-search" className="sr-only">{t('searchPlaceholder') || 'Search articles'}</label>
               <div className="relative w-full">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Search className="absolute start-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <Input
                   id="blog-search"
                   name="search"
                   placeholder={t('searchPlaceholder') || 'Search articles...'}
                   defaultValue={currentSearch}
-                  className="pl-12 pr-4"
+                  className="ps-12 pe-4"
                 />
               </div>
               <Button type="submit" className="whitespace-nowrap">
@@ -157,10 +159,9 @@ export default function BlogIndexClient({
               <select
                 defaultValue={currentTag || 'all'}
                 onChange={(e) => handleTagChange(e.target.value)}
-                className="bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30 appearance-none bg-no-repeat bg-right pr-10"
+                className="bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/30 appearance-none bg-no-repeat bg-[position:right_0.5rem_center] pe-10 rtl:bg-[position:left_0.5rem_center]"
                 style={{
                   backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")`,
-                  backgroundPosition: 'right 0.5rem center',
                   backgroundSize: '1rem',
                 }}
               >
@@ -182,11 +183,11 @@ export default function BlogIndexClient({
                 <Card className="h-full overflow-hidden bg-white/5 border-white/10 hover:border-emerald-500/20 hover:bg-white/10 transition-all duration-300">
                   {post.coverImage && (
                     <div className="relative aspect-video overflow-hidden">
-                      <img
+                      <CmsCoverImage
                         src={post.coverImage}
                         alt={post.title}
-                        className="w-full h-48 object-cover transition-transform duration-500 group-hover:scale-105"
-                        loading="lazy"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                       />
                     </div>
                   )}
@@ -279,7 +280,9 @@ export default function BlogIndexClient({
             </form>
             <p className="text-sm text-muted-foreground mt-4">
               No spam. Unsubscribe anytime.{' '}
-              <Link href="/privacy" className="underline hover:text-emerald-400">Privacy Policy</Link>
+              <LocaleLink href="/privacy" className="underline hover:text-emerald-400">
+                {tAuth('privacyPolicy')}
+              </LocaleLink>
             </p>
           </div>
         </div>

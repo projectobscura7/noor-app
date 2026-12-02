@@ -2,28 +2,14 @@
 
 import { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
+import { useTranslations } from 'next-intl';
 import { Globe, Download, Smartphone } from 'lucide-react';
 
 const steps = [
-  {
-    icon: Globe,
-    title: 'Visit & Explore',
-    titleAr: 'زُر واستكشف',
-    description: 'Open the app in your browser and discover all features',
-  },
-  {
-    icon: Download,
-    title: 'Install as App',
-    titleAr: 'ثبّت كتطبيق',
-    description: 'Add to home screen for a native app experience',
-  },
-  {
-    icon: Smartphone,
-    title: 'Use Anywhere',
-    titleAr: 'استخدم في أي مكان',
-    description: 'Works offline, syncs your progress, always with you',
-  },
-];
+  { icon: Globe, key: 'visit', titleAr: 'زُر واستكشف' },
+  { icon: Download, key: 'install', titleAr: 'ثبّت كتطبيق' },
+  { icon: Smartphone, key: 'anywhere', titleAr: 'استخدم في أي مكان' },
+] as const;
 
 const stepVariants = {
   hidden: { opacity: 0, y: 40, scale: 0.95 },
@@ -61,6 +47,7 @@ function TravelingDot({ delay, color }: { delay: number; color: string }) {
 }
 
 export function HowItWorksSection() {
+  const t = useTranslations('home.howItWorks');
   const ref = useRef<HTMLElement>(null);
   const isInView = useInView(ref, { once: true, margin: '-80px' });
 
@@ -69,7 +56,7 @@ export function HowItWorksSection() {
       ref={ref}
       id="how-it-works"
       className="relative py-28 sm:py-36 overflow-hidden"
-      aria-label="How it works"
+      aria-label={t('kicker')}
     >
       {/* Cosmic background gradients */}
       <div className="absolute inset-0 overflow-hidden">
@@ -97,17 +84,12 @@ export function HowItWorksSection() {
             animate={isInView ? { opacity: 1, letterSpacing: '0.3em' } : {}}
             transition={{ duration: 0.8, delay: 0.2 }}
           >
-            How It Works
+            {t('kicker')}
           </motion.span>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
-            Get Started in{' '}
-            <span className="bg-gradient-to-r from-emerald-400 to-[#D4A574] bg-clip-text text-transparent">
-              Seconds
-            </span>
+            {t('title')}
           </h2>
-          <p className="font-[family-name:var(--font-amiri)] text-[#D4A574]/60 text-xl sm:text-2xl">
-            ابدأ في ثوانٍ — لا حاجة لمتجر التطبيقات
-          </p>
+          <p className="text-[#D4A574]/60 text-lg sm:text-xl">{t('subtitle')}</p>
         </motion.div>
 
         {/* Steps */}
@@ -147,9 +129,11 @@ export function HowItWorksSection() {
           <div className="grid grid-cols-1 md:grid-cols-3 md:gap-0">
             {steps.map((step, i) => {
               const Icon = step.icon;
+              const title = t(`${step.key}.title`);
+              const description = t(`${step.key}.description`);
               return (
                 <motion.div
-                  key={step.title}
+                  key={step.key}
                   custom={i}
                   variants={stepVariants}
                   initial="hidden"
@@ -199,7 +183,7 @@ export function HowItWorksSection() {
 
                   {/* Title */}
                   <h3 className="text-lg font-bold text-white mb-1">
-                    {step.title}
+                    {title}
                   </h3>
                   {/* Arabic title */}
                   <p className="font-[family-name:var(--font-amiri)] text-sm text-[#D4A574]/50 mb-3">
@@ -207,7 +191,7 @@ export function HowItWorksSection() {
                   </p>
                   {/* Description */}
                   <p className="text-sm text-white/35 leading-relaxed max-w-[240px]">
-                    {step.description}
+                    {description}
                   </p>
                 </motion.div>
               );

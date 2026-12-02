@@ -12,7 +12,7 @@ import { surahs, getSurahByNumber, toArabicNumerals, COLLECTION_COLORS } from '@
 import { getSurahRukus, getSurahWords } from '@/data/surah-info';
 import SurahInfoPanel from '@/components/quran/SurahInfoPanel';
 import { getTodayOccasion } from '@/lib/verse-of-the-day';
-import { useVerseOfTheDay } from '@/lib/use-verse-of-the-day';
+import { useVerseOfTheDay } from '@/hooks/use-verse-of-the-day';
 import { useT, useLocale } from '@/lib/i18n';
 
 const FILTER_TAB_DATA = [
@@ -138,16 +138,16 @@ export default function SurahList() {
 
             {/* Search bar */}
             <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-cyan-300/70" />
+              <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-cyan-300/70" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('quran.surahSearchPlaceholder')}
-                className="pl-10 pr-10 bg-white/[0.12] border-white/[0.15] text-white placeholder:text-cyan-200/50 focus:bg-white/[0.18] focus:border-white/30 rounded-2xl h-11 text-sm"
+                className="ps-10 pe-10 bg-white/[0.12] border-white/[0.15] text-white placeholder:text-cyan-200/50 focus:bg-white/[0.18] focus:border-white/30 rounded-2xl h-11 text-sm"
               />
               {search && (
                 <button
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-cyan-200/60 hover:text-white transition-colors text-xs"
+                  className="absolute end-3 top-1/2 -translate-y-1/2 text-cyan-200/60 hover:text-white transition-colors text-xs"
                   onClick={() => setSearch('')}
                 >
                   {t('quran.clear')}
@@ -177,10 +177,10 @@ export default function SurahList() {
                   <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-emerald-400/10 dark:bg-emerald-500/5 pointer-events-none" />
                   <div className="absolute -bottom-8 -left-8 w-32 h-32 rounded-full bg-teal-400/10 dark:bg-teal-500/5 pointer-events-none" />
 
-                  {/* Left accent bar */}
-                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-emerald-500 via-teal-500 to-cyan-500" />
+                  {/* Start accent bar */}
+                  <div className="absolute start-0 top-0 bottom-0 w-1 bg-gradient-to-b from-emerald-500 via-teal-500 to-cyan-500" />
 
-                  <div className="relative p-4 sm:p-5 pl-5 sm:pl-6">
+                  <div className="relative p-4 sm:p-5 ps-5 sm:ps-6">
                     {/* Header */}
                     <div className="flex items-center gap-2 mb-3">
                       <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-md shadow-emerald-500/20">
@@ -270,7 +270,7 @@ export default function SurahList() {
                           <TrendingUp className="h-5 w-5 text-white" />
                         </div>
                         <div>
-                          <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('quran.yourProgress')}</p>
+                          <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider">{t('quran.yourProgress')}</p>
                           <p className="text-2xl font-bold tabular-nums text-foreground mt-0.5">{readPercent}%</p>
                         </div>
                       </div>
@@ -305,7 +305,7 @@ export default function SurahList() {
                           <Star className="h-5 w-5 text-white" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('quran.startReading')}</p>
+                          <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider">{t('quran.startReading')}</p>
                           <p className="font-bold text-sm text-foreground mt-0.5">{t('quran.beginWithAlFatihah')}</p>
                           <p className="text-xs text-muted-foreground mt-0.5">{t('quran.theOpening7Verses')}</p>
                         </div>
@@ -342,7 +342,7 @@ export default function SurahList() {
                       <span className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded-full ${
                         isActive
                           ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 font-bold'
-                          : 'bg-muted/80 text-muted-foreground/70'
+                          : 'bg-muted text-muted-foreground'
                       }`}>
                         {tab.count}
                       </span>

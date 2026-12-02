@@ -35,6 +35,7 @@
     "upload": "Upload",
     "download": "Download",
     "share": "Share",
+    "subscribe": "Подписаться",
     "copy": "Copy",
     "copied": "Copied!",
     "language": "Language",
@@ -61,10 +62,14 @@
     "welcomeBack": "Welcome back",
     "welcome": "Welcome",
     "feedback": "Feedback",
+    "scrollToTop": "Наверх",
     "openApp": "Open App",
     "madeWithLove": "Made with ❤️ for the Ummah",
     "signIn": "Войти",
-    "minRead": "мин чтения"
+    "minRead": "мин чтения",
+    "rights": "© {year} Noor. Все права защищены.",
+    "footer": "Подвал сайта",
+    "footerNav": "Навигация в подвале"
   },
   "nav": {
     "home": "Home",
@@ -121,13 +126,88 @@
       "calendar": {
         "title": "Hijri Calendar",
         "description": "Track Islamic dates, events, and special occasions"
-      }
+      },
+      "kicker": "Возможности"
     },
     "cta": {
       "title": "Ready to begin?",
       "description": "Join thousands of Muslims using Noor daily",
       "button": "Start Your Journey",
       "subtitle": "Начните своё духовное путешествие сегодня"
+    },
+    "howItWorks": {
+      "kicker": "Как это работает",
+      "title": "Начните за секунды",
+      "subtitle": "Магазин приложений не нужен — откройте Noor в браузере и установите в один тап.",
+      "visit": {
+        "title": "Заходите и изучайте",
+        "description": "Откройте приложение в браузере и узнайте все возможности"
+      },
+      "install": {
+        "title": "Установите как приложение",
+        "description": "Добавьте на главный экран для нативного опыта"
+      },
+      "anywhere": {
+        "title": "Пользуйтесь везде",
+        "description": "Работает офлайн, синхронизирует прогресс и всегда с вами"
+      }
+    },
+    "screenshots": {
+      "kicker": "Превью",
+      "title": "Красивый дизайн, мощные возможности",
+      "subtitle": "Каждый экран создан для спокойного и сосредоточенного опыта.",
+      "home": "Главный экран",
+      "quran": "Чтение Корана",
+      "prayerTimes": "Время намаза",
+      "dhikr": "Счётчик зикра",
+      "shortQuran": "Коран",
+      "shortPrayer": "Намаз",
+      "shortDhikr": "Зикр",
+      "shortQibla": "Кибла"
+    },
+    "stats": {
+      "kicker": "Цифры",
+      "title": "Священный Коран в цифрах",
+      "surahs": "Суры",
+      "ayahs": "Аяты",
+      "reciters": "Чтецы",
+      "juz": "Джузы"
+    },
+    "testimonials": {
+      "badge": "Нам доверяют 100 000+ мусульман по всему миру",
+      "title": "Что говорит наше сообщество",
+      "subtitle": "Присоединяйтесь к тысячам мусульман, для которых Noor стал ежедневным спутником в поклонении и учёбе.",
+      "previous": "Предыдущий отзыв",
+      "next": "Следующий отзыв",
+      "group": "Перейти к группе отзывов {number}"
+    },
+    "faq": {
+      "kicker": "Вопросы",
+      "title": "Часто задаваемые вопросы",
+      "q1": {
+        "question": "Что такое Noor и чем он отличается от других исламских приложений?",
+        "answer": "Noor — это прогрессивное веб-приложение (PWA), объединяющее чтение Корана с переводами, время намаза, счётчик зикра, компас киблы и исламскую библиотеку в одном красивом приложении. В отличие от нативных приложений, не нужно заходить в магазин — просто откройте его в браузере и установите на главный экран."
+      },
+      "q2": {
+        "question": "Работает ли Noor офлайн?",
+        "answer": "Да! После установки как PWA Noor кэширует основные данные и работает без интернета. Время намаза, прогресс зикра и ранее загруженные страницы Корана остаются доступными."
+      },
+      "q3": {
+        "question": "Как установить Noor на устройство?",
+        "answer": "На Android нажмите «Установить приложение» или выберите «Добавить на главный экран» в меню браузера. На iOS (Safari) нажмите кнопку «Поделиться» и выберите «На экран «Домой»». В Chrome/Edge на компьютере нажмите значок установки в адресной строке."
+      },
+      "q4": {
+        "question": "Noor полностью бесплатен?",
+        "answer": "Да, Noor на 100% бесплатен: без рекламы, подписок и скрытых платежей. Он создан как служение умме и всегда останется бесплатным."
+      },
+      "q5": {
+        "question": "Какие переводы Корана доступны?",
+        "answer": "Noor предлагает несколько английских переводов, включая Sahih International, Yusuf Ali, Pickthall и другие. Арабский текст Усмани всегда отображается рядом с переводом."
+      },
+      "q6": {
+        "question": "Насколько точны времена намаза?",
+        "answer": "Времена намаза рассчитываются по GPS-локации устройства с поддержкой нескольких методов (MWL, ISNA, Egyptian и др.). Для максимальной точности местоположение можно задать вручную в настройках."
+      }
     }
   },
   "blog": {
@@ -444,7 +524,76 @@
     "bookmarks": "Bookmarks",
     "readingHistory": "Reading History",
     "prayerLogs": "Prayer Logs",
-    "dhikrSessions": "Dhikr Sessions"
+    "dhikrSessions": "Dhikr Sessions",
+    "preferences": "Настройки",
+    "security": "Безопасность",
+    "emailVerified": "Почта подтверждена",
+    "accountBadge": "Аккаунт {provider}",
+    "member": "Участник",
+    "memberSince": "Участник с",
+    "signInMethod": "Способ входа",
+    "verified": "Подтверждена",
+    "unverified": "Не подтверждена",
+    "emailStatus": "Статус почты",
+    "emailPassword": "Почта и пароль",
+    "profileDescription": "Обновите личные данные",
+    "emailLocked": "Почту нельзя изменить. При необходимости обратитесь в поддержку.",
+    "saveChanges": "Сохранить изменения",
+    "connectedAccounts": "Связанные аккаунты",
+    "connectedAccountsDescription": "Управляйте привязанными социальными аккаунтами",
+    "primaryAuthentication": "Основной способ входа",
+    "active": "Активен",
+    "connected": "Подключён",
+    "linked": "Привязан",
+    "appearance": "Внешний вид",
+    "appearanceDescription": "Настройте внешний вид Noor",
+    "themeLight": "Светлая",
+    "themeDark": "Тёмная",
+    "themeSystem": "Системная",
+    "language": "Язык",
+    "notifications": "Уведомления",
+    "notificationsDescription": "Выберите, какие уведомления получать",
+    "emailNotifications": "Уведомления по email",
+    "emailNotificationsDescription": "Получать обновления по email",
+    "prayerNotifications": "Уведомления о намазе",
+    "prayerNotificationsDescription": "Получать напоминания о времени намаза",
+    "savePreferences": "Сохранить настройки",
+    "updatePasswordDescription": "Обновите пароль",
+    "enterCurrentPassword": "Введите текущий пароль",
+    "socialSecurity": "Управление паролем осуществляется вашим провайдером.",
+    "socialSecurityBody": "Чтобы изменить пароль, перейдите в настройки аккаунта {provider}.",
+    "dangerZone": "Опасная зона",
+    "dangerZoneDescription": "Необратимые действия",
+    "deleteAccount": "Удалить аккаунт",
+    "deleteAccountConfirm": "Вы уверены, что хотите удалить аккаунт? Это действие нельзя отменить.",
+    "signInRequired": "Войдите, чтобы получить доступ к аккаунту.",
+    "manageSessions": "Управляйте активными сеансами",
+    "revokeAllOthers": "Завершить все другие",
+    "noActiveSessions": "Нет активных сеансов",
+    "current": "Текущий",
+    "unknownDevice": "Неизвестное устройство",
+    "oauthLogin": "Вход через OAuth",
+    "lastActive": "Последняя активность",
+    "created": "Создан",
+    "revokedSessions": "Завершённые сеансы ({count})",
+    "revoked": "Завершён",
+    "moreRevoked": "+ ещё {count} завершённых сеансов",
+    "sessionsLoadFailed": "Не удалось загрузить сеансы",
+    "sessionRevoked": "Сеанс завершён",
+    "sessionRevokeFailed": "Не удалось завершить сеанс",
+    "sessionsRevoked": "Все другие сеансы завершены",
+    "sessionsRevokeFailed": "Не удалось завершить сеансы",
+    "profileUpdated": "Профиль обновлён",
+    "profileUpdateFailed": "Не удалось обновить профиль",
+    "preferencesSaved": "Настройки сохранены",
+    "preferencesSaveFailed": "Не удалось сохранить настройки",
+    "socialPassword": "Нельзя изменить пароль для аккаунтов социального входа",
+    "passwordChanged": "Пароль изменён",
+    "passwordChangeFailed": "Не удалось изменить пароль",
+    "accountDeleted": "Аккаунт удалён",
+    "accountDeleteFailed": "Не удалось удалить аккаунт",
+    "revokeAllConfirm": "Завершить все другие сеансы? На этом устройстве вы останетесь в системе.",
+    "userMenu": "Меню пользователя"
   },
   "admin": {
     "title": "Admin Dashboard",
@@ -488,15 +637,25 @@
     "configureEnv": "Configure environment variables to enable analytics"
   },
   "newsletter": {
-    "title": "Stay Updated",
-    "subtitle": "Get Islamic content delivered to your inbox",
-    "placeholder": "Enter your email",
-    "subscribe": "Subscribe",
-    "subscribing": "Subscribing...",
-    "success": "Thanks for subscribing! Check your inbox to confirm.",
-    "error": "Something went wrong. Please try again.",
-    "alreadySubscribed": "Already subscribed",
-    "verifyEmail": "Please verify your email to complete subscription"
+    "title": "Будьте в курсе",
+    "subtitle": "Получайте исламские материалы на свою почту",
+    "placeholder": "Введите адрес электронной почты",
+    "subscribe": "Подписаться",
+    "subscribing": "Подписка...",
+    "success": "Спасибо за подписку! Проверьте почту для подтверждения.",
+    "error": "Что-то пошло не так. Попробуйте ещё раз.",
+    "alreadySubscribed": "Уже подписаны",
+    "verifyEmail": "Подтвердите почту, чтобы завершить подписку",
+    "invalidEmail": "Введите корректный адрес электронной почты",
+    "subscribed": "Вы подписаны!",
+    "failed": "Не удалось подписаться. Попробуйте ещё раз.",
+    "devNotConfigured": "Доставка почты не настроена в этой среде.",
+    "devUseLink": "Используйте ссылку для подтверждения ниже.",
+    "checkInbox": "Проверьте почту",
+    "checkInboxDesc": "Мы отправили письмо для подтверждения. Подтвердите подписку.",
+    "openDevLink": "Открыть ссылку подтверждения",
+    "noSpam": "Без спама. Отписка в любое время.",
+    "privacyPolicy": "Политика конфиденциальности"
   },
   "feedback": {
     "title": "Feedback",
@@ -579,7 +738,21 @@
       "weakPassword": "Password must be at least 8 characters",
       "passwordsMismatch": "Passwords do not match",
       "invalidEmail": "Please enter a valid email address",
-      "tooManyRequests": "Too many attempts. Please try again later."
+      "tooManyRequests": "Too many attempts. Please try again later.",
+      "subtitle": "Присоединяйтесь к Noor — вашему исламскому помощнику",
+      "strengthLabel": "Надёжность: {level}",
+      "strengthVeryWeak": "Очень слабый",
+      "strengthWeak": "Слабый",
+      "strengthFair": "Средний",
+      "strengthGood": "Хороший",
+      "strengthStrong": "Надёжный",
+      "termsPrefix": "Я принимаю",
+      "termsAnd": "и",
+      "termsOfService": "Условия использования",
+      "privacyPolicy": "Политика конфиденциальности",
+      "devVerifyNow": "Подтвердить этот аккаунт сейчас",
+      "accountCreatedVerify": "Аккаунт создан! Подтвердите свою почту.",
+      "registrationFailed": "Не удалось зарегистрироваться"
     },
     "forgotPassword": {
       "title": "Forgot Password — Noor",
@@ -592,7 +765,15 @@
       "linkSent": "Password reset link sent! Check your email.",
       "backToLogin": "Back to login",
       "invalidEmail": "Please enter a valid email address",
-      "tooManyRequests": "Too many attempts. Please try again later."
+      "tooManyRequests": "Too many attempts. Please try again later.",
+      "checkYourEmail": "Проверьте почту",
+      "sentToEmail": "Проверьте {email} — мы отправили ссылку для сброса пароля.",
+      "linkExpires": "Ссылка действует 1 час.",
+      "devOpenResetLink": "Открыть ссылку для сброса (dev)",
+      "resendEmail": "Отправить письмо ещё раз",
+      "sentAgain": "Письмо для сброса отправлено повторно",
+      "failedToSend": "Не удалось отправить письмо",
+      "devResetToast": "Отправка email здесь не настроена; используйте ссылку ниже."
     },
     "verifyEmail": {
       "title": "Verify Email — Noor",
@@ -608,7 +789,20 @@
       "codeSent": "New code sent!",
       "invalidCode": "Invalid or expired code",
       "tooManyRequests": "Too many attempts. Please try again later.",
-      "didNotReceive": "Didn't receive the code?"
+      "didNotReceive": "Didn't receive the code?",
+      "verifyTitle": "Подтвердите почту",
+      "verifiedTitle": "Почта подтверждена!",
+      "accountReady": "Аккаунт готов. Добро пожаловать в Noor!",
+      "invalidLink": "Ссылка подтверждения недействительна или истекла.",
+      "checkInbox": "Проверьте почту — мы отправили ссылку для подтверждения",
+      "enterManually": "Или введите код подтверждения вручную",
+      "codePlaceholder": "Вставьте код подтверждения",
+      "resendEmail": "Отправить письмо повторно",
+      "devOpenVerificationLink": "Открыть ссылку подтверждения (dev)",
+      "verificationFailed": "Не удалось подтвердить почту",
+      "emailSent": "Письмо с подтверждением отправлено!",
+      "canSignIn": "Теперь вы можете войти и пользоваться всеми функциями.",
+      "sendFailed": "Не удалось отправить письмо"
     },
     "resetPassword": {
       "title": "Reset Password — Noor",
@@ -623,7 +817,24 @@
       "invalidToken": "Invalid or expired reset link",
       "weakPassword": "Password must be at least 8 characters",
       "passwordsMismatch": "Passwords do not match",
-      "tooManyRequests": "Too many attempts. Please try again later."
-    }
+      "tooManyRequests": "Too many attempts. Please try again later.",
+      "validating": "Проверяем ссылку...",
+      "invalidLinkTitle": "Недействительная ссылка",
+      "invalidLinkBody": "Эта ссылка недействительна или истекла.",
+      "requestNewLink": "Запросить новую ссылку",
+      "successTitle": "Пароль сброшен!",
+      "successBody": "Пароль обновлён. Теперь вы можете войти.",
+      "inputSubtitle": "Введите новый пароль ниже",
+      "updatedBody": "Пароль успешно обновлён.",
+      "backToLoginLink": "Или вернуться ко входу",
+      "missingToken": "Недействительный или отсутствующий токен сброса",
+      "resetFailed": "Не удалось сбросить пароль"
+    },
+    "orContinueWith": "Или продолжите через",
+    "showPassword": "Показать пароль",
+    "hidePassword": "Скрыть пароль",
+    "genericError": "Что-то пошло не так. Попробуйте ещё раз.",
+    "resendIn": "Отправить повторно через {seconds} с",
+    "devEmailNotConfigured": "Отправка email в этом окружении не настроена."
   }
 }

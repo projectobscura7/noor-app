@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useNoorStore, type NoorViewType } from '@/stores/useNoorStore';
 import { SettingsProvider } from '@/lib/app-settings';
 import NoorShell from '@/components/noor/NoorShell';
+import { useQuranSync } from '@/hooks/use-quran-sync';
+import { useLocalPrayerLog } from '@/hooks/use-local-prayer-log';
 import { usePathname, useRouter } from '@/i18n/request';
 
 type AppViewType = 'prayer-times' | 'quran' | 'dhikr' | 'qibla' | 'ebooks' | 'calendar';
@@ -14,19 +16,20 @@ const routeToView: Record<AppViewType, NoorViewType> = {
   'quran': 'quran',
   'dhikr': 'tasbeeh',
   'qibla': 'qibla',
-  'ebooks': 'home', // Ebooks are in the 'more' menu
+  'ebooks': 'ebooks',
   'calendar': 'calendar',
 };
 
 /** In-app view ↔ website route, so Back and deep links stay in sync. */
 const viewToPath: Partial<
-  Record<NoorViewType, '/prayer-times' | '/quran' | '/dhikr' | '/qibla' | '/calendar'>
+  Record<NoorViewType, '/prayer-times' | '/quran' | '/dhikr' | '/qibla' | '/calendar' | '/ebooks'>
 > = {
   home: '/prayer-times',
   quran: '/quran',
   tasbeeh: '/dhikr',
   qibla: '/qibla',
   calendar: '/calendar',
+  ebooks: '/ebooks',
 };
 
 const pathToView: Partial<Record<string, NoorViewType>> = {
@@ -35,6 +38,7 @@ const pathToView: Partial<Record<string, NoorViewType>> = {
   '/dhikr': 'tasbeeh',
   '/qibla': 'qibla',
   '/calendar': 'calendar',
+  '/ebooks': 'ebooks',
 };
 
 export default function NoorAppWrapper({
@@ -49,6 +53,11 @@ export default function NoorAppWrapper({
   const pathname = usePathname();
   const router = useRouter();
   const syncedOnceRef = useRef(false);
+
+  // Pull/push bookmarks, collections and reading progress for signed-in users.
+  useQuranSync();
+  // Reconcile prayer logs (dirty-date uploads + account isolation).
+  useLocalPrayerLog();
 
   // The Quran views (ReaderView, SearchView, TafsirPanel, TranslationsLibrary)
   // use TanStack Query. Without this provider they crash at render with

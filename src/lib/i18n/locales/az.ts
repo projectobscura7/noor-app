@@ -2,6 +2,9 @@ import type { TranslationDict } from '../types';
 
 const az: TranslationDict = {
   common: {
+    refresh: 'Yenilə',
+    change: 'Dəyiş',
+    read: 'Oxu',
     loading: 'Noor yüklənir...',
     offline: 'Oflayn',
     back: 'Geri',
@@ -30,6 +33,29 @@ const az: TranslationDict = {
     cached: 'Keshlənib',
   },
 
+  a11y: {
+    collapseSidebar: 'Yan paneli yığ',
+    expandSidebar: 'Yan paneli aç',
+    previousSurah: 'Əvvəlki surə',
+    nextSurah: 'Növbəti surə',
+    jumpToSurah: 'Surəyə keç',
+    surahInfo: 'Surə məlumatı',
+    pageSettings: 'Səhifə parametrləri',
+    exportBookmarks: 'Əlfəcinləri ixrac et',
+    importBookmarks: 'Əlfəcinləri idxal et',
+    editNote: 'Qeydi redaktə et',
+    assignCollection: 'Kolleksiyaya təyin et',
+    deleteBookmark: 'Əlfəcini sil',
+    deleteCollection: 'Kolleksiyanı sil',
+    playbackOptions: 'Oxutma parametrləri',
+    replayAyah: 'Ayəni təkrarla',
+    previousAyah: 'Əvvəlki ayə',
+    nextAyah: 'Növbəti ayə',
+    stop: 'Dayandır',
+    playbackPosition: 'Oxutma mövqeyi',
+    scrollToTop: 'Yuxarıya qalx',
+  },
+
   nav: {
     home: 'Əsas',
     prayer: 'Namaz',
@@ -45,6 +71,17 @@ const az: TranslationDict = {
   },
 
   home: {
+    remaining: 'qalıb',
+    tomorrow: 'sabah',
+    holyQuran: 'Müqəddəs Quran',
+    resume: 'Davam et',
+    startReading: 'Quran oxumağa başlayın',
+    readingGoal: 'Oxu hədəfi',
+    dayStreak: '{{count}} günlük seriya 🔥',
+    startStreak: 'Seriyaya başlayın!',
+    complete: 'tamam',
+    goalComplete: '✨ Hədəf tamamlandı!',
+    versesToGo: '{{count}} ayə qalıb',
     greeting: 'Assalamu Alaikum',
     fridayGreeting: "Jumu'ah Mubarak",
     detectingLocation: 'Mövqeyiniz müəyyən edilir...',
@@ -87,6 +124,14 @@ const az: TranslationDict = {
   },
 
   prayer: {
+    names: {
+      fajr: 'Fəcr',
+      sunrise: 'Günəş',
+      dhuhr: 'Zöhr',
+      asr: 'Əsr',
+      maghrib: 'Məğrib',
+      isha: 'İşa',
+    },
     title: 'Namaz',
     tracker: 'İzləmə',
     calendar: 'Təqvim',
@@ -133,6 +178,24 @@ const az: TranslationDict = {
   },
 
   dhikr: {
+    tasbeehTitle: 'Təsbeh',
+    digitalCounter: 'Rəqəmsal zikr sayğacı',
+    currentDhikr: 'Cari zikr',
+    complete: 'Tamamlandı!',
+    ofTarget: '{{target}} hədəfindən',
+    percentComplete: '{{percent}}% tamamlandı',
+    sessionsCompleted: '{{count}} seans tamamlandı',
+    targetCount: 'Hədəf sayı',
+    dhikrLabel: 'Zikr',
+    descriptions: {
+      subhanallah: 'Allahı tərifləmək',
+      alhamdulillah: 'Bütün həmd Allah üçündür',
+      allahuakbar: 'Allah ən böyükdür',
+      lailahaillallah: 'Allahdan başqa ilah yoxdur',
+      astaghfirullah: 'Allahdan bağışlanma diləyirəm',
+      lahawla: 'Güc yalnız Allahdandır',
+      subhanallahiwabihamdihi: 'Allaha həmd və tərif',
+    },
     title: 'Dhikr Sayğacı',
     subtitle: 'Dilinizi Allahın zikri ilə nəmləndirin',
     todayCount: 'bu gün',
@@ -148,6 +211,11 @@ const az: TranslationDict = {
   },
 
   qibla: {
+    bearingLine: '{{angle}}° şimaldan · Məkkəyə {{distance}} km',
+    north: 'Şm',
+    east: 'Şr',
+    south: 'C',
+    west: 'Q',
     title: 'Qibla İstiqaməti',
     subtitle: 'Namaz üçün Kəbəyə üz tutun',
     direction: 'İstiqamət',
@@ -286,6 +354,8 @@ const az: TranslationDict = {
     verse: 'Ayah',
     verses: 'ayah',
     bookmarks: 'İşarələr',
+    bookmark: 'İşarə',
+    removeBookmark: 'İşarəni sil',
     noBookmarks: 'Hələ işarə yoxdur',
     noBookmarksDesc: 'Oxuma zamanı ayah-ları işarələyin ki, sonra asanlıqla tapasınız',
     addNote: 'Qeyd Əlavə Et',
@@ -364,6 +434,8 @@ const az: TranslationDict = {
     noVerseResultsOnline: 'Onlayn ayə nəticəsi tapılmadı. Uyğun surə adları göstərilir.',
     surahsMatched: 'surə uyğun gəldi',
     noMatchesFor: '"{{query}}" üçün uyğun nəticə tapılmadı. Fərqli açar sözlər sınayın.',
+    searchFailed: 'Axtarış müvəqqəti olaraq əlçatan deyil',
+    searchFailedDescription: 'Quran axtarış xidmətinə çatmaq mümkün olmadı. Bağlantınızı yoxlayın və yenidən cəhd edin.',
     quickMercy: 'Mərhəmət',
     quickPatience: 'Səbir',
     quickParadise: 'Cənnət',

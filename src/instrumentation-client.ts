@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
+import { sampleRate } from '@/lib/sentry-rate';
 
 /**
  * Client-side Sentry init (Next.js `instrumentation-client.ts` convention).
@@ -8,11 +9,16 @@ import * as Sentry from '@sentry/nextjs';
  * Note: no `debug` option — enabling `debug` in a non-debug (production)
  * bundle makes Sentry refuse to initialize.
  */
+// Tracing every page view is costly for a marketing + app bundle. Sample 10%
+// by default; error replays stay at 100% so failures remain fully observable.
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
-  tracesSampleRate: 1.0,
+  tracesSampleRate: sampleRate(process.env.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE, 0.1),
   replaysOnErrorSampleRate: 1.0,
-  replaysSessionSampleRate: 0.1,
+  replaysSessionSampleRate: sampleRate(
+    process.env.NEXT_PUBLIC_SENTRY_REPLAY_SESSION_SAMPLE_RATE,
+    0
+  ),
   integrations: [
     Sentry.replayIntegration({
       maskAllText: false,

@@ -1,28 +1,50 @@
 'use client';
 
-import { useEffect } from 'react';
-import { initAnalytics, identifyUser, resetUser } from '@/lib/analytics';
+import { useEffect, useState } from 'react';
+import { initAnalytics, identifyUser, resetUser, trackPageView } from '@/lib/analytics';
 import { useSession } from 'next-auth/react';
+import { usePathname } from 'next/navigation';
 
 export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
+  const pathname = usePathname();
+  // The root layout is static, so the admin opt-in is read at runtime instead
+  // of being baked in at build time. Anything uncertain stays disabled.
+  const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
-    initAnalytics();
+    let cancelled = false;
+    fetch('/api/analytics-enabled', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : { enabled: false }))
+      .then((data: { enabled?: boolean }) => {
+        if (!cancelled) setEnabled(data.enabled === true);
+      })
+      .catch(() => {
+        if (!cancelled) setEnabled(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Identify user when session changes
   useEffect(() => {
+    if (enabled) initAnalytics();
+  }, [enabled]);
+
+  // Explicit, sanitized page views (providers' automatic capture is off).
+  useEffect(() => {
+    if (enabled) trackPageView(pathname);
+  }, [enabled, pathname]);
+
+  // Identify by id only; email/name are never sent to analytics providers.
+  useEffect(() => {
+    if (!enabled) return;
     if (status === 'authenticated' && session?.user) {
-      identifyUser(session.user.id!, {
-        email: session.user.email,
-        name: session.user.name,
-        provider: (session.user as { provider?: string }).provider,
-      });
+      identifyUser(session.user.id!);
     } else if (status === 'unauthenticated') {
       resetUser();
     }
-  }, [session, status]);
+  }, [enabled, session, status]);
 
   return <>{children}</>;
 }

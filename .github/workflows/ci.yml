@@ -6,36 +6,49 @@ on:
   pull_request:
     branches: [main, develop, master]
 
-env:
-  DATABASE_URL: ${{ secrets.DATABASE_URL }}
-  NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
-  NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
-  RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-  EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
-  GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-  GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-  GITHUB_CLIENT_ID: ${{ secrets.GITHUB_CLIENT_ID }}
-  GITHUB_CLIENT_SECRET: ${{ secrets.GITHUB_CLIENT_SECRET }}
-  SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-  SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-  SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-  SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
-  UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
-  UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+# Least privilege: every job only reads the repository. Deploy tokens are
+# scoped to the deploy jobs/steps that actually use them.
+permissions:
+  contents: read
+
+# Supersede in-progress PR runs only; never cancel a main-branch run that the
+# VPS deploy workflow may be waiting on.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint-and-typecheck:
     name: Lint & TypeCheck
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Non-secret placeholder so `prisma generate` always has a datasource
+      # shape. Nothing connects to it in this job.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noor_test?schema=public
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Guard against committed secrets and databases
+        run: |
+          if git ls-files | grep -Ei '(^|/)\.env$|\.(db|sqlite)$'; then
+            echo "::error::A .env or database file is tracked. Remove it and rotate any secrets it contained."
+            exit 1
+          fi
+
+      - name: Secret scan (gitleaks)
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 detect \
+            --source=/repo --no-git --config=/repo/.gitleaks.toml --redact
 
       - name: Verify download ZIP is fresh
         run: python3 scripts/create-zip.py --check
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -46,6 +59,9 @@ jobs:
       - name: Generate Prisma Client
         run: npm run db:generate
 
+      - name: Runtime dependency audit
+        run: npm run audit:runtime
+
       - name: Run ESLint
         run: npm run lint
 
@@ -55,6 +71,10 @@ jobs:
   test:
     name: Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Test-only database; no production secrets are exposed to this job.
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noor_test?schema=public
     services:
       postgres:
         image: postgres:16-alpine
@@ -62,7 +82,8 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: noor_test
-        ports: 5432:5432
+        ports:
+          - 5432:5432
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -70,10 +91,12 @@ jobs:
           --health-retries 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -86,24 +109,53 @@ jobs:
 
       - name: Run migrations
         run: npm run db:migrate:deploy
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noor_test?schema=public
 
-      - name: Run tests
-        run: npm test
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noor_test?schema=public
+      - name: Assert hand-written indexes survived the migration
+        run: npm run db:check-indexes
+
+      - name: Run tests with coverage
+        run: npm run test:coverage
+
+      - name: Upload coverage summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-summary
+          path: coverage/coverage-summary.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   build:
     name: Build
     runs-on: ubuntu-latest
     needs: [lint-and-typecheck, test]
+    timeout-minutes: 35
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noor_test?schema=public
+    services:
+      # E2E runs the standalone server against a migrated database. The build
+      # itself never connects.
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: noor_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -114,13 +166,79 @@ jobs:
       - name: Generate Prisma Client
         run: npm run db:generate
 
+      - name: Run migrations
+        run: npm run db:migrate:deploy
+
       - name: Build Next.js app
         run: npm run build
         env:
           NEXT_PUBLIC_VERCEL_URL: ${{ secrets.VERCEL_URL }}
+          # Source-map upload only. Scoped to this step so `npm ci` and
+          # `prisma generate` never see the token.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+
+      - name: Check JS bundle budget
+        run: npm run check:bundle
+
+      # `next build` does not copy these into the standalone output; the VPS
+      # deploy script does the same staging before starting the server.
+      - name: Stage standalone static assets
+        run: |
+          cp -r public .next/standalone/public
+          cp -r .next/static .next/standalone/.next/static
+
+      - name: Lighthouse budgets (landing page)
+        run: npx --yes @lhci/cli@0.16.1 autorun
+        env:
+          # Dummy, non-secret values required by the production startup guard.
+          # The landing page is static; nothing here reaches a real provider.
+          NEXTAUTH_SECRET: lighthouse-ci-only-nextauth-secret-0123456789
+          ADMIN_SECRET: lighthouse-ci-only-admin-secret-0123456789
+          ADMIN_PASSWORD: lighthouse-ci-admin-password
+          NEXTAUTH_URL: https://noor.app
+          NEXT_PUBLIC_SITE_URL: https://noor.app
+          EMAIL_FROM: "Noor <lighthouse@noor.app>"
+          RESEND_API_KEY: re_lighthouse_ci_dummy
+          TRUSTED_PROXY_COUNT: '1'
+
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci
+          retention-days: 7
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E smoke tests
+        run: npm run e2e
+        env:
+          E2E_PORT: '3100'
+          # Dummy, non-secret values required by the production startup guard;
+          # the smoke tests never authenticate or call a real provider.
+          NEXTAUTH_SECRET: lighthouse-ci-only-nextauth-secret-0123456789
+          ADMIN_SECRET: lighthouse-ci-only-admin-secret-0123456789
+          ADMIN_PASSWORD: lighthouse-ci-admin-password
+          NEXTAUTH_URL: https://noor.app
+          NEXT_PUBLIC_SITE_URL: https://noor.app
+          EMAIL_FROM: "Noor <lighthouse@noor.app>"
+          RESEND_API_KEY: re_lighthouse_ci_dummy
+          TRUSTED_PROXY_COUNT: '1'
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nextjs-build
           path: |
@@ -133,13 +251,15 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     if: github.event_name == 'pull_request'
+    timeout-minutes: 15
+    # Vercel credentials are scoped to this job only.
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: nextjs-build
           path: .
@@ -148,7 +268,7 @@ jobs:
         # Skip (green) until Vercel secrets are configured; a missing token must
         # not make every PR red. `secrets` is not allowed inside `if:`.
         if: ${{ env.VERCEL_TOKEN != '' && env.VERCEL_ORG_ID != '' && env.VERCEL_PROJECT_ID != '' }}
-        uses: amondnet/vercel-action@v25
+        uses: amondnet/vercel-action@16e87c0a08142b0d0d33b76aeaf20823c381b9b9 # v25
         with:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
@@ -161,13 +281,15 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     environment: production
+    timeout-minutes: 15
+    # Vercel credentials are scoped to this job only.
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: nextjs-build
           path: .
@@ -175,7 +297,7 @@ jobs:
       - name: Deploy to Vercel Production
         # Skip (green) until Vercel secrets are configured.
         if: ${{ env.VERCEL_TOKEN != '' && env.VERCEL_ORG_ID != '' && env.VERCEL_PROJECT_ID != '' }}
-        uses: amondnet/vercel-action@v25
+        uses: amondnet/vercel-action@16e87c0a08142b0d0d33b76aeaf20823c381b9b9 # v25
         with:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}

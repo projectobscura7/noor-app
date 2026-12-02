@@ -160,7 +160,7 @@ export default function CommandPalette() {
                 <button
                   key={surah.number}
                   data-index={index}
-                  className={`w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-colors duration-100 ${
+                  className={`w-full flex items-center gap-3 p-2.5 rounded-xl text-start transition-colors duration-100 ${
                     index === selectedIndex
                       ? 'bg-emerald-50 dark:bg-emerald-950/40'
                       : 'hover:bg-muted/50'

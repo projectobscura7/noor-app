@@ -2,6 +2,9 @@ import type { TranslationDict } from '../types';
 
 const en: TranslationDict = {
   common: {
+    refresh: 'Refresh',
+    change: 'Change',
+    read: 'Read',
     loading: 'Loading Noor...',
     offline: 'Offline',
     back: 'Back',
@@ -30,6 +33,29 @@ const en: TranslationDict = {
     cached: 'Cached',
   },
 
+  a11y: {
+    collapseSidebar: 'Collapse sidebar',
+    expandSidebar: 'Expand sidebar',
+    previousSurah: 'Previous surah',
+    nextSurah: 'Next surah',
+    jumpToSurah: 'Jump to surah',
+    surahInfo: 'Surah information',
+    pageSettings: 'Page settings',
+    exportBookmarks: 'Export bookmarks',
+    importBookmarks: 'Import bookmarks',
+    editNote: 'Edit note',
+    assignCollection: 'Assign to collection',
+    deleteBookmark: 'Delete bookmark',
+    deleteCollection: 'Delete collection',
+    playbackOptions: 'Playback options',
+    replayAyah: 'Replay ayah',
+    previousAyah: 'Previous ayah',
+    nextAyah: 'Next ayah',
+    stop: 'Stop',
+    playbackPosition: 'Playback position',
+    scrollToTop: 'Scroll to top',
+  },
+
   nav: {
     home: 'Home',
     prayer: 'Prayer',
@@ -45,6 +71,17 @@ const en: TranslationDict = {
   },
 
   home: {
+    remaining: 'remaining',
+    tomorrow: 'tomorrow',
+    holyQuran: 'Holy Quran',
+    resume: 'Resume',
+    startReading: 'Start reading the Quran',
+    readingGoal: 'Reading Goal',
+    dayStreak: '{{count}} day streak 🔥',
+    startStreak: 'Start your streak!',
+    complete: 'complete',
+    goalComplete: '✨ Goal complete!',
+    versesToGo: '{{count}} verses to go',
     greeting: 'Assalamu Alaikum',
     fridayGreeting: "Jumu'ah Mubarak",
     detectingLocation: 'Detecting your location...',
@@ -87,6 +124,14 @@ const en: TranslationDict = {
   },
 
   prayer: {
+    names: {
+      fajr: 'Fajr',
+      sunrise: 'Sunrise',
+      dhuhr: 'Dhuhr',
+      asr: 'Asr',
+      maghrib: 'Maghrib',
+      isha: 'Isha',
+    },
     title: 'Prayer',
     tracker: 'Tracker',
     calendar: 'Calendar',
@@ -133,6 +178,24 @@ const en: TranslationDict = {
   },
 
   dhikr: {
+    tasbeehTitle: 'Tasbeeh',
+    digitalCounter: 'Digital Dhikr Counter',
+    currentDhikr: 'Current Dhikr',
+    complete: 'Complete!',
+    ofTarget: 'of {{target}}',
+    percentComplete: '{{percent}}% complete',
+    sessionsCompleted: '{{count}} sessions completed',
+    targetCount: 'Target Count',
+    dhikrLabel: 'Dhikr',
+    descriptions: {
+      subhanallah: 'Glory be to Allah',
+      alhamdulillah: 'All praise is for Allah',
+      allahuakbar: 'Allah is the Greatest',
+      lailahaillallah: 'There is no god but Allah',
+      astaghfirullah: 'I seek forgiveness from Allah',
+      lahawla: 'No power except with Allah',
+      subhanallahiwabihamdihi: 'Glory & Praise to Allah',
+    },
     title: 'Dhikr Counter',
     subtitle: 'Keep your tongue moist with the remembrance of Allah',
     todayCount: 'today',
@@ -148,6 +211,11 @@ const en: TranslationDict = {
   },
 
   qibla: {
+    bearingLine: '{{angle}}° from North · {{distance}} km to Makkah',
+    north: 'N',
+    east: 'E',
+    south: 'S',
+    west: 'W',
     title: 'Qibla Direction',
     subtitle: 'Face the Kaaba for your prayers',
     direction: 'Direction',
@@ -286,6 +354,8 @@ const en: TranslationDict = {
     verse: 'Verse',
     verses: 'verses',
     bookmarks: 'Bookmarks',
+    bookmark: 'Bookmark',
+    removeBookmark: 'Remove bookmark',
     noBookmarks: 'No bookmarks yet',
     noBookmarksDesc: 'Bookmark verses while reading to find them later',
     addNote: 'Add Note',
@@ -365,6 +435,8 @@ const en: TranslationDict = {
     noVerseResultsOnline: 'No verse results found online. Showing matching surah names.',
     surahsMatched: 'surahs matched',
     noMatchesFor: 'No matches for "{{query}}". Try different keywords.',
+    searchFailed: 'Search is temporarily unavailable',
+    searchFailedDescription: 'The Quran search service could not be reached. Check your connection and try again.',
     quickMercy: 'Mercy',
     quickPatience: 'Patience',
     quickParadise: 'Paradise',

@@ -1,30 +1,87 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen, Search, Bookmark, Settings, Library,
-  FolderOpen, BarChart3, Brain, GraduationCap, ChevronLeft, Languages,
+  FolderOpen, BarChart3, Brain, ChevronLeft, Languages, Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTheme } from 'next-themes';
 import { useQuranStore } from '@/stores/useQuranStore';
+import { useT } from '@/lib/i18n';
+// The default view stays eager so opening the Quran never waits on a chunk.
 import SurahList from '@/components/quran/SurahList';
-import JuzList from '@/components/quran/JuzList';
-import ReaderView from '@/components/quran/ReaderView';
-import AudioPlayer from '@/components/quran/AudioPlayer';
-import SearchView from '@/components/quran/SearchView';
-import BookmarksView from '@/components/quran/BookmarksView';
-import CollectionsView from '@/components/quran/CollectionsView';
-import StatisticsView from '@/components/quran/StatisticsView';
-import MemorizationView from '@/components/quran/MemorizationView';
-import TranslationsLibrary from '@/components/quran/TranslationsLibrary';
-import SettingsPanel from '@/components/quran/SettingsPanel';
-import DownloadCenter from '@/components/quran/DownloadCenter';
-import OnboardingScreen from '@/components/quran/OnboardingScreen';
-import CommandPalette from '@/components/quran/CommandPalette';
-import DevToolsMenu from '@/components/quran/DevToolsMenu';
 import type { ViewType } from '@/lib/quran-types';
+
+function ViewLoading() {
+  return (
+    <div className="flex h-full min-h-[240px] items-center justify-center">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
+// One chunk per view: the reader/player/download center are heavy and only
+// needed when the user actually opens them. The previous eager import graph
+// put all 15 views in the first /quran chunk.
+const JuzList = dynamic(() => import('@/components/quran/JuzList'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const ReaderView = dynamic(() => import('@/components/quran/ReaderView'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const AudioPlayer = dynamic(() => import('@/components/quran/AudioPlayer'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const SearchView = dynamic(() => import('@/components/quran/SearchView'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const BookmarksView = dynamic(() => import('@/components/quran/BookmarksView'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const CollectionsView = dynamic(() => import('@/components/quran/CollectionsView'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const StatisticsView = dynamic(() => import('@/components/quran/StatisticsView'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const MemorizationView = dynamic(() => import('@/components/quran/MemorizationView'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const TranslationsLibrary = dynamic(
+  () => import('@/components/quran/TranslationsLibrary'),
+  { ssr: false, loading: () => <ViewLoading /> }
+);
+const SettingsPanel = dynamic(() => import('@/components/quran/SettingsPanel'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const DownloadCenter = dynamic(() => import('@/components/quran/DownloadCenter'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const OnboardingScreen = dynamic(() => import('@/components/quran/OnboardingScreen'), {
+  ssr: false,
+  loading: () => <ViewLoading />,
+});
+const CommandPalette = dynamic(() => import('@/components/quran/CommandPalette'), {
+  ssr: false,
+  loading: () => null,
+});
+const DevToolsMenu = dynamic(() => import('@/components/quran/DevToolsMenu'), {
+  ssr: false,
+  loading: () => null,
+});
 
 const mainNavItems: { id: ViewType; label: string; icon: typeof BookOpen }[] = [
   { id: 'surah-list', label: 'Surahs', icon: BookOpen },
@@ -41,7 +98,6 @@ const allNavItems: { id: ViewType; label: string; icon: typeof BookOpen; descrip
   { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark, description: 'Saved verses' },
   { id: 'juz-list', label: 'Juz Index', icon: Library, description: 'Browse 30 Juz of Quran' },
   { id: 'memorization', label: 'Memorize', icon: Brain, description: 'Practice memorization' },
-  { id: 'study-plan', label: 'Study Plan', icon: GraduationCap, description: 'Plan your study' },
   { id: 'collections', label: 'Collections', icon: FolderOpen, description: 'Organize bookmarks' },
   { id: 'translations-library', label: 'Translations', icon: Languages, description: 'Browse translations & languages' },
   { id: 'statistics', label: 'Statistics', icon: BarChart3, description: 'Track progress' },
@@ -51,6 +107,7 @@ const allNavItems: { id: ViewType; label: string; icon: typeof BookOpen; descrip
 export default function QuranApp() {
   const { currentView, setCurrentView, setSidebarOpen, bookmarks, currentSurah } = useQuranStore();
   const { resolvedTheme } = useTheme();
+  const t = useT();
   const [showMore, setShowMore] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
@@ -72,12 +129,8 @@ export default function QuranApp() {
       case 'statistics': return <StatisticsView />;
       case 'memorization': return <MemorizationView />;
       case 'translations-library': return <TranslationsLibrary />;
-      // These two existed but were never wired: the dev-tools menu and the
-      // sidebar could navigate to them and silently fell back to the surah
-      // list, so "Settings" and "Download Center" looked broken.
       case 'settings': return <SettingsPanel />;
       case 'download-center': return <DownloadCenter />;
-      case 'study-plan': return null;
       default: return <SurahList />;
     }
   };
@@ -98,7 +151,7 @@ export default function QuranApp() {
 
       {/* ═══════════ DESKTOP SIDEBAR ═══════════ */}
       <aside
-        className={`hidden lg:flex flex-col bg-card border-r border-border/50 transition-all duration-300 shrink-0 ${
+        className={`hidden lg:flex flex-col bg-card border-e border-border/50 transition-all duration-300 shrink-0 ${
           desktopSidebarOpen ? 'w-64' : 'w-[72px]'
         }`}
       >
@@ -129,6 +182,10 @@ export default function QuranApp() {
             size="icon"
             className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/60 shrink-0"
             onClick={() => setDesktopSidebarOpen(!desktopSidebarOpen)}
+            aria-label={
+              desktopSidebarOpen ? t('a11y.collapseSidebar') : t('a11y.expandSidebar')
+            }
+            aria-expanded={desktopSidebarOpen}
           >
             <ChevronLeft className={`h-4 w-4 transition-transform ${desktopSidebarOpen ? '' : 'rotate-180'}`} />
           </Button>
@@ -151,6 +208,7 @@ export default function QuranApp() {
                     : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
                 }`}
                 title={!desktopSidebarOpen ? item.label : undefined}
+                aria-label={!desktopSidebarOpen ? item.label : undefined}
               >
                 <div
                   className={`shrink-0 flex items-center justify-center rounded-lg transition-colors ${
@@ -167,7 +225,7 @@ export default function QuranApp() {
                   />
                 </div>
                 {desktopSidebarOpen && (
-                  <div className="flex-1 min-w-0 text-left">
+                  <div className="flex-1 min-w-0 text-start">
                     <p className="text-sm font-medium truncate">{item.label}</p>
                     <p className="text-[10px] text-muted-foreground truncate">{item.description}</p>
                   </div>
@@ -230,7 +288,7 @@ export default function QuranApp() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 20, scale: 0.95 }}
                 transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                className="fixed bottom-16 left-2 right-2 sm:left-auto sm:right-4 sm:w-80 z-50 bg-card rounded-2xl shadow-2xl border border-border/50 overflow-hidden lg:hidden"
+                className="fixed bottom-16 start-2 end-2 sm:start-auto sm:end-4 sm:w-80 z-50 bg-card rounded-2xl shadow-2xl border border-border/50 overflow-hidden lg:hidden"
               >
                 <div className="p-3">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-2">More Options</p>
@@ -242,7 +300,7 @@ export default function QuranApp() {
                         return (
                           <button
                             key={item.id}
-                            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-muted/60 transition-colors text-left group"
+                            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-muted/60 transition-colors text-start group"
                             onClick={() => handleNav(item.id)}
                           >
                             <div className="w-9 h-9 rounded-xl bg-muted/60 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/30 flex items-center justify-center transition-colors">

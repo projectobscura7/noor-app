@@ -24,6 +24,32 @@ export default defineConfig({
      *  - LOG_LEVEL=error keeps the structured logger quiet during tests,
      *  - the Upstash vars are blanked so the L2 cache/limiter stay in-memory.
      */
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json-summary'],
+      include: ['src/lib/**/*.ts', 'src/app/api/**/*.ts'],
+      exclude: [
+        'src/**/__tests__/**',
+        'src/**/*.test.ts',
+        'src/lib/i18n/locales/**',
+        'src/lib/ebooks-static.ts',
+        'src/lib/verse-of-the-day.ts',
+        'src/lib/quran-types.ts',
+        'src/lib/postgres-migration.ts',
+      ],
+      /**
+       * Baseline measured 2026-12-02 (Node 24): lines 86.02, statements 83.78,
+       * functions 78.93, branches 78.50 after the jsdom hook suites. The floors
+       * sit ~5 points lower so Node/platform variance cannot make CI flaky.
+       * The 80% lib/API target is met on statements and lines.
+       */
+      thresholds: {
+        lines: 80,
+        statements: 78,
+        functions: 73,
+        branches: 73,
+      },
+    },
     env: {
       ADMIN_PASSWORD: 'test-admin-password',
       ADMIN_SECRET: 'test-admin-secret',

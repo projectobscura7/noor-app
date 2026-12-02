@@ -7,10 +7,25 @@ import { getDb } from '@/lib/db';
  * modules only export Next.js page keys (metadata, default, …) — Next's
  * generated route types reject extra exports from page files.
  *
- * All functions mirror the previous behavior: published content only,
- * publishedAt <= now, and an empty array instead of throwing when the DB
- * is unavailable.
+ * Lists are paginated in SQL, not in memory: `findMany` fetches one page and a
+ * parallel `count` supplies the total. The previous code read every published
+ * row (and, for FAQs, every full HTML body) on each request.
  */
+
+const DEFAULT_PAGE_SIZE = 100;
+const MAX_PAGE_SIZE = 100;
+
+export interface CmsPageOptions {
+  tag?: string;
+  search?: string;
+  skip?: number;
+  take?: number;
+}
+
+export interface CmsPage<T> {
+  items: T[];
+  total: number;
+}
 
 const LIST_SELECT = {
   id: true,
@@ -52,71 +67,97 @@ function buildWhere(tag?: string, search?: string): Prisma.BlogPostWhereInput {
   return where;
 }
 
-export async function getPublishedPosts(tag?: string, search?: string) {
+function pageArgs(opts: CmsPageOptions): { skip: number; take: number } {
+  const skip = Math.max(0, Math.floor(opts.skip ?? 0));
+  const take = Math.min(
+    MAX_PAGE_SIZE,
+    Math.max(1, Math.floor(opts.take ?? DEFAULT_PAGE_SIZE))
+  );
+  return { skip, take };
+}
+
+async function fetchPage<T extends Prisma.BlogPostSelect>(
+  select: T,
+  opts: CmsPageOptions
+): Promise<CmsPage<Prisma.BlogPostGetPayload<{ select: T }>>> {
   const db = getDb();
+  const where = buildWhere(opts.tag, opts.search);
+  const { skip, take } = pageArgs(opts);
+
   try {
-    return await db.blogPost.findMany({
-      where: buildWhere(tag, search),
-      orderBy: { publishedAt: 'desc' },
-      select: LIST_SELECT,
-    });
+    const [items, total] = await Promise.all([
+      db.blogPost.findMany({
+        where,
+        orderBy: { publishedAt: 'desc' },
+        select,
+        skip,
+        take,
+      }),
+      db.blogPost.count({ where }),
+    ]);
+    return { items, total };
   } catch {
-    return [];
+    return { items: [], total: 0 };
   }
+}
+
+export function getPublishedPostsPage(
+  opts: CmsPageOptions = {}
+): Promise<CmsPage<Prisma.BlogPostGetPayload<{ select: typeof LIST_SELECT }>>> {
+  return fetchPage(LIST_SELECT, opts);
+}
+
+export function getFAQsPage(
+  opts: CmsPageOptions = {}
+): Promise<CmsPage<Prisma.BlogPostGetPayload<{ select: typeof LIST_WITH_CONTENT_SELECT }>>> {
+  return fetchPage(LIST_WITH_CONTENT_SELECT, opts);
+}
+
+export function getGuidesPage(
+  opts: CmsPageOptions = {}
+): Promise<CmsPage<Prisma.BlogPostGetPayload<{ select: typeof LIST_SELECT }>>> {
+  return fetchPage(LIST_SELECT, opts);
+}
+
+export function getTutorialsPage(
+  opts: CmsPageOptions = {}
+): Promise<CmsPage<Prisma.BlogPostGetPayload<{ select: typeof LIST_SELECT }>>> {
+  return fetchPage(LIST_SELECT, opts);
+}
+
+/* Backwards-compatible list helpers used by the legacy root pages. They keep
+ * the same signatures but are capped at one page of 100 rows. */
+
+export async function getPublishedPosts(tag?: string, search?: string) {
+  return (await getPublishedPostsPage({ tag, search })).items;
 }
 
 export async function getFAQs(tag?: string, search?: string) {
-  const db = getDb();
-  try {
-    return await db.blogPost.findMany({
-      where: buildWhere(tag, search),
-      orderBy: { publishedAt: 'desc' },
-      select: LIST_WITH_CONTENT_SELECT,
-    });
-  } catch {
-    return [];
-  }
+  return (await getFAQsPage({ tag, search })).items;
 }
 
 export async function getGuides(tag?: string, search?: string) {
-  const db = getDb();
-  try {
-    return await db.blogPost.findMany({
-      where: buildWhere(tag, search),
-      orderBy: { publishedAt: 'desc' },
-      select: LIST_SELECT,
-    });
-  } catch {
-    return [];
-  }
+  return (await getGuidesPage({ tag, search })).items;
 }
 
 export async function getTutorials(tag?: string, search?: string) {
-  const db = getDb();
-  try {
-    return await db.blogPost.findMany({
-      where: buildWhere(tag, search),
-      orderBy: { publishedAt: 'desc' },
-      select: LIST_SELECT,
-    });
-  } catch {
-    return [];
-  }
+  return (await getTutorialsPage({ tag, search })).items;
 }
 
-export async function getAllTags() {
+/**
+ * Distinct published tags. Aggregated in Postgres instead of transferring
+ * every post's tag array to Node and flattening it there.
+ */
+export async function getAllTags(): Promise<string[]> {
   const db = getDb();
   try {
-    const posts = await db.blogPost.findMany({
-      where: {
-        status: 'PUBLISHED',
-        publishedAt: { lte: new Date() },
-      },
-      select: { tags: true },
-    });
-    const allTags = new Set<string>();
-    posts.forEach((post) => post.tags.forEach((tag) => allTags.add(tag)));
-    return Array.from(allTags).sort();
+    const rows = await db.$queryRaw<{ tag: string }[]>`
+      SELECT DISTINCT unnest("tags") AS tag
+      FROM "BlogPost"
+      WHERE "status" = 'PUBLISHED' AND "publishedAt" <= NOW()
+      ORDER BY tag
+    `;
+    return rows.map((row) => row.tag).filter(Boolean);
   } catch {
     return [];
   }

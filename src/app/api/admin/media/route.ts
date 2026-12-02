@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/api-helpers';
 import { db, isDbAvailable } from '@/lib/db';
 import { basename } from 'path';
-import { checkAdminAuth } from '@/lib/admin-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
 import { putObject, deleteObject } from '@/lib/storage';
+import { parsePagination } from '@/lib/pagination';
 
 const log = createLogger('admin/media');
 
@@ -31,17 +32,19 @@ const ALLOWED_MIME_PREFIXES = ['image/', 'application/pdf', 'application/epub'];
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB
 
 export async function GET(request: NextRequest) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   if (!(await isDbAvailable())) {
     return NextResponse.json([], { headers: NO_STORE });
   }
 
   try {
+    const { limit, offset } = parsePagination(new URL(request.url).searchParams);
     const media = await db.mediaFile.findMany({
       orderBy: { createdAt: 'desc' },
+      take: limit,
+      skip: offset,
     });
     return NextResponse.json(media, { headers: NO_STORE });
   } catch (error) {
@@ -51,9 +54,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   if (!(await isDbAvailable())) {
     return NextResponse.json({ error: 'File uploads require a persistent database' }, { status: 503 });
@@ -135,9 +137,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   if (!(await isDbAvailable())) {
     return NextResponse.json({ success: false, error: 'Requires persistent database' }, { status: 503 });

@@ -70,6 +70,10 @@ export interface Bookmark {
     collectionId?: string;
     note?: string;
     createdAt: string;
+    /** Last local/server edit; drives newest-wins note conflicts. */
+    updatedAt?: string;
+    /** Set by local edits, cleared after a successful upload. */
+    dirty?: boolean;
   }
 
 export interface BookmarkCollection {
@@ -78,6 +82,8 @@ export interface BookmarkCollection {
     description?: string;
     color?: string;
     createdAt: string;
+    updatedAt?: string;
+    dirty?: boolean;
 }
 
 export interface ReadingProgress {
@@ -121,7 +127,7 @@ export interface AppSettings {
 }
 
 export type ViewType = 'surah-list' | 'juz-list' | 'reader' | 'search' | 'bookmarks' | 'settings' | 'collections' |
-'statistics' | 'memorization' | 'study-plan' | 'translations-library' | 'download-center';
+'statistics' | 'memorization' | 'translations-library' | 'download-center';
 
 // Tajweed rule identifiers (from quran-tajweed edition)
 export interface TajweedRule {

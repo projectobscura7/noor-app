@@ -1,4 +1,5 @@
 import { getDb } from '@/lib/db';
+import { getClientIp } from '@/lib/rate-limit';
 import { randomBytes } from 'crypto';
 
 export interface ClientInfo {
@@ -9,31 +10,24 @@ export interface ClientInfo {
 }
 
 export function getClientInfo(req: Request | { headers: Record<string, string | string[] | undefined> }): ClientInfo {
-  // Handle both Web Request API and Node.js IncomingMessage-style objects
-  let ip: string;
-  let userAgent: string;
+  // One trust policy for every caller: only proxies appended by
+  // TRUSTED_PROXY_COUNT are honored. Reading the left-most XFF blindly let a
+  // client spoof the IP stored on its session/audit rows.
+  const ip = getClientIp(req as Request | { headers: Record<string, unknown> });
 
+  // Handle both Web Request API and Node.js IncomingMessage-style objects
+  let userAgent: string;
   if (req && typeof req.headers?.get === 'function') {
-    // Web Request API (standard fetch Request)
-    ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-      || req.headers.get('x-real-ip')
-      || 'unknown';
     userAgent = req.headers.get('user-agent') || 'unknown';
   } else {
-    // Node.js IncomingMessage-style object
-    const headers = req?.headers as Record<string, string | string[] | undefined> || {};
-    const xff = headers['x-forwarded-for'];
-    const xffValue = Array.isArray(xff) ? xff[0] : xff;
-    ip = (typeof xffValue === 'string' ? xffValue.split(',')[0]?.trim() : undefined)
-      || (typeof headers['x-real-ip'] === 'string' ? headers['x-real-ip'] : undefined)
-      || 'unknown';
-    userAgent = (typeof headers['user-agent'] === 'string' ? headers['user-agent'] 
-      : Array.isArray(headers['user-agent']) ? headers['user-agent'][0] 
+    const headers = (req?.headers as Record<string, string | string[] | undefined>) || {};
+    userAgent = (typeof headers['user-agent'] === 'string' ? headers['user-agent']
+      : Array.isArray(headers['user-agent']) ? headers['user-agent'][0]
       : 'unknown');
   }
-  
+
   const deviceInfo = parseDeviceInfo(userAgent);
-  
+
   return { ip, userAgent, deviceInfo, location: undefined };
 }
 

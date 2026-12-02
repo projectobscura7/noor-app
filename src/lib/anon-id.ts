@@ -51,20 +51,30 @@ function isValidSignature(id: string, signature: string): boolean {
   return timingSafeEqual(expected, provided);
 }
 
+/** Parse a signed cookie value, returning the id only when the HMAC matches. */
+function readSignedId(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const separator = raw.indexOf('.');
+  if (separator <= 0) return null;
+  const id = raw.slice(0, separator);
+  const signature = raw.slice(separator + 1);
+  return isValidSignature(id, signature) ? id : null;
+}
+
+/**
+ * Returns the visitor's signed anonymous id, or null when no valid cookie is
+ * present. Never mints a cookie — claim flows must not create a bucket.
+ */
+export async function getAnonymousId(): Promise<string | null> {
+  const store = await cookies();
+  return readSignedId(store.get(COOKIE_NAME)?.value);
+}
+
 /** Returns the visitor's signed anonymous id, minting the cookie if needed. */
 export async function getOrCreateAnonymousId(): Promise<string> {
   const store = await cookies();
-  const raw = store.get(COOKIE_NAME)?.value;
-
-  if (raw) {
-    const separator = raw.indexOf('.');
-    if (separator > 0) {
-      const id = raw.slice(0, separator);
-      const signature = raw.slice(separator + 1);
-      if (isValidSignature(id, signature)) return id;
-    }
-    // Forged or stale-format cookie: fall through and re-mint below.
-  }
+  const existing = readSignedId(store.get(COOKIE_NAME)?.value);
+  if (existing) return existing;
 
   const id = randomBytes(16).toString('hex');
   store.set(COOKIE_NAME, `${id}.${sign(id)}`, {

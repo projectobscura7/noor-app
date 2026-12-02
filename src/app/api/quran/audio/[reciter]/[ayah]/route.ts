@@ -3,6 +3,7 @@ import { AUDIO_CDN_BASE, EVERYAYAH_BASE, VERSES_AUDIO_BASE } from '@/lib/api-con
 import { fetchStreamWithFailover } from '@/lib/fetch-with-failover';
 import { getSurahAndAyah } from '@/lib/audio-cache';
 import { ISLAMIC_TO_VERSES } from '@/lib/audio-upstreams';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 // D6: allow long-lived responses on Vercel (bytes stream for as long as needed)
 export const maxDuration = 60;
@@ -39,6 +40,10 @@ export async function GET(
   { params }: { params: Promise<{ reciter: string; ayah: string }> },
 ) {
   const { reciter, ayah: ayahStr } = await params;
+
+  if (!(await checkRateLimit(`audio-ayah:${getClientIp(request)}`, { limit: 300, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
 
   const ayahNum = Number(ayahStr);
   if (!Number.isInteger(ayahNum) || ayahNum < 1 || ayahNum > 6236) {

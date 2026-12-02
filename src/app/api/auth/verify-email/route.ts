@@ -1,3 +1,4 @@
+import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getDb } from '@/lib/db';
@@ -20,7 +21,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Too many requests. Please wait a minute.' }, { status: 429 });
     }
 
-    const parsed = schema.safeParse(await req.json());
+    const parsed = await parseJsonBody(req, schema);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 400 });
     }

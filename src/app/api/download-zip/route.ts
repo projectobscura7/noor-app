@@ -10,6 +10,7 @@ import { stat } from 'fs/promises';
 import { Readable } from 'stream';
 import { join } from 'path';
 import { createLogger } from '@/lib/logger';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const log = createLogger('download-zip');
 
@@ -17,6 +18,11 @@ const log = createLogger('download-zip');
 export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
+  // 31 MB per request — cap the damage from a download loop.
+  if (!(await checkRateLimit(`download-zip:${getClientIp(request)}`, { limit: 30, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
+
   const zipPath = join(process.cwd(), 'public', 'noor-app.zip');
 
   let fileStat;

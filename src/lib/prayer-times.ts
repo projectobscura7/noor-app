@@ -158,10 +158,12 @@ function fixHour24(hour: number): number {
   return hour;
 }
 
-// Wraps to [0, 1) — used only for intermediate astronomical angles
+// Wraps an angle (in degrees) to [0, 360) — used by the sun position.
+// The previous implementation wrapped to [0, 1), which collapsed the solar
+// periodic terms and made every day of the year return nearly the same times.
 function fixAngle(angle: number): number {
-  angle = angle - Math.floor(angle);
-  if (angle < 0) angle += 1;
+  angle = angle % 360;
+  if (angle < 0) angle += 360;
   return angle;
 }
 
@@ -171,9 +173,11 @@ function sunPosition(jd: number): SunPosition {
   const q = fixAngle(280.459 + 0.98564736 * D);
   const L = fixAngle(q + 1.915 * Math.sin(toRadians(g)) + 0.02 * Math.sin(toRadians(2 * g)));
   const e = 23.439 - 0.00000036 * D;
-  const RA = toDegrees(Math.atan2(Math.cos(toRadians(e)) * Math.sin(toRadians(L)), Math.cos(toRadians(L)))) / 15;
+  const RA = fixHour24(
+    toDegrees(Math.atan2(Math.cos(toRadians(e)) * Math.sin(toRadians(L)), Math.cos(toRadians(L)))) / 15
+  );
   const declination = toDegrees(Math.asin(Math.sin(toRadians(e)) * Math.sin(toRadians(L))));
-  const equation = q / 15 - fixAngle(RA);
+  const equation = q / 15 - RA;
   return { declination, equation };
 }
 
@@ -212,8 +216,12 @@ function sunAngleTime(angle: number, noon: number, lat: number, declination: num
 function asrTime(factor: number, noon: number, lat: number, declination: number): number {
   const a = toRadians(lat);
   const d = toRadians(declination);
-  const alpha = toDegrees(Math.atan(1 / (factor + Math.tan(Math.abs(a - d))))) / 15;
-  return fixHour24(noon + alpha);
+  // Asr altitude: cot(alt) = shadowFactor + tan|lat - decl|. The altitude must
+  // then go through the hour-angle formula above — dividing the altitude by 15
+  // directly (the previous implementation) produced times ~2h early and made
+  // the Hanafi school earlier than Shafi'i.
+  const altitude = toDegrees(Math.atan(1 / (factor + Math.tan(Math.abs(a - d)))));
+  return sunAngleTime(altitude, noon, lat, declination, false);
 }
 
 function formatTime(hours: number): string {

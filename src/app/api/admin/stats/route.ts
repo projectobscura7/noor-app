@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/api-helpers';
 import { db, isDbAvailable } from '@/lib/db';
-import { checkAdminAuth } from '@/lib/admin-auth';
 
 // D6: aggregate counts are fast; 30s is ample
 export const maxDuration = 30;
@@ -21,9 +21,8 @@ const FALLBACK_STATS = {
 };
 
 export async function GET(request: NextRequest) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   if (!(await isDbAvailable())) {
     return NextResponse.json(FALLBACK_STATS);

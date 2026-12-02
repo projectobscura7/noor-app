@@ -1,0 +1,68 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * Public-route smoke tests (OPS-02).
+ *
+ * These guard the four highest-traffic entry points against build, routing and
+ * rendering regressions. Deeper flows (auth, bookmark sync) stay in unit/API
+ * tests until an authenticated E2E fixture exists.
+ */
+const routes = [
+  { path: '/en', title: /Noor/, name: 'English landing page' },
+  { path: '/en/quran', title: /Quran/i, name: 'Quran' },
+  { path: '/en/prayer-times', title: /Prayer Times/i, name: 'Prayer times' },
+  { path: '/en/dhikr', title: /Dhikr/i, name: 'Dhikr counter' },
+  { path: '/en/login', title: /Login/i, name: 'Login' },
+  { path: '/en/terms', title: /Terms of Service/i, name: 'Terms of service' },
+  { path: '/en/privacy', title: /Privacy Policy/i, name: 'Privacy policy' },
+] as const;
+
+for (const route of routes) {
+  test(`${route.name} responds 200 with its document title`, async ({ page }) => {
+    const response = await page.goto(route.path, { waitUntil: 'domcontentloaded' });
+
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveTitle(route.title);
+  });
+}
+
+test('login page renders the credential form', async ({ page }) => {
+  await page.goto('/en/login');
+
+  await expect(page.locator('#email')).toBeVisible();
+  await expect(page.locator('#password')).toBeVisible();
+});
+
+test('restores the persisted in-app locale without a hydration mismatch', async ({ page }) => {
+  const hydrationErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return;
+    const text = message.text();
+    // Dev builds name the mismatch; production builds report #418/#423.
+    if (/hydrat|did not match|#418|#423/i.test(text)) hydrationErrors.push(text);
+  });
+
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'noor-i18n-locale',
+      JSON.stringify({ state: { locale: 'tr' }, version: 0 })
+    );
+  });
+
+  await page.goto('/en/prayer-times', { waitUntil: 'domcontentloaded' });
+
+  // The persisted locale applies after mount: the shell nav and the app
+  // screens are Turkish, not the English SSR fallback (UX-01/UX-05).
+  await expect(page.getByText('Takvim', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Namaz Vakitleri', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Hızlı İşlemler', { exact: true }).first()).toBeVisible();
+
+  await page.goto('/en/dhikr');
+  await expect(page.getByText('Tesbih', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Mevcut zikir', { exact: true }).first()).toBeVisible();
+
+  await page.goto('/en/qibla');
+  await expect(page.getByText('Kıble Yönü', { exact: true }).first()).toBeVisible();
+
+  expect(hydrationErrors).toEqual([]);
+});

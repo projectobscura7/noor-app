@@ -5,6 +5,7 @@ import { getSessionUserId } from '@/lib/auth';
 import { resolveDataOwner } from '@/lib/anon-id';
 import { cdnCacheHeaders, NO_STORE } from '@/lib/cache-headers';
 import { createLogger } from '@/lib/logger';
+import { readJsonBody } from '@/lib/read-json';
 
 const log = createLogger('dhikr');
 
@@ -85,7 +86,15 @@ export async function POST(request: NextRequest) {
   const userId = await getSessionUserId();
 
   try {
-    const body = await request.json();
+    const read = await readJsonBody<{
+      type?: unknown;
+      count?: unknown;
+      target?: unknown;
+      date?: unknown;
+      clientId?: unknown;
+    }>(request);
+    if (!read.ok) return read.response;
+    const body = read.data;
     const { type, count, target } = body;
     const date = typeof body.date === 'string' ? body.date : new Date().toISOString().split('T')[0];
 
@@ -100,15 +109,39 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid date format (YYYY-MM-DD)' }, { status: 400 });
     }
 
-    const session = await db.dhikrSession.create({
-      data: {
-        ...(await resolveDataOwner(userId)),
-        type,
-        count: Math.floor(countNum),
-        target: clampTarget(target),
-        date,
-      },
-    });
+    // Offline clients retry uploads; a stable client id makes the write
+    // idempotent instead of appending the same session twice.
+    const clientId =
+      typeof body.clientId === 'string' && /^[A-Za-z0-9._:-]{1,100}$/.test(body.clientId)
+        ? body.clientId
+        : undefined;
+    if (body.clientId !== undefined && !clientId) {
+      return NextResponse.json({ error: 'Invalid client id' }, { status: 400 });
+    }
+
+    const owner = await resolveDataOwner(userId);
+    const data = {
+      ...owner,
+      type,
+      count: Math.floor(countNum),
+      target: clampTarget(target),
+      date,
+      ...(clientId ? { clientId } : {}),
+    };
+
+    const session = clientId
+      ? owner.userId
+        ? await db.dhikrSession.upsert({
+            where: { userId_clientId: { userId: owner.userId, clientId } },
+            create: data,
+            update: {},
+          })
+        : await db.dhikrSession.upsert({
+            where: { anonymousId_clientId: { anonymousId: owner.anonymousId!, clientId } },
+            create: data,
+            update: {},
+          })
+      : await db.dhikrSession.create({ data });
 
     return NextResponse.json(session, { status: 201 });
   } catch (error) {

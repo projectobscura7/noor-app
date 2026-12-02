@@ -7,12 +7,16 @@ import { useSession, signOut } from 'next-auth/react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
+import { Link } from '@/i18n/request';
 import { toast } from 'sonner';
 import { purgeUserCaches } from '@/lib/cache-purge';
 
 export default function UserMenu({ compact = false }: { compact?: boolean }) {
   const { data: session, status } = useSession();
+  const locale = useLocale();
+  const t = useTranslations('account');
+  const tc = useTranslations('common');
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -31,8 +35,8 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
     // Purge cached user data BEFORE signOut: next-auth performs a full
     // window.location redirect, so cleanup after it would never run.
     await purgeUserCaches();
-    await signOut({ callbackUrl: '/' });
-    toast.success('Signed out successfully');
+    await signOut({ callbackUrl: `/${locale}` });
+    toast.success(tc('logout'));
   };
 
   const user = session?.user;
@@ -59,7 +63,7 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
           size="icon"
           className="h-8 w-8 md:h-9 md:w-9 rounded-full p-0"
           onClick={() => setIsOpen(!isOpen)}
-          aria-label="User menu"
+          aria-label={t('userMenu')}
           aria-expanded={isOpen}
         >
           <Avatar className="h-8 w-8 md:h-9 md:w-9">
@@ -84,26 +88,26 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
                 {user.emailVerified && (
                   <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
                     <MoonStar className="w-2.5 h-2.5" />
-                    Email verified
+                    {t('emailVerified')}
                   </p>
                 )}
               </div>
               <Separator className="mx-2 border-border" />
               <Link
-                href="/account"
+                href={{ pathname: '/account' }}
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-2 px-3 py-2 text-sm text-foreground/80 hover:text-foreground hover:bg-accent/60 rounded-lg transition-colors"
               >
                 <User className="w-4 h-4" />
-                My Account
+                {t('title')}
               </Link>
               <Link
-                href="/account?tab=preferences"
+                href={{ pathname: '/account', query: { tab: 'preferences' } }}
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-2 px-3 py-2 text-sm text-foreground/80 hover:text-foreground hover:bg-accent/60 rounded-lg transition-colors"
               >
                 <Settings className="w-4 h-4" />
-                Preferences
+                {t('preferences')}
               </Link>
               <Separator className="mx-2 border-border" />
               <button
@@ -111,7 +115,7 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
                 className="flex items-center gap-2 w-full px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:text-red-700 dark:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors"
               >
                 <LogOut className="w-4 h-4" />
-                Sign Out
+                {tc('logout')}
               </button>
             </motion.div>
           )}
@@ -126,7 +130,7 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
         variant="ghost"
         className="h-8 md:h-9 gap-2"
         onClick={() => setIsOpen(!isOpen)}
-        aria-label="User menu"
+        aria-label={t('userMenu')}
         aria-expanded={isOpen}
       >
         <Avatar className="h-8 w-8">
@@ -161,28 +165,28 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
             </div>
             <Separator className="mx-2 border-border" />
             <Link
-              href="/account"
+              href={{ pathname: '/account' }}
               onClick={() => setIsOpen(false)}
               className="flex items-center gap-2 px-3 py-2 text-sm text-foreground/80 hover:text-foreground hover:bg-accent/60 rounded-lg transition-colors"
             >
               <User className="w-4 h-4" />
-              My Account
+              {t('title')}
             </Link>
 <Link
-              href="/account?tab=security"
+              href={{ pathname: '/account', query: { tab: 'security' } }}
               onClick={() => setIsOpen(false)}
               className="flex items-center gap-2 px-3 py-2 text-sm text-foreground/80 hover:text-foreground hover:bg-accent/60 rounded-lg transition-colors"
             >
               <MoonStar className="w-4 h-4" />
-              Security
+              {t('security')}
             </Link>
             <Link
-              href="/account/preferences"
+              href={{ pathname: '/account', query: { tab: 'preferences' } }}
               onClick={() => setIsOpen(false)}
               className="flex items-center gap-2 px-3 py-2 text-sm text-foreground/80 hover:text-foreground hover:bg-accent/60 rounded-lg transition-colors"
             >
               <Settings className="w-4 h-4" />
-              Preferences
+              {t('preferences')}
             </Link>
             <Separator className="mx-2 border-border" />
             <button
@@ -190,7 +194,7 @@ export default function UserMenu({ compact = false }: { compact?: boolean }) {
               className="flex items-center gap-2 w-full px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:text-red-700 dark:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors"
             >
               <LogOut className="w-4 h-4" />
-              Sign Out
+              {tc('logout')}
             </button>
           </motion.div>
         )}

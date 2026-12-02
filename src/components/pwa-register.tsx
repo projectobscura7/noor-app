@@ -16,8 +16,16 @@ export function PwaRegister() {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
+    let updateInterval: ReturnType<typeof setInterval> | undefined;
+    let syncInterval: ReturnType<typeof setInterval> | undefined;
+    let controllerHandler: (() => void) | undefined;
+
     (async () => {
       try {
+        // A first visit has no controller; the `controllerchange` that fires
+        // when the new worker claims the page must not reload it (that caused
+        // a visible flash and interrupted in-flight work).
+        const hadController = Boolean(navigator.serviceWorker.controller);
         // NOTE: never unregister/clear caches in dev — the service worker +
         // manifest is exactly what makes `beforeinstallprompt` fire, so
         // wiping it here is what broke the Install button on localhost.
@@ -27,27 +35,26 @@ export function PwaRegister() {
         });
 
         // Auto-check for updates every 30 minutes
-        const interval = setInterval(() => {
+        updateInterval = setInterval(() => {
           reg.update().catch(() => {});
         }, 30 * 60 * 1000);
 
         // Background sync for prayer times (if supported)
         if ('sync' in reg) {
           const syncManager = reg.sync as any;
-          setInterval(() => {
+          syncInterval = setInterval(() => {
             syncManager.register('sync-prayer-times').catch(() => {});
           }, 60 * 60 * 1000);
         }
 
         let refreshing = false;
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (refreshing) return;
+        controllerHandler = () => {
+          if (refreshing || !hadController) return;
           refreshing = true;
-          clearInterval(interval);
+          if (updateInterval) clearInterval(updateInterval);
           window.location.reload();
-        });
-
-        return () => clearInterval(interval);
+        };
+        navigator.serviceWorker.addEventListener('controllerchange', controllerHandler);
       } catch {
         // Service worker registration failed — app still works without it
       }
@@ -56,13 +63,18 @@ export function PwaRegister() {
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      if (updateInterval) clearInterval(updateInterval);
+      if (syncInterval) clearInterval(syncInterval);
+      if (controllerHandler) {
+        navigator.serviceWorker.removeEventListener('controllerchange', controllerHandler);
+      }
     };
   }, []);
 
   return (
     <div
       id="noor-online-indicator"
-      className={`fixed bottom-24 right-4 z-50 transition-all duration-300 px-3 py-1.5 rounded-full text-xs font-medium shadow-lg ${
+      className={`fixed bottom-24 end-4 z-50 transition-all duration-300 px-3 py-1.5 rounded-full text-xs font-medium shadow-lg ${
         isOnline
           ? 'bg-emerald-600 text-white opacity-0 pointer-events-none'
           : 'bg-amber-600 text-white opacity-100 pointer-events-auto'

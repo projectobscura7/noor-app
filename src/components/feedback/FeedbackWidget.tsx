@@ -128,7 +128,7 @@ export function FeedbackWidget({ triggerText = 'Feedback', showRating = true }: 
         onClick={() => setIsOpen(true)}
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
-        className="fixed bottom-6 right-6 z-50 px-4 py-2.5 bg-white/5 backdrop-blur-sm border border-white/10 rounded-full text-white/70 hover:bg-white/10 hover:text-white transition-all duration-300 flex items-center gap-2 shadow-lg shadow-black/20"
+        className="fixed bottom-6 end-6 z-50 px-4 py-2.5 bg-white/5 backdrop-blur-sm border border-white/10 rounded-full text-white/70 hover:bg-white/10 hover:text-white transition-all duration-300 flex items-center gap-2 shadow-lg shadow-black/20"
         aria-label="Open feedback widget"
       >
         <MessageSquare className="w-5 h-5" />
@@ -150,7 +150,7 @@ export function FeedbackWidget({ triggerText = 'Feedback', showRating = true }: 
               initial={{ opacity: 0, y: 20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 20, scale: 0.95 }}
-              className="fixed bottom-6 right-6 z-50 w-full max-w-md sm:max-w-lg bg-white dark:bg-[#151210] rounded-2xl shadow-2xl border border-white/10 dark:border-white/5 overflow-hidden"
+              className="fixed bottom-6 end-6 z-50 w-full max-w-md sm:max-w-lg bg-white dark:bg-[#151210] rounded-2xl shadow-2xl border border-white/10 dark:border-white/5 overflow-hidden"
               role="dialog"
               aria-modal="true"
               aria-labelledby="feedback-title"

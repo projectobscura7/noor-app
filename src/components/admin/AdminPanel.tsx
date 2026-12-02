@@ -19,7 +19,6 @@ import AdminLogin from './AdminLogin';
 import AdminSidebar from './AdminSidebar';
 
 const DashboardView = dynamic(() => import('./DashboardView'), { ssr: false });
-const ContentEditorView = dynamic(() => import('./ContentEditorView'), { ssr: false });
 const MediaLibraryView = dynamic(() => import('./MediaLibraryView'), { ssr: false });
 const BooksView = dynamic(() => import('./BooksView'), { ssr: false });
 const SettingsView = dynamic(() => import('./SettingsView'), { ssr: false });
@@ -29,7 +28,6 @@ const JobsView = dynamic(() => import('./JobsView'), { ssr: false });
 // ── Dynamic admin section registry: add sections by adding entries here ──
 const ADMIN_SECTIONS: Record<string, { title: string; component: React.ComponentType<any> | null; icon?: React.ReactNode }> = {
   dashboard: { title: 'Dashboard',   component: DashboardView },
-  content:   { title: 'Content Editor', component: ContentEditorView },
   media:     { title: 'Media Library',  component: MediaLibraryView },
   books:     { title: 'Books',          component: BooksView },
   users:     { title: 'Users',          component: UsersView, icon: <Users className="w-5 h-5" /> },

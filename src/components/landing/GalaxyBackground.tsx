@@ -98,12 +98,13 @@ export function GalaxyBackground() {
     resize();
     window.addEventListener('resize', resize);
 
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const handleMouse = (e: MouseEvent) => {
       mouseRef.current = { x: e.clientX, y: e.clientY };
       mouseX.set(e.clientX);
       mouseY.set(e.clientY);
     };
-    window.addEventListener('mousemove', handleMouse);
+    if (!reducedMotion) window.addEventListener('mousemove', handleMouse);
 
     let time = 0;
     const animate = () => {
@@ -150,7 +151,7 @@ export function GalaxyBackground() {
       });
 
       // Shooting stars
-      if (rand() < 0.003) {
+      if (!reducedMotion && rand() < 0.003) {
         shootingStarsRef.current.push({
           x: rand() * w * 0.8,
           y: rand() * h * 0.3,
@@ -195,14 +196,28 @@ export function GalaxyBackground() {
         return true;
       });
 
-      rafRef.current = requestAnimationFrame(animate);
+      if (!reducedMotion) {
+        rafRef.current = requestAnimationFrame(animate);
+      }
     };
 
-    rafRef.current = requestAnimationFrame(animate);
+    if (reducedMotion) {
+      // One static frame: no rAF loop, no mouse parallax, no shooting stars.
+      animate();
+    } else {
+      rafRef.current = requestAnimationFrame(animate);
+    }
+
+    const handleReducedResize = () => {
+      resize();
+      animate();
+    };
+    if (reducedMotion) window.addEventListener('resize', handleReducedResize);
 
     return () => {
       cancelAnimationFrame(rafRef.current);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('resize', handleReducedResize);
       window.removeEventListener('mousemove', handleMouse);
     };
   }, [initStars, mouseX, mouseY, smoothX, smoothY]);

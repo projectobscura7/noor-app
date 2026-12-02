@@ -3,10 +3,11 @@
 import { useRef, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Globe, Check, ChevronDown } from 'lucide-react';
-import { useI18nStore, LOCALES, type Locale } from '@/lib/i18n';
+import { useI18nStore, useT, LOCALES, type Locale } from '@/lib/i18n';
 
 export default function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const { locale: currentLocale, setLocale } = useI18nStore();
+  const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -29,7 +30,10 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
         <button
           onClick={() => setOpen(!open)}
           className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-          title="Language"
+          title={t('settings.appLanguage')}
+          aria-label={t('settings.appLanguage')}
+          aria-expanded={open}
+          aria-haspopup="menu"
         >
           <span className="text-sm leading-none">{currentLocaleInfo.flag}</span>
           <span className="hidden sm:inline">{currentLocaleInfo.nativeName}</span>
@@ -43,7 +47,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -4, scale: 0.96 }}
               transition={{ duration: 0.12 }}
-              className="absolute right-0 top-full mt-1.5 z-[100] min-w-[160px] bg-popover rounded-xl border border-border shadow-xl shadow-black/10 overflow-hidden"
+              className="absolute end-0 top-full mt-1.5 z-[100] min-w-[160px] bg-popover rounded-xl border border-border shadow-xl shadow-black/10 overflow-hidden"
             >
               <div className="p-1">
                 {LOCALES.map((locale) => {
@@ -55,7 +59,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
                         setLocale(locale.code);
                         setOpen(false);
                       }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors text-left ${
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors text-start ${
                         isActive
                           ? 'bg-primary/10 text-primary font-medium'
                           : 'text-foreground hover:bg-muted/60'
@@ -81,11 +85,13 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
       <button
         onClick={() => setOpen(!open)}
         className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
+        aria-expanded={open}
+        aria-haspopup="menu"
       >
         <div className="w-8 h-8 rounded-lg flex items-center justify-center group-hover:bg-muted/80">
           <Globe className="h-4 w-4" />
         </div>
-        <div className="flex-1 min-w-0 text-left">
+        <div className="flex-1 min-w-0 text-start">
           <p className="text-sm font-medium truncate">
             {currentLocaleInfo.flag} {currentLocaleInfo.nativeName}
           </p>
@@ -105,7 +111,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -8 }}
               transition={{ duration: 0.15 }}
-              className="absolute left-full top-0 ml-2 z-50 min-w-[200px] bg-popover rounded-xl border border-border shadow-xl shadow-black/10 overflow-hidden"
+              className="absolute start-full top-0 ms-2 z-50 min-w-[200px] bg-popover rounded-xl border border-border shadow-xl shadow-black/10 overflow-hidden"
             >
               <div className="p-1.5">
                 <p className="px-3 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
@@ -120,7 +126,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
                         setLocale(locale.code);
                         setOpen(false);
                       }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors text-left ${
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors text-start ${
                         isActive
                           ? 'bg-primary/10 text-primary font-medium'
                           : 'text-foreground hover:bg-muted/60'

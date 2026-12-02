@@ -59,14 +59,42 @@ async function pipeline(commands: CommandArg[][]): Promise<unknown[] | null> {
 
 // ─── L1 (per-process) cache in front of L2 ──────────────────────────────────
 
-const L1 = new Map<string, { value: unknown; expires: number }>();
+type L1Entry = { value: unknown; expires: number; size: number };
+
+const L1 = new Map<string, L1Entry>();
 const L1_MAX = 500;
+/** Hard ceiling for the per-process cache. Quran payloads can be multi-MB. */
+const L1_MAX_BYTES = 64 * 1024 * 1024;
+/** Values above this stay in L2/CDN only — parsing them in every process is costly. */
+const L1_MAX_VALUE_BYTES = 256 * 1024;
+
+let l1Bytes = 0;
+
+function byteLength(value: string): number {
+  // Node buffers measure UTF-8 accurately; the fallback is a safe upper bound.
+  return typeof Buffer !== 'undefined' ? Buffer.byteLength(value, 'utf8') : value.length * 2;
+}
+
+function l1Drop(key: string): void {
+  const entry = L1.get(key);
+  if (!entry) return;
+  l1Bytes -= entry.size;
+  L1.delete(key);
+}
+
+function l1EvictUntilWithinLimits(): void {
+  while (L1.size > L1_MAX || l1Bytes > L1_MAX_BYTES) {
+    const oldest = L1.keys().next().value;
+    if (oldest === undefined) break;
+    l1Drop(oldest);
+  }
+}
 
 function l1Get<T>(key: string): T | null {
   const entry = L1.get(key);
   if (!entry) return null;
   if (Date.now() > entry.expires) {
-    L1.delete(key);
+    l1Drop(key);
     return null;
   }
   // Refresh LRU position
@@ -75,17 +103,23 @@ function l1Get<T>(key: string): T | null {
   return entry.value as T;
 }
 
-function l1Set(key: string, value: unknown, ttlSec: number): void {
-  if (L1.size >= L1_MAX) {
-    const oldest = L1.keys().next().value;
-    if (oldest !== undefined) L1.delete(oldest);
-  }
-  L1.set(key, { value, expires: Date.now() + ttlSec * 1000 });
+function l1Set(key: string, value: unknown, ttlSec: number, size: number): void {
+  l1Drop(key);
+  // Oversized payloads would dominate the process heap; keep them in L2 only.
+  if (size > L1_MAX_VALUE_BYTES) return;
+  L1.set(key, { value, expires: Date.now() + ttlSec * 1000, size });
+  l1Bytes += size;
+  l1EvictUntilWithinLimits();
 }
 
 /** Drop a key from the local L1 cache (used after writes). */
 export function l1Delete(key: string): void {
-  L1.delete(key);
+  l1Drop(key);
+}
+
+/** Diagnostics for health endpoints and tests. */
+export function l1Stats(): { entries: number; bytes: number } {
+  return { entries: L1.size, bytes: l1Bytes };
 }
 
 
@@ -103,7 +137,7 @@ export async function getCachedJson<T>(key: string): Promise<T | null> {
   try {
     const parsed = JSON.parse(raw) as T;
     // Short L1 TTL — L2 stays the authority for cross-instance freshness
-    l1Set(key, parsed, 60);
+    l1Set(key, parsed, 60, byteLength(raw));
     return parsed;
   } catch {
     return null;
@@ -112,10 +146,12 @@ export async function getCachedJson<T>(key: string): Promise<T | null> {
 
 /** Write a JSON value to L1 + L2 with a TTL (seconds). Never throws. */
 export async function setCachedJson(key: string, value: unknown, ttlSec: number): Promise<void> {
-  l1Set(key, value, ttlSec);
+  // Serialize once: the same string feeds the L1 byte budget and the L2 SET.
+  const serialized = JSON.stringify(value);
+  l1Set(key, value, ttlSec, byteLength(serialized));
   // Single SET ... EX command: no separate EXPIRE that could fail and leave
   // a TTL-less key behind (docs/BACKEND-AUDIT-2026-11.md F050).
-  await pipeline([['SET', key, JSON.stringify(value), 'EX', ttlSec]]);
+  await pipeline([['SET', key, serialized, 'EX', ttlSec]]);
 }
 
 // In-flight origin loads — collapses stampedes on the same key.
@@ -155,7 +191,7 @@ export async function cachedJson<T>(
 /** Delete keys from both layers. Never throws. */
 export async function kvDelete(keys: string[]): Promise<void> {
   if (keys.length === 0) return;
-  for (const key of keys) L1.delete(key);
+  for (const key of keys) l1Drop(key);
   await pipeline(keys.map((key) => ['DEL', key]));
 }
 

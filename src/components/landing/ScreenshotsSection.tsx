@@ -2,11 +2,12 @@
 
 import { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
+import { useTranslations } from 'next-intl';
 
 /* Mock phone screen data — CSS-only representations */
 const screens = [
   {
-    title: 'Home Dashboard',
+    key: 'home',
     titleAr: 'الشاشة الرئيسية',
     bg: 'from-emerald-900/80 to-emerald-950/80',
     content: (
@@ -30,7 +31,7 @@ const screens = [
     ),
   },
   {
-    title: 'Quran Reader',
+    key: 'quran',
     titleAr: 'القرآن الكريم',
     bg: 'from-[#1a2332] to-[#0f1922]',
     content: (
@@ -60,7 +61,7 @@ const screens = [
     ),
   },
   {
-    title: 'Prayer Times',
+    key: 'prayerTimes',
     titleAr: 'مواقيت الصلاة',
     bg: 'from-[#0a1a1a] to-[#0C0A09]',
     content: (
@@ -84,7 +85,7 @@ const screens = [
     ),
   },
   {
-    title: 'Dhikr Counter',
+    key: 'dhikr',
     titleAr: 'العداد الرقمي',
     bg: 'from-[#1a1408] to-[#0C0A09]',
     content: (
@@ -135,6 +136,7 @@ const screenVariants = {
 } as any;
 
 export function ScreenshotsSection() {
+  const t = useTranslations('home.screenshots');
   const ref = useRef<HTMLElement>(null);
   const isInView = useInView(ref, { once: true, margin: '-80px' });
 
@@ -143,7 +145,7 @@ export function ScreenshotsSection() {
       ref={ref}
       id="screenshots"
       className="relative py-28 sm:py-36 overflow-hidden"
-      aria-label="App screenshots"
+      aria-label={t('kicker')}
     >
       {/* Background glow behind phone grid */}
       <div className="absolute inset-0 flex items-center justify-center overflow-hidden pointer-events-none">
@@ -170,17 +172,12 @@ export function ScreenshotsSection() {
             animate={isInView ? { opacity: 1, letterSpacing: '0.3em' } : {}}
             transition={{ duration: 0.8, delay: 0.2 }}
           >
-            Preview
+            {t('kicker')}
           </motion.span>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
-            Beautiful Design,{' '}
-            <span className="bg-gradient-to-r from-emerald-400 to-[#D4A574] bg-clip-text text-transparent">
-              Powerful Features
-            </span>
+            {t('title')}
           </h2>
-          <p className="font-[family-name:var(--font-amiri)] text-[#D4A574]/60 text-xl sm:text-2xl">
-            كل شاشة صُممت بعناية لأفضل تجربة
-          </p>
+          <p className="text-[#D4A574]/60 text-lg sm:text-xl">{t('subtitle')}</p>
         </motion.div>
 
         {/* Phone mockups */}
@@ -189,7 +186,7 @@ export function ScreenshotsSection() {
             const float = floatAnimations[i];
             return (
               <motion.div
-                key={screen.title}
+                key={screen.key}
                 custom={i}
                 variants={screenVariants}
                 initial="hidden"
@@ -244,7 +241,7 @@ export function ScreenshotsSection() {
 
                 {/* Label */}
                 <p className="text-sm text-white/40 mt-2 group-hover:text-white/60 transition-colors duration-300">
-                  {screen.title}
+                  {t(screen.key)}
                 </p>
                 <p className="font-[family-name:var(--font-amiri)] text-xs text-[#D4A574]/30 mt-0.5 group-hover:text-[#D4A574]/50 transition-colors duration-300">
                   {screen.titleAr}

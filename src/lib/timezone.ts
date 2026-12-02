@@ -59,6 +59,24 @@ export function getTimeZoneOffsetHours(
 }
 
 /**
+ * Clock time in a target zone as minutes since midnight plus seconds.
+ * Returns null when the zone is invalid/unknown so callers can fall back to
+ * the device clock.
+ */
+export function zonedClock(
+  date: Date,
+  timeZone: string | null | undefined
+): { minutes: number; seconds: number } | null {
+  const offset = getTimeZoneOffsetHours(timeZone, date);
+  if (offset === null) return null;
+  const shifted = new Date(date.getTime() + offset * 3_600_000);
+  return {
+    minutes: shifted.getUTCHours() * 60 + shifted.getUTCMinutes(),
+    seconds: shifted.getUTCSeconds(),
+  };
+}
+
+/**
  * Look up the IANA zone for coordinates. Loaded lazily: the lookup table is
  * only needed when the user picks a city manually, not for first paint.
  */

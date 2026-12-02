@@ -29,6 +29,7 @@ interface QuranState {
   bookmarks: Bookmark[];
   setBookmarks: (bookmarks: Bookmark[]) => void;
   addBookmark: (bookmark: Bookmark) => void;
+  updateBookmark: (id: string, updates: Partial<Bookmark>) => void;
   removeBookmark: (id: string) => void;
   isBookmarked: (surah: number, ayah: number) => boolean;
   
@@ -49,6 +50,8 @@ interface QuranState {
   lastReadSurah: number | null;
   lastReadAyah: number | null;
   setLastRead: (surah: number, ayah: number) => void;
+  /** Clear device-local user data when a different account signs in. */
+  resetUserData: () => void;
   
   // Settings
   settings: AppSettings;
@@ -141,20 +144,49 @@ export const useQuranStore = create<QuranState>()(
       // Bookmarks
       bookmarks: [],
       setBookmarks: (bookmarks) => set({ bookmarks }),
-      addBookmark: (bookmark) => set((state) => ({ bookmarks: [...state.bookmarks, bookmark] })),
+      addBookmark: (bookmark) => set((state) => ({
+        bookmarks: [
+          ...state.bookmarks,
+          {
+            ...bookmark,
+            updatedAt: bookmark.updatedAt ?? new Date().toISOString(),
+            dirty: true,
+          },
+        ],
+      })),
+      updateBookmark: (id, updates) => set((state) => ({
+        bookmarks: state.bookmarks.map((b) =>
+          b.id === id
+            ? { ...b, ...updates, updatedAt: new Date().toISOString(), dirty: true }
+            : b
+        ),
+      })),
       removeBookmark: (id) => set((state) => ({ bookmarks: state.bookmarks.filter(b => b.id !== id) })),
       isBookmarked: (surah, ayah) => get().bookmarks.some(b => b.surahNumber === surah && b.ayahNumber === ayah),
       
       // Collections
       collections: [],
       setCollections: (collections) => set({ collections }),
-      addCollection: (collection) => set((state) => ({ collections: [...state.collections, collection] })),
+      addCollection: (collection) => set((state) => ({
+        collections: [
+          ...state.collections,
+          {
+            ...collection,
+            updatedAt: collection.updatedAt ?? new Date().toISOString(),
+            dirty: true,
+          },
+        ],
+      })),
       removeCollection: (id) => set((state) => ({
         collections: state.collections.filter(c => c.id !== id),
         bookmarks: state.bookmarks.filter(b => b.collectionId !== id),
       })),
       updateCollection: (id, updates) => set((state) => ({
-        collections: state.collections.map(c => c.id === id ? { ...c, ...updates } : c),
+        collections: state.collections.map(c =>
+          c.id === id
+            ? { ...c, ...updates, updatedAt: new Date().toISOString(), dirty: true }
+            : c
+        ),
       })),
       
       // Progress
@@ -169,6 +201,9 @@ export const useQuranStore = create<QuranState>()(
           existingLog[today] = currentCount + 1;
           return {
             readVerses: state.readVerses.includes(key) ? state.readVerses : [...state.readVerses, key],
+            // Keep "continue reading" in step with the verse actually read.
+            lastReadSurah: surah,
+            lastReadAyah: ayah,
             dailyVerseLog: existingLog,
           };
         });
@@ -179,6 +214,15 @@ export const useQuranStore = create<QuranState>()(
       lastReadSurah: null,
       lastReadAyah: null,
       setLastRead: (surah, ayah) => set({ lastReadSurah: surah, lastReadAyah: ayah }),
+      resetUserData: () => set({
+        bookmarks: [],
+        collections: [],
+        readVerses: [],
+        readDates: [],
+        dailyVerseLog: {},
+        lastReadSurah: null,
+        lastReadAyah: null,
+      }),
       
       // Settings
       settings: defaultSettings,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -10,13 +10,27 @@ import { Button } from '@/components/ui/button';
 import { useTheme } from 'next-themes';
 import { useNoorStore, type NoorViewType } from '@/stores/useNoorStore';
 import { useQuranStore } from '@/stores/useQuranStore';
-import PrayerHome from '@/components/noor/PrayerHome';
-import TasbeehCounter from '@/components/noor/TasbeehCounter';
-import QiblaDirection from '@/components/noor/QiblaDirection';
-import CalendarView from '@/components/noor/calendar-view';
+// Shell views are split into their own chunks: every /prayer-times, /qibla
+// and /calendar visit previously paid for all four statically.
+const PrayerHome = dynamic(() => import('@/components/noor/PrayerHome'), {
+  ssr: false,
+  loading: () => <ShellViewLoading />,
+});
+const TasbeehCounter = dynamic(() => import('@/components/noor/TasbeehCounter'), {
+  ssr: false,
+  loading: () => <ShellViewLoading />,
+});
+const QiblaDirection = dynamic(() => import('@/components/noor/QiblaDirection'), {
+  ssr: false,
+  loading: () => <ShellViewLoading />,
+});
+const CalendarView = dynamic(() => import('@/components/noor/calendar-view'), {
+  ssr: false,
+  loading: () => <ShellViewLoading />,
+});
 import { Toaster } from 'sonner';
-import { useOnlineStatus } from '@/lib/use-online-status';
-import { useT, useLocaleInfo } from '@/lib/i18n';
+import { useOnlineStatus } from '@/hooks/use-online-status';
+import { useT } from '@/lib/i18n';
 import LanguageSwitcher from '@/components/noor/LanguageSwitcher';
 
 // The Quran feature graph (reader, search, tafsir, downloads, pdf.js) is heavy.
@@ -34,6 +48,16 @@ const QuranApp = dynamic(
   }
 );
 
+// The ebook library (search, filters, PDF/content readers, notes) is heavy and
+// only mounts on /ebooks.
+const BooksSection = dynamic(
+  () =>
+    import('@/components/noor/books-section').then((m) => ({
+      default: m.BooksSection,
+    })),
+  { ssr: false, loading: () => <SettingsLoading /> }
+);
+
 const SettingsSection = dynamic(
   () =>
     import('@/components/noor/settings-section').then((m) => ({
@@ -41,6 +65,14 @@ const SettingsSection = dynamic(
     })),
   { ssr: false, loading: () => <SettingsLoading /> }
 );
+
+function ShellViewLoading() {
+  return (
+    <div className="flex h-full min-h-[240px] items-center justify-center">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
 
 function SettingsLoading() {
   return (
@@ -69,12 +101,14 @@ export default function NoorShell() {
   const isDark = themeMounted && resolvedTheme === 'dark';
   const isOnline = useOnlineStatus();
   const t = useT();
-  const localeInfo = useLocaleInfo();
 
-  const mainNavItems = useMemo(() =>
-    navKeys.map((item) => ({ ...item, label: t(item.labelKey) })),
-    [localeInfo.code],
-  );
+  // Recomputed on render: `t` is bound to the lazily loaded dictionary, so a
+  // memo keyed only on the locale code would keep the English fallback labels
+  // after the chunk for the persisted locale arrives.
+  const mainNavItems = navKeys.map((item) => ({
+    ...item,
+    label: t(item.labelKey),
+  }));
 
   const handleNav = (view: NoorViewType) => {
     if (view === 'more') {
@@ -112,6 +146,7 @@ export default function NoorShell() {
             size="icon"
             className="h-8 w-8 text-muted-foreground hover:text-foreground"
             onClick={handleBackToNoor}
+            aria-label={t('common.back')}
           >
             <ChevronLeft className="h-5 w-5" />
           </Button>
@@ -130,6 +165,8 @@ export default function NoorShell() {
             size="icon"
             className="h-8 w-8 text-muted-foreground hover:text-foreground"
             onClick={() => setTheme(isDark ? 'light' : 'dark')}
+            aria-label={t('settings.theme')}
+            aria-pressed={isDark}
           >
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
@@ -149,6 +186,7 @@ export default function NoorShell() {
       case 'tasbeeh': return <TasbeehCounter />;
       case 'qibla': return <QiblaDirection />;
       case 'calendar': return <CalendarView />;
+      case 'ebooks': return <BooksSection />;
       case 'more':
         return (
           <div className="h-full overflow-y-auto reader-scroll">
@@ -166,7 +204,7 @@ export default function NoorShell() {
 
       {/* ═══════════ DESKTOP SIDEBAR ═══════════ */}
       <aside
-        className={`hidden lg:flex flex-col bg-card border-r border-border/50 transition-all duration-300 shrink-0 ${
+        className={`hidden lg:flex flex-col bg-card border-e border-border/50 transition-all duration-300 shrink-0 ${
           desktopSidebarOpen ? 'w-64' : 'w-[72px]'
         }`}
       >
@@ -193,6 +231,10 @@ export default function NoorShell() {
             size="icon"
             className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/60"
             onClick={() => setDesktopSidebarOpen(!desktopSidebarOpen)}
+            aria-label={
+              desktopSidebarOpen ? t('a11y.collapseSidebar') : t('a11y.expandSidebar')
+            }
+            aria-expanded={desktopSidebarOpen}
           >
             <ChevronLeft className={`h-4 w-4 transition-transform ${desktopSidebarOpen ? '' : 'rotate-180'}`} />
           </Button>
@@ -216,6 +258,7 @@ export default function NoorShell() {
                     : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
                 }`}
                 title={!desktopSidebarOpen ? item.label : undefined}
+                aria-label={!desktopSidebarOpen ? item.label : undefined}
               >
                 <div className={`shrink-0 flex items-center justify-center rounded-lg transition-colors ${
                   isActive ? 'bg-amber-100 dark:bg-amber-900/50' : 'group-hover:bg-muted/80'
@@ -223,7 +266,7 @@ export default function NoorShell() {
                   <Icon className={`${desktopSidebarOpen ? 'h-4 w-4' : 'h-5 w-5'} ${isActive ? 'text-amber-600 dark:text-amber-400' : ''}`} strokeWidth={isActive ? 2.2 : 1.8} />
                 </div>
                 {desktopSidebarOpen && (
-                  <div className="flex-1 min-w-0 text-left">
+                  <div className="flex-1 min-w-0 text-start">
                     <p className="text-sm font-medium truncate">{item.label}</p>
                   </div>
                 )}

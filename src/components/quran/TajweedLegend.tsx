@@ -43,7 +43,7 @@ export default function TajweedLegend({ open, onClose }: TajweedLegendProps) {
 
       {/* Panel */}
       <motion.div
-        className="fixed right-0 top-0 bottom-0 z-[61] w-full sm:w-96 bg-card border-l border-border/50 shadow-2xl overflow-y-auto"
+        className="fixed end-0 top-0 bottom-0 z-[61] w-full sm:w-96 bg-card border-s border-border/50 shadow-2xl overflow-y-auto"
         variants={panelVariants}
         initial="hidden"
         animate="visible"
@@ -90,7 +90,7 @@ export default function TajweedLegend({ open, onClose }: TajweedLegendProps) {
           {rules.map((rule) => (
             <button
               key={rule.id}
-              className={`w-full text-left rounded-xl border transition-all duration-200 p-3.5 ${
+              className={`w-full text-start rounded-xl border transition-all duration-200 p-3.5 ${
                 selectedRule === rule.id
                   ? 'border-foreground/20 bg-muted/60 shadow-sm'
                   : 'border-border/40 hover:border-border hover:bg-muted/30'

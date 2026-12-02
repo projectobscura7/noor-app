@@ -19,18 +19,18 @@ and [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md) (API-by-API security/perf a
 |------------|------|
 | Framework  | Next.js 16 (App Router, Turbopack, `output: "standalone"`), React 19, TypeScript 5.8 |
 | Styling    | Tailwind CSS v4 + Radix UI + shadcn-style components, framer-motion |
-| Data       | PostgreSQL + Prisma 6 (`prisma/schema.prisma`), optional Upstash Redis (L2 cache/rate limit) |
+| Data       | PostgreSQL + Prisma 7 (`prisma/schema.prisma`), optional Upstash Redis (L2 cache/rate limit) |
 | Auth       | next-auth v4 + @auth/prisma-adapter |
 | i18n       | Custom zustand i18n (`src/lib/i18n`) + next-intl for `[locale]` routes — locales: `en, az, tr, ka, ar, ru` |
 | State      | Zustand stores (`src/stores/`), TanStack Query |
 | Email      | Resend |
 | Observability | Sentry (`src/instrumentation*.ts`) |
-| Tests      | Vitest (523 unit/integration tests, pure backend logic, no real DB/network) |
+| Tests      | Vitest (720 unit/integration tests, pure backend logic, no real DB/network) |
 | CI         | GitHub Actions (`.github/workflows/ci.yml`) — lint, typecheck, test, build, Vercel deploy |
 
 ## Quick start (local)
 
-Requirements: **Node 22+**, **Docker** (for Postgres/Redis) or a managed Postgres (Neon/Supabase).
+Requirements: **Node 20.9+** (CI uses Node 22 LTS), **Docker** (for Postgres/Redis) or a managed Postgres (Neon/Supabase).
 
 ```bash
 # 1. Install dependencies (postinstall runs `prisma generate`)
@@ -77,8 +77,12 @@ OAuth (`GOOGLE_*`/`GITHUB_*`), `UPSTASH_REDIS_REST_URL/TOKEN` (caching + rate li
 | `npm run lint` / `lint:fix` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` (has a baseline: `scripts/typecheck-baseline.json` — reduce, never increase) |
 | `npm test` / `test:watch` | Vitest unit tests |
+| `npm run test:coverage` | Unit tests with v8 coverage and the CI floors |
+| `npm run e2e` | Playwright public-route smoke + axe accessibility scans (set `E2E_BASE_URL=http://localhost:3000` to reuse the dev server) |
 | `npm run lint:baseline` / `typecheck:baseline` | Regression gates against the recorded baselines (both at 0) |
 | `npm run verify:live` | Live route sweep against a running server (default `http://localhost:3000`) |
+| `npm run check:bundle` | JS bundle budget gate — run after `npm run build` |
+| `npm run audit:runtime` | Fail if a high/critical advisory affects a package imported by runtime source |
 | `npm run db:migrate` | Create/apply dev migrations |
 | `npm run db:migrate:deploy` | Apply migrations in production/CI |
 | `npm run db:push` | Push schema without migration files |

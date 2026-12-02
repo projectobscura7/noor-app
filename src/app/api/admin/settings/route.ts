@@ -1,7 +1,8 @@
+import { parseJsonBody } from '@/lib/read-json';
+import { requireAdmin } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
-import { checkAdminAuth } from '@/lib/admin-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
@@ -31,9 +32,8 @@ const settingsSchema = z
   .refine((obj) => Object.keys(obj).length <= 200, { message: 'Too many settings (max 200)' });
 
 export async function GET(request: NextRequest) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   if (!(await isDbAvailable())) {
     return NextResponse.json(DEFAULT_SETTINGS, { headers: NO_STORE });
@@ -62,9 +62,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   if (!(await isDbAvailable())) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
@@ -76,7 +75,7 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    const parsed = settingsSchema.safeParse(await request.json());
+    const parsed = await parseJsonBody(request, settingsSchema);
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
@@ -85,7 +84,9 @@ export async function PUT(request: NextRequest) {
     }
     const entries = Object.entries(parsed.data);
 
-    await Promise.all(
+    // Atomic: settings are read as one object by the UI and by email/site
+    // metadata, so a partial save would expose mixed generations.
+    await db.$transaction(
       entries.map(([key, value]) =>
         db.siteContent.upsert({
           where: { key: `${SETTINGS_PREFIX}${key}` },

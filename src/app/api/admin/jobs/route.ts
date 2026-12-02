@@ -1,7 +1,8 @@
+import { parseJsonBody } from '@/lib/read-json';
+import { requireAdmin } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getJobQueue, initializeJobHandlers } from '@/lib/job-queue';
-import { checkAdminAuth } from '@/lib/admin-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
 
@@ -49,9 +50,8 @@ const enqueueSchema = z.object({
 });
 
 function requireAuth(request: NextRequest) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
   return null;
 }
 
@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
   const queue = await getQueue();
 
   try {
-    const parsed = enqueueSchema.safeParse(await request.json());
+    const parsed = await parseJsonBody(request, enqueueSchema);
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },

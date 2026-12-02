@@ -10,10 +10,10 @@
  * cache layer → DB query → fallback logic → status + response shape.
  *
  * Two behaviours are load-bearing and asserted explicitly:
- *   1. Static data is an offline fallback, never a silent substitute for a
- *      reachable-but-empty DB (empty DB is authoritative),
+ *   1. A reachable-but-empty catalog falls back to static data and is never
+ *      cached as an empty list, so a later seed becomes visible,
  *   2. the L1 cache is per-process, so each test deletes the keys its route
- *      uses; otherwise a `[]` cached by one test would leak into the next.
+ *      uses; otherwise a cached value would leak into the next test.
  */
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { NextRequest } from 'next/server';
@@ -25,8 +25,13 @@ vi.mock('@/lib/db', async () => {
 
 vi.mock('@/lib/seed-helpers', () => ({
   ensureCuratedEbooks: vi.fn(async () => undefined),
+  curatedEbooksSeeded: () => false,
   ensureEditions: vi.fn(async () => undefined),
   ensureVersePool: vi.fn(async () => undefined),
+  ensurePrayerMethods: vi.fn(async () => undefined),
+  ensureReciters: vi.fn(async () => undefined),
+  ensureTajweedRules: vi.fn(async () => undefined),
+  ensureIslamicEvents: vi.fn(async () => undefined),
 }));
 
 import { db, isDbAvailable } from '@/lib/db';
@@ -268,13 +273,13 @@ describe('GET /api/prayer-methods', () => {
     expect(mockedDb.prayerMethod.findMany).not.toHaveBeenCalled();
   });
 
-  it('treats a reachable-but-empty DB as authoritative (source "db", no static fallback)', async () => {
+  it('falls back to static data when the DB has no rows (never caches an empty list)', async () => {
     mockedDb.prayerMethod.findMany.mockResolvedValue([]);
 
     const res = await prayerMethodsGet();
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ methods: [], source: 'db' });
+    expect(await res.json()).toEqual({ methods: PRAYER_METHODS, source: 'static' });
   });
 
   it('falls back to the static list when the query throws', async () => {
@@ -464,13 +469,15 @@ describe('GET /api/islamic-events', () => {
     );
   });
 
-  it('treats a reachable-but-empty DB as authoritative (source "db", empty list)', async () => {
+  it('falls back to static events when the DB has no rows', async () => {
     mockedDb.islamicEvent.findMany.mockResolvedValue([]);
 
     const res = await islamicEventsGet();
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ events: [], source: 'db' });
+    const body = await res.json();
+    expect(body.source).toBe('static');
+    expect(body.events.length).toBeGreaterThan(0);
   });
 
   it('falls back to static events when the query throws', async () => {

@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
+import { poolConfig } from '@/lib/db-pool'
 
 let _db: PrismaClient | null = null;
 let _dbAvailable: boolean | null = null;
@@ -15,9 +16,9 @@ let _dbProbe: Promise<boolean> | null = null;
 const UNREACHABLE_URL = 'postgresql://invalid:invalid@127.0.0.1:1/noor?connect_timeout=1';
 
 function createPrismaClient(): PrismaClient {
-  const adapter = new PrismaPg({
-    connectionString: process.env.DATABASE_URL || UNREACHABLE_URL,
-  });
+  const adapter = new PrismaPg(
+    poolConfig(process.env.DATABASE_URL || UNREACHABLE_URL, process.env)
+  );
   return new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === 'development' ? ['error'] : [],

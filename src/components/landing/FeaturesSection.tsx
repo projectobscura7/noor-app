@@ -88,13 +88,14 @@ function FeatureCard({ feature, index, isInView }: { feature: any; index: number
   );
 }
 
-export function FeaturesSection({ t }: { t: any }) {
+export function FeaturesSection() {
+  const t = useTranslations('home.features');
   const features = [
     {
       icon: BookOpen,
-      title: t.quran?.title || 'Quran Reader',
+      title: t('quran.title'),
       titleAr: 'القرآن الكريم',
-      description: t.quran?.description || 'Read the Holy Quran with multiple translations, audio recitation, and word-by-word analysis.',
+      description: t('quran.description'),
       gradient: 'from-emerald-500/20 to-teal-500/10',
       iconColor: 'text-emerald-400',
       borderColor: 'hover:border-emerald-500/30',
@@ -102,9 +103,9 @@ export function FeaturesSection({ t }: { t: any }) {
     },
     {
       icon: Moon,
-      title: t.prayerTimes?.title || 'Prayer Times',
+      title: t('prayerTimes.title'),
       titleAr: 'مواقيت الصلاة',
-      description: t.prayerTimes?.description || 'Accurate prayer times based on your location with beautiful adhan notifications.',
+      description: t('prayerTimes.description'),
       gradient: 'from-indigo-500/20 to-violet-500/10',
       iconColor: 'text-indigo-400',
       borderColor: 'hover:border-indigo-500/30',
@@ -112,9 +113,9 @@ export function FeaturesSection({ t }: { t: any }) {
     },
     {
       icon: Sparkles,
-      title: t.dhikr?.title || 'Dhikr Counter',
+      title: t('dhikr.title'),
       titleAr: 'العداد الرقمي',
-      description: t.dhikr?.description || 'Digital tasbih counter with multiple dhikr types and daily tracking.',
+      description: t('dhikr.description'),
       gradient: 'from-amber-500/20 to-orange-500/10',
       iconColor: 'text-amber-400',
       borderColor: 'hover:border-amber-500/30',
@@ -122,9 +123,9 @@ export function FeaturesSection({ t }: { t: any }) {
     },
     {
       icon: Compass,
-      title: t.qibla?.title || 'Qibla Compass',
+      title: t('qibla.title'),
       titleAr: 'بوصلة القبلة',
-      description: t.qibla?.description || 'Find the exact Qibla direction wherever you are in the world.',
+      description: t('qibla.description'),
       gradient: 'from-cyan-500/20 to-sky-500/10',
       iconColor: 'text-cyan-400',
       borderColor: 'hover:border-cyan-500/30',
@@ -132,9 +133,9 @@ export function FeaturesSection({ t }: { t: any }) {
     },
     {
       icon: Library,
-      title: t.ebooks?.title || 'Islamic Library',
+      title: t('ebooks.title'),
       titleAr: 'المكتبة الإسلامية',
-      description: t.ebooks?.description || 'Curated collection of Islamic ebooks and resources.',
+      description: t('ebooks.description'),
       gradient: 'from-rose-500/20 to-pink-500/10',
       iconColor: 'text-rose-400',
       borderColor: 'hover:border-rose-500/30',
@@ -142,9 +143,9 @@ export function FeaturesSection({ t }: { t: any }) {
     },
     {
       icon: Calendar,
-      title: t.calendar?.title || 'Hijri Calendar',
+      title: t('calendar.title'),
       titleAr: 'التقويم الهجري',
-      description: t.calendar?.description || 'Islamic calendar with important dates and events.',
+      description: t('calendar.description'),
       gradient: 'from-teal-500/20 to-emerald-500/10',
       iconColor: 'text-teal-400',
       borderColor: 'hover:border-teal-500/30',
@@ -160,7 +161,7 @@ export function FeaturesSection({ t }: { t: any }) {
       ref={ref}
       id="features"
       className="relative py-28 sm:py-36 overflow-hidden"
-      aria-label="Features"
+      aria-label={t('kicker')}
     >
       {/* Background accent */}
       <div className="absolute inset-0">
@@ -181,14 +182,12 @@ export function FeaturesSection({ t }: { t: any }) {
             animate={isInView ? { opacity: 1, letterSpacing: '0.3em' } : {}}
             transition={{ duration: 0.8, delay: 0.2 }}
           >
-            {t.title || 'Features'}
+            {t('kicker')}
           </motion.span>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white mb-4">
-            {t.subtitle || 'Everything You Need'}
+            {t('title')}
           </h2>
-          <p className="font-[family-name:var(--font-amiri)] text-[#D4A574]/60 text-xl sm:text-2xl">
-            كل ما تحتاجه في مكان واحد
-          </p>
+          <p className="text-[#D4A574]/60 text-lg sm:text-xl">{t('subtitle')}</p>
         </motion.div>
 
         {/* Feature cards grid */}

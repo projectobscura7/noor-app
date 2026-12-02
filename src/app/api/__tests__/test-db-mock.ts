@@ -16,6 +16,7 @@ type ModelMock = {
   findFirst: Mock;
   findUnique: Mock;
   create: Mock;
+  createMany: Mock;
   update: Mock;
   updateMany: Mock;
   upsert: Mock;
@@ -33,6 +34,7 @@ export function createModelMock(): ModelMock {
       id: 'mock-id',
       ...(args.data ?? {}),
     })),
+    createMany: vi.fn(async () => ({ count: 0 })),
     update: vi.fn(async () => ({ id: 'mock-id' })),
     updateMany: vi.fn(async () => ({ count: 0 })),
     upsert: vi.fn(async (args: { create?: Record<string, unknown> } = {}) => ({
@@ -47,21 +49,42 @@ export function createModelMock(): ModelMock {
 
 /** Factory used by `vi.mock('@/lib/db', ...)` — must not reference outer scope. */
 export function createDbMock() {
+  // Hoisted so interactive transactions operate on the same mocks the test
+  // asserts against.
+  const user = createModelMock();
+  const emailVerificationToken = createModelMock();
+  const bookmark = createModelMock();
+  const bookmarkCollection = createModelMock();
+  const readingProgress = createModelMock();
+  const lastRead = createModelMock();
+  const prayerLog = createModelMock();
+  const dhikrSession = createModelMock();
   const db = {
     $connect: vi.fn(async () => undefined),
     $queryRaw: vi.fn(async () => [{ '1': 1 }]),
-    $transaction: vi.fn(async (fn: (tx: any) => any) => fn({
-      user: createModelMock(),
-      emailVerificationToken: createModelMock(),
-    })),
-    user: createModelMock(),
+    // Support both interactive transactions `$transaction(fn)` and atomic
+    // batch arrays `$transaction([op, ...])`.
+    $transaction: vi.fn(async (arg: unknown) =>
+      Array.isArray(arg)
+        ? Promise.all(arg)
+        : (arg as (tx: any) => any)({
+            user,
+            emailVerificationToken,
+            bookmark,
+            bookmarkCollection,
+            readingProgress,
+            lastRead,
+            prayerLog,
+            dhikrSession,
+          })),
+    user,
     userSession: createModelMock(),
-    bookmark: createModelMock(),
-    bookmarkCollection: createModelMock(),
-    readingProgress: createModelMock(),
-    lastRead: createModelMock(),
-    prayerLog: createModelMock(),
-    dhikrSession: createModelMock(),
+    bookmark,
+    bookmarkCollection,
+    readingProgress,
+    lastRead,
+    prayerLog,
+    dhikrSession,
     ebook: createModelMock(),
     mediaFile: createModelMock(),
     siteContent: createModelMock(),
@@ -72,6 +95,7 @@ export function createDbMock() {
     tajweedRule: createModelMock(),
     islamicEvent: createModelMock(),
     appConfig: createModelMock(),
+    emailVerificationToken,
   };
 
   return {

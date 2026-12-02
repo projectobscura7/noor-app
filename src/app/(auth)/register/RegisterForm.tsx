@@ -4,20 +4,24 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Mail, Lock, User, Eye, EyeOff, Chrome, Github, AlertCircle } from 'lucide-react';
 import { signIn } from 'next-auth/react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { Link, useRouter } from '@/i18n/request';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 import { trackFormSubmit, trackAuthEvent } from '@/lib/analytics';
+import { safeCallbackUrl } from '@/lib/safe-redirect';
 import AuthLayout from '@/components/auth/AuthLayout';
 
 export default function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get('callbackUrl') || '/login';
+  const t = useTranslations('auth.register');
+  const ta = useTranslations('auth');
+  const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'), '/login');
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -44,12 +48,12 @@ export default function RegisterForm() {
     setError(null);
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError(t('passwordsMismatch'));
       trackFormSubmit('register', false);
       return;
     }
     if (password.length < 8) {
-      setError('Password must be at least 8 characters');
+      setError(t('weakPassword'));
       trackFormSubmit('register', false);
       return;
     }
@@ -69,7 +73,7 @@ export default function RegisterForm() {
       };
 
       if (!res.ok) {
-        setError(data.error || 'Registration failed');
+        setError(data.error || t('registrationFailed'));
         trackFormSubmit('register', false);
         return;
       }
@@ -82,11 +86,11 @@ export default function RegisterForm() {
       // sign-in that can only fail).
       if (data.devVerificationUrl) {
         setDevVerificationUrl(data.devVerificationUrl);
-        toast.success('Account created. Use the development verification link below.');
+        toast.success(t('accountCreatedVerify'));
         return;
       }
 
-      toast.success('Account created! Please verify your email.');
+      toast.success(t('accountCreatedVerify'));
 
       const signInRes = await signIn('credentials', {
         email,
@@ -102,7 +106,7 @@ export default function RegisterForm() {
       }
     } catch (err) {
       trackFormSubmit('register', false);
-      setError('Something went wrong. Please try again.');
+      setError(ta('genericError'));
     } finally {
       setIsLoading(false);
     }
@@ -113,29 +117,35 @@ export default function RegisterForm() {
     signIn(provider, { callbackUrl });
   };
 
-  const strengthLabels = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong'];
+  const strengthKeys = [
+    'strengthVeryWeak',
+    'strengthWeak',
+    'strengthFair',
+    'strengthGood',
+    'strengthStrong',
+  ] as const;
   const strengthColors = ['red-500', 'orange-500', 'amber-500', 'lime-500', 'emerald-500'];
 
   return (
-    <AuthLayout 
-      title="Create Account" 
-      subtitle="Join Noor — Your Islamic Companion" 
+    <AuthLayout
+      title={t('createAccount')}
+      subtitle={t('subtitle')}
       variant="register"
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div className="space-y-2">
           <Label htmlFor="name" className="text-sm font-medium text-white/80">
-            Name
+            {t('name')}
           </Label>
           <div className="relative">
-            <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <User className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
             <Input
               id="name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name"
-              className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              className="ps-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
               autoComplete="name"
               disabled={isLoading}
             />
@@ -144,17 +154,17 @@ export default function RegisterForm() {
 
         <div className="space-y-2">
           <Label htmlFor="email" className="text-sm font-medium text-white/80">
-            Email
+            {t('email')}
           </Label>
           <div className="relative">
-            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <Mail className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
             <Input
               id="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              className="ps-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
               autoComplete="email"
               required
               disabled={isLoading}
@@ -164,10 +174,10 @@ export default function RegisterForm() {
 
         <div className="space-y-2">
           <Label htmlFor="password" className="text-sm font-medium text-white/80">
-            Password
+            {t('password')}
           </Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <Lock className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
             <Input
               id="password"
               type={showPassword ? 'text' : 'password'}
@@ -176,8 +186,8 @@ export default function RegisterForm() {
                 setPassword(e.target.value);
                 checkPasswordStrength(e.target.value);
               }}
-              placeholder="At least 8 characters"
-              className="pl-10 pr-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              placeholder={t('passwordHint')}
+              className="ps-10 pe-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
               autoComplete="new-password"
               required
               disabled={isLoading}
@@ -185,8 +195,8 @@ export default function RegisterForm() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute end-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors"
+              aria-label={showPassword ? ta('hidePassword') : ta('showPassword')}
             >
               {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
             </button>
@@ -206,7 +216,9 @@ export default function RegisterForm() {
                 ))}
               </div>
               <p className="text-[10px] text-white/50 uppercase tracking-wider font-semibold">
-                Strength: {strengthLabels[passwordStrength - 1] || 'Very Weak'}
+                {t('strengthLabel', {
+                  level: t(strengthKeys[passwordStrength - 1] ?? 'strengthVeryWeak'),
+                })}
               </p>
             </div>
           )}
@@ -214,17 +226,17 @@ export default function RegisterForm() {
 
         <div className="space-y-2">
           <Label htmlFor="confirmPassword" className="text-sm font-medium text-white/80">
-            Confirm Password
+            {t('confirmPassword')}
           </Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+            <Lock className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
             <Input
               id="confirmPassword"
               type={showPassword ? 'text' : 'password'}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Confirm your password"
-              className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
+              className="ps-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11"
               autoComplete="new-password"
               required
               disabled={isLoading}
@@ -240,10 +252,10 @@ export default function RegisterForm() {
             className="mt-0.5 data-[state=checked]:bg-emerald-500 data-[state=checked]:border-emerald-500"
           />
           <Label htmlFor="terms" className="text-xs text-white/60 leading-tight">
-            I agree to the{' '}
-            <Link href="/terms" className="text-emerald-400 hover:underline">Terms of Service</Link>
-            {' '}and{' '}
-            <Link href="/privacy" className="text-emerald-400 hover:underline">Privacy Policy</Link>
+            {t('termsPrefix')}{' '}
+            <Link href="/terms" className="text-emerald-400 hover:underline">{t('termsOfService')}</Link>
+            {' '}{t('termsAnd')}{' '}
+            <Link href="/privacy" className="text-emerald-400 hover:underline">{t('privacyPolicy')}</Link>
           </Label>
         </div>
 
@@ -266,12 +278,12 @@ export default function RegisterForm() {
             className="text-sm text-amber-200 bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 space-y-2"
             role="status"
           >
-            <p>Email delivery is not configured in this environment.</p>
+            <p>{ta('devEmailNotConfigured')}</p>
             <a
               href={devVerificationUrl}
               className="inline-flex font-medium text-amber-100 underline underline-offset-2 hover:text-white"
             >
-              Verify this account now
+              {t('devVerifyNow')}
             </a>
           </motion.div>
         )}
@@ -287,10 +299,10 @@ export default function RegisterForm() {
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
               </svg>
-              Creating account...
+              {t('creatingAccount')}
             </span>
           ) : (
-            'Create Account'
+            t('createAccount')
           )}
         </Button>
       </form>
@@ -300,7 +312,7 @@ export default function RegisterForm() {
           <span className="w-full border-t border-white/10" />
         </div>
         <div className="relative flex justify-center text-sm">
-          <span className="px-4 bg-[#0A0A0F]/80 text-white/30">Or continue with</span>
+          <span className="px-4 bg-[#0A0A0F]/80 text-white/30">{ta('orContinueWith')}</span>
         </div>
       </div>
 
@@ -326,9 +338,9 @@ export default function RegisterForm() {
       </div>
 
       <p className="text-center text-sm text-white/50 mt-6">
-        Already have an account?{' '}
+        {t('alreadyHaveAccount')}{' '}
         <Link href="/login" className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors">
-          Sign in
+          {t('signIn')}
         </Link>
       </p>
     </AuthLayout>

@@ -33,6 +33,7 @@ vi.mock('@/lib/auth', () => ({
 
 vi.mock('@/lib/seed-helpers', () => ({
   ensureCuratedEbooks: vi.fn(async () => undefined),
+  curatedEbooksSeeded: () => false,
   ensureEditions: vi.fn(async () => undefined),
   ensureVersePool: vi.fn(async () => undefined),
 }));
@@ -184,7 +185,11 @@ describe('GET /api/admin/ebooks', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(rows);
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(ebook.findMany).toHaveBeenCalledWith({ orderBy: { createdAt: 'desc' } });
+    expect(ebook.findMany).toHaveBeenCalledWith({
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      skip: 0,
+    });
   });
 
   it('returns an honest 500 when findMany rejects', async () => {

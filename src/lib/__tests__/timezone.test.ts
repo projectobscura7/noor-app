@@ -6,6 +6,7 @@ import {
   millisecondsUntilNextMidnight,
   normalizeTimeZone,
   todayKeyInZone,
+  zonedClock,
 } from '@/lib/timezone';
 
 describe('timezone helpers', () => {
@@ -25,6 +26,14 @@ describe('timezone helpers', () => {
     expect(getTimeZoneOffsetHours('America/New_York', new Date('2026-01-15T12:00:00Z'))).toBe(-5);
     expect(getTimeZoneOffsetHours('America/New_York', new Date('2026-07-15T12:00:00Z'))).toBe(-4);
     expect(getTimeZoneOffsetHours('Not/AZone')).toBeNull();
+  });
+
+  it('returns clock minutes and seconds in the target zone', () => {
+    const at = new Date('2026-01-15T10:30:45Z');
+    expect(zonedClock(at, 'UTC')).toEqual({ minutes: 630, seconds: 45 });
+    expect(zonedClock(at, 'Asia/Baku')).toEqual({ minutes: 870, seconds: 45 });
+    expect(zonedClock(at, 'Asia/Kolkata')).toEqual({ minutes: 960, seconds: 45 });
+    expect(zonedClock(at, 'Not/AZone')).toBeNull();
   });
 
   it('looks up the zone for manual city coordinates', async () => {

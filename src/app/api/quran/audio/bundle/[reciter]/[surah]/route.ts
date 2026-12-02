@@ -11,6 +11,7 @@ import {
   VALID_QUALITIES,
 } from '@/lib/audio-upstreams';
 import { createLogger } from '@/lib/logger';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const log = createLogger('quran/audio/bundle');
 
@@ -18,8 +19,15 @@ const log = createLogger('quran/audio/bundle');
 // so a whole surah arrives as ONE browser request instead of up to 286.
 export const maxDuration = 60;
 
-const FETCH_CONCURRENCY = 40;
+// Headers are fetched in parallel; frame bodies are written one at a time
+// (the wire format must not interleave). Upstream responses without a usable
+// Content-Length are buffered, so a bounded worker count still matters.
+const FETCH_CONCURRENCY = 12;
 const FETCH_TIMEOUT_MS = 10000;
+/** Refuse absurd upstream sizes instead of buffering them. */
+const MAX_AYAH_BYTES = 16 * 1024 * 1024;
+/** A single frame must not hold the write lock longer than this. */
+const FRAME_TIMEOUT_MS = 15000;
 /** If this many ayahs fail before any succeeds, assume the upstream is down. */
 const FAILURE_CIRCUIT_THRESHOLD = 20;
 
@@ -34,23 +42,81 @@ const FAILURE_CIRCUIT_THRESHOLD = 20;
  */
 const MAGIC = [0x4e, 0x42, 0x52, 0x31]; // NBR1
 
-async function fetchAyahAudio(
+interface AyahAudioSource {
+  /** Exact frame length advertised by the upstream (or buffered byte count). */
+  length: number;
+  stream: ReadableStream<Uint8Array>;
+  abort: () => void;
+}
+
+function bufferToStream(bytes: Uint8Array): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
+}
+
+/**
+ * Open an ayah from the first healthy upstream.
+ *
+ * Static MP3s normally advertise Content-Length, which lets the caller stream
+ * the bytes straight into the bundle frame. Without it, the ayah is buffered
+ * (the old behavior) so the length-prefixed wire format stays valid.
+ */
+async function openAyahAudio(
   urls: string[],
   signal: AbortSignal
-): Promise<Uint8Array | null> {
+): Promise<AyahAudioSource | null> {
   for (const url of urls) {
     if (signal.aborted) return null;
+    const controller = new AbortController();
+    const abortSource = () => controller.abort();
+    let headersTimeout: ReturnType<typeof setTimeout> | null = setTimeout(
+      abortSource,
+      FETCH_TIMEOUT_MS
+    );
+
     try {
       const response = await fetch(url, {
         headers: { 'User-Agent': 'NoorApp/1.0' },
         cache: 'no-store',
-        signal: AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
+        signal: AbortSignal.any([signal, controller.signal]),
       });
-      if (!response.ok) continue;
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.byteLength > 0) return bytes;
+      if (headersTimeout) {
+        clearTimeout(headersTimeout);
+        headersTimeout = null;
+      }
+      if (!response.ok) {
+        void response.body?.cancel().catch(() => {});
+        continue;
+      }
+
+      const declared = Number(response.headers.get('content-length'));
+      if (response.body && Number.isFinite(declared) && declared > 0) {
+        if (declared > MAX_AYAH_BYTES) {
+          void response.body.cancel().catch(() => {});
+          continue;
+        }
+        return { length: declared, stream: response.body, abort: abortSource };
+      }
+
+      // No usable Content-Length: buffer this one so the frame length is known.
+      const bodyTimeout = setTimeout(abortSource, FETCH_TIMEOUT_MS);
+      try {
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (bytes.byteLength > 0) {
+          return { length: bytes.byteLength, stream: bufferToStream(bytes), abort: abortSource };
+        }
+      } finally {
+        clearTimeout(bodyTimeout);
+      }
     } catch {
       // Timeout / network error — try the next upstream.
+    } finally {
+      if (headersTimeout) clearTimeout(headersTimeout);
+      if (signal.aborted) controller.abort();
     }
   }
   return null;
@@ -69,6 +135,11 @@ export async function GET(
   { params }: { params: Promise<{ reciter: string; surah: string }> }
 ) {
   const { reciter, surah } = await params;
+
+  // Whole-surah downloads relay hundreds of MB from upstream.
+  if (!(await checkRateLimit(`audio-bundle:${getClientIp(request)}`, { limit: 10, windowMs: 60_000 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
 
   if (!isKnownReciter(reciter)) {
     return NextResponse.json({ error: 'Unknown reciter' }, { status: 400 });
@@ -143,6 +214,47 @@ export async function GET(
     async start(controller) {
       controller.enqueue(new Uint8Array(MAGIC));
 
+      // Frame writes are serialized: the wire format is header + exactly
+      // `length` bytes, so chunks from two ayahs must never interleave.
+      let writeChain: Promise<void> = Promise.resolve();
+      const writeFrame = (source: AyahAudioSource, ayahInSurah: number): Promise<void> => {
+        const run = writeChain.then(async () => {
+          controller.enqueue(frameHeader(ayahInSurah, source.length));
+          const reader = source.stream.getReader();
+          const frameTimeout = setTimeout(() => source.abort(), FRAME_TIMEOUT_MS);
+          let remaining = source.length;
+          try {
+            while (remaining > 0) {
+              const { done, value } = await reader.read();
+              if (done) throw new Error('upstream audio ended early');
+              const chunk =
+                value.byteLength > remaining ? value.subarray(0, remaining) : value;
+              if (chunk.byteLength > 0) {
+                controller.enqueue(chunk);
+                remaining -= chunk.byteLength;
+              }
+            }
+            // Content-Length was exact; discard any trailing bytes so the
+            // next header starts at the right offset.
+            await reader.cancel().catch(() => {});
+          } finally {
+            clearTimeout(frameTimeout);
+            try {
+              reader.releaseLock();
+            } catch {
+              // Reader already released.
+            }
+          }
+        });
+
+        // Keep the chain alive after a failed frame; the worker still throws.
+        writeChain = run.then(
+          () => undefined,
+          () => undefined
+        );
+        return run;
+      };
+
       const worker = async () => {
         while (true) {
           if (circuitOpen || abort.signal.aborted) return;
@@ -154,10 +266,10 @@ export async function GET(
           const urls = getAudioUpstreamUrls(reciter, absoluteAyah, qualityOverride, {
             archiveBase,
           });
-          const audio = await fetchAyahAudio(urls, abort.signal);
+          const source = await openAyahAudio(urls, abort.signal);
 
           if (abort.signal.aborted) return;
-          if (!audio) {
+          if (!source) {
             failed++;
             if (completed === 0 && failed >= FAILURE_CIRCUIT_THRESHOLD) {
               circuitOpen = true;
@@ -167,8 +279,7 @@ export async function GET(
             continue;
           }
 
-          controller.enqueue(frameHeader(ayahInSurah, audio.byteLength));
-          controller.enqueue(audio);
+          await writeFrame(source, ayahInSurah);
           completed++;
         }
       };
@@ -182,6 +293,7 @@ export async function GET(
           controller.close();
         }
       } catch (error) {
+        abort.abort();
         if (!clientGone) {
           log.error('bundle stream failed', {
             reciter,

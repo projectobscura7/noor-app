@@ -112,7 +112,7 @@ export default function LandingPage({ onOpenApp, locale }: LandingPageProps) {
           scrollIndicator={t('hero.scrollIndicator')}
           locale={locale}
         />
-        <FeaturesSection t={t} />
+        <FeaturesSection />
         <HowItWorksSection />
         <ScreenshotsSection />
         <StatsSection />
@@ -127,8 +127,8 @@ export default function LandingPage({ onOpenApp, locale }: LandingPageProps) {
       {showScrollTop && (
         <button
           onClick={scrollToTop}
-          className="fixed bottom-8 right-8 z-50 w-12 h-12 rounded-full bg-emerald-600 bg-opacity-80 hover:bg-emerald-600 text-white shadow-lg shadow-emerald-600/25 transition-all duration-300 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:ring-offset-2 focus:ring-offset-[#030208]"
-          aria-label="Scroll to top"
+          className="fixed bottom-8 end-8 z-50 w-12 h-12 rounded-full bg-emerald-600 bg-opacity-80 hover:bg-emerald-600 text-white shadow-lg shadow-emerald-600/25 transition-all duration-300 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:ring-offset-2 focus:ring-offset-[#030208]"
+          aria-label={tCommon('scrollToTop') || 'Scroll to top'}
         >
           <ChevronUp className="w-6 h-6" />
         </button>
@@ -279,7 +279,7 @@ function LandingNav({ scrolled, t, tCommon, locale }: { scrolled: boolean; t: an
               </button>
 
               {userMenuOpen && (
-                <div className="absolute right-0 mt-2 w-56 bg-[#0A0A0F] bg-opacity-95 backdrop-blur-xl border border-white/10 rounded-xl shadow-lg py-2 z-50">
+                <div className="absolute end-0 mt-2 w-56 bg-[#0A0A0F] bg-opacity-95 backdrop-blur-xl border border-white/10 rounded-xl shadow-lg py-2 z-50">
                   <div className="px-4 py-3 border-b border-white/10">
                     <p className="font-medium text-white text-sm truncate">{user?.name ?? 'User'}</p>
                     <p className="text-white/50 text-xs truncate">{user?.email ?? ''}</p>

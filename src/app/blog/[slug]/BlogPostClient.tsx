@@ -7,9 +7,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { MDXRemote } from 'next-mdx-remote/rsc';
-import { mdxComponents } from '@/components/blog/mdx-components';
-import { Suspense } from 'react';
+import { CmsCoverImage } from '@/components/blog/cms-cover-image';
 
 interface BlogPostClientProps {
   post: {
@@ -17,7 +15,6 @@ interface BlogPostClientProps {
     slug: string;
     title: string;
     excerpt: string | null;
-    content: string;
     coverImage: string | null;
     authorId: string;
     status: string;
@@ -35,9 +32,11 @@ interface BlogPostClientProps {
     updatedAt: Date;
   };
   locale: string;
+  /** MDX is rendered on the server and streamed in as children. */
+  children: React.ReactNode;
 }
 
-export default function BlogPostClient({ post, locale }: BlogPostClientProps) {
+export default function BlogPostClient({ post, locale, children }: BlogPostClientProps) {
   if (!post) notFound();
   
   const isPublished = post.status === 'PUBLISHED' && post.publishedAt && post.publishedAt <= new Date();
@@ -118,24 +117,19 @@ export default function BlogPostClient({ post, locale }: BlogPostClientProps) {
         
         {post.coverImage && (
           <div className="relative aspect-video rounded-2xl overflow-hidden mb-12">
-            <img
+            <CmsCoverImage
               src={post.coverImage}
               alt={post.title}
-              className="w-full h-full object-cover"
+              className="object-cover"
+              sizes="(max-width: 768px) 100vw, 768px"
+              priority
             />
           </div>
         )}
       </header>
       
       <div className="prose prose-invert prose-lg max-w-none dark:prose-invert">
-        <Suspense fallback={<div className="space-y-6 animate-pulse">
-          <div className="h-8 bg-white/5 rounded w-3/4" />
-          <div className="h-4 bg-white/5 rounded w-full" />
-          <div className="h-4 bg-white/5 rounded w-5/6" />
-          <div className="h-4 bg-white/5 rounded w-full" />
-        </div>}>
-          <MDXRemote source={post.content} components={mdxComponents} />
-        </Suspense>
+        {children}
       </div>
       
       <footer className="mt-16 pt-8 border-t border-border">

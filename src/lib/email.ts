@@ -4,6 +4,7 @@ import {
   EmailDeliveryError,
   buildPasswordResetUrl,
   buildVerificationUrl,
+  escapeHtml,
   isEmailConfigured,
 } from '@/lib/email-shared';
 
@@ -95,7 +96,7 @@ export async function sendVerificationEmail(email: string, name: string, token: 
   const verifyUrl = buildVerificationUrl(token);
   const html = baseTemplate(
     `
-    <h1 style="margin: 0 0 16px; color: #F5F0E8; font-size: 24px;">Welcome to Noor, ${name}!</h1>
+    <h1 style="margin: 0 0 16px; color: #F5F0E8; font-size: 24px;">Welcome to Noor, ${escapeHtml(name)}!</h1>
     <p style="margin: 0 0 24px; color: #B8B0A8; line-height: 1.6;">Thank you for joining Noor. Please verify your email address to get started.</p>
     ${button(verifyUrl, 'Verify Email Address')}
     <p style="margin: 24px 0 0; color: #6B635E; font-size: 14px;">If you didn't create an account, you can safely ignore this email.</p>
@@ -109,7 +110,7 @@ export async function sendPasswordResetEmail(email: string, name: string, token:
   const resetUrl = buildPasswordResetUrl(token);
   const html = baseTemplate(
     `
-    <h1 style="margin: 0 0 16px; color: #F5F0E8; font-size: 24px;">Reset your password, ${name}</h1>
+    <h1 style="margin: 0 0 16px; color: #F5F0E8; font-size: 24px;">Reset your password, ${escapeHtml(name)}</h1>
     <p style="margin: 0 0 24px; color: #B8B0A8; line-height: 1.6;">You requested a password reset. Click the button below to create a new password.</p>
     ${button(resetUrl, 'Reset Password')}
     <p style="margin: 24px 0 0; color: #6B635E; font-size: 14px;">If you didn't request this, you can safely ignore this email. The link expires in 1 hour.</p>
@@ -123,7 +124,7 @@ export async function sendWelcomeEmail(email: string, name: string): Promise<voi
   const appLink = `${getAppUrl()}/en/quran`;
   const html = baseTemplate(
     `
-    <h1 style="margin: 0 0 16px; color: #F5F0E8; font-size: 24px;">Welcome to Noor, ${name}!</h1>
+    <h1 style="margin: 0 0 16px; color: #F5F0E8; font-size: 24px;">Welcome to Noor, ${escapeHtml(name)}!</h1>
     <p style="margin: 0 0 24px; color: #B8B0A8; line-height: 1.6;">Your account is ready. Start exploring Quran, prayer times, dhikr, and more.</p>
     ${button(appLink, 'Open Noor App')}
     <p style="margin: 24px 0 0; color: #6B635E; font-size: 14px;">Questions? Just reply to this email — we're here to help.</p>

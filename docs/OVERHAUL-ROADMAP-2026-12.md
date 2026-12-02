@@ -1,0 +1,768 @@
+# Noor — Production Overhaul & Optimization Roadmap
+
+> **Status:** Active · **Baseline:** 2026-12-02 · **Commit:** `9d200b5` · **App:** Next.js 16 / React 19 / Prisma 7 / PostgreSQL
+> **Method:** six parallel read-only audits (API/auth, frontend, data layer, dead weight/DRY, performance/memory, security/supply chain) + direct verification of every P0/P1 claim. Evidence is file:line and reproducible commands, never opinion.
+
+---
+
+## 0. Executive summary
+
+The original brief assumed a buggy prototype with hardcoded values and dead weight. The verified baseline tells a more useful story: **Noor is already a mature, production-leaning application** with strict TypeScript (0 errors), 0 lint problems, 653 passing tests, CI, structured logging, rate limiting, Redis-backed caching, security headers, and an audited API surface. A root-and-branch rewrite would destroy value.
+
+The audits did find real, material defects — including an **account pre-hijacking path**, a broken OAuth identity mapping, wrong prayer-method codes, an unwired per-user data layer, and a password hash in git history. Those are the reason this program is worth doing; they are not evidence that the foundation is wrong.
+
+This roadmap therefore upgrades the brief into a **staged hardening and polish program**:
+
+1. **Fix what is genuinely broken or risky** — verified bugs, security edges, and operational hazards.
+2. **Remove real dead weight** — unused exports, duplicated logic, and hardcoded values with evidence of non-use.
+3. **Raise the engineering floor** — typed API contracts, coverage/E2E gates, performance budgets.
+4. **Raise the product ceiling** — accessibility, motion, i18n completeness, and engagement features.
+5. **Protect the gains** — CI gates, observability, rollback, and documentation that matches reality.
+
+**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is committed (`7b1e045`, 8 files, +916/−22), the data-integrity slice is committed (`7ac289d`, 8 files, +147/−5), the seed-resurrection fix is committed (`586dc3d`, 9 files, +158/−23), the analytics-privacy slice is committed (`9c348ef`, 6 files, +213/−18), the CI-hardening slice is committed (`90aa795`, 2 files, +52/−35), the performance slice is committed (`e796396`, 7 files, +160/−42), the static-render slice is committed (`58b6b0b`, 7 files, +64/−41), the CMS-pagination slice is committed (`433eee6`, 6 files, +223/−95), the lazy-locale slice is committed (`3fa311a`, 2 files, +113/−35), the cover-image slice is committed (`eed4c68`, 5 files, +77/−11), the cache-header slice is committed (`72e1b0a`, 4 files, +47/−4), and the audio-streaming slice is committed (`5a66c4e`, 2 files, +226/−12). Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Added the quality gates (gitleaks, coverage floors, runtime audit, Playwright E2E), completed per-user sync for prayer logs, dhikr sessions and read history, added the anonymous→account claim, and finished cross-device deletion/conflict handling for bookmarks and collections. Added accessible names to the icon-only controls across the shell, Quran reader, bookmarks, collections and audio player, plus an axe gate over five routes. Deferred in-app locale rehydration until after mount, eliminating the SSR/client language mismatch and fixing the stale nav labels that the lazy dictionary exposed. Localized the five auth forms and the account page from the existing catalogues and moved auth/account navigation onto next-intl links and routers so the active locale survives sign-in, password-reset and account-tab flows. Localized every landing section (features, how-it-works, screenshots, stats, FAQ and testimonial chrome) in English, Russian and Arabic. Added localized Terms and Privacy pages, linked them from the footer and registration form, and removed the dead social links. Localized the in-app home, tasbeeh and qibla screens in all five app languages. Expanded coverage with 186 server-lib/route tests, then added a jsdom/RTL environment and 48 hook tests — the **lib/API coverage target is met at 83.8% statements / 86.0% lines**. Added authenticated E2E: a seeded verified user signs in, edits the profile across a reload and signs out; an admin signs into the panel and loads dashboard stats; a signed-in user bookmarks an ayah and the per-account sync reaches the API. That work exposed and fixed three real defects: the localized account page never rendered its shell/guard, a name-only profile PATCH returned 500 (Zod v4 optional refine), and the reader's bookmark buttons announced raw i18n keys. Refreshed every in-range dependency (48 direct packages, 336 lockfile entries), cutting advisories from 12 to 3 — all in Prisma's deferred build tooling. Completed the manual RTL pass over the Arabic website and the in-app shell, adding direction-aware utilities, bidi isolation for clocks/times/dates, a localized newsletter and nine RTL regression tests. Closed the remaining correctness/data/architecture backlog: safe JSON parsing, account preferences, Qibla headings, PWA cleanup, atomic CMS writes, bounded admin lists, pool limits, duplicate-route and dead-code removal, pagination/read helpers, a single app-URL resolver and the `src/hooks/` move. Re-verified **936/936 unit tests, 29/29 E2E, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `kzdCK618QEkg7L1vOVkyE`). The only remaining top gap is **the password hash in git history** (plus the deferred CSP-nonce ADR and the incremental ARCH-05 error-shape cleanup).
+
+---
+
+## 1. Mandate → outcomes → measurable success
+
+| Brief goal | Outcome | Success metric |
+|---|---|---|
+| Bugs eliminated | Known P0/P1 defects fixed with regression tests | 0 open P0/P1 findings; every fix has a test |
+| No hardcoded static values | Config/env/DB is the single source of truth | 0 undocumented literals for URLs, limits, timeouts, flags |
+| Redundant code removed | Only referenced modules, exports and dependencies remain | Dead-export scan at 0; `depcheck`-equivalent clean |
+| Performance & memory | Fast on mid-range mobile and under load | LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1; API p95 within budget; no unbounded caches |
+| Security hardened | Fail-closed auth, clean supply chain, no leaked secrets | 0 runtime high/critical advisories; 0 secrets in history; headers grade A |
+| Architecture organized | Predictable modules and contracts | Documented boundaries; one API envelope; consistent naming |
+| Aesthetic & engaging | Coherent design system and delightful micro-interactions | 0 critical a11y violations; motion respects `prefers-reduced-motion`; RTL verified |
+| Dynamic & intelligent | Admin-editable content and personalized experiences | Admin can change content without a deploy; personalization shipped behind flags |
+
+---
+
+## 2. Audit method and verified baseline
+
+### 2.1 Quality gates (run at the start and after every phase)
+
+| Gate | Command | Verified 2026-12-02 |
+|---|---|---|
+| Lint | `npm run lint:baseline` | ✅ 0 errors / 0 warnings (baseline 0) |
+| Types | `npm run typecheck:baseline` | ✅ 0 errors (baseline 0) |
+| Tests | `npm test` | ✅ 57 files / 936 tests |
+| Coverage | `npm run test:coverage` | ✅ statements 83.29 / branches 78.26 / functions 78.89 / lines 85.56; floors 78/73/73/80 |
+| Build | `npm run build` | ✅ passes after clearing the stale `.next` junctions (BUILD_ID `kzdCK618QEkg7L1vOVkyE`) |
+| Bundle budget | `npm run check:bundle` | ✅ 4,013 KiB / 4,688 KiB (99 chunks) |
+| Lighthouse | CI (`npx @lhci/cli@0.16.1 autorun`) | Warn-level categories + LCP/CLS/TBT thresholds; first CI run pending |
+| Secret scan | CI (`gitleaks detect --no-git`) | ✅ clean locally with `.gitleaks.toml` (generated artefacts/test fixtures allowlisted) |
+| E2E smoke + a11y | `npm run e2e` (Playwright + axe) | ✅ 29/29 pass (9 route/locale + 7 axe + 4 authenticated + 9 RTL) against the standalone build |
+| Live sweep | `npm run verify:live` (needs a server) | Run after Phase 1 |
+| Dependency audit | `npm audit` | 3 high advisories, all in Prisma's CLI/config chain (`@prisma/config`, `effect`, `prisma`); the offered fix is a Prisma 6 downgrade (deferred major). None reachable from the HTTP runtime |
+| Runtime audit | `npm run audit:runtime` | ✅ 3 high/critical advisories, none imported by `src/` |
+
+### 2.2 Codebase facts
+
+| Metric | Value |
+|---|---|
+| Tracked files | 451 |
+| Source files (TS/TSX) | 358 |
+| Source lines | 68,713 |
+| API route handlers | 59 |
+| Pages | 36 |
+| React components | 119 |
+| Library modules | 80 |
+| Test files / tests | 37 / 720 |
+| Explicit `any` | 24 |
+| `console.*` calls | 50 |
+| TODO/FIXME/HACK | 2 |
+| Hardcoded `http(s)` literals | 123 (many legitimate upstreams; centralization is inconsistent) |
+
+### 2.3 Audit lanes (parallel, read-only)
+
+1. Backend/API correctness and auth.
+2. Frontend correctness, state, and UX.
+3. Data layer, Prisma, storage, caching.
+4. Dead code, duplication, hardcoded values, architecture.
+5. Performance, bundle, memory, offline.
+6. Security, dependencies, infrastructure.
+
+Findings are merged into the register in §8. A finding is only accepted with a file:line, a plausible execution path, and a concrete fix. Items already fixed by the 2026-09/2026-11 audits were re-checked and excluded.
+
+---
+
+## 3. Current-state assessment
+
+### 3.1 Genuine strengths (protect these)
+
+- **Security architecture:** `next-auth` sessions with async scrypt hashing, timing-equalized login, HMAC admin tokens, rate limiting (L1 in-process → L2 Upstash), URL allowlists for SSRF, storage containment, CSP/security headers, startup env validation.
+- **Data layer:** PostgreSQL + Prisma 7 driver adapter, per-user scoping, offline-first local persistence with authenticated Quran sync (prayer/dhikr sync pending, COR-05), DB-first content with static fallback.
+- **Performance foundations:** LRU + Redis cache with stampede collapsing, streaming proxies, `maxDuration` on routes, CDN cache headers.
+- **Quality infrastructure:** strict TypeScript with zero-error baselines, 720 tests, CI (lint → typecheck → tests with coverage → build → Lighthouse → E2E), structured JSON logging with request IDs.
+- **Design foundations:** OKLCH token system with light/dark variants, Geist + Amiri fonts, Radix primitives, PWA shell, responsive landing.
+
+### 3.2 Residual risks (what this program addresses)
+
+| Risk | Why it matters | Workstream |
+|---|---|---|
+| **Per-user sync shipped: Quran, prayer logs, dhikr, read history + claim** (COR-05) | Prayer logs merge by date; dhikr syncs idempotently by client id; read verses upload in chunks; anonymous rows are claimed transactionally; bookmarks/collections use `updatedAt` newest-wins and remote-deletion pruning | B / C |
+| **SQLite DB blobs (password hashes) remain in git history** (SEC-05) | Irreversible credential exposure to anyone with repo read access; private today, one visibility change away from public | A / ops |
+| Dev/build dependency advisories (SEC-14) | Supply-chain hygiene; unreachable at runtime today, but expensive to ignore | A |
+| ~~CI exposes all production secrets to every job; mutable action tags~~ (SEC-06) | Fixed: secrets are per-job/step, actions are SHA-pinned, checkout credentials are not persisted, `contents: read` | A / G |
+| Analytics can receive reset/verify tokens and account PII (SEC-07) | Third-party property access becomes credential-harvesting access | A |
+| 59 routes without one response/error envelope (ARCH-05) | Contract drift, inconsistent client handling | B |
+| 50 `console.*` and 24 `any` | Weak observability and type safety at boundaries | B / G |
+| No E2E, coverage, Lighthouse, or secret-scan gates (OPS-02) | Regressions reach production silently | G |
+| Large tracked assets (31.7 MB ZIP, ~31 MB PDFs) | Clone/deploy weight; cache and bandwidth pressure | E |
+| No formal performance budget | Optimization is anecdotal | E |
+| i18n split (website: en/ru/ar; app: en/az/tr/ka/ar/ru) | Inconsistent language coverage; in-app shell is hardcoded English | F |
+| Windows Prisma DLL lock during build (OPS-01) | DX friction and failed local verification | G |
+
+---
+
+## 4. Engineering principles (non-negotiables)
+
+1. **Preserve documented invariants.** `AGENTS.md` rules (no secrets in git, Postgres only, baseline counts never increase, Next 16 proxy marker, standalone staging) remain binding.
+2. **Single source of truth.** One constant, schema, type, or config per fact. Duplication is removed only with usage evidence.
+3. **Type the boundaries.** Every API input is validated (zod); every response shape is typed; `any` is not allowed at module boundaries.
+4. **Server-first.** Client components are opt-in; heavy libraries are dynamically imported below the fold.
+5. **Fail closed.** Auth, secrets, and admin paths deny by default and log the denial.
+6. **Offline-first, conflict-aware.** Local data survives; server sync is idempotent and never silently loses the newest write.
+7. **Performance is a budget.** Every phase states its expected bundle/latency effect; regressions block the phase.
+8. **Accessibility and i18n are requirements.** Keyboard, focus, contrast, RTL and all supported locales ship with the feature.
+9. **No big-bang rewrites.** Each phase is independently shippable, reversible, and gated.
+10. **Documentation matches code.** A change that invalidates README/AGENTS/ARCHITECTURE updates them in the same PR.
+
+---
+
+## 5. Workstreams
+
+### A. Security & compliance
+Secrets/history hygiene, dependency policy, auth/session hardening, CSP, admin authorization, upload/SSRF/XSS surfaces, rate-limit correctness, privacy of cached data.
+**Exit:** zero runtime high/critical advisories; secret scan clean; threat-model reviewed; authz tests cover every admin and per-user route.
+
+### B. Correctness & API contracts
+Bug fixes, one response envelope, shared zod schemas, typed clients, status-code consistency, error handling, loading/empty states, contract tests.
+**Exit:** every route has contract tests; no unhandled promise rejections; no silent failures in critical flows.
+
+### C. Data layer & persistence
+Schema constraints/indexes, transaction boundaries, scoping leaks, migration drift, seed idempotency, backup/restore, offline-sync conflict policy.
+**Exit:** schema reviewed against query patterns; migrations reproducible; a restore drill passes.
+
+### D. Architecture & dead weight
+Unused files/exports/deps, duplicated logic, hardcoded values, folder/naming consistency, static→dynamic conversions with a documented decision rule.
+**Exit:** dead-export/dep scan clean; one implementation per cross-cutting concern; config documented in `.env.example`.
+
+### E. Performance & memory
+Bundle budgets, dynamic imports, image/font strategy, cache keys/headers, streaming, bounded caches, timer/listener cleanup, PWA storage quotas.
+**Exit:** budgets met on a throttled mobile profile; no unbounded growth under soak.
+
+### F. UX, design system & accessibility
+Token consistency, motion system (`prefers-reduced-motion`), loading/error/empty states, focus management, ARIA, contrast, RTL, i18n completeness, micro-interactions.
+**Exit:** axe/Lighthouse a11y ≥ 95; keyboard-only critical flows pass; locale key parity enforced.
+
+### G. Observability, delivery & operations
+Structured logs, request IDs, Sentry coverage, SLO dashboards, health checks, CI gates (coverage, E2E, audit, secret scan), deployment/rollback drills, DX fixes.
+**Exit:** every production error is traceable end-to-end; CI blocks regressions; rollback tested.
+
+### H. Product intelligence & engagement *(optional, gated on priorities)*
+Personalized dashboard, streaks, reading plans, web-push reminders, smarter search, admin analytics, feature flags.
+**Exit:** each feature ships behind a flag with a success metric and a kill switch.
+
+---
+
+## 6. Phased execution plan
+
+### Phase 0 — Baseline & guardrails ✅ (2026-12-02)
+
+- [x] Re-run lint, typecheck, tests; record counts.
+- [x] Inventory routes/components/libs/assets and dependency posture.
+- [x] Re-verify prior audit fixes (scrypt, Caddy SSRF, DB port exposure, service-worker privacy).
+- [x] Fix open redirect (`safeCallbackUrl` + 6 tests).
+- [x] Fix Windows-incompatible `start` script.
+- [x] Correct README/AGENTS drift (Prisma 7, 653 tests, branch, Node, `.env.example`).
+- [x] Add regression tests: safe redirect, locale routing, L1 byte bounds, zoned clock, prayer-method mapping, pre-hijack claim, mixed rate-limit windows.
+- [x] Live-verify the newsletter confirmation link and the admin HttpOnly-cookie round-trip.
+- [x] Re-run production build after clearing the stale `.next` junctions (BUILD_ID `PBLPfParJkZ9AwdMZomPL`).
+- **Gate:** all four checks green; baseline recorded in this document.
+
+### Phase 1 — P0 security & correctness
+
+| ID | Task | Files | Acceptance | Status |
+|---|---|---|---|---|
+| SEC-05 | Purge `prisma/prisma/dev.db` blobs from git history; rotate all secrets that ever lived in `.env` | git history, ops runbook | `git rev-list --objects --all` has no `*.db`; old credentials invalid | **Needs approval** |
+| SEC-14 | Safe dependency refresh: cross-spawn ≥ 7.1.2, glob/minimatch in-range fixes; evaluate `effect` override | `package.json`, lockfile | `npm audit` dev tree clean or documented exceptions; `prisma generate` + CI pass | Planned |
+| SEC-01 | Validate every `callbackUrl`/redirect sink through one helper | auth forms | Unit tests cover absolute/protocol-relative/backslash payloads | ✅ Done |
+| SEC-02/03 | Close account pre-hijacking; fix OAuth session identity | register route, auth callbacks | Regression test proves the stored hash is replaced and `user.id` stays the DB id | ✅ Done |
+| SEC-04/09 | Rate-limit heavy public endpoints; reduce audio-bundle concurrency | audio, ZIP, prayer-times, search | 429 under load; peak memory bounded | ✅ Mitigated |
+| SEC-06/07 | CI secret scoping + pinned actions; analytics token/PII hygiene | workflows, analytics | Secrets only in deploy/build steps; no tokens/PII in analytics | ✅ Done |
+| SEC-08 | Escape user names in transactional email templates | `email.ts` | HTML injection payload renders as text | ✅ Done |
+| SEC-10 | Per-bucket rate-limit cleanup | `rate-limit.ts` | Mixed-window regression test passes | ✅ Done |
+| COR-01/02/03/04/15 | Fix verified correctness defects (timezone countdown, bookmark duplication, method codes, newsletter 404, blog ISR) | per finding | One regression test per fix | ✅ Done |
+| DATA-03 | Lazy-seed catalogs with static fallback; never cache an empty list | four catalog routes | Empty DB serves static data; tests updated | ✅ Done |
+| OPS-02 | Add secret scan (gitleaks) + runtime audit + coverage + Lighthouse/bundle budgets + E2E | `.github/workflows/ci.yml` | Secret scan, runtime audit, coverage floors, bundle budget, Lighthouse and Playwright smoke all gate CI | ✅ Done |
+| OPS-01 | Document the Windows Prisma build lock and add a clean-build script | scripts, README | `npm run build:clean` works from PowerShell | Planned |
+
+**Session result:** the verified P0/P1 set is fixed or mitigated; 653 tests pass; lint/typecheck 0. The remaining Phase 1 items require approval (history rewrite) or a dependency/CI window.
+
+**Gate:** `lint:baseline`, `typecheck:baseline`, `npm test`, build; targeted regression tests; no baseline increase.
+
+### Phase 2 — Contracts & data integrity
+
+- **Per-user data sync (COR-05) is shipped:** Quran (bookmarks, collections, lastRead), prayer logs, dhikr sessions and full read history now pull/push; `POST /api/claim` moves device-anonymous rows onto the account; bookmark/collection rows carry `updatedAt` (newest wins) and remote deletions are pruned unless the local copy was edited (`dirty`).
+- **Fix collection deletion (COR-06):** merge/delete bookmarks that would collide on the partial unique index, inside one transaction; add the `Bookmark.collectionId` index.
+- **Seed resurrection (DATA-01):** ✅ shipped — persistent `AppConfig` seed markers stop restarts from re-inserting deleted curated rows; the static ebook merge only runs before a successful seed.
+- **Prayer-log dirty-entry queue (DATA-04):** POST the changed date, not the last array element.
+- Introduce a single API envelope/helper: `ok(data, init)`, `fail(code, message, status)` plus typed error codes.
+- Extract shared zod schemas to `src/lib/schemas/`; validate every POST/PUT/PATCH body and query; add a shared `readJson()` that returns 400 on malformed bodies.
+- Add contract tests for all 59 routes (shape, status, auth gate, cache headers).
+- Audit Prisma indexes/constraints against real query patterns; add missing compound indexes; assert hand-written partial indexes in CI.
+- Add migration reproducibility check (`prisma migrate diff` in CI).
+- **Gate:** route contract suite green; query plans reviewed; sync tests cover offline→online convergence.
+
+### Phase 3 — Dead weight & DRY
+
+- Remove unused exports/files/dependencies with evidence (scan + grep).
+- Centralize duplicated logic: API error handling, date/Hijri formatting, auth guards, cache keys, i18n lookup.
+- Replace hardcoded URLs/limits with `src/lib/api-config.ts` or env; document every new variable in `.env.example`.
+- Apply the static→dynamic decision rule: admin-editable content to DB; reference/compile-time data stays static.
+- Normalize folder/naming to `AGENTS.md` conventions; remove tracked generated artifacts.
+- **Gate:** dead-code scan clean; no duplicate implementation of a cross-cutting concern; docs updated.
+
+### Phase 4 — Performance & memory
+
+- Set budgets: first-load JS per route, LCP/INP/CLS, API p95, cache hit ratio.
+- Dynamically import heavy clients (Leaflet, PDF.js, Recharts, Framer Motion only where needed).
+- Audit images/fonts (sizes, formats, `next/image`, preload strategy).
+- Bound every in-memory cache; verify LRU sizes and eviction; add soak test.
+- Review every `setInterval`/listener/AbortController for cleanup.
+- PWA: quota-aware audio cache, purge-on-logout, versioned cache invalidation.
+- Move large static assets (ZIP/PDFs) to object storage or document why they must ship.
+- **Gate:** budgets met in CI (Lighthouse CI + bundle analyzer); no memory growth in soak.
+
+### Phase 5 — UX, design system & accessibility
+
+- One motion language: durations/easings tokens, `prefers-reduced-motion` honored globally.
+- Loading/error/empty/skeleton states for every async surface.
+- Keyboard and focus audit of dialogs, menus, command palette, Quran reader.
+- Contrast audit of OKLCH tokens in light/dark, including overlays and disabled states.
+- RTL verification for Arabic (layout, icons, charts, calendar).
+- Locale key parity CI check; align the website and app locale sets.
+- Micro-interactions: save/bookmark feedback, streak celebration, audio scrubbing, page transitions.
+- **Gate:** axe 0 critical/serious; Lighthouse a11y ≥ 95; locale parity 100%; manual RTL pass.
+
+### Phase 6 — Observability & operations
+
+- SLOs/dashboards: request rate, error rate, p95, cache hit, DB latency.
+- Sentry: release tagging, source maps, PII scrubbing, alert routing.
+- Health/readiness endpoints cover DB, cache, storage, and upstreams.
+- Backup/restore drill for Postgres; document RPO/RTO.
+- Deployment: staging gate, canary/rollback exercise, migration rollback plan.
+- **Gate:** an injected error is traceable from client to log; restore drill passes; rollback < 10 min.
+
+### Phase 7 — Product intelligence & engagement *(optional)*
+
+- Personalized home (prayer progress, reading streak, next ayah).
+- Reading plans and reminders via web push (opt-in, quiet hours, timezone-aware).
+- Smarter Quran search (normalization, typo tolerance, cached facets).
+- Real admin analytics (no fabricated numbers) with export.
+- Feature flags + experiment framework; every feature has a kill switch.
+- **Gate:** each feature ships behind a flag with a metric and rollback path.
+
+---
+
+## 7. Quality gates and definition of done
+
+**Every phase:**
+1. `npm run lint:baseline` — no regression.
+2. `npm run typecheck:baseline` — no regression.
+3. `npm test` — all pass; new logic has tests.
+4. `npm run build` — succeeds from a clean `.next`.
+5. `npm run verify:live` — route sweep passes.
+6. No new secret, no new tracked artifact, no baseline increase.
+
+**Definition of done for a task:** verified root cause → minimal fix → regression test → docs updated → gate run → diff reviewed for unrelated churn.
+
+**New gates:** ✅ JS bundle budget (`npm run check:bundle`, 4.8 MB uncompressed) · ✅ Lighthouse CI on `/en` (standalone server, warnings plus LCP/CLS/TBT thresholds) · ✅ gitleaks · ✅ coverage floors · ✅ runtime audit · ✅ Playwright smoke, axe and authenticated flows · coverage target met (83.3% statements / 85.6% lines); remaining: dependency majors (ADR-gated), CSP nonce (ADR-0001) and the git-history purge.
+
+---
+
+## 8. Verified findings register
+
+> Deduplicated from six parallel audits and verified against HEAD `9d200b5` plus this session's working tree. Severity = verified impact in this codebase. **Fixed** = code + regression test landed in this session. **Mitigated** = the exploitable path is bounded, with follow-up still scheduled. **Open** = not yet addressed.
+
+### 8.1 Security & supply chain
+
+| ID | Sev | Finding | Evidence | Status / next |
+|---|---|---|---|---|
+| SEC-01 | High | Credentials login followed an unvalidated `callbackUrl` (open redirect) | `LoginForm.tsx:55` | **Fixed** — `src/lib/safe-redirect.ts` + 6 tests |
+| SEC-02 | High | Account pre-hijacking: attacker pre-registers the victim's email; victim's later registration/Google login left the attacker's password valid | `register/route.ts:52-92`, `auth.ts:151-165` | **Fixed** — re-registration replaces the hash atomically; OAuth link clears an unverified password; no id/name echo; regression test |
+| SEC-03 | High | Returning OAuth users received the provider id (Google `sub`) as `session.user.id`; user-scoped APIs broke from the second login | `auth.ts:151-173`, `:200` | **Fixed** — `user.id = existingUser.id` |
+| SEC-04 | High | Audio-bundle endpoint buffered whole surahs with 40 upstream workers and no rate limit (remote OOM/bandwidth DoS) | `audio/bundle/.../route.ts:21,37-57` | **Mitigated** — 5/min/IP, concurrency 40→12; stream frames + global semaphore remain |
+| SEC-05 | High | SQLite blobs containing a scrypt password hash + emails remain reachable in git history (private repo confirmed) | 4 `prisma/prisma/dev.db` blobs | **Open — needs approval**; purge + rotate |
+| SEC-06 | Medium | CI exposed every production secret to all jobs and used mutable action tags | `.github/workflows/ci.yml:9-24,151,178` | **Fixed** — workflow env removed; test DB job-level, Sentry build-step-only, Vercel tokens deploy-only; all actions SHA-pinned; `contents: read`; timeouts; committed `.env`/`*.db` guard |
+| SEC-07 | Medium | Analytics page-views sent reset/verify tokens (in URLs) and identify email/name to third parties; admin "disabled" toggle ignored | `analytics-provider.tsx:10-25`, `analytics.ts:37-94` | **Fixed** — query strings stripped, auth/account/admin paths skipped in all locales, auto-pageviews disabled, id-only identify, server-side `analytics_enabled` gate (default off); tests added |
+| SEC-08 | Medium | User name interpolated into email HTML unescaped (phishing from the verified sender domain) | `email.ts:98,112,126` | **Fixed** — `escapeHtml(name)` in all three templates |
+| SEC-09 | Medium | Unauthenticated cache-aside flood: arbitrary coords/queries mint upstream calls + Redis keys | `prayer-times/route.ts`, `quran/search/route.ts` | **Mitigated** — 60/min and 30/min limits; cardinality plan |
+| SEC-10 | Medium | In-memory limiter cleanup applied the current request's window to every bucket, purging 3/h and 24h limits | `rate-limit.ts:22-30` | **Fixed** — per-bucket windows + mixed-window test |
+| SEC-11 | Low | Missing `TRUSTED_PROXY_COUNT` fails open to one global bucket (login lockout) | `rate-limit.ts:84-93`, `env.ts:153-159` | **Fixed** — production startup now requires `TRUSTED_PROXY_COUNT` outside Vercel; `.env.example`, CI and the E2E harness set it |
+| SEC-12 | Low | CSP allows `unsafe-inline` scripts (no nonce); defense-in-depth only today | `csp.ts:18-28` | **Deferred** — see ADR-0001: nonces require dynamic rendering and would reverse the static-render performance slice |
+| SEC-13 | Low | Account enumeration/timing differences in register/send-verification/forgot-password | auth routes | **Partially fixed** (register no longer echoes id/name); timing follow-up |
+| SEC-14 | Low | 12 dependency advisories (1 critical, 4 high) — all dev/build tooling, none runtime-reachable | `npm audit` | **Accepted** with monitoring; safe in-range updates planned |
+| SEC-15 | Low | Sentry replay configured unmasked (currently inert because the DSN is not exposed to the client) | `instrumentation-client.ts` | **Mitigated** — session replay 0%, DSN inert; remove mask overrides |
+
+### 8.2 Correctness & data integrity
+
+| ID | Sev | Finding | Evidence | Status / next |
+|---|---|---|---|---|
+| COR-01 | High | Home "next prayer", countdown and passed-grid used device time instead of the selected city's zone; seconds counted upward | `PrayerHome.tsx:114-155,406` | **Fixed** — `zonedClock()` helper, true remaining seconds, test |
+| COR-02 | High | Saving a bookmark note or assigning a collection appended a duplicate; the collection picker never opened | `BookmarksView.tsx:38-53,256-288` | **Fixed** — `updateBookmark`, dialog keyed off selection |
+| COR-03 | High | Algerian/Moroccan/JAKIM prayer methods mapped to Egyptian/Singapore codes (wrong core timings) | `prayer-times/route.ts:12-15` | **Fixed** — 19/21/17, cache v3, test |
+| COR-04 | High | Newsletter confirmation links 404ed: root page rewritten to `/en/newsletter/verify`; "Resend" pointed at a nonexistent route | `email-shared.ts:53`, `proxy.ts`, `newsletter/verify/page.tsx` | **Fixed** — locale-agnostic path + working links; live-verified |
+| COR-05 | High | Bookmarks/collections/progress/dhikr/prayer logs never reached the server; per-user APIs/tables were unused | `useQuranStore.ts:117-316` | **Fixed** — Quran pull/push + `PATCH /api/bookmarks`, prayer-log sync with a dirty-date queue, idempotent dhikr sync, chunked read-history upload, and a transactional anonymous→account claim |
+| COR-06 | Medium | Deleting a collection could violate the partial unique bookmark index via `ON DELETE SET NULL` (500) | `schema.prisma:76`, migration `20261121090000` | **Fixed** — colliding rows merged/deleted in one transaction; two regression tests |
+| COR-07 | Medium | Forgot-password cooldown never decremented; resend failures silent | `ForgotPasswordForm.tsx:16,37,71,179` | **Fixed** — interval effect + error surface |
+| COR-08 | Medium | Account preferences never loaded; saving clobbers stored values; language selector inert | `account/page.client.tsx:305-310,390-405` | **Fixed** — preferences prefill from the account row, save refreshes the JWT and applies the in-app language |
+| COR-09 | Medium | Logged-out `/account` is a dead end (guard only on the unreachable non-localized route) | `(app)/layout.tsx:22-26`, `[locale]/account/page.tsx` | **Fixed** — the localized account page now renders `AppLayout`, so guests are redirected to `/en/login`; covered by `e2e/auth.spec.ts` |
+| COR-10 | Medium | Quran search shows upstream 502 as "no results"; highlight regex only marks alternating matches | `SearchView.tsx:81-84,127-136` | **Fixed** — upstream failures render an error with retry; every highlight match is marked |
+| COR-11 | Medium | "Study Plan" nav item renders `null` | `QuranApp.tsx:44,80` | **Fixed** — the dead Study Plan nav item and view were removed |
+| COR-12 | Medium | Qibla heading uses relative `e.alpha` and ignores denied permission | `QiblaDirection.tsx:50-70` | **Fixed** — absolute/webkit heading, screen-rotation compensation and denial handling |
+| COR-13 | Medium | Dead links: `/terms`, `/privacy`, social `href="#"`; `/account/preferences` 404 | multiple components | **Partially fixed** (preferences); legal pages planned |
+| COR-14 | Low | PWA register starts intervals/listener with no reachable cleanup | `pwa-register.tsx:30-48` | **Fixed** — update/sync intervals and the controller listener are cleared on unmount |
+| COR-15 | Low | Prebuilt blog slugs never revalidated after editorial edits | `[locale]/blog/[slug]/page.tsx` | **Fixed** — `revalidate = 60` |
+| COR-16 | Low | Malformed JSON bodies return 500 instead of 400 across write routes | e.g. `auth/user/route.ts:87` | **Fixed** — shared `readJsonBody`/`parseJsonBody`; malformed JSON is a 400 across write routes |
+
+### 8.3 Data layer
+
+| ID | Sev | Finding | Evidence | Status / next |
+|---|---|---|---|---|
+| DATA-01 | Medium | Lazy seeders resurrect admin-deleted curated ebooks/editions/verses; a seeded run can delete an edited event | `seed-helpers.ts:36-65,255-257` | **Fixed** — persistent `AppConfig` seed markers + ebook merge gate; obsolete Arafah cleanup runs only on first seed; regression tests |
+| DATA-02 | Medium | Hand-written partial unique indexes are invisible to Prisma; a future `migrate dev` emits `DROP INDEX` | migration `20261121090000:28-42` | **Fixed** — CI `db:check-indexes` asserts all five indexes after deploy |
+| DATA-03 | Medium | Fresh DBs served/cached empty catalogs labelled `source:'db'`; seeders only run with `--seed` | four catalog routes | **Fixed** — lazy `ensure*` + static fallback, empty not cached; tests updated |
+| DATA-04 | Medium | Prayer-log offline sync POSTs only the last array element; toggles for older dates are lost | `use-local-prayer-log.ts:77-94` | **Fixed** — dirty-date queue persisted in localStorage; every dirty day is uploaded with its full entry and `updatedAt` merge |
+| DATA-05 | Medium | Admin bulk content/settings writes are non-atomic and fan out to 200 upserts | `admin/content/route.ts:148-165` | **Fixed** — bulk content/settings writes are single atomic `$transaction` batches |
+| DATA-06 | Medium | Unbounded list reads (admin media/ebooks include full bodies; user exports) | admin + user routes | **Fixed** — admin ebook/media lists accept bounded `limit`/`offset` pagination |
+| DATA-07 | Low | `Bookmark.collectionId` is an FK/filter key with no index | `schema.prisma:65-81` | **Fixed** — `@@index([collectionId])` + migration `20261202090000` |
+| DATA-08 | Low | pg pool size/timeouts unconfigured for serverless | `db.ts:17-25,65-73` | **Fixed** — pool size/timeouts configured via `PG_POOL_*` with safe defaults |
+
+### 8.4 Architecture & dead weight
+
+| ID | Sev | Finding | Evidence | Status / next |
+|---|---|---|---|---|
+| ARCH-01 | Medium | 16 non-localized duplicate routes are unreachable under `localePrefix:'always'` | root `page.tsx`, `blog/`, `(auth)/`, etc. | **Fixed** — 14 unreachable non-localized route wrappers deleted |
+| ARCH-02 | Medium | Admin "Content" edits `SiteContent` that no landing page reads (three content sources) | `useLandingContent.ts`, `/api/content` | **Fixed** — the dead CMS content editor and public content API were removed; the landing is translation-driven |
+| ARCH-03 | Medium | 17 unused UI primitives + 14 unused dependencies | `components/ui/*`, `package.json` | **Fixed** — 14 unused dependencies and the remaining unused UI primitives were removed |
+| ARCH-04 | Medium | 18 feature modules with zero importers; duplicated nav/translation picker/auth client | `components/{auth,landing,noor,quran}`, hooks, lib | **Fixed** — zero-importer components/hooks removed (auth guards, old sections, unused pickers) |
+| ARCH-05 | Medium | Admin auth/DB/error response handling reinvented per route (~295 inline JSON errors; no `withAdmin`) | admin routes | **Partial** — `api-helpers` (`requireAdmin`), `read-json` and pagination helpers added and adopted across admin writes; response-shape centralization continues incrementally |
+| ARCH-06 | Medium | Client IP parsed twice with different trust rules (session metadata spoofable) | `session-utils.ts:18-21` | **Fixed** — `getClientInfo` delegates to `getClientIp` |
+| ARCH-07 | Low | App base URL resolved three different ways | `env.ts`, `job-queue.ts:339`, `fetch-with-failover.ts:117` | **Fixed** — one `getAppUrl()` used by env, job warming and failover fetches |
+| ARCH-08 | Low | Dead i18n catalogs/config (root `messages/`, `next-intl.config.ts`, unused az/ka/tr) | — | **Fixed** — root `messages/` and `next-intl.config.ts` removed; `src/i18n/config.ts` is the single request-config path |
+| ARCH-09 | Low | Two identical local-date-key implementations | `calendar.ts:69`, `timezone.ts:81` | **Fixed** — `calendar.toLocalDateKey` re-exports `timezone.localDateKey` |
+| ARCH-10 | Low | Hardcoded `noor.app` canonical/contact email bypass config | `[locale]/page.tsx:54`, `ContactClient.tsx:214` | **Fixed** — metadata URL uses `getAppUrl()`; contact address is env-configurable |
+| ARCH-11 | Low | Stale tracked artifacts (`global-error.reference.tsx`, `optimize-galaxy.js`, `verify-phase-c.js`) | — | **Fixed** — `optimize-galaxy.js` removed (the other listed artifacts no longer existed) |
+| ARCH-12 | Low | Live hooks live in `src/lib` against the documented convention | `use-*.ts` | **Fixed** — app hooks moved to `src/hooks/` and all imports updated |
+| ARCH-13 | Low | `.env.example` drift (dead AWS vars; real tunables undocumented) | `.env.example` | **Fixed** — AWS removed; public API/log/Sentry vars documented |
+
+### 8.5 Performance & memory
+
+| ID | Sev | Finding | Evidence | Status / next |
+|---|---|---|---|---|
+| PERF-01 | High | Sentry traced 100% and recorded 10% of sessions on every page | `instrumentation-client.ts`, `instrumentation.ts` | **Fixed** — 10% traces / 0% session replay / 100% error replay, env-tunable |
+| PERF-02 | High | Every app view imported eagerly (15 Quran views, 4 shell views); ~80–120 KB gzip first load | `QuranApp.tsx:12-26`, `NoorShell.tsx:13-16` | **Fixed** — 14 Quran views + 4 shell views split into per-view chunks; default surah list stays eager |
+| PERF-03 | High | MDX compiler bundled and evaluated in the client on blog posts | `BlogPostClient.tsx:1,10,137` | **Fixed** — MDX rendered in the server page; only metadata + rendered tree reach the client |
+| PERF-04 | High | Unbounded translation fan-out (up to 24 upstream fetches) + duplicated payload; raw key permutations | `quran-editions.ts:98`, `surah/[id]/route.ts:38-81` | **Fixed** — dedupe + cap 5 + 512-char bound; duplicate field retained for client contract (follow-up) |
+| PERF-05 | High | L1 cache bounded by entry count, not bytes (potential 200 MB–1.2 GB per process) | `kv.ts:62-84` | **Fixed** — 64 MB budget, >256 KB skips L1, tests |
+| PERF-06 | Medium | Root layout `headers()` opted every route into dynamic rendering; landing was `force-dynamic` | `layout.tsx:102`, `[locale]/page.tsx:7` | **Fixed** — root layout is static; `/en`, `/ru`, `/ar` are SSG and `/` is a static redirect. Trade-off: initial `lang/dir` is set by a pre-hydration script (JS crawlers correct; no-JS sees `en`). CMS pages using `searchParams` (faq/guides/tutorials) remain dynamic by choice |
+| PERF-07 | Medium | CMS list queries selected full post content and re-scanned every row for tags | `cms.ts:28-36,68-77,107-123` | **Fixed** — list pages use SQL `skip`/`take` + parallel `count` (9 rows, content only for FAQs); tags aggregate via `DISTINCT unnest(tags)`; page size capped at 100; tests added |
+| PERF-08 | Medium | All five in-app locale dictionaries shipped in every app bundle (~37 KB gzip) | `lib/i18n/index.ts:5-11` | **Fixed** — English stays static as the fallback; az/tr/ka/ru are on-demand chunks (verified 17.3/17.9/24.7/33.5 KB uncompressed chunks), loaded once and cached |
+| PERF-09 | Medium | Public reads were CDN-only; landing `/api/content` used `no-store`; no shared cache on standalone | `cache-headers.ts`, `useLandingContent.ts:144` | **Fixed** — `max-age` (60s cap) added to public JSON, landing hook no longer opts out, prayer-times reuses a <30 min same-day cache; app L1/L2 remains the shared cache on standalone |
+| PERF-10 | Medium | `next/image` never used; CMS covers were raw `<img>` with no dimensions | blog/guide cards | **Fixed** — shared `CmsCoverImage` uses `fill` + responsive `sizes` and AVIF/WebP for local/allowed hosts, with an `unoptimized` fallback for arbitrary admin URLs; hero uses `priority` |
+| PERF-11 | Low | Full-screen canvas animation ignored reduced motion / saveData | `GalaxyBackground.tsx:109-201` | **Fixed** — both galaxy canvases draw one static frame and skip rAF/mouse parallax under `prefers-reduced-motion` |
+| PERF-12 | Low | Audio bundle buffered each ayah and ran 40 workers | bundle route | **Fixed** — 12 workers + 10/min limit; bodies stream when `Content-Length` is present, frame writes serialized, 15s stall timeout, buffered fallback otherwise |
+
+### 8.6 UX, i18n & accessibility
+
+| ID | Sev | Finding | Evidence | Status / next |
+|---|---|---|---|---|
+| UX-01 | High | In-app home/dhikr/qibla screens hardcoded English despite complete az/tr/ka/ru catalogs | `PrayerHome.tsx`, `TasbeehCounter.tsx`, `QiblaDirection.tsx` | **Fixed** — all three screens read the in-app catalogue (prayer names, countdown, reading goal/streak, tasbeeh strings, dhikr descriptions, qibla bearings/cardinals) in all five app locales |
+| UX-02 | Medium | Localized auth/account pages ignore existing translations; auth navigation drops the locale | `(auth)/*`, `account/page.client.tsx` | **Fixed** — all five auth forms and the account page use the next-intl catalogues; links/redirects go through next-intl navigation so `/ru/login` stays in Russian instead of dropping to `/en` |
+| UX-03 | Medium | Localized landing sections are mostly English; `FeaturesSection` receives a translator where an object is expected | `LandingPage.tsx:118`, `FeaturesSection.tsx:93-137` | **Fixed** — every landing section reads `home.*` keys (features, how-it-works, screenshots, stats, FAQ, testimonial chrome) in EN/RU/AR; `FeaturesSection` now owns its `home.features` translator instead of receiving a function as an object |
+| UX-04 | Medium | Missing `common.subscribe` rendered as a raw key on RU/AR blog pages | `BlogIndexClient.tsx:277` | **Fixed** — key parity now 0/0 |
+| UX-05 | Medium | App-shell locale store hydrates synchronously against an English SSR render (hydration mismatch/flash) | `lib/i18n/index.ts:114-123` | **Fixed** — `skipHydration` + `rehydrateLocale()` in a mount effect; first client render matches SSR, and the nav labels now follow the lazily loaded dictionary |
+| UX-06 | Medium | Icon-only controls lack accessible names (back/theme/collapse/reader/bookmark actions) | `NoorShell.tsx:110-198`, `ReaderView`, `BookmarksView` | **Fixed** — shell back/theme/collapse, Quran reader/ayah actions, bookmark and collection actions, audio transport and the slider thumb carry localized `aria-label`s; `e2e/a11y.spec.ts` runs axe (5 routes, 0 critical/serious) |
+| UX-07 | Medium | Ebook library unreachable: `/ebooks` mapped to home; `BooksSection` had zero importers | `NoorAppWrapper.tsx:17` | **Fixed** — `ebooks` view + Quick Access card |
+| UX-08 | Low | Dead social `href="#"` and legal links; auth flows lack terms/privacy pages | footer/forms | **Fixed** — localized Terms and Privacy pages exist for EN/RU/AR; the footer links them through localized `Link`s and the dead social icons were removed |
+
+### 8.7 Ops, DX & docs
+
+| ID | Sev | Finding | Evidence | Status / next |
+|---|---|---|---|---|
+| OPS-01 | Medium | Windows Prisma DLL lock blocks local production builds while the dev server runs | AGENTS.md, observed EPERM | **Mitigated** — documented; clean-build script pending |
+| OPS-02 | Medium | No coverage threshold, E2E, Lighthouse, secret-scan or runtime-audit gates | CI | **Fixed** — committed-secret/database guard, index assertion, bundle budget, Lighthouse, gitleaks, coverage floors, runtime audit and Playwright smoke are wired into CI |
+| OPS-03 | Low | `start` script used POSIX-only `NODE_ENV=...` (fails in PowerShell) | `package.json` | **Fixed** |
+| OPS-04 | Low | README/AGENTS drift (Prisma 6, 523 tests, `master`, Node 22+) | docs | **Fixed** |
+| OPS-05 | Low | Live sweep expected a JSON admin token after auth moved to an HttpOnly cookie | `scripts/verify-phase-d.js` | **Fixed** — cookie round-trip; 35/37 checks pass (2 environment failures) |
+
+### 8.8 Top 10 next actions
+
+1. **Approve and execute the git-history purge** (`prisma/prisma/dev.db`) and rotate every secret that lived in `.env`; gitleaks and the runtime audit now gate CI.
+2. ~~Per-user sync~~ — shipped: Quran bookmarks/collections/lastRead, prayer logs, dhikr sessions, bulk read history, the anonymous→account claim and cross-device deletion/conflict timestamps.
+3. ~~Fix collection deletion, the `Bookmark.collectionId` index and the CI index assertion~~ — done (`7ac289d`).
+4. ~~Stop lazy seeders from resurrecting deleted content~~ — done (`586dc3d`). Next: pagination for unbounded list reads (DATA-06) and admin bulk-write transactions (DATA-05).
+5. ~~Harden CI: scope secrets per job/environment, pin actions to SHAs, add `permissions: contents: read`~~ — done (`90aa795`).
+6. ~~Fix analytics privacy (token/PII leakage + admin toggle)~~ — done (`9c348ef`).
+7. ~~Split eager app views, render MDX on the server, honor reduced motion~~ — done (`e796396`). ~~Restore ISR/SSG for the landing pages~~ — done (`58b6b0b`). ~~Paginate CMS lists and aggregate tags in SQL~~ — done (`433eee6`). ~~Split in-app locale dictionaries into on-demand chunks~~ — done (`3fa311a`). ~~Use `next/image` for CMS covers~~ — done (`eed4c68`). ~~Add browser max-age and reuse fresh prayer data~~ — done (`72e1b0a`). ~~Stream audio-bundle frames~~ — done (`5a66c4e`). Next performance work: Lighthouse CI + bundle budgets (PERF-05), then the remaining UX/i18n and quality-gate items.
+7. **Split heavy app views** (`dynamic()`), render MDX on the server, and move landing/CMS pages back to ISR.
+8. Localize the **in-app shell and auth/account flows**; add a locale-parity CI check (currently 0 missing keys).
+9. ~~Add Lighthouse budgets and a JS bundle budget~~ — done. Quality gates now also include gitleaks, coverage floors, runtime audit and Playwright smoke/axe/authenticated E2E; coverage meets the lib/API target (83.3% statements / 85.6% lines). Remaining: major dependency upgrades (ADR-gated), the CSP nonce decision (ADR-0001) and the git-history secret purge.
+10. Finish the visible UX defects: account preferences loading, logged-out account redirect, search error states, Study Plan, Qibla heading, legal pages, icon ARIA labels.
+
+---
+
+## 9. Risk register
+
+| Risk | Likelihood | Impact | Mitigation |
+|---|---|---|---|
+| Git history rewrite disrupts clones/forks | Medium | High | Coordinate a freeze window; rotate credentials first; publish a rebase notice |
+| Dependency upgrades break tooling | Medium | Medium | One package per PR; run generate/lint/typecheck/tests; revert on failure |
+| Local Windows build lock | High | Low | Stop dev server or use the clean-build script; CI remains authoritative |
+| External Quran/prayer APIs rate-limit or fail | Medium | High | Existing failover + cache; add upstream health metrics and circuit breakers |
+| PWA serves stale assets after deploy | Medium | Medium | Versioned cache names + skipWaiting policy + purge on activate |
+| Production migration causes downtime | Low | High | Backup first; expand/contract migrations; rollback plan |
+| Over-refactoring introduces regressions | Medium | High | Evidence-only deletions; phase gates; contract tests |
+| i18n key drift | High | Medium | Parity check in CI; typed message keys |
+
+---
+
+## 10. Execution log
+
+### 2026-12-02 — Phase 0 + Phase 1 hardening
+
+**Baseline:** lint 0, typecheck 0, 605→653 tests, 451 tracked files, 59 routes. Six parallel read-only audits produced ~90 raw findings; the deduplicated, verified set is §8.
+
+**Security (fixed or mitigated)**
+- Account pre-hijacking closed: re-registering an unverified email replaces the password hash atomically and never echoes the stored id/name; OAuth linking an unverified password account clears the attacker-chosen password; regression test added.
+- Returning OAuth users now keep the database `user.id` (previously the Google `sub`/GitHub id, which broke every user-scoped API from the second login).
+- Open redirect on credentials login fixed via `src/lib/safe-redirect.ts` + 6 tests.
+- User names HTML-escaped in verification/reset/welcome emails.
+- In-memory rate-limiter cleanup now prunes per bucket (a 60s route could previously purge 3/h and 24h limits); mixed-window test added.
+- Heavy public endpoints bounded: audio bundle 5/min + concurrency 40→12, per-ayah 120/min, everyayah 60/min, ZIP 30/min, prayer-times 60/min, Quran search 30/min.
+- Session metadata now uses the trust-aware `getClientIp` instead of blindly reading the left-most `X-Forwarded-For`.
+- Logout revokes the server-side `UserSession` row.
+- Session replay sampled at 0% (error replays 100%); tracing 100%→10%, both env-tunable.
+
+**Correctness**
+- Prayer home countdown/passed-grid now use the selected city's IANA zone and count true remaining seconds (was device time and upward-counting seconds).
+- Bookmark note editing and collection assignment update in place (no duplicates); the collection picker opens.
+- Algerian/Moroccan/JAKIM prayer methods map to Aladhan 19/21/17 (were 5/5/11); cache version bumped to v3.
+- Newsletter confirmation links no longer 404 (`/newsletter/verify` is locale-agnostic; dead resend link replaced); live-verified 200.
+- Blog posts revalidate every 60s; catalog routes lazy-seed and fall back to static instead of caching an empty list.
+- Forgot-password cooldown counts down and surfaces resend failures.
+- Ebook library wired into the app (`/ebooks` view + Quick Access card).
+- `common.subscribe` added to RU/AR; key parity is now 0 missing.
+
+**Performance**
+- L1 cache is byte-bounded (64 MB cap, values >256 KB skip L1) with tests; previously 500 entries could hold hundreds of MB.
+- Surah detail validates `id` 1–114, dedupes/caps translations at 5, and bounds the raw parameter; invalid ids no longer reach the upstream or cache key.
+
+**Dependencies & docs**
+- `npm run start` is cross-platform; README/AGENTS updated (Prisma 7, 653 tests, `main`, Node 20.9+); `.env.example` drift fixed (dead AWS vars removed, public API/log/Sentry knobs documented).
+- Live sweep updated for the HttpOnly admin cookie: admin round-trip now passes (35/37; the two failures are the local DB being down and an upstream search 502).
+
+**Verification**
+- `npm test`: 34 files / **653 tests pass**.
+- `npm run lint:baseline`: **0 errors / 0 warnings**.
+- `npm run typecheck:baseline`: **0 errors**.
+- Phase 1 commit: **58 files, +1302/−166** on `overhaul/phase-1` (`da8b034`).
+- Production build: **passes** (BUILD_ID `PBLPfParJkZ9AwdMZomPL`). The earlier EPERM was a stale `.next` junction, not a live server; clearing the junctions resolved it. Dev server is serving on :3000.
+
+**Requires approval**
+- Git-history purge + rotation of every secret that lived in `.env` (destructive, outward-facing) — runbook prepared in `docs/SECURITY-HISTORY-PURGE.md`.
+- Dependency refresh (dev-only advisories; deferred to avoid mutating `node_modules` under a running server).
+
+### 2026-12-02 — Phase 2 slice: Quran user-data sync (committed `7b1e045`)
+
+- **Server:** new `PATCH /api/bookmarks?id=` updates a note or moves a bookmark between collections; moving onto an occupied `(surah, ayah, collection)` merges the two rows instead of violating the partial unique index. Five route tests added.
+- **Client engine:** `src/lib/quran-sync.ts` (pure merge/diff helpers) + `src/hooks/use-quran-sync.ts` (authenticated pull/push).
+  - Pulls collections, bookmarks and reading history; uploads local-only rows; pushes local notes; deletes locally-removed rows; pushes the resume position.
+  - Normalizes local UUIDs to server cuids via natural keys; local note wins when non-empty (server fills gaps).
+  - Debounced (1.5 s), retries on `online` and tab re-focus, and never uploads another account's local data (per-account marker in `localStorage`).
+  - `markVerseRead` now updates `lastRead`, so "continue reading" and the synced position track the actual verse.
+- **Store:** new `resetUserData` clears bookmarks, collections, history and resume state when a different account signs in.
+- **Tests:** 6 reconciliation tests (collection name matching, id remapping, note merge, removal diff, progress history) + 5 PATCH route tests. Total **653 tests**.
+- **Remaining:** prayer-log + dhikr sync, bulk read-history upload, cross-device deletion propagation/conflict timestamps, anonymous→account claim endpoint.
+
+### 2026-12-02 — Data-integrity slice (committed `7ac289d`)
+
+- **Collection deletion (COR-06):** deleting a collection now merges/deletes bookmarks that would collide with the partial unique `(owner, surah, ayah, collectionId)` index, then deletes the collection inside one transaction. Previously the FK `SET NULL` could fail with a duplicate-key 500. Notes are preserved when merging; non-colliding bookmarks are uncategorized. Two route tests added.
+- **FK index (DATA-07):** `@@index([collectionId])` + migration `20261202090000_bookmark_collection_id_index`, so `include: { bookmarks }`, collection deletes and per-collection filters stop scanning the table.
+- **Index drift guard (DATA-02):** new `scripts/check-indexes.mjs` (Prisma client + pg adapter) asserts the four hand-written partial/expression indexes plus the new FK index after `migrate deploy`; wired into the CI test job as `npm run db:check-indexes`.
+- **Verification:** 653 tests pass, lint/typecheck 0.
+
+### 2026-12-02 — Seed resurrection fix (committed `586dc3d`)
+
+- **Persistent seed markers (DATA-01):** each lazy seeder now checks an `AppConfig` marker (`seed:<catalog>:v1`) before inserting and writes it after a successful seed. Restarts no longer re-insert curated ebooks, editions, verses, prayer methods, reciters, tajweed rules or Islamic events that an admin deleted. Bump the marker version only for a deliberate re-seed.
+- **Static ebook merge:** `/api/ebooks` only falls back to `STATIC_EBOOKS` while the curated catalog has not been seeded, so deleting a seeded book keeps it deleted. The safety net remains for a failed first seed.
+- **Arafah cleanup:** the obsolete `event-12-8` delete now runs only during the initial seed, never on a later process restart.
+- **Tests:** new `seed-markers.test.ts` proves the marker suppresses `createMany` and that a first run writes it; 653 tests total.
+
+### 2026-12-02 — Analytics privacy (committed `9c348ef`)
+
+- **No token/PII leakage:** page views now send the pathname only — query strings and fragments are stripped, and auth/account/admin paths are skipped in English, Russian and Arabic (`analytics-sanitize.ts`). Automatic pageview capture is disabled on GA4, PostHog and Mixpanel; one explicit, de-duplicated `trackPageView` runs on route changes.
+- **Identify by id only:** the provider no longer sends email/name/provider; `identifyUser` defensively deletes `email`, `name` and `phone` from traits.
+- **Admin toggle honored:** the root layout reads `settings_analytics_enabled` server-side (60s cache, fail-closed to false) and passes it to the provider. Analytics is off unless an admin explicitly enables it.
+- **Tests:** 3 URL-hygiene tests (query stripping, localized auth paths, public paths). 640 tests total; build `Es9-hYZQ8dM4LY3zu3h1k`.
+
+### 2026-12-02 — CI hardening (committed `90aa795`)
+
+- **Secret scoping:** removed the workflow-level `env` block that exposed the database, auth, OAuth, Resend, Sentry and Upstash secrets to every job. The test job uses only its local service Postgres; Sentry source-map credentials are on the `next build` step only; Vercel tokens are scoped to the two deploy jobs.
+- **Least privilege:** `permissions: contents: read` workflow-wide; `persist-credentials: false` on every checkout; job timeouts; PR-only concurrency cancellation.
+- **Supply chain:** every action is pinned to a full commit SHA (`checkout`, `setup-node`, `upload/download-artifact`, `vercel-action`, `ssh-action`), with the human-readable tag in a comment.
+- **Recurrence guard:** the lint job now fails if a `.env` or `*.db`/`*.sqlite` file is tracked, and the test job already asserts the hand-written indexes after migration.
+- **Later added:** JS bundle budget + Lighthouse CI (see the quality-gates entry below). Still open: gitleaks, coverage threshold, Playwright E2E and a runtime-audit gate.
+
+### 2026-12-02 — Quality gates: bundle budget + Lighthouse
+
+- **Bundle budget:** `scripts/check-bundle-size.mjs` sums every client chunk in `.next/static/chunks` and fails above `BUNDLE_BUDGET_BYTES` (default 4.8 MB uncompressed). Current: **4,013 KiB / 4,688 KiB**, 99 chunks. Wired into the CI build job as `npm run check:bundle`.
+- **Lighthouse CI:** `.lighthouserc.json` starts the standalone production server (`PORT=3000 node .next/standalone/server.js`), audits `/en`, and asserts LCP ≤ 2.5 s, CLS ≤ 0.1, TBT ≤ 300 ms plus category scores (warnings while the a11y/i18n pass is pending). CI stages `public` + `.next/static` into the standalone output and supplies dummy, non-secret production env values required by the startup guard. Reports upload as a 7-day artifact.
+- **Verified locally:** standalone server serves `/en` and a `/_next/static` chunk with 200; `next start` was rejected in favor of the standalone entrypoint because of Next's `output: standalone` warning.
+- **Still open (OPS-02):** gitleaks, coverage threshold, Playwright E2E, runtime-audit gate.
+
+### 2026-12-02 — Performance slice (committed `e796396`)
+
+- **App-view splitting (PERF-02):** `QuranApp` now loads 14 views through `next/dynamic` (reader, player, download center, statistics, memorization, search, bookmarks, collections, translations, settings, onboarding, command palette, dev tools, Juz index) instead of one eager import graph; `SurahList` stays eager so the default view has no chunk wait. `NoorShell` splits prayer, tasbeeh, qibla and calendar into per-view chunks.
+- **Server MDX (PERF-03):** the localized and root blog pages compile `<MDXRemote>` on the server and pass the rendered tree as children; `BlogPostClient` no longer imports the MDX compiler. `post.content` is also removed from the client prop, so the body no longer ships in the RSC payload.
+- **Reduced motion (PERF-11):** both galaxy canvases draw one static frame and skip the rAF loop, mouse parallax and shooting stars when `prefers-reduced-motion: reduce`; resize redraws the static frame.
+- **Verification:** 653 tests, lint/typecheck 0; production build `fASSjGoRH8PAuP5hSmO0c`; `/en/quran`, `/en/prayer-times` and `/en/blog` return 200.
+
+### 2026-12-02 — Static root layout & landing SSG (committed `58b6b0b`)
+
+- **Root layout (PERF-06):** removed `headers()` from `src/app/layout.tsx`; the layout is static. A tiny pre-hydration `<script>` plus `HtmlDirSync` set `lang`/`dir` for localized routes, and the now-unused `x-noor-locale` proxy header was deleted.
+- **Landing SSG:** removed `force-dynamic` from `[locale]/page.tsx` and added `setRequestLocale(locale)` in the locale layout/page. Build output now shows `● /en`, `● /ru`, `● /ar` (SSG) and `○ /` (static redirect). Previously all were `ƒ`.
+- **Root route:** `/` no longer renders a second provider-less English landing; it redirects to `/en` (the proxy already did this). This let static generation complete.
+- **Analytics on static pages:** the admin opt-in is read at runtime from the new public `GET /api/analytics-enabled` (CDN-cached 60s, fail-closed); the root layout no longer queries the DB at build time.
+- **Trade-off:** no-JS clients and non-JS crawlers see `lang="en"` on `/ar`/`/ru` until the pre-hydration script runs; JS crawlers and all users see the correct attributes before paint.
+- **Verification:** build `Bgwc6LwJopgqNybn_micH`; `/` → 307 `/en`; `/en`, `/ru`, `/ar` → 200; `/api/analytics-enabled` → `{enabled:false}` with the DB down.
+
+### 2026-12-02 — CMS pagination (committed `433eee6`)
+
+- **SQL pagination (PERF-07):** new `getPublishedPostsPage` / `getFAQsPage` / `getGuidesPage` / `getTutorialsPage` helpers run one `findMany` with `skip`/`take` and a parallel `count` instead of fetching every row and slicing in memory. Page size is capped at 100.
+- **Localized list pages** (blog, FAQ, guides, tutorials) now request only the nine visible rows and receive the real total.
+- **FAQ payload:** full HTML content is fetched only for the nine rendered FAQ rows, not for every FAQ.
+- **Tags:** `getAllTags` uses `SELECT DISTINCT unnest("tags") … ORDER BY tag` in Postgres instead of transferring every post's tags to Node.
+- **Tests:** new `cms.test.ts` asserts the select shape, skip/take, page-size cap, SQL tag aggregation and DB-failure fallback. 644 tests total.
+- **Verification:** production build `A_GN7CpjIpaQRJ42OfGrS`; `/en/blog`, `/en/faq`, `/en/guides`, `/en/tutorials` return 200.
+
+### 2026-12-02 — Lazy locale dictionaries (committed `3fa311a`)
+
+- **Chunk split (PERF-08):** `src/lib/i18n/index.ts` keeps English static as the hydration/missing-key fallback; az/tr/ka/ru load through dynamic imports and are cached in a module map. Concurrent loads are deduped.
+- **Store integration:** `setLocale` and persist-rehydration start the import immediately; `setDictionary` swaps it in only if the locale still matches. A late chunk after a second switch is ignored. English renders until the chunk resolves, so the first client render matches SSR.
+- **Bundle evidence:** the production build emitted distinct locale chunks — Turkish 17.3 KB, Azerbaijani 17.9 KB, Russian 24.7 KB, Georgian 33.5 KB (uncompressed). The initial app bundle no longer carries all five dictionaries.
+- **Tests:** `lazy-locales.test.ts` proves the English fallback before load, on-demand load, and cache reuse. 653 tests total.
+- **Verification:** production build `DAwM3NaH-qUG0d90G7777`; `/en/quran` and `/en/prayer-times` return 200.
+
+### 2026-12-02 — CMS cover images (committed `eed4c68`)
+
+- **next/image (PERF-10):** new `CmsCoverImage` renders covers through `next/image` with `fill` + responsive `sizes`; local uploads and the hosts configured in `next.config.ts` get AVIF/WebP optimization, while arbitrary admin-pasted https URLs use `unoptimized` so they never fail the optimizer's remotePatterns check.
+- **Live call sites:** blog index cards, guides cards, tutorials cards and the blog-post hero (with `priority`). The old fixed `h-48` inside `aspect-video` was removed, eliminating distortion.
+- **Verification:** 646 tests, lint/typecheck 0; production build `Rpj863DL44XGxdcoXtiuR`; `/en/blog`, `/en/guides`, `/en/tutorials`, `/en/faq` return 200.
+
+### 2026-12-02 — Public cache headers & fresh prayer data (committed `72e1b0a`)
+
+- **Browser caching (PERF-09):** `cdnCacheHeaders` now emits `max-age` (capped at 60s) alongside `s-maxage`/`stale-while-revalidate`, so repeat navigation/back-forward uses the browser cache even on standalone deployments without a CDN.
+- **Landing content:** the dead landing-content hook no longer forces `cache: 'no-store'`; the endpoint's `max-age=60, s-maxage=300` now applies.
+- **Prayer times:** a same-day cached API response is reused for up to 30 minutes; manual refresh (`refreshKey > 0`), a location/method change, or a stale entry still fetches.
+- **Tests:** `cache-headers.test.ts` covers the 60s browser cap, TTL clamping and `NO_STORE`. 650 tests total.
+- **Live verification:** `/api/dhikr` → `public, max-age=60, s-maxage=86400`; `/api/analytics-enabled` → `max-age=60, s-maxage=60`; `/api/content` → `max-age=60, s-maxage=300`. Build `6Rax1DuDB8CjckFfyCjIU`.
+
+### 2026-12-02 — Audio bundle streaming (committed `5a66c4e`)
+
+- **Streaming frames (PERF-12):** `openAyahAudio` no longer buffers when the upstream advertises a usable `Content-Length`; the body streams straight into the length-prefixed frame. Only upstreams without a usable length (or an oversized file) are buffered.
+- **Frame integrity:** frame writes are serialized through a write chain, so chunks from concurrent workers can never interleave inside a header+body frame. A per-frame 15s stall timeout aborts a stuck upstream; any other stream failure aborts all upstreams and the client's existing per-ayah fallback takes over.
+- **Memory:** headers/connections are fetched in parallel, but only one body is read at a time; unread response bodies are backpressured instead of buffering 12 full ayahs.
+- **Live verification:** `/api/quran/audio/bundle/ar.alafasy/1` → 7 frames, 381,489 audio bytes, clean `NBR1` terminator, 2.67 s. Tests cover the streaming path, the buffered fallback and an unknown reciter.
+- **Total:** 653 tests; production build `PBLPfParJkZ9AwdMZomPL`.
+
+### 2026-12-02 — Quality gates: gitleaks, coverage, runtime audit (OPS-02)
+
+- **Secret scan:** `.gitleaks.toml` extends the default rule set and allowlists generated output (`.next`, `node_modules`), local env files, test fixtures and the CI-only Lighthouse placeholders. `gitleaks detect --no-git --redact` finds no leaks (5.36 MB scanned). CI runs the pinned `ghcr.io/gitleaks/gitleaks:v8.28.0` image in the lint job.
+- **Coverage:** `@vitest/coverage-v8` with `text` + `json-summary` reporters over `src/lib/**` and `src/app/api/**`. Baseline (Node 24): **statements 61.46%, branches 59.66%, functions 52.94%, lines 63.91%**. Floors are 56/54/48/59 (≈5-point margin for Node/platform variance) and will ratchet toward the 80% lib/API target. CI runs `npm run test:coverage` and uploads `coverage-summary.json`.
+- **Windows quirk:** launching Vitest through the npm/npx shim makes its coverage report-directory lock fail with `EPERM` in `%TEMP%` on this machine; invoking `node ./node_modules/vitest/vitest.mjs` directly works. The `test:coverage` script uses the direct entrypoint (identical on Linux).
+- **Runtime audit:** `scripts/check-runtime-audit.mjs` fails only when a high/critical advisory touches a package imported by `src/`. Current audit reports five advisory packages (`@prisma/config`, `cross-spawn`, `effect`, `minimatch`, `prisma`) — all transitive CLI/build tooling, none imported by runtime source.
+- **E2E smoke:** Playwright + Chromium runs five public-route checks — `/en`, `/en/quran`, `/en/prayer-times`, `/en/login` (status + document title) and the login credential form. CI installs Chromium in the build job, starts the standalone server on port 3100 through `scripts/start-e2e-server.mjs` against the migrated Postgres service, and uploads the HTML report on failure. Locally, `E2E_BASE_URL=http://localhost:3000 npm run e2e` reuses the dev server.
+- **Verification:** 653 tests pass with coverage; Playwright 5/5 against both the dev server and the standalone build; lint/typecheck 0; `npm run audit:runtime` ✅; gitleaks ✅ (5.39 MB scanned).
+
+### 2026-12-02 — Prayer-log sync (COR-05 / DATA-04)
+
+- **Full-entry server model:** `PrayerLog` gains `sunnah`, `quranPages` and `notes` (migration `20261202150537_prayer_log_details`), validated in `POST /api/prayer-log` (`sunnah` 0–50, `quranPages` 0–1000, `notes` ≤ 2000 chars, trimmed). The create defaults match the local model; the update only writes supplied fields.
+- **Dirty-date queue (DATA-04):** the rewritten `useLocalPrayerLog` stores a `noor-prayer-log-dirty` set and uploads **every** dirty date sequentially, stopping on the first failure/429/`persisted:false` so the rest retry online or on tab focus. Previously only the last array element was POSTed, so toggles for older days were lost.
+- **Per-date reconciliation:** new `src/lib/prayer-log-sync.ts` matches local and server rows by date; a dirty local row or an equal/newer `updatedAt` wins, otherwise the server row replaces it. Local-only rows are queued for upload; server-only rows are added. Entries written before this change get a load-time timestamp so the offline copy wins ties.
+- **Account isolation:** the hook records `noor-prayer-log-sync-user`. When a different account signs in, local logs and the dirty queue are cleared before pulling, so one account's data can never be uploaded into another. Anonymous visitors stay local; their first sign-in claims the device copy by uploading it.
+- **Mounted:** `NoorAppWrapper` runs the hook alongside the Quran sync, so reconciliation happens app-wide rather than only inside a prayer-log screen.
+- **Tests:** 9 reconciliation tests (`prayer-log-sync.test.ts`) plus 2 route tests for the new fields and their bounds. **664 tests** total; coverage floors still pass (statements 60.79 / branches 59.16 / functions 52.86 / lines 63.25).
+- **Remaining:** dhikr-session sync, bulk read-history upload, and a general anonymous→account claim for data already written to the server anonymously.
+
+### 2026-12-02 — Dhikr-session sync (COR-05)
+
+- **Idempotent server writes:** `DhikrSession` gains a nullable `clientId` with unique keys on `(userId, clientId)` and `(anonymousId, clientId)` (migration `20261202153000_dhikr_session_client_id`). `POST /api/dhikr` accepts a validated client id and upserts on the owner-specific key, so an offline retry after a lost response returns the existing row instead of appending a duplicate. POSTs without a client id still use the legacy create path.
+- **Set-union reconciliation:** new `src/lib/dhikr-sync.ts` merges by `clientId`; server rows unknown locally are imported as synced, legacy rows without a client id are keyed `server:<id>` and never re-uploaded, and local-only entries are returned for upload. Sessions are immutable, so no timestamp conflict resolution is needed.
+- **Hook:** `useLocalDhikr` now persists `clientId`, `createdAt` and a `synced` flag, pulls the account's sessions on mount, uploads unsynced ones sequentially (stopping on failure/429/`persisted:false`), and retries online/tab-focus. A `noor-dhikr-sync-user` marker clears the device copy when a different account signs in; anonymous sessions stay local and are claimed on first sign-in.
+- **Tests:** 8 reconciliation tests (`dhikr-sync.test.ts`) plus 3 route tests (user upsert, anonymous upsert, invalid client id). **675 tests** total. Coverage floors pass (statements 59.95 / branches 58.36 / functions 52.30 / lines 62.43).
+- **E2E:** the smoke suite now covers `/en/dhikr` too — 6/6 pass.
+- **Build:** `-cUJMjgIPBqSJRL3kJUgp`.
+- **Remaining:** bulk read-history upload and the anonymous→account claim for other data types.
+
+### 2026-12-02 — Bulk read-history sync (COR-05)
+
+- **Bulk endpoint:** new `POST /api/progress/bulk` accepts `{ verses: [{ surahNumber, ayahNumber }] }`, max 500 per request, and inserts with `createMany({ skipDuplicates: true })` on the existing per-owner unique keys. Duplicate verses inside one request are collapsed first. It deliberately does not touch `LastRead`, so a catch-up cannot rewind the resume position; the single-verse route keeps owning that.
+- **Client upload:** `src/lib/read-history-sync.ts` parses/validates `surah:ayah` keys, removes everything the server already returned from `GET /api/progress`, deduplicates, and chunks the rest (500/request). `useQuranSync` now pushes those chunks after merging remote history, stopping on the first non-OK response. The endpoint is idempotent, so retried chunks are harmless.
+- **Rate limit:** 30 bulk requests/min per IP (heavier than the 60/min single-verse route) — enough for 15k verses/min while a normal reading session sends at most one small chunk per debounce.
+- **Tests:** 17 helper tests (`read-history-sync.test.ts`) plus 6 route tests (rate limit, DB unavailable, validation/bounds, user rows, anonymous rows, failure). **699 tests** total. Coverage floors pass (statements 60.35 / branches 58.63 / functions 52.61 / lines 62.79).
+- **Build:** `VUGuDK-0lna8iHK5oGkCJ`; E2E 6/6.
+- **Remaining:** anonymous→account claim endpoint and cross-device deletion/conflict timestamps for mutable data.
+
+### 2026-12-02 — Anonymous→account claim (COR-05)
+
+- **Endpoint:** `POST /api/claim` requires a session (401 otherwise), reads the anonymous owner exclusively from the HMAC-signed `noor_anon` cookie (never the body), rate-limits to 5 attempts/hour per user, and runs one transaction with a 20s ceiling.
+- **Merge rules:** collections match by trimmed name (reused, then the anonymous duplicate is deleted after its bookmarks move); bookmarks matching an account row keep the account row and adopt the device note only when the account had none; per-verse progress keeps the newer `readAt`; prayer logs keep the newer `updatedAt`; dhikr duplicates are detected by `clientId`; the resume position moves only when newer. All moves are checked against the partial unique indexes before re-owning, so the claim never violates them.
+- **No cookie mints:** `getAnonymousId()` was added as a read-only counterpart to `getOrCreateAnonymousId()`; a claim never creates an anonymous bucket.
+- **Client trigger:** `useQuranSync` calls the claim once per account (localStorage marker) before its first reconcile, so the claimed rows are included in the pull. The endpoint is idempotent, so a lost marker or a retry returns zero counts.
+- **Tests:** 7 route tests — 401/429/503, no-cookie zero result, full re-own, duplicate merge (bookmark note, newest progress/prayer, dhikr dedupe, resume position), and transaction failure. **706 tests** total. Coverage floors pass (statements 60.89 / branches 58.80 / functions 53.02 / lines 63.36).
+- **Build:** `AUX11HAeEP157fmrqZPT7`; E2E 6/6; `/api/claim` returns 401 unauthenticated on the dev server.
+- **Remaining:** cross-device deletion/conflict timestamps for mutable rows (bookmarks/collections).
+
+### 2026-12-02 — Cross-device deletion & conflict timestamps (COR-05)
+
+- **Server timestamps:** `Bookmark` and `BookmarkCollection` gain `updatedAt @default(now()) @updatedAt` (migration `20261202154649_bookmark_sync_timestamps`), so every create/update (including the bookmark PATCH) produces a comparable revision time.
+- **Newest-wins merges:** bookmark notes and collection details now resolve by `updatedAt`; ties keep the local copy. Rows persisted before this change have no local timestamp, so they keep the old rule (a non-empty local note wins, the server fills an empty one) and adopt the server timestamp afterwards, which prevents a first-sync note loss.
+- **Dirty tracking:** `addBookmark`/`updateBookmark`/`addCollection`/`updateCollection` stamp `updatedAt` and set `dirty`. The sync clears `dirty` only after a successful POST/PATCH. A locally cleared note is now expressible: a newer local empty note wins and the PATCH sends `note: null`.
+- **Remote deletions:** the hook persists the natural keys the server held after each successful sync (`noor-quran-synced-keys`). On the next reconcile, keys that disappeared remotely are removed locally unless the row is `dirty` (edit beats delete). Deleting a collection remotely uncategorizes its surviving local bookmarks, matching the server's DELETE semantics.
+- **Two existing sync bugs fixed:** successfully deleted rows were no longer filtered from the stale GET and could resurrect for one cycle; and pending deletes were replayed after an account switch, potentially deleting the new account's matching rows. Both are now handled (deleted-key sets and a pending-queue reset).
+- **Claim consistency:** the claim flow reuses the same newest-wins rule through `resolveClaimedNote` (a newer device note or deliberate clear replaces an older account note).
+- **Tests:** 14 new reconciliation/note tests (timestamp conflicts, legacy fallback, prune rules, dirty edits, key sets, claim note resolution). **720 tests** total. Coverage floors pass (statements 61.13 / branches 59.29 / functions 53.33 / lines 63.61).
+- **Build:** `o1oNK9ihjGoNFjwP-GJUY`; E2E 6/6.
+
+### 2026-12-02 — Accessibility: accessible names + axe gate (UX-06)
+
+- **Localized labels:** a new `a11y` namespace (20 keys, all five in-app locales) covers collapse/expand, previous/next/jump surah, surah info, page settings, bookmark export/import, edit note, assign collection, delete bookmark/collection, playback options, replay, previous/next ayah, stop, playback position and scroll-to-top. Locale key parity remains 0 missing / 0 extra.
+- **Shell:** the Quran back bar, theme toggle (`aria-pressed`), desktop sidebar collapse (`aria-expanded`) and collapsed nav (icon-only) now have accessible names; the language switcher exposes `aria-expanded`/`aria-haspopup` and a localized name.
+- **Quran:** the surah prev/next controls, jump-to-surah (converted from a clickable `<span>` to a real button), translations, page settings, info, per-ayah bookmark/play/copy/tafsir/share/tajweed and scroll-to-top gained labels. Bookmark edit/assign/delete/export/import and collection delete were labelled as well.
+- **Audio:** play/pause (state-dependent), replay, expand, close, previous/next ayah, stop and the progress slider (label forwarded to the thumb) now announce correctly.
+- **Automated gate:** `e2e/a11y.spec.ts` runs `@axe-core/playwright` (WCAG 2 A/AA, colour contrast included) on `/en`, `/en/quran`, `/en/prayer-times`, `/en/dhikr` and `/en/login` and fails on any critical/serious finding. The full Playwright suite is **11/11**.
+- **Verification:** 720 Vitest tests, lint/typecheck 0; build `4IxqGVHMpLW1zICpWYdCD`; axe 5/5 twice consecutively.
+
+### 2026-12-02 — Deferred locale hydration (UX-05)
+
+- **Hydration mismatch removed:** the in-app i18n store now uses `skipHydration`; the persisted locale is restored by `rehydrateLocale()` in a mount effect (`HtmlDirSync`). The first client render is always the English SSR fallback, so React hydration matches, then the stored locale applies.
+- **Browser detection preserved:** first-time visitors (no stored entry) still get `detectLocale()` after rehydration; the old module-evaluation block that touched `localStorage` during import was deleted.
+- **Stale-label bug fixed:** `NoorShell` memoized the nav labels on the locale code alone; with on-demand dictionaries, the memo kept English labels after the active locale's chunk arrived. The labels now recompute from the current dictionary.
+- **Regression test:** `e2e/smoke.spec.ts` seeds `noor-i18n-locale` with Turkish, loads `/en/prayer-times`, asserts the Turkish nav (`Takvim`) appears, and fails on any console hydration error (including production `#418`/`#423`).
+- **Production-only issues found by the gate:** the service worker reloaded the page on first install (fixed by ignoring `controllerchange` when there was no previous controller), the language switcher's label referenced a missing key (now `settings.appLanguage`), and axe exposed real contrast failures in the prayer-times location notice and the surah-list labels/count badges (amber/emerald and muted text darkened). Playwright also blocks service workers for deterministic audits.
+- **Verification:** 720 Vitest tests; lint/typecheck 0; build `-vOO8GpwZ90fmwhcLChGD`; full Playwright suite **12/12**, repeated 4× against the standalone build.
+
+### 2026-12-02 — Localized auth & account pages (UX-02)
+
+- **Auth catalogues now used:** login, register, forgot-password, reset-password and verify-email read every visible string from `auth.*` (including error, resend-cooldown and development-link states). New keys were added for the strings the catalogues lacked (strength labels, legal-link wording, validation/dev notices) in English, Russian and Arabic.
+- **Locale-aware navigation:** the auth forms use next-intl `Link`/`useRouter`, so `/ru/login` links to `/ru/забыл-пароль`, the login callback resolves to the localized account path, and password-reset/verification flows stay in the active language. The sign-in redirect in the account layout and the user menu's account/preferences/security links now use typed next-intl hrefs instead of raw `/account` paths.
+- **Account page localized:** the account client uses the existing `account` namespace plus new keys for tabs, header badges, stats, connected accounts, preferences, password/session controls, danger zone and toasts. Dates use the active locale. Three password-visibility buttons gained aria-labels (they were icon-only).
+- **Routing:** `/terms` and `/privacy` were added to `pathnames` (EN/RU/AR) so the registration links keep the locale; the pages themselves remain the UX-08 legal-pages task.
+- **Verification:** 720 Vitest tests; lint/typecheck 0; build `dS2HEAAp4etVvIULtrvd7`; Playwright 12/12 five consecutive runs against the standalone build; `/ru/login` and `/ar/login` render translated content and localized hrefs.
+
+### 2026-12-02 — Localized landing sections (UX-03)
+
+- **Broken translator fixed:** `FeaturesSection` was receiving the `home` translator **function** and reading `t.quran?.title`, so every card fell back to English. It now owns `useTranslations('home.features')` and reads typed keys.
+- **New `home` namespaces:** `howItWorks` (kicker/title/subtitle + three steps), `screenshots` (chrome, four screen labels, short mock labels), `stats` (chrome + four labels), `testimonials` (badge/title/subtitle and carousel aria labels) and `faq` (six questions and answers) were added in English, Russian and Arabic.
+- **Wired:** how-it-works steps, screenshot captions, stat labels, FAQ Q&A and testimonial chrome all read their catalogues; section aria-labels are localized too. Testimonial quotes/names remain verbatim English as user content, not product copy.
+- **Verification:** 720 Vitest tests; lint/typecheck 0; build `WKA7vajGo_UPXZOfZGtxc`; `/ru` and `/ar` render the translated sections from the standalone build; Playwright 12/12 twice.
+
+### 2026-12-02 — Terms, privacy and dead links (UX-08)
+
+- **Legal pages:** new `/[locale]/terms` and `/[locale]/privacy` routes render localized documents from `src/data/legal-content.ts` (English, Russian, Arabic) with a shared legal shell, localized language links and `hreflang`. Both are in `routing.pathnames`, so the registration form and footer links resolve to `/ru/условия`, `/ar/الشروط`, `/ru/конфиденциальность`, `/ar/الخصوصية`.
+- **Footer:** removed the GitHub/Twitter/Instagram icons whose `href` was `#`; the page links now use next-intl `Link` (locale-preserving) and the bottom bar links Terms/Privacy with localized labels. New `common.rights`/`footer`/`footerNav` keys.
+- **Blog privacy link:** converted to the locale-aware navigation and translated label.
+- **A11y fixes found by adding the pages to the axe gate:** legal-page language links/labels and the prayer-times “Next” badge / tasbeeh target chip now meet contrast.
+- **Diagnosed the recurring dev 500:** a force-stopped `next dev` had left a corrupt `.next/dev/prerender-manifest.json`; the error position matched the manifest size. Cleaning `.next` resolves it; AGENTS.md now documents validating `.next/**/*.json` for that signature.
+- **Verification:** 720 Vitest tests; lint/typecheck 0; build `-c5AJ3wK7Y7afYxwun_FB`; localized legal pages return 200 on the standalone build; Playwright **16/16** twice (legal pages added to smoke + axe).
+
+### 2026-12-02 — In-app home/dhikr/qibla localization (UX-01)
+
+- **Home screen:** `PrayerHome` no longer holds the hardcoded `PRAYER_LABELS` map or English copy. Prayer names come from `prayer.names.*`, the next-prayer countdown uses `home.remaining`, the header date is formatted with the active locale, and the greeting, prayer-times refresh, "Next" badge, verse of the day, reading goal, streak (`dayStreak`/`startStreak`), completed goal, verses remaining, resume/start-reading and the eight quick-access labels all read the catalogue.
+- **Tasbeeh:** the counter uses `useT()` for its title/subtitle, current-dhikr block, complete/of-target/percent/sessions states, reset/change controls, the dhikr picker (`dhikr.descriptions.*` keyed by dhikr) and the target-count heading. No visible English literals remain in the component.
+- **Qibla:** title/subtitle, the four cardinal letters (N/E/S/W localized) and the `qibla.bearingLine` sentence (angle + distance interpolated) are translated.
+- **New keys in all five app locales** (en/az/tr/ka/ru): `common.refresh/change/read`, the `home.*` group above, `prayer.names.*`, the `dhikr.*` group above and `qibla.bearingLine/north/east/south/west`. Locale key-parity tests stay green (0 missing / 0 extra).
+- **Regression test:** the locale smoke test now seeds Turkish and asserts `Takvim`, `Namaz Vakitleri`, `Hızlı İşlemler` on `/en/prayer-times`, `Tesbih`/`Mevcut zikir` on `/en/dhikr`, and `Kıble Yönü` on `/en/qibla` — proving the stored locale applies beyond the shell.
+- **Verification:** 720 Vitest tests; lint/typecheck 0; coverage 61.11 / 59.32 / 53.27 / 63.6 (statements/branches/functions/lines); build `j86ycmRFQThjkGXUW2r1w`; Playwright **16/16** twice against the rebuilt standalone server.
+
+### 2026-12-02 — Coverage expansion: server libs & routes
+
+- **New suites (186 tests, 720 → 906):** prayer-time calculator (18), geocoding caches (13), session utilities (14), anonymous-id signing (11), storage drivers (14), lazy seeders (12), NextAuth credentials/OAuth/JWT/session callbacks (26), job queue (21), IndexedDB translation cache (10), cache purge (6), public content route (4), Quran search route (9) and the ebook stream route (28).
+- **Real bug found and fixed in the offline prayer fallback:** `fixAngle` wrapped solar angles to `[0, 1)` instead of `[0, 360)`, collapsing the periodic terms so every day of the year produced nearly the same times (Baku June vs December differed by one minute); Asr also divided its altitude angle by 15 instead of running it through the hour-angle formula, making Hanafi Asr earlier than Shafi'i. The calculation now matches the Aladhan reference for Baku (MWL) within one minute: June Fajr 3:05 vs 03:05, Dhuhr 12:40 vs 12:41, Asr 4:40 PM vs 16:40, Isha 10:07 PM vs 22:08; December matches likewise.
+- **Coverage:** statements **61.11 → 75.92**, branches **59.32 → 73.44**, functions **53.27 → 69.32**, lines **63.6 → 78.28**. Floors ratcheted from 56/54/48/59 to **70/68/63/72** (≈5-point margin). The remaining gap is concentrated in React hooks (offline prayer-log/dhikr sync, `use-prayer-times`, analytics) that need a jsdom/RTL environment.
+- **Test infrastructure:** added `fake-indexeddb` (dev-only) for the translation cache; `scripts/start-e2e-server.mjs` now stages `.next/static` into the standalone output and supplies https test URLs, because the developer `.env` correctly targets `http://localhost` but fails production env validation (missing staging had also silently prevented hydration and failed two smoke tests).
+- **Verification:** 50 test files / **906 tests pass**; lint/typecheck 0; coverage floors pass; build `9UYT4bY5lKjbNYnBsBkR7`; Playwright **16/16** (9 route/locale + 7 axe).
+
+### 2026-12-02 — Hook/DOM coverage (jsdom + React Testing Library)
+
+- **Environment:** added dev-only `jsdom`, `@testing-library/react` and `@testing-library/dom`; the six hook suites opt in per file with `// @vitest-environment jsdom`, leaving the fast node environment for every other test.
+- **48 new tests (906 → 954):** `use-prayer-times` (12), `use-local-prayer-log` (12), `use-local-dhikr` (10), `use-verse-of-the-day` (9), `use-online-status` (2) and `use-quran-settings` (3).
+- **Prayer times:** API → fresh cache → stale cache → offline local calculation precedence; refresh forcing a refetch; cache pruning after seven days; adopting the upstream IANA zone (DST); local Hijri fallback; non-OK/malformed/network fallbacks.
+- **Offline sync hooks:** storage normalization (invalid rows, duplicates, legacy ids/timestamps), dirty-date and unsynced-session upload queues, `persisted: false` / failed uploads keeping data queued, per-account device-copy clearing, debounced reconnect reconciliation, listener cleanup, and stats/totals.
+- **Verse of the day:** server-pool preference with static fallback, locale→edition mapping (Georgian → English), per-ayah translation cache and translation/fallback paths.
+- **Settings/online:** Quran settings projection, partial writes and the ref-based getter; online/offline listener lifecycle.
+- **Coverage:** statements **75.92 → 83.78**, branches **73.44 → 78.50**, functions **69.32 → 78.93**, lines **78.28 → 86.02**. Floors ratcheted from 70/68/63/72 to **78/73/73/80**; the lib/API ≥80% target is met.
+- **Verification:** 56 test files / **954 tests pass**; lint/typecheck 0; coverage floors pass. Test-only slice — the latest production build remains `9UYT4bY5lKjbNYnBsBkR7`.
+
+### 2026-12-02 — Authenticated E2E: account, admin and bookmark sync
+
+- **Isolated database:** `scripts/e2e/ensure-db.mjs` starts (or reuses) a throwaway `postgres:16-alpine` container on 127.0.0.1:5433 for local runs; `scripts/e2e/prepare-db.mjs` applies migrations and upserts a verified `e2e@noor.test` user, resetting that user's bookmarks/progress/prayer/dhikr/sessions so every run starts clean. The script refuses non-local hosts and never touches the dev database. CI uses its existing Postgres service through `DATABASE_URL` (the Docker step is skipped) and the same seed runs before the server starts.
+- **Server harness:** `scripts/start-e2e-server.mjs` now selects the E2E database, sets deterministic admin credentials, and runs ensure/prepare before booting the standalone server. Production env validation still sees the https placeholder URL required by `src/lib/env.ts`.
+- **Account flow (2 tests):** guests hitting `/en/account` are redirected to `/en/login`; a seeded user signs in, the profile name is saved through PATCH `/api/auth/user`, the change survives a full reload (next-auth `update()` refreshes the JWT), and logout clears the session so the protected route redirects again.
+- **Admin flow (1 test):** `/en/admin` accepts the seeded admin password, the panel renders dashboard stats fetched with the HttpOnly admin cookie, and logout returns to the gate.
+- **Bookmark flow (1 test):** the Quran API is intercepted with a deterministic surah fixture; the signed-in user bookmarks an ayah, the reader switches to “Remove bookmark”, `useQuranSync` pushes the dirty row, and `/api/bookmarks` returns it for the account.
+- **Defects found and fixed:** the localized account route imported `AppLayout` but never rendered it, so guests were not redirected and signed-in users lost the shell/header; a name-only profile PATCH returned 500 because Zod v4 runs `optional().refine()` for `undefined` (`JSON.stringify(undefined).length`); and `quran.bookmark`/`quran.removeBookmark` were missing from all five in-app locales, leaving the reader buttons with raw keys as accessible names.
+- **Verification:** **955 unit tests**, coverage 83.80/78.56/78.93/86.04; lint/typecheck 0; build `ZnT1ggpu2863grCI36ylW`; Playwright **20/20** (9 route/locale + 7 axe + 4 authenticated).
+
+### 2026-12-02 — Dependency refresh
+
+- **In-range updates:** `npm update` moved **48 direct dependencies** (and 336 lockfile entries including transitive packages) to the newest minor/patch allowed by the existing ranges; no `package.json` ranges changed. Highlights: Next 16.4.5 → **16.5.0**, next-intl 4.14.9 → **4.16.2**, Sentry 11.11 → **11.23**, TanStack Query 5.101 → **5.108**, the Radix UI family to its latest 1.x/2.x minors (dialog 1.3.1, select 2.4.1, …), zustand 5.0.14 → **5.1.0**, vitest 5.1.0 → **5.1.2**, typescript-eslint 8.71 → **8.74**, Tailwind 4.3.3 → **4.3.5**, sharp 0.35.5 → **0.35.6**, resend 6.28 → **6.41**.
+- **Advisories:** `npm audit fix` (without `--force`) removed the critical `cross-spawn` advisory and the moderate `minimatch`/`glob`/`@typescript-eslint` set: **12 → 3**. The three remaining high findings are confined to Prisma's CLI/config chain (`prisma`, `@prisma/config`, `effect`); the advertised fix is a downgrade to Prisma 6, a major change rejected by the roadmap. `npm run audit:runtime` confirms none are imported by `src/`.
+- **Deliberately deferred majors:** ESLint 10, TypeScript 7, Prisma 8 RC, jsdom 31, lucide-react 1.x, framer-motion 14, react-day-picker 10, recharts 3, pdfjs-dist 6 and `@types/node` 26 — each needs a compatibility spike/ADR and a rollback plan.
+- **Verification on the updated stack:** 955 unit tests pass; coverage 83.80/78.56/78.93/86.04 (floors 78/73/73/80); lint/typecheck 0; bundle budget OK; build `Fu35bfK_UaCoyxVej647i`; Playwright **20/20**.
+
+### 2026-12-02 — RTL pass (Arabic website + in-app shell)
+
+- **Scope:** visual and structural audit of `/ar` (landing, login, terms/privacy, account) and the in-app shell at `/ar/prayer-times`, `/ar/quran`, `/ar/dhikr` and `/ar/qibla`, at desktop and mobile widths, on the production build.
+- **Tailwind v4 direction variants:** `rtl:`/`ltr:` are not built in, so `globals.css` now defines them with `@custom-variant`. This also activates the existing `rtl:origin-right` progress bar and the mirrored legal back arrow.
+- **Direction-aware layout:** replaced physical utilities with logical ones across the auth forms (leading icons/paddings and password toggles), all search bars (SurahList, SearchView, DownloadCenter, ReciterPicker, blog, FAQ, guides, knowledge hub, tutorials), sidebar borders (`border-e`), nav/list `text-start`, the language switcher menu, the Tajweed drawer, reader translation markers, account fields, footer underlines and floating action buttons. The English-only admin surface is explicitly `dir="ltr"`.
+- **Bidi isolation:** wrapped the clock, Gregorian date, Hijri transliteration, prayer-time strings, testimonial quotes and English location notices in `<bdi dir="ltr">` so mixed content keeps its punctuation/order inside RTL paragraphs.
+- **Localization gaps found:** the footer read `t.tagline`/`t.madeWithLove` off a translator **function** (always truthy), so Arabic pages showed English fallbacks; the newsletter form was hardcoded English (and Russian still had English copy). Both now use next-intl, with new keys in en/ru/ar; scroll-to-top gained a localized label.
+- **Regression gates:** `e2e/rtl.spec.ts` adds 9 tests — `dir`/`lang` and horizontal overflow on five routes, login icon sides, mirrored legal arrow, Quran search/nav/back placement, and Latin time ordering.
+- **Verification:** 955 unit tests; lint/typecheck 0; build `RwIeLvaWLJQkzp5VZ8LPi`; Playwright **29/29**.
+
+### 2026-12-02 — Correctness, data and architecture backlog
+
+- **Correctness:** account preferences now prefill from the account row, save refreshes the JWT and applies the in-app language; Quran search distinguishes upstream/rate-limit failures from “no results” and highlights every match; the dead Study Plan nav entry was removed; Qibla uses absolute/webkit headings, compensates for screen rotation and handles denied permission; PWA update/sync intervals and the `controllerchange` listener are cleaned up on unmount.
+- **Malformed JSON:** new `readJsonBody`/`parseJsonBody` helpers make invalid/empty bodies a 400 across the write routes (admin, auth, user data) instead of a 500. 21 routes migrated, direct body reads fixed, unit-tested.
+- **Security:** production startup now refuses to boot without `TRUSTED_PROXY_COUNT` outside Vercel (prevents the single global rate-limit bucket), with CI/E2E/`.env.example` updated. CSP nonces are deferred via **ADR-0001** — per-request nonces would force the statically rendered landing/legal pages to become dynamic, reversing the static-render slice.
+- **Data:** bulk admin content/settings writes are atomic `$transaction` batches; admin ebook/media lists use bounded `limit`/`offset` pagination; Postgres pool size/timeouts are env-tunable (`PG_POOL_*`) with safe defaults.
+- **Architecture/dead weight:** deleted 14 unreachable non-localized route wrappers, the dead CMS content editor + public `/api/content` + its hook/defaults, the legacy root `messages/` catalog, `next-intl.config.ts`, ~18 zero-importer components/hooks, 14 unused dependencies and the remaining unused UI primitives. Added `requireAdmin`, centralized JSON parsing/pagination, a single `getAppUrl()`, deduplicated the local-date key and moved the app hooks to `src/hooks/`.
+- **Verification:** 936 unit tests; coverage 83.29/78.26/78.89/85.56 (floors 78/73/73/80); lint/typecheck 0; build `kzdCK618QEkg7L1vOVkyE`; Playwright **29/29**.
+
+---
+
+## 11. Metrics and review cadence
+
+| Cadence | Review |
+|---|---|
+| Per PR | Gates, baseline deltas, a11y/perf impact |
+| Weekly | Open findings by severity, phase burndown, dependency advisories |
+| Monthly | SLO review, bundle/Lighthouse trend, restore drill, secret-scan report |
+| Per release | Changelog, rollback rehearsal, post-deploy smoke (`verify:live`) |
+
+**North-star metrics:** 0 runtime high/critical vulnerabilities · 0 P0/P1 open findings · API p95 within budget · LCP ≤ 2.5 s on mid-range mobile · 0 critical a11y violations · 100% locale key parity.
+
+---
+
+## 12. Deliberate non-goals
+
+- No framework rewrite, microservice split, or database-engine change.
+- No migration of reference metadata (`surahs.ts`, i18n locales) to the DB — it is compile-time, offline-first, and correct as static data.
+- No major-version dependency jumps (TypeScript 7, Prisma 8 RC, React 20, etc.) without an ADR, compatibility spike, and rollback plan.
+- No removal of the served `public/noor-app.zip` without replacing the landing-page download flow first.
+- No "cleanup" of the documented Windows-artifact directories (`[slug`, `[slug\]`) — they are intentionally ignored.

@@ -3,8 +3,9 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Mail, Loader2, CheckCircle, AlertCircle, MoonStar } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { Link, useRouter } from '@/i18n/request';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,6 +14,9 @@ import { toast, Toaster } from 'sonner';
 export default function VerifyEmailForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const t = useTranslations('auth.verifyEmail');
+  const ta = useTranslations('auth');
+  const tc = useTranslations('common');
   const tokenFromUrl = searchParams.get('token');
 
   const [token, setToken] = useState(tokenFromUrl || '');
@@ -44,13 +48,13 @@ export default function VerifyEmailForm() {
 
       if (res.ok) {
         setStep('success');
-        toast.success('Email verified successfully!');
+        toast.success(t('emailVerified'));
       } else {
-        setError(data.error || 'Verification failed');
+        setError(data.error || t('verificationFailed'));
         setStep('error');
       }
     } catch (err) {
-      setError('Something went wrong. Please try again.');
+      setError(ta('genericError'));
       setStep('error');
     } finally {
       setIsLoading(false);
@@ -80,17 +84,17 @@ export default function VerifyEmailForm() {
         };
         if (typeof data.devVerificationUrl === 'string') {
           setDevVerificationUrl(data.devVerificationUrl);
-          toast.info('Email delivery is not configured here; use the development link below.');
+          toast.info(ta('devEmailNotConfigured'));
         } else {
-          toast.success('Verification email sent!');
+          toast.success(t('emailSent'));
         }
         setResendCooldown(60);
       } else {
         const data = await res.json();
-        toast.error(data.error || 'Failed to send email');
+        toast.error(data.error || t('sendFailed'));
       }
     } catch (err) {
-      toast.error('Something went wrong');
+      toast.error(ta('genericError'));
     } finally {
       setIsLoading(false);
     }
@@ -134,14 +138,14 @@ export default function VerifyEmailForm() {
           {(step === 'checking' || step === 'input') && <Mail className="w-8 h-8 text-white" />}
         </div>
         <h1 className="text-3xl font-bold bg-gradient-to-r from-[#D4A574] to-[#F5DEB3] bg-clip-text text-transparent">
-          {step === 'success' ? 'Email Verified!' : 'Verify Your Email'}
+          {step === 'success' ? t('verifiedTitle') : t('verifyTitle')}
         </h1>
         <p className="text-white/50 mt-2">
           {step === 'success'
-            ? 'Your account is ready. Welcome to Noor!'
+            ? t('accountReady')
             : step === 'error'
-            ? 'The verification link is invalid or expired.'
-            : 'Check your inbox for a verification link'}
+            ? t('invalidLink')
+            : t('checkInbox')}
         </p>
       </div>
 
@@ -149,17 +153,17 @@ export default function VerifyEmailForm() {
         <div className="space-y-4">
           <div>
             <Label htmlFor="email" className="text-sm font-medium text-white/80">
-              Email Address
+              {tc('email')}
             </Label>
             <div className="relative mt-1.5">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+              <Mail className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
               <Input
                 id="email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:border-emerald-500/50"
+                className="ps-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:border-emerald-500/50"
                 autoComplete="email"
                 required
               />
@@ -168,17 +172,17 @@ export default function VerifyEmailForm() {
 
           <div>
             <Label htmlFor="token" className="text-sm font-medium text-white/80">
-              Or enter verification code manually
+              {t('enterManually')}
             </Label>
             <div className="relative mt-1.5">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+              <Mail className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
               <Input
                 id="token"
                 type="text"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder="Paste verification code here"
-                className="pl-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:border-emerald-500/50 font-mono"
+                placeholder={t('codePlaceholder')}
+                className="ps-10 bg-white/5 border-white/10 text-white placeholder-white/30 focus:border-emerald-500/50 font-mono"
                 autoComplete="one-time-code"
               />
             </div>
@@ -192,15 +196,15 @@ export default function VerifyEmailForm() {
             {isLoading ? (
               <span className="flex items-center justify-center gap-2">
                 <Loader2 className="w-5 h-5 animate-spin" />
-                Verifying...
+                {t('verifying')}
               </span>
             ) : (
-              'Verify Email'
+              t('verify')
             )}
           </Button>
 
           <div className="text-center text-sm text-white/50">
-            Didn&apos;t receive the email?{' '}
+            {t('didNotReceive')}{' '}
             <Button
               variant="ghost"
               size="sm"
@@ -209,19 +213,19 @@ export default function VerifyEmailForm() {
               className="text-emerald-400 hover:text-emerald-300 p-0 h-auto"
             >
               {resendCooldown > 0
-                ? `Resend in ${resendCooldown}s`
-                : 'Resend verification email'}
+                ? ta('resendIn', { seconds: resendCooldown })
+                : t('resendEmail')}
             </Button>
           </div>
 
           {devVerificationUrl && (
             <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-200 space-y-2">
-              <p>Email delivery is not configured in this environment.</p>
+              <p>{ta('devEmailNotConfigured')}</p>
               <a
                 href={devVerificationUrl}
                 className="inline-flex font-medium text-amber-100 underline underline-offset-2 hover:text-white"
               >
-                Open the development verification link
+                {t('devOpenVerificationLink')}
               </a>
             </div>
           )}
@@ -236,17 +240,14 @@ export default function VerifyEmailForm() {
           className="space-y-4"
         >
           <div className="text-center">
-            <p className="text-white/60 mb-6">You can now sign in and access all features.</p>
+            <p className="text-white/60 mb-6">{t('canSignIn')}</p>
             <Button
               onClick={() => router.push('/login')}
               className="w-full h-12 text-base font-medium bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800"
             >
-              Sign In to Noor
+              {tc('signIn')}
             </Button>
           </div>
-          <p className="text-center text-sm text-white/40">
-            Or <Link href="/login" className="text-emerald-400 hover:underline">continue to app</Link> (will redirect to login)
-          </p>
         </motion.div>
       )}
 
@@ -259,10 +260,10 @@ export default function VerifyEmailForm() {
           <p className="text-red-300 text-sm">{error}</p>
           <div className="flex flex-col gap-2">
             <Link href="/login" className="text-center text-emerald-400 hover:underline text-sm">
-              Back to sign in
+              {tc('signIn')}
             </Link>
             <Link href="/register" className="text-center text-white/50 hover:text-white text-sm">
-              Register with a new email
+              {tc('register')}
             </Link>
           </div>
         </motion.div>

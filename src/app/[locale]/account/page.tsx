@@ -29,5 +29,13 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
 
   const session = await getServerSession(authOptions);
 
-  return <AccountPageClient initialSession={session} />;
+  // The account screen needs the authenticated shell: its header renders the
+  // user menu (and sign-out), and its guard redirects guests to /login. The
+  // import existed but the layout was never applied, so /en/account rendered
+  // bare and anonymous visitors were never redirected.
+  return (
+    <AppLayout>
+      <AccountPageClient initialSession={session} />
+    </AppLayout>
+  );
 }

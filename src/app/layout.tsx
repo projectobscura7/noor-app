@@ -10,9 +10,7 @@ import { AnalyticsProvider } from "@/components/analytics-provider";
 import { Analytics } from "@vercel/analytics/react";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
-import { headers } from "next/headers";
 import { getAppUrl } from "@/lib/env";
-import { routing } from "@/i18n/routing";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -90,24 +88,17 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // src/proxy.ts records the URL locale; set lang/dir server-side so crawlers,
-  // no-JS clients and screen readers never receive an English shell for an
-  // Arabic/Russian page. HtmlDirSync still syncs the in-app language on the
-  // non-localized admin route.
-  const requestHeaders = await headers();
-  const headerLocale = requestHeaders.get("x-noor-locale");
-  const locale =
-    headerLocale && (routing.locales as readonly string[]).includes(headerLocale)
-      ? headerLocale
-      : routing.defaultLocale;
-  const dir = locale === "ar" ? "rtl" : "ltr";
+  // This layout must stay free of request APIs (`headers`, `cookies`): one
+  // call here opts every route — including the marketing landing page — into
+  // dynamic rendering. The inline script below sets lang/dir before paint for
+  // localized routes, and HtmlDirSync keeps it in sync after navigation.
   return (
-    <html lang={locale} dir={dir} data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang="en" dir="ltr" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -115,6 +106,14 @@ export default async function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-start-url" content="/en/prayer-times" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* Runs before the body paints. Keeps the root layout static while
+            still giving Arabic/Russian pages the right lang/dir early. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var s=location.pathname.split('/')[1];var rtl={ar:1,fa:1,he:1,ur:1};if(s==='en'||s==='ru'||s==='ar'){document.documentElement.lang=s;document.documentElement.dir=rtl[s]?'rtl':'ltr';}}catch(e){}})();",
+          }}
+        />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${amiri.variable} ${amiriQuran.variable} antialiased bg-background text-foreground`}

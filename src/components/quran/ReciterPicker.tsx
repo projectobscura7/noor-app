@@ -42,7 +42,7 @@ export function ReciterPicker({ variant = 'full', onSelect }: ReciterPickerProps
           className="w-full flex items-center gap-2 py-1.5 px-2.5 rounded-lg text-xs hover:bg-muted/60 transition-colors"
         >
           <Volume2 className="h-3.5 w-3.5 text-purple-500 shrink-0" />
-          <span className="flex-1 text-left truncate font-medium">{current.name}</span>
+          <span className="flex-1 text-start truncate font-medium">{current.name}</span>
           <ChevronDown className={`h-3 w-3 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
 
@@ -128,13 +128,13 @@ export function ReciterPicker({ variant = 'full', onSelect }: ReciterPickerProps
           {/* Search */}
           <div className="p-3 border-b border-border bg-muted/30">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <input
                 type="text"
                 placeholder="Search reciters..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full h-9 pl-9 pr-3 rounded-lg bg-background border border-border text-xs focus:outline-none focus:border-emerald-400"
+                className="w-full h-9 ps-9 pe-3 rounded-lg bg-background border border-border text-xs focus:outline-none focus:border-emerald-400"
                 autoFocus
                 onClick={(e) => e.stopPropagation()}
               />

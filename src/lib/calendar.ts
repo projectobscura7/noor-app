@@ -65,13 +65,13 @@ export function getHijriDayOffset(apiHijri: UpstreamHijri | null, date: Date = n
   return diff;
 }
 
-/** Local calendar key (never uses toISOString, which can shift the day). */
-export function toLocalDateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
+/**
+ * Local calendar key (`YYYY-MM-DD`, never `toISOString`).
+ *
+ * Kept as a re-export so existing calendar imports stay stable; the single
+ * implementation lives in `timezone.ts` with the zone-aware helpers.
+ */
+export { localDateKey as toLocalDateKey } from '@/lib/timezone';
 
 /** Parse a `YYYY-MM-DD` key as a local date (the inverse of toLocalDateKey). */
 export function fromLocalDateKey(key: string): Date | null {

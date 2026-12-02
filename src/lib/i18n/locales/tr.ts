@@ -2,6 +2,9 @@ import type { TranslationDict } from '../types';
 
 const tr: TranslationDict = {
   common: {
+    refresh: 'Yenile',
+    change: 'Değiştir',
+    read: 'Oku',
     loading: 'Noor yükleniyor...',
     offline: 'Çevrimdışı',
     back: 'Geri',
@@ -30,6 +33,29 @@ const tr: TranslationDict = {
     cached: 'Önbelleğe Alındı',
   },
 
+  a11y: {
+    collapseSidebar: 'Kenar çubuğunu daralt',
+    expandSidebar: 'Kenar çubuğunu genişlet',
+    previousSurah: 'Önceki sure',
+    nextSurah: 'Sonraki sure',
+    jumpToSurah: 'Sureye git',
+    surahInfo: 'Sure bilgisi',
+    pageSettings: 'Sayfa ayarları',
+    exportBookmarks: 'Yer imlerini dışa aktar',
+    importBookmarks: 'Yer imlerini içe aktar',
+    editNote: 'Notu düzenle',
+    assignCollection: 'Koleksiyona ata',
+    deleteBookmark: 'Yer imini sil',
+    deleteCollection: 'Koleksiyonu sil',
+    playbackOptions: 'Oynatma seçenekleri',
+    replayAyah: 'Ayeti tekrarla',
+    previousAyah: 'Önceki ayet',
+    nextAyah: 'Sonraki ayet',
+    stop: 'Durdur',
+    playbackPosition: 'Oynatma konumu',
+    scrollToTop: 'Yukarı kaydır',
+  },
+
   nav: {
     home: 'Ana Sayfa',
     prayer: 'Namaz',
@@ -45,6 +71,17 @@ const tr: TranslationDict = {
   },
 
   home: {
+    remaining: 'kaldı',
+    tomorrow: 'yarın',
+    holyQuran: 'Kutsal Kur\'an',
+    resume: 'Devam et',
+    startReading: 'Kur\'an okumaya başla',
+    readingGoal: 'Okuma hedefi',
+    dayStreak: '{{count}} günlük seri 🔥',
+    startStreak: 'Serine başla!',
+    complete: 'tamamlandı',
+    goalComplete: '✨ Hedef tamamlandı!',
+    versesToGo: '{{count}} ayet kaldı',
     greeting: 'Esselamu Aleyküm',
     fridayGreeting: 'Cuma Mubarek',
     detectingLocation: 'Konumunuz tespit ediliyor...',
@@ -87,6 +124,14 @@ const tr: TranslationDict = {
   },
 
   prayer: {
+    names: {
+      fajr: 'İmsak',
+      sunrise: 'Güneş',
+      dhuhr: 'Öğle',
+      asr: 'İkindi',
+      maghrib: 'Akşam',
+      isha: 'Yatsı',
+    },
     title: 'Namaz',
     tracker: 'Takip',
     calendar: 'Takvim',
@@ -133,6 +178,24 @@ const tr: TranslationDict = {
   },
 
   dhikr: {
+    tasbeehTitle: 'Tesbih',
+    digitalCounter: 'Dijital zikir sayacı',
+    currentDhikr: 'Mevcut zikir',
+    complete: 'Tamamlandı!',
+    ofTarget: '{{target}} hedefinden',
+    percentComplete: '%{{percent}} tamamlandı',
+    sessionsCompleted: '{{count}} oturum tamamlandı',
+    targetCount: 'Hedef sayı',
+    dhikrLabel: 'Zikir',
+    descriptions: {
+      subhanallah: "Allah'ı tesbih etmek",
+      alhamdulillah: "Hamd Allah'a mahsustur",
+      allahuakbar: 'Allah en büyüktür',
+      lailahaillallah: "Allah'tan başka ilah yoktur",
+      astaghfirullah: "Allah'tan bağışlanma dilerim",
+      lahawla: "Güç yalnız Allah'tandır",
+      subhanallahiwabihamdihi: "Allah'a hamd ve tesbih",
+    },
     title: 'Zikir Sayacı',
     subtitle: "Dilinizi Allah'ın zikriyle ıslak tutun",
     todayCount: 'bugün',
@@ -148,6 +211,11 @@ const tr: TranslationDict = {
   },
 
   qibla: {
+    bearingLine: 'Kuzeyden {{angle}}° · Mekke\'ye {{distance}} km',
+    north: 'K',
+    east: 'D',
+    south: 'G',
+    west: 'B',
     title: 'Kıble Yönü',
     subtitle: 'Namazlarınız için Kabe\'ye yönelin',
     direction: 'Yön',
@@ -286,6 +354,8 @@ const tr: TranslationDict = {
     verse: 'Ayet',
     verses: 'ayet',
     bookmarks: 'Yer İmleri',
+    bookmark: 'Yer imi',
+    removeBookmark: 'Yer imini kaldır',
     noBookmarks: 'Henüz yer imi yok',
     noBookmarksDesc: 'Daha sonra bulmak için okurken ayetleri yer imlerine ekleyin',
     addNote: 'Not Ekle',
@@ -364,6 +434,8 @@ const tr: TranslationDict = {
     noVerseResultsOnline: 'Çevrimiçi ayet sonucu bulunamadı. Eşleşen sure adları gösteriliyor.',
     surahsMatched: 'sure eşleşti',
     noMatchesFor: '"{{query}}" için sonuç bulunamadı. Farklı kelimeler deneyin.',
+    searchFailed: 'Arama geçici olarak kullanılamıyor',
+    searchFailedDescription: 'Kuran arama hizmetine ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.',
     quickMercy: 'Rahmet',
     quickPatience: 'Sabır',
     quickParadise: 'Cennet',

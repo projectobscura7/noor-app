@@ -152,6 +152,11 @@ export const authOptions: NextAuthOptions = {
         if (existingUser.provider && existingUser.provider !== account?.provider) {
           return false;
         }
+        // Linking an unverified password account to OAuth must not leave the
+        // password that a pre-registration attacker chose in place. Once the
+        // provider attests the email, clear it; the owner can set a new one
+        // through password reset.
+        const clearPassword = !existingUser.emailVerified && Boolean(existingUser.passwordHash);
         await db.user.update({
           where: { id: existingUser.id },
           data: {
@@ -161,8 +166,13 @@ export const authOptions: NextAuthOptions = {
             name: user.name ?? existingUser.name,
             emailVerified: user.emailVerified ?? existingUser.emailVerified,
             lastLoginAt: new Date(),
+            ...(clearPassword ? { passwordHash: null } : {}),
           },
         });
+        // NextAuth's `user` here is the provider profile (Google `sub` /
+        // GitHub id). Every user-scoped API keys off the DB id, so returning
+        // the profile id would break scoping from the second OAuth login on.
+        (user as { id: string }).id = existingUser.id;
         // Create session for OAuth login
         const oauthSessionId = await createUserSession(existingUser.id, {
           ip: 'oauth',
@@ -257,6 +267,21 @@ export const authOptions: NextAuthOptions = {
     },
   },
   events: {
+    // Revoke the server-side session row on logout. JWT sessions otherwise
+    // stay valid until expiry and the account page keeps listing the
+    // signed-out device as active.
+    async signOut({ token }) {
+      const sessionId = (token as { sessionId?: string | null } | null)?.sessionId;
+      if (!sessionId) return;
+      try {
+        await getDb().userSession.updateMany({
+          where: { id: sessionId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      } catch {
+        // Never block logout if the DB is unavailable.
+      }
+    },
     // NOTE: the createUser / linkAccount handlers were removed with the
     // adapter (F046 dead code): registration sends its own verification email
     // (register route), and linkAccount should not force emailVerified (F041).

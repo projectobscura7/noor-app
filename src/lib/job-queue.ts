@@ -11,6 +11,7 @@
  */
 
 import { kvEnabled, getCachedJson, setCachedJson, kvDelete } from './kv';
+import { getAppUrl } from './env';
 
 export type JobPriority = 'low' | 'normal' | 'high' | 'critical';
 
@@ -340,12 +341,7 @@ export async function initializeJobHandlers(queue: JobQueue) {
 /** Resolve an app-relative path to an absolute URL for server-side fetches. */
 export function resolveAppUrl(path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
-  const base =
-    process.env.APP_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ||
-    'http://localhost:3000';
-  return `${base.replace(/\/+$/, '')}${path.startsWith('/') ? path : `/${path}`}`;
+  return `${getAppUrl()}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
 /** Helper to schedule daily cache warming at 3 AM */

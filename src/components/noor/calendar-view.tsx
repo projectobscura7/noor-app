@@ -13,7 +13,7 @@ import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAppSettings } from '@/lib/app-settings';
 import { getTimeZoneOffsetHours } from '@/lib/timezone';
-import { usePrayerTimes } from '@/lib/use-prayer-times';
+import { usePrayerTimes } from '@/hooks/use-prayer-times';
 import { getPrayerTimes, formatPrayerTime, type PrayerTimes } from '@/lib/prayer-times';
 import {
   generateCalendarGrid,
@@ -32,7 +32,7 @@ import {
 } from '@/lib/calendar';
 import { useIslamicEvents } from '@/hooks/useIslamicEvents';
 import { getEventColorProps } from '@/lib/event-color';
-import { useToday } from '@/lib/use-today';
+import { useToday } from '@/hooks/use-today';
 import { useT, useLocaleInfo } from '@/lib/i18n';
 
 const WEEKDAY_KEYS = [
@@ -203,7 +203,7 @@ export default function CalendarView() {
                   <p className="text-[11px] text-emerald-50">{t('calendar.subtitle')}</p>
                 </div>
               </div>
-              <div className="text-left sm:text-right">
+              <div className="text-start sm:text-right">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-50">{t('calendar.today')}</p>
                 <p className="text-sm font-semibold">{getHijriForDate(today, hijriOffset).formatted}</p>
                 <p className="text-[10px] text-emerald-50">{formatGregorianFull(today, locale, months, weekdaysFull)}</p>
@@ -461,7 +461,7 @@ export default function CalendarView() {
                     key={`${day.date.getFullYear()}-${day.date.getMonth()}-${day.dayOfMonth}-${index}`}
                     type="button"
                     onClick={() => selectEventDay(day)}
-                    className="flex w-full items-start gap-2.5 rounded-xl p-2.5 text-left transition-colors hover:bg-muted/60"
+                    className="flex w-full items-start gap-2.5 rounded-xl p-2.5 text-start transition-colors hover:bg-muted/60"
                   >
                     <EventDot color={event.color} className="mt-1 h-2.5 w-2.5" />
                     <span className="min-w-0 flex-1">

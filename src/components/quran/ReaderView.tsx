@@ -480,19 +480,23 @@ export default function ReaderView() {
                 className="text-white/80 hover:text-white hover:bg-white/10 h-8 w-8"
                 onClick={goPrev}
                 disabled={currentSurah <= 1}
+                aria-label={t('a11y.previousSurah')}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <span
+              <button
+                type="button"
                 className="text-xs text-white/60 px-2 cursor-pointer hover:text-white/90 transition-colors"
                 onClick={() => setShowJumpDialog(true)}
-              >{currentSurah}/114</span>
+                aria-label={t('a11y.jumpToSurah')}
+              >{currentSurah}/114</button>
               <Button
                 variant="ghost"
                 size="icon"
                 className="text-white/80 hover:text-white hover:bg-white/10 h-8 w-8"
                 onClick={goNext}
                 disabled={currentSurah >= 114}
+                aria-label={t('a11y.nextSurah')}
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>
@@ -503,6 +507,7 @@ export default function ReaderView() {
                     size="icon"
                     className="text-white/80 hover:text-white hover:bg-white/10 h-8 w-8"
                     onClick={() => setShowTranslationPicker(true)}
+                    aria-label={t('quran.translations')}
                   >
                     <Languages className="h-4 w-4" />
                   </Button>
@@ -516,6 +521,7 @@ export default function ReaderView() {
                     size="icon"
                     className="text-white/80 hover:text-white hover:bg-white/10 h-8 w-8"
                     onClick={() => useDevToolsStore.getState().open()}
+                    aria-label={t('a11y.pageSettings')}
                   >
                     <SlidersHorizontal className="h-4 w-4" />
                   </Button>
@@ -527,6 +533,7 @@ export default function ReaderView() {
                 size="icon"
                 className="text-white/80 hover:text-white hover:bg-white/10 h-8 w-8 ml-0.5"
                 onClick={() => setShowInfo(true)}
+                aria-label={t('a11y.surahInfo')}
               >
                 <Info className="h-4 w-4" />
               </Button>
@@ -826,18 +833,18 @@ export default function ReaderView() {
                             const isRtl = tr.language === 'Urdu';
                             const flag = getLangFlag(tr.language);
                             const borderColor = ti === 0
-                              ? 'border-l-blue-400 dark:border-l-blue-500'
+                              ? 'border-s-blue-400 dark:border-s-blue-500'
                               : ti === 1
-                                ? 'border-l-emerald-400 dark:border-l-emerald-500'
+                                ? 'border-s-emerald-400 dark:border-s-emerald-500'
                                 : ti === 2
-                                  ? 'border-l-amber-400 dark:border-l-amber-500'
+                                  ? 'border-s-amber-400 dark:border-s-amber-500'
                                   : ti === 3
-                                    ? 'border-l-purple-400 dark:border-l-purple-500'
-                                    : 'border-l-rose-400 dark:border-l-rose-500';
+                                    ? 'border-s-purple-400 dark:border-s-purple-500'
+                                    : 'border-s-rose-400 dark:border-s-rose-500';
                             return (
                               <div
                                 key={tr.id}
-                                className={`border-l-2 ${borderColor} pl-3 py-0.5 rounded-r-lg`}
+                                className={`border-s-2 ${borderColor} ps-3 py-0.5 rounded-e-lg`}
                               >
                                 <div className="flex items-center gap-1.5 mb-0.5">
                                   <span className="text-xs">{flag}</span>
@@ -883,6 +890,11 @@ export default function ReaderView() {
                               size="icon"
                               className="h-7 w-7"
                               onClick={() => toggleBookmark(ayah.numberInSurah)}
+                              aria-label={
+                                isBookmarkedVerse
+                                  ? t('quran.removeBookmark')
+                                  : t('quran.bookmark')
+                              }
                             >
                               {isBookmarkedVerse ? (
                                 <BookmarkCheck className="h-3.5 w-3.5 text-emerald-600" />
@@ -901,6 +913,7 @@ export default function ReaderView() {
                               size="icon"
                               className={`h-7 w-7 ${isPlayingVerse ? 'text-emerald-600' : 'text-muted-foreground'}`}
                               onClick={() => handlePlayAyah(ayah.numberInSurah)}
+                              aria-label={t('quran.play')}
                             >
                               <Play className="h-3.5 w-3.5" />
                             </Button>
@@ -915,6 +928,7 @@ export default function ReaderView() {
                               size="icon"
                               className="h-7 w-7 text-muted-foreground"
                               onClick={() => copyVerse(ayah, ayahTranslations[0])}
+                              aria-label={t('quran.copy')}
                             >
                               {isCopied ? (
                                 <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -933,6 +947,7 @@ export default function ReaderView() {
                               size="icon"
                               className="h-7 w-7 text-muted-foreground"
                               onClick={() => setTafsirAyah(ayah.numberInSurah)}
+                              aria-label={t('quran.tafsir')}
                             >
                               <BookText className="h-3.5 w-3.5" />
                             </Button>
@@ -954,6 +969,7 @@ export default function ReaderView() {
                                   translation: ayahTranslations[0]?.text,
                                 });
                               }}
+                              aria-label={t('quran.share')}
                             >
                               <Share2 className="h-3.5 w-3.5" />
                             </Button>
@@ -969,6 +985,7 @@ export default function ReaderView() {
                                 size="icon"
                                 className="h-7 w-7 text-muted-foreground"
                                 onClick={() => setShowTajweedLegend(true)}
+                                aria-label={t('quran.tajweed')}
                               >
                                 <Palette className="h-3.5 w-3.5 text-emerald-600" />
                               </Button>
@@ -1006,8 +1023,9 @@ export default function ReaderView() {
         {showScrollTop && (
           <Button
             size="icon"
-            className="fixed bottom-20 right-4 h-10 w-10 rounded-full shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white z-40"
+            className="fixed bottom-20 end-4 h-10 w-10 rounded-full shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white z-40"
             onClick={scrollToTop}
+            aria-label={t('a11y.scrollToTop')}
           >
             <ArrowUp className="h-4 w-4" />
           </Button>
@@ -1069,7 +1087,7 @@ export default function ReaderView() {
                         : translationIds;
                     updateSettings({ selectedTranslations: next });
                   }}
-                  className={`w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors ${
+                  className={`w-full flex items-center gap-3 p-3 rounded-lg text-start transition-colors ${
                     isActive
                       ? 'bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800'
                       : 'hover:bg-muted/50 border border-transparent'

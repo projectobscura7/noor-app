@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import { useI18nStore, LOCALES } from '@/lib/i18n';
+import { rehydrateLocale, useI18nStore, LOCALES } from '@/lib/i18n';
 
 /**
  * Syncs the HTML element's `dir` and `lang` attributes with the active
@@ -29,6 +29,13 @@ function urlLocale(pathname: string): string | null {
 export function HtmlDirSync() {
   const locale = useI18nStore((s) => s.locale);
   const pathname = usePathname();
+
+  // Restore the persisted in-app locale only after hydration: the server
+  // always renders the English fallback, so reading storage earlier would
+  // produce a mismatch and a visible language flash.
+  useEffect(() => {
+    void rehydrateLocale();
+  }, []);
 
   useEffect(() => {
     const code = urlLocale(pathname) ?? locale;

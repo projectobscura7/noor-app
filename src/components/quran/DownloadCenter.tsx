@@ -681,7 +681,7 @@ export default function DownloadCenter() {
           {/* TAB 1: TRANSLATIONS                                     */}
           {/* ════════════════════════════════════════════════════════ */}
           <TabsContent value="translations" className="mt-3">
-            <ScrollArea className="h-[calc(100vh-340px)] min-h-[300px] pr-1">
+            <ScrollArea className="h-[calc(100vh-340px)] min-h-[300px] pe-1">
               <div className="space-y-4 pb-8">
                 {/* ── Active Translations ─────────────────────────── */}
                 {activeTranslations.length > 0 && (
@@ -785,12 +785,12 @@ export default function DownloadCenter() {
 
                 {/* ── Search ──────────────────────────────────────── */}
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <Input
                     placeholder={t('quran.downloadCenterView.searchTranslations')}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-9 h-9 rounded-xl bg-muted/40 border-border text-sm"
+                    className="ps-9 h-9 rounded-xl bg-muted/40 border-border text-sm"
                   />
                 </div>
 
@@ -959,7 +959,7 @@ export default function DownloadCenter() {
           {/* TAB 2: ARABIC TEXT                                      */}
           {/* ════════════════════════════════════════════════════════ */}
           <TabsContent value="arabic" className="mt-3">
-            <ScrollArea className="h-[calc(100vh-340px)] min-h-[300px] pr-1">
+            <ScrollArea className="h-[calc(100vh-340px)] min-h-[300px] pe-1">
               <div className="space-y-4 pb-8">
                 {/* ── Arabic Uthmani Text Card ──────────────────────── */}
                 {arabicCached && !arabicProgress?.isDownloading && (
@@ -1128,7 +1128,7 @@ export default function DownloadCenter() {
           {/* TAB 3: AUDIO RECITATIONS                                */}
           {/* ════════════════════════════════════════════════════════ */}
           <TabsContent value="audio" className="mt-3">
-            <ScrollArea className="h-[calc(100vh-340px)] min-h-[300px] pr-1">
+            <ScrollArea className="h-[calc(100vh-340px)] min-h-[300px] pe-1">
               <div className="space-y-4 pb-8">
                 {/* ── Reciter Selector ────────────────────────────── */}
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>

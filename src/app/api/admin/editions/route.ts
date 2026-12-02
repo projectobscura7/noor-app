@@ -7,7 +7,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
-import { checkAdminAuth } from '@/lib/admin-auth';
+import { requireAdmin } from '@/lib/api-helpers';
 import { registerEdition, unregisterEdition } from '@/lib/quran-editions';
 import { ensureEditions } from '@/lib/seed-helpers';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -25,12 +25,9 @@ const LANG_RE = /^[a-z]{2}(-[A-Za-z0-9]{2,8})?$/;
 const MAX_NAME = 120;
 const MAX_META_BYTES = 16 * 1024;
 
-function unauthorized() {
-  return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-}
-
 export async function GET(request: NextRequest) {
-  if (!checkAdminAuth(request)) return unauthorized();
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   if (!(await isDbAvailable())) {
     return NextResponse.json({ editions: [], source: 'none' }, { headers: NO_STORE });
@@ -54,7 +51,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!checkAdminAuth(request)) return unauthorized();
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   // A4/A6 pattern: per-IP throttle on mutations
   if (!(await checkRateLimit(`admin-editions:${getClientIp(request)}`, { limit: 60 }))) {
@@ -120,7 +118,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!checkAdminAuth(request)) return unauthorized();
+  const denied = requireAdmin(request);
+  if (denied) return denied;
 
   if (!(await checkRateLimit(`admin-editions:${getClientIp(request)}`, { limit: 60 }))) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });

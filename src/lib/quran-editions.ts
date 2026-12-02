@@ -94,10 +94,32 @@ export function sanitizeEdition(raw: string | null, fallback: string): string {
   return fallback;
 }
 
-/** Sanitize comma-separated translation list — drops invalid IDs */
+/** The reader UI allows at most five active translations. */
+const MAX_TRANSLATION_IDS = 5;
+/** Bound the raw parameter before splitting (prevents pathological fan-out). */
+const MAX_RAW_LENGTH = 512;
+
+/**
+ * Sanitize a comma-separated translation list — drops invalid IDs, removes
+ * duplicates (preserving order) and caps the list at five. The cap bounds
+ * upstream fan-out and prevents unbounded shared-cache keys.
+ */
 export function sanitizeTranslations(raw: string | null, fallback = 'en.sahih'): string[] {
   if (!raw) return [fallback];
-  const ids = raw.split(',').map(t => t.trim()).filter(Boolean);
-  const valid = ids.filter(id => isValidTranslationEdition(id) || isValidArabicEdition(id));
+  const ids = raw
+    .slice(0, MAX_RAW_LENGTH)
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  const seen = new Set<string>();
+  const valid: string[] = [];
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    if (!isValidTranslationEdition(id) && !isValidArabicEdition(id)) continue;
+    seen.add(id);
+    valid.push(id);
+    if (valid.length >= MAX_TRANSLATION_IDS) break;
+  }
   return valid.length > 0 ? valid : [fallback];
 }

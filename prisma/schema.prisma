@@ -73,11 +73,14 @@ model Bookmark {
   collectionId String?
   note         String?
   createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
   collection   BookmarkCollection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
   user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([anonymousId])
+  // FK + filter key used by collection deletes and `include: { bookmarks }`.
+  @@index([collectionId])
 }
 
 model BookmarkCollection {
@@ -88,6 +91,7 @@ model BookmarkCollection {
   description String?
   color       String   @default("#059669")
   createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
   bookmarks   Bookmark[]
   user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -136,6 +140,11 @@ model PrayerLog {
   asr         Boolean  @default(false)
   maghrib     Boolean  @default(false)
   isha        Boolean  @default(false)
+  // Offline clients also track voluntary prayers, Quran pages and a note per
+  // day; these columns let the server round-trip the full local entry.
+  sunnah      Int      @default(0)
+  quranPages  Int      @default(0)
+  notes       String   @default("")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -152,6 +161,9 @@ model DhikrSession {
   id          String   @id @default(cuid())
   userId      String?
   anonymousId String?
+  // Stable client-generated id, so an offline upload retry cannot duplicate a
+  // session. Null for rows written by older clients.
+  clientId    String?
   type        String
   count       Int
   target      Int      @default(33)
@@ -159,6 +171,8 @@ model DhikrSession {
   createdAt   DateTime @default(now())
   user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, clientId])
+  @@unique([anonymousId, clientId])
   @@index([userId, date])
   @@index([anonymousId, date])
 }

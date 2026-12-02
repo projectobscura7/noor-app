@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Star, Quote, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Reveal } from './Reveal';
@@ -60,6 +61,7 @@ const testimonials: Testimonial[] = [
 ];
 
 export function TestimonialsSection() {
+  const t = useTranslations('home.testimonials');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [itemsPerView, setItemsPerView] = useState(3);
 
@@ -94,17 +96,17 @@ export function TestimonialsSection() {
   };
 
   return (
-    <section id="testimonials" className="relative py-24 sm:py-32" aria-label="Testimonials">
+    <section id="testimonials" className="relative py-24 sm:py-32" aria-label={t('title')}>
       <div className="relative z-10 max-w-6xl mx-auto px-6">
         <Reveal className="text-center mb-16">
           <span className="inline-block px-4 py-1.5 text-xs font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full mb-5 tracking-wide">
-            Trusted by 100,000+ Muslims worldwide
+            {t('badge')}
           </span>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white mb-4">
-            What our community says
+            {t('title')}
           </h2>
           <p className="text-lg text-white/40 max-w-2xl mx-auto">
-            Join thousands of Muslims who have made Noor their daily companion for worship and learning.
+            {t('subtitle')}
           </p>
         </Reveal>
 
@@ -134,7 +136,7 @@ export function TestimonialsSection() {
                 size="icon"
                 onClick={prev}
                 disabled={currentIndex === 0}
-                aria-label="Previous testimonial"
+                aria-label={t('previous')}
                 className="h-12 w-12 border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/20"
               >
                 <ChevronLeft className="w-5 h-5" />
@@ -149,7 +151,7 @@ export function TestimonialsSection() {
                         ? 'bg-emerald-500 w-8'
                         : 'bg-white/20 hover:bg-white/40 w-2.5'
                     }`}
-                    aria-label={`Go to testimonial group ${i + 1}`}
+                    aria-label={t('group', { number: i + 1 })}
                     aria-current={i === currentIndex}
                   />
                 ))}
@@ -159,7 +161,7 @@ export function TestimonialsSection() {
                 size="icon"
                 onClick={next}
                 disabled={currentIndex >= maxIndex}
-                aria-label="Next testimonial"
+                aria-label={t('next')}
                 className="h-12 w-12 border-white/10 bg-white/[0.03] text-white/60 hover:text-white hover:border-white/20"
               >
                 <ChevronRight className="w-5 h-5" />
@@ -206,7 +208,7 @@ function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
       </div>
       <Quote className="w-8 h-8 text-emerald-500/20 mb-4" />
       <p className="text-white/50 mb-6 leading-relaxed text-sm">
-        &ldquo;{testimonial.content}&rdquo;
+        <bdi dir="ltr">&ldquo;{testimonial.content}&rdquo;</bdi>
       </p>
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-500/20 flex items-center justify-center text-emerald-400 font-semibold">

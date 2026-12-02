@@ -48,26 +48,50 @@ export default function QiblaDirection() {
     if (!useCompass || typeof window === 'undefined') return;
 
     const handleOrientation = (e: DeviceOrientationEvent) => {
-      if (e.alpha !== null) {
-        setDeviceHeading(360 - e.alpha);
-      }
+      // iOS reports an absolute magnetic heading; `alpha` alone is relative to
+      // wherever the device happened to start, so it can point anywhere.
+      const iosHeading = (e as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading;
+      const absolute = typeof iosHeading === 'number'
+        ? iosHeading
+        : e.absolute && e.alpha !== null
+          ? 360 - e.alpha
+          : null;
+      if (absolute === null) return;
+
+      // Compensate for the screen rotation so the arrow points at the Kaaba
+      // regardless of how the phone is held.
+      const screenAngle = typeof screen !== 'undefined' && screen.orientation
+        ? screen.orientation.angle
+        : (window as unknown as { orientation?: number }).orientation ?? 0;
+      setDeviceHeading(((absolute + screenAngle) % 360 + 360) % 360);
     };
 
+    // Chrome exposes an explicitly absolute event; iOS only has the relative
+    // one with `webkitCompassHeading`.
+    window.addEventListener('deviceorientationabsolute', handleOrientation as EventListener);
     window.addEventListener('deviceorientation', handleOrientation);
-    return () => window.removeEventListener('deviceorientation', handleOrientation);
+    return () => {
+      window.removeEventListener('deviceorientationabsolute', handleOrientation as EventListener);
+      window.removeEventListener('deviceorientation', handleOrientation);
+    };
   }, [useCompass]);
 
-  const handleUseCompass = () => {
-    if (typeof DeviceOrientationEvent !== 'undefined' && 'requestPermission' in DeviceOrientationEvent) {
-      (DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }).requestPermission()
-        .then((response: string) => {
-          if (response === 'granted') {
-            setUseCompass(true);
-          }
-        })
-        .catch(() => setCompassError(t('qibla.compassDenied')));
-    } else {
+  const handleUseCompass = async () => {
+    setCompassError(null);
+    try {
+      const orientationEvent = typeof DeviceOrientationEvent !== 'undefined'
+        ? (DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> })
+        : null;
+      if (typeof orientationEvent?.requestPermission === 'function') {
+        const response = await orientationEvent.requestPermission();
+        if (response !== 'granted') {
+          setCompassError(t('qibla.compassDenied'));
+          return;
+        }
+      }
       setUseCompass(true);
+    } catch {
+      setCompassError(t('qibla.compassDenied'));
     }
   };
 
@@ -106,8 +130,8 @@ export default function QiblaDirection() {
 
             {/* Header */}
             <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="pt-6 pb-6">
-              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">Qibla</h1>
-              <p className="text-xs text-muted-foreground mt-0.5">Direction to Kaaba</p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">{t('qibla.title')}</h1>
+              <p className="text-xs text-muted-foreground mt-0.5">{t('qibla.subtitle')}</p>
             </motion.div>
 
             <>
@@ -119,18 +143,19 @@ export default function QiblaDirection() {
                     <div className="absolute inset-2 rounded-full border border-border/30" />
 
                     {/* Direction markers */}
-                    {['N', 'E', 'S', 'W'].map((dir, i) => {
+                    {(['qibla.north', 'qibla.east', 'qibla.south', 'qibla.west'] as const).map((key, i) => {
                       const angle = i * 90;
+                      const dir = t(key);
                       return (
                         <div
-                          key={dir}
+                          key={key}
                           className="absolute text-xs font-bold text-muted-foreground"
                           style={{
                             top: '50%', left: '50%',
                             transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(-108px) rotate(-${angle}deg)`,
                           }}
                         >
-                          {dir === 'N' ? <span className="text-rose-500">N</span> : dir}
+                          {i === 0 ? <span className="text-rose-500">{dir}</span> : dir}
                         </div>
                       );
                     })}
@@ -181,7 +206,10 @@ export default function QiblaDirection() {
                     {`${Math.round(qiblaAngle)}°`}
                   </p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    from North · {distance.toLocaleString()} km to Makkah
+                    {t('qibla.bearingLine', {
+                      angle: Math.round(qiblaAngle),
+                      distance: distance.toLocaleString(),
+                    })}
                   </p>
                 </div>
 
@@ -189,7 +217,7 @@ export default function QiblaDirection() {
                 <div className="flex flex-col items-center gap-2 mb-6">
                   {!useCompass ? (
                     <Button variant="outline" size="sm" onClick={handleUseCompass}>
-                      <Compass className="h-3.5 w-3.5 mr-1.5" /> {t('qibla.useCompass')}
+                      <Compass className="h-3.5 w-3.5 me-1.5" /> {t('qibla.useCompass')}
                     </Button>
                   ) : (
                     <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium">

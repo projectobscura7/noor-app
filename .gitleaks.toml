@@ -1,0 +1,31 @@
+# Secret scan configuration (CI runs `gitleaks detect --no-git`).
+#
+# Generated output, binary assets, local env files and test fixtures with
+# deliberately fake values are excluded. Everything else is scanned with the
+# default rule set. The CI workflow's dummy Lighthouse values are allowlisted
+# by their unmistakable prefix.
+title = "Noor secret scan"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated artifacts, binaries, local env files, test fixtures"
+paths = [
+  '''\.next/''',
+  '''node_modules/''',
+  '''\.tmp-test/''',
+  '''download/''',
+  '''public/books/''',
+  '''public/noor-app\.zip$''',
+  '''dev-.*\.log$''',
+  '''\.env(\.|$)''',
+  '''__tests__/''',
+  '''\.test\.(ts|tsx)$''',
+  '''docs/audit/.*\.json$''',
+]
+regexes = [
+  '''lighthouse-ci-only-''',
+  '''lighthouse-ci-admin-password''',
+  '''re_lighthouse_ci_dummy''',
+]

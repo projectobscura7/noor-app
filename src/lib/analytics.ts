@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { analyticsConfig } from '@/lib/analytics-config';
+import { isSensitiveAnalyticsPath, sanitizeAnalyticsPath } from '@/lib/analytics-sanitize';
 
 declare global {
   interface Window {
@@ -31,6 +32,47 @@ type EventParams = Record<string, string | number | boolean | undefined>;
 
 let isInitialized = false;
 
+type Provider = 'ga' | 'posthog' | 'mixpanel';
+const readyProviders = new Set<Provider>();
+const lastSentPath = new Map<Provider, string>();
+let lastPageViewPath: string | null = null;
+
+function sendPageView(provider: Provider, path: string): void {
+  if (typeof window === 'undefined' || lastSentPath.get(provider) === path) return;
+  const url = `${window.location.origin}${path}`;
+
+  if (provider === 'ga' && window.gtag) {
+    window.gtag('event', 'page_view', {
+      page_location: url,
+      page_path: path,
+      page_title: document.title,
+    });
+  } else if (provider === 'posthog' && window.posthog) {
+    (window.posthog as { capture: (name: string, props?: Record<string, unknown>) => void })
+      .capture('$pageview', { $current_url: url, $pathname: path });
+  } else if (provider === 'mixpanel' && window.mixpanel) {
+    (window.mixpanel as { track: (name: string, props?: Record<string, unknown>) => void })
+      .track('Page View', { path, url });
+  }
+  lastSentPath.set(provider, path);
+}
+
+function markReady(provider: Provider): void {
+  readyProviders.add(provider);
+  if (lastPageViewPath) sendPageView(provider, lastPageViewPath);
+}
+
+/**
+ * Track one sanitized page view. Automatic pageview capture is disabled on
+ * every provider; query strings and auth/account/admin paths never reach them.
+ */
+export function trackPageView(pathname: string): void {
+  const path = sanitizeAnalyticsPath(pathname);
+  if (isSensitiveAnalyticsPath(path)) return;
+  lastPageViewPath = path;
+  for (const provider of readyProviders) sendPageView(provider, path);
+}
+
 /**
  * Initialize all configured analytics providers
  */
@@ -51,8 +93,10 @@ export function initAnalytics() {
     };
     window.gtag('js', new Date());
     window.gtag('config', analyticsConfig.ga.measurementId, {
-      send_page_view: true,
+      // Page views are sent explicitly by trackPageView (sanitized path only).
+      send_page_view: false,
     });
+    markReady('ga');
   }
 
   // Initialize PostHog
@@ -66,10 +110,11 @@ export function initAnalytics() {
         (window.posthog as { init: (token: string, config?: Record<string, unknown>) => void }).init(analyticsConfig.posthog.apiKey, {
           api_host: analyticsConfig.posthog.host,
           autocapture: true,
-          capture_pageview: true,
+          capture_pageview: false,
           capture_pageleave: true,
           persistence: 'localStorage',
         });
+        markReady('posthog');
       };
       document.head.appendChild(script);
     })();
@@ -84,9 +129,10 @@ export function initAnalytics() {
       script.onload = () => {
         window.mixpanel = window.mixpanel || [];
         (window.mixpanel as { init: (token: string, config?: Record<string, unknown>) => void }).init(analyticsConfig.mixpanel.token, {
-          track_pageview: true,
+          track_pageview: false,
           persistence: 'localStorage',
         });
+        markReady('mixpanel');
       };
       document.head.appendChild(script);
     })();
@@ -126,18 +172,26 @@ export function trackEvent(eventName: string, params?: EventParams) {
 export function identifyUser(userId: string, traits?: Record<string, unknown>) {
   if (typeof window === 'undefined') return;
 
+  // Defence in depth: never forward identity PII even if a caller passes it.
+  const safeTraits = traits ? { ...traits } : undefined;
+  if (safeTraits) {
+    delete safeTraits.email;
+    delete safeTraits.name;
+    delete safeTraits.phone;
+  }
+
   if (analyticsConfig.ga.enabled && window.gtag) {
     window.gtag('set', { user_id: userId });
   }
 
   if (analyticsConfig.posthog.enabled && window.posthog) {
-    (window.posthog as { identify: (id: string, traits?: Record<string, unknown>) => void }).identify(userId, traits);
+    (window.posthog as { identify: (id: string, traits?: Record<string, unknown>) => void }).identify(userId, safeTraits);
   }
 
   if (analyticsConfig.mixpanel.enabled && window.mixpanel) {
     (window.mixpanel as { identify: (id: string) => void; people: { set: (props: Record<string, unknown>) => void } }).identify(userId);
-    if (traits) {
-      (window.mixpanel as { people: { set: (props: Record<string, unknown>) => void } }).people.set(traits);
+    if (safeTraits) {
+      (window.mixpanel as { people: { set: (props: Record<string, unknown>) => void } }).people.set(safeTraits);
     }
   }
 }

@@ -3,6 +3,10 @@
 @import "leaflet/dist/leaflet.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Tailwind v4 has no built-in direction variants; define them so the few
+   cases logical utilities cannot express (e.g. mirroring a glyph) work. */
+@custom-variant rtl (&:where([dir="rtl"], [dir="rtl"] *));
+@custom-variant ltr (&:where([dir="ltr"], [dir="ltr"] *));
 
 @theme inline {
   --color-background: var(--background);

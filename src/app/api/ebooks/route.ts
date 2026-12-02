@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { db, isDbAvailable } from '@/lib/db';
 import { STATIC_EBOOKS } from '@/lib/ebooks-static';
-import { ensureCuratedEbooks } from '@/lib/seed-helpers';
+import { curatedEbooksSeeded, ensureCuratedEbooks } from '@/lib/seed-helpers';
 import { cdnCacheHeaders } from '@/lib/cache-headers';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
@@ -132,8 +132,12 @@ export async function GET(request: Request) {
       if (dbEbooks.length > 0) {
         const normalized = dbEbooks.map(normalizeDbEbook);
         const dbIds = new Set(normalized.map((e) => e.id));
-        // Safety net: a curated book that failed to seed still renders
-        const missingStatic = staticEbooks.filter((e) => !dbIds.has(e.id));
+        // Safety net only while the catalog has not been seeded: after a
+        // successful seed the DB is authoritative, so an admin-deleted curated
+        // book must not reappear from the static file.
+        const missingStatic = curatedEbooksSeeded()
+          ? []
+          : staticEbooks.filter((e) => !dbIds.has(e.id));
         ebooks = [...normalized, ...missingStatic];
         source = missingStatic.length > 0 ? 'merged' : 'db';
       }

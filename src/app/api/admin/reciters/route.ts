@@ -1,12 +1,14 @@
+import { parseJsonBody } from '@/lib/read-json';
+import { requireAdmin } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { db, isDbAvailable } from '@/lib/db';
-import { checkAdminAuth } from '@/lib/admin-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
 import { kvDelete } from '@/lib/kv';
+import { RECITERS_PUBLIC_CACHE_KEY } from '@/lib/cache-keys';
 
 const log = createLogger('admin/reciters');
 
@@ -39,9 +41,8 @@ async function checkDb() {
 }
 
 function requireAuth(request: NextRequest) {
-  if (!checkAdminAuth(request)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = requireAdmin(request);
+  if (denied) return denied;
   return null;
 }
 
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const parsed = upsertSchema.safeParse(await request.json());
+    const parsed = await parseJsonBody(request, upsertSchema);
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
@@ -125,7 +126,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    await kvDelete(['reciters:public']);
+    await kvDelete([RECITERS_PUBLIC_CACHE_KEY]);
 
     log.info('reciter upserted', { id });
     return NextResponse.json({ reciter }, { status: 201 });
@@ -159,7 +160,7 @@ export async function DELETE(request: NextRequest) {
 
   try {
     await db.reciter.delete({ where: { id } });
-    await kvDelete(['reciters:public']);
+    await kvDelete([RECITERS_PUBLIC_CACHE_KEY]);
     log.info('reciter deleted', { id });
     return NextResponse.json({ success: true });
   } catch (error) {

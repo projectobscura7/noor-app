@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { PRAYER_METHODS, type PrayerCalcMethod } from '@/lib/prayer-times';
 import { cachedJson } from '@/lib/kv';
+import { ensurePrayerMethods } from '@/lib/seed-helpers';
 
 export const maxDuration = 30;
 
@@ -54,13 +55,16 @@ export async function GET() {
   }
 
   try {
+    // A fresh/restored DB has no rows until this runs once per process.
+    await ensurePrayerMethods();
     const methods = await cachedJson('prayer-methods:public:v2', 3600, async () => {
       const rows = await db.prayerMethod.findMany({
         where: { isActive: true },
         orderBy: { sortOrder: 'asc' },
         select: { id: true, name: true, displayName: true, params: true },
       });
-      return rows.map(toPublicMethod);
+      // Empty ⇒ null ⇒ static fallback and no negative cache entry.
+      return rows.length > 0 ? rows.map(toPublicMethod) : null;
     });
 
     return NextResponse.json(

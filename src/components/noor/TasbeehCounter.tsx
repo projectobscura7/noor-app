@@ -6,20 +6,22 @@ import { RotateCcw, Settings2, Check, Plus, Minus } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useNoorStore } from '@/stores/useNoorStore';
+import { useT } from '@/lib/i18n';
 
 const dhikrOptions = [
-  { label: 'سُبْحَانَ اللَّهِ', meaning: 'SubhanAllah', description: 'Glory be to Allah' },
-  { label: 'الْحَمْدُ لِلَّهِ', meaning: 'Alhamdulillah', description: 'All praise is for Allah' },
-  { label: 'اللَّهُ أَكْبَرُ', meaning: 'Allahu Akbar', description: 'Allah is the Greatest' },
-  { label: 'لَا إِلَهَ إِلَّا اللَّهُ', meaning: 'La ilaha illallah', description: 'There is no god but Allah' },
-  { label: 'أَسْتَغْفِرُ اللَّهَ', meaning: 'Astaghfirullah', description: 'I seek forgiveness from Allah' },
-  { label: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', meaning: 'La hawla wala quwwata', description: 'No power except with Allah' },
-  { label: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', meaning: 'SubhanAllahi wa bihamdihi', description: 'Glory & Praise to Allah' },
+  { label: 'سُبْحَانَ اللَّهِ', meaning: 'SubhanAllah', key: 'subhanallah' },
+  { label: 'الْحَمْدُ لِلَّهِ', meaning: 'Alhamdulillah', key: 'alhamdulillah' },
+  { label: 'اللَّهُ أَكْبَرُ', meaning: 'Allahu Akbar', key: 'allahuakbar' },
+  { label: 'لَا إِلَهَ إِلَّا اللَّهُ', meaning: 'La ilaha illallah', key: 'lailahaillallah' },
+  { label: 'أَسْتَغْفِرُ اللَّهَ', meaning: 'Astaghfirullah', key: 'astaghfirullah' },
+  { label: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', meaning: 'La hawla wala quwwata', key: 'lahawla' },
+  { label: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', meaning: 'SubhanAllahi wa bihamdihi', key: 'subhanallahiwabihamdihi' },
 ];
 
 const targetOptions = [33, 34, 99, 100, 1000];
 
 export default function TasbeehCounter() {
+  const t = useT();
   const { tasbeehCount, tasbeehTarget, tasbeehDhikr, incrementTasbeeh, resetTasbeeh, setTasbeehTarget, setTasbeehDhikr } = useNoorStore();
   const [showSettings, setShowSettings] = useState(false);
   const [showComplete, setShowComplete] = useState(false);
@@ -47,13 +49,13 @@ export default function TasbeehCounter() {
 
             {/* Header */}
             <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="pt-6 pb-6">
-              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">Tasbeeh</h1>
-              <p className="text-xs text-muted-foreground mt-0.5">Digital Dhikr Counter</p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">{t('dhikr.tasbeehTitle')}</h1>
+              <p className="text-xs text-muted-foreground mt-0.5">{t('dhikr.digitalCounter')}</p>
             </motion.div>
 
             {/* Current Dhikr Display */}
             <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="mb-6 text-center">
-              <p className="text-sm text-muted-foreground mb-1">Current Dhikr</p>
+              <p className="text-sm text-muted-foreground mb-1">{t('dhikr.currentDhikr')}</p>
               <p className="text-3xl sm:text-4xl font-arabic text-foreground leading-relaxed" dir="rtl">
                 {dhikrOptions.find(d => d.label === tasbeehDhikr)?.meaning || tasbeehDhikr}
               </p>
@@ -81,12 +83,12 @@ export default function TasbeehCounter() {
                     {showComplete ? (
                       <motion.div key="complete" initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} className="text-center">
                         <Check className="h-10 w-10 text-emerald-500 mx-auto mb-1" />
-                        <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">Complete!</p>
+                        <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">{t('dhikr.complete')}</p>
                       </motion.div>
                     ) : (
                       <motion.div key="count" initial={{ scale: 0.8 }} animate={{ scale: 1 }} className="text-center">
                         <p className="text-5xl sm:text-6xl font-bold text-foreground tabular-nums">{tasbeehCount}</p>
-                        <p className="text-sm text-muted-foreground mt-1">of {tasbeehTarget}</p>
+                        <p className="text-sm text-muted-foreground mt-1">{t('dhikr.ofTarget', { target: tasbeehTarget })}</p>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -104,9 +106,13 @@ export default function TasbeehCounter() {
                 />
               </div>
               <div className="flex justify-between mt-1.5">
-                <p className="text-xs text-muted-foreground">{Math.round(progress)}% complete</p>
+                <p className="text-xs text-muted-foreground">
+                  {t('dhikr.percentComplete', { percent: Math.round(progress) })}
+                </p>
                 {totalSessions > 0 && (
-                  <p className="text-xs text-muted-foreground">{totalSessions} session{totalSessions > 1 ? 's' : ''} completed</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t('dhikr.sessionsCompleted', { count: totalSessions })}
+                  </p>
                 )}
               </div>
             </div>
@@ -114,10 +120,10 @@ export default function TasbeehCounter() {
             {/* Action buttons */}
             <div className="flex items-center gap-3 mb-6">
               <Button variant="outline" size="sm" className="flex-1" onClick={resetTasbeeh}>
-                <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Reset
+                <RotateCcw className="h-3.5 w-3.5 me-1.5" /> {t('common.reset')}
               </Button>
               <Button variant="outline" size="sm" className="flex-1" onClick={() => setShowSettings(!showSettings)}>
-                <Settings2 className="h-3.5 w-3.5 mr-1.5" /> Change
+                <Settings2 className="h-3.5 w-3.5 me-1.5" /> {t('common.change')}
               </Button>
             </div>
 
@@ -134,20 +140,20 @@ export default function TasbeehCounter() {
                     <div className="p-4 space-y-4">
                       {/* Dhikr Selection */}
                       <div>
-                        <p className="text-xs font-semibold text-foreground mb-2 uppercase tracking-wider">Dhikr</p>
+                        <p className="text-xs font-semibold text-foreground mb-2 uppercase tracking-wider">{t('dhikr.dhikrLabel')}</p>
                         <div className="space-y-1.5 max-h-48 overflow-y-auto">
                           {dhikrOptions.map((dhikr) => (
                             <button
                               key={dhikr.label}
                               onClick={() => { setTasbeehDhikr(dhikr.label); }}
-                              className={`w-full text-left p-2.5 rounded-lg transition-colors ${
+                              className={`w-full text-start p-2.5 rounded-lg transition-colors ${
                                 tasbeehDhikr === dhikr.label
                                   ? 'bg-amber-50 dark:bg-amber-950/30 border border-amber-300/50 dark:border-amber-700/50'
                                   : 'hover:bg-muted/50 border border-transparent'
                               }`}
                             >
                               <p className="text-sm font-medium text-foreground" dir="rtl">{dhikr.label}</p>
-                              <p className="text-[11px] text-muted-foreground">{dhikr.meaning} — {dhikr.description}</p>
+                              <p className="text-[11px] text-muted-foreground">{dhikr.meaning} — {t(`dhikr.descriptions.${dhikr.key}`)}</p>
                             </button>
                           ))}
                         </div>
@@ -155,7 +161,7 @@ export default function TasbeehCounter() {
 
                       {/* Target Selection */}
                       <div>
-                        <p className="text-xs font-semibold text-foreground mb-2 uppercase tracking-wider">Target Count</p>
+                        <p className="text-xs font-semibold text-foreground mb-2 uppercase tracking-wider">{t('dhikr.targetCount')}</p>
                         <div className="flex flex-wrap gap-2">
                           {targetOptions.map((t) => (
                             <button
@@ -163,7 +169,7 @@ export default function TasbeehCounter() {
                               onClick={() => setTasbeehTarget(t)}
                               className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                                 tasbeehTarget === t
-                                  ? 'bg-amber-500 text-white'
+                                  ? 'bg-amber-500 text-[#030208]'
                                   : 'bg-muted/60 text-foreground hover:bg-muted'
                               }`}
                             >
