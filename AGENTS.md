@@ -37,6 +37,7 @@ Setup, env vars, scripts: `README.md`.
 - Quran audio/text proxied from external CDNs (`api.alquran.cloud`, `everyayah.com`, `archive.org`) — see `src/lib/fetch-with-failover.ts`. Don't hardcode a single upstream.
 - Dev servers/logs: `dev-*.log` files at repo root are local junk, gitignored; never commit.
 - Prisma `postinstall` runs `prisma generate` — a fresh `npm install` needs a valid `prisma/schema.prisma` (it is committed).
+- Running `next dev` on a `.next` directory left by `next build` can 500 the localized pages during `generateStaticParams` with `SyntaxError: Unexpected non-whitespace character after JSON`. Stop the dev server, delete `.next`, and start dev again.
 
 ## Git
 
