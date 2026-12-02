@@ -50,6 +50,7 @@ import { getSessionUserId } from '@/lib/auth';
 import { GET as bookmarksGet, POST as bookmarksPost, PATCH as bookmarksPatch, DELETE as bookmarksDelete } from '@/app/api/bookmarks/route';
 import { GET as collectionsGet, POST as collectionsPost, DELETE as collectionsDelete } from '@/app/api/collections/route';
 import { GET as progressGet, POST as progressPost } from '@/app/api/progress/route';
+import { POST as progressBulkPost } from '@/app/api/progress/bulk/route';
 import { GET as prayerLogGet, POST as prayerLogPost } from '@/app/api/prayer-log/route';
 import { GET as dhikrGet, POST as dhikrPost } from '@/app/api/dhikr/route';
 
@@ -829,6 +830,98 @@ describe('POST /api/progress', () => {
 
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: 'Failed to save progress' });
+  });
+});
+
+describe('POST /api/progress/bulk', () => {
+  it('returns 429 when the rate limiter denies the request (limit 30)', async () => {
+    checkRateLimitMock.mockResolvedValueOnce(false);
+
+    const res = await progressBulkPost(
+      postJson('/api/progress/bulk', { verses: [{ surahNumber: 1, ayahNumber: 1 }] })
+    );
+
+    expect(res.status).toBe(429);
+    expect(checkRateLimitMock).toHaveBeenCalledWith(`progress-bulk:${IP}`, { limit: 30 });
+  });
+
+  it('returns 503 when the DB is unavailable', async () => {
+    isDbAvailableMock.mockResolvedValue(false);
+
+    const res = await progressBulkPost(
+      postJson('/api/progress/bulk', { verses: [{ surahNumber: 1, ayahNumber: 1 }] })
+    );
+
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'Database not available' });
+  });
+
+  it('rejects empty, oversized, out-of-range and unknown-field payloads', async () => {
+    const many = Array.from({ length: 501 }, (_, index) => ({
+      surahNumber: 1,
+      ayahNumber: index + 1,
+    }));
+    const bodies = [
+      { verses: [] },
+      { verses: many },
+      { verses: [{ surahNumber: 0, ayahNumber: 1 }] },
+      { verses: [{ surahNumber: 115, ayahNumber: 1 }] },
+      { verses: [{ surahNumber: 1, ayahNumber: 0 }] },
+      { verses: [{ surahNumber: 1, ayahNumber: 1 }], extra: true },
+    ];
+
+    for (const body of bodies) {
+      expect((await progressBulkPost(postJson('/api/progress/bulk', body))).status).toBe(400);
+    }
+    expect(dbMock.readingProgress.createMany).not.toHaveBeenCalled();
+  });
+
+  it('creates deduplicated rows for the session user with skipDuplicates', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+
+    const res = await progressBulkPost(
+      postJson('/api/progress/bulk', {
+        verses: [
+          { surahNumber: 2, ayahNumber: 255 },
+          { surahNumber: 2, ayahNumber: 255 },
+          { surahNumber: 1, ayahNumber: 1 },
+        ],
+      })
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({ success: true, received: 2 });
+    expect(dbMock.readingProgress.createMany).toHaveBeenCalledWith({
+      data: [
+        { userId: 'user-1', anonymousId: null, surahNumber: 2, ayahNumber: 255 },
+        { userId: 'user-1', anonymousId: null, surahNumber: 1, ayahNumber: 1 },
+      ],
+      skipDuplicates: true,
+    });
+  });
+
+  it('scopes anonymous bulk rows to the signed device id', async () => {
+    const res = await progressBulkPost(
+      postJson('/api/progress/bulk', { verses: [{ surahNumber: 1, ayahNumber: 1 }] })
+    );
+
+    expect(res.status).toBe(200);
+    expect(dbMock.readingProgress.createMany).toHaveBeenCalledWith({
+      data: [{ userId: null, anonymousId: ANON_ID, surahNumber: 1, ayahNumber: 1 }],
+      skipDuplicates: true,
+    });
+  });
+
+  it('returns 500 when createMany fails', async () => {
+    dbMock.readingProgress.createMany.mockRejectedValueOnce(new Error('boom'));
+
+    const res = await progressBulkPost(
+      postJson('/api/progress/bulk', { verses: [{ surahNumber: 1, ayahNumber: 1 }] })
+    );
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Failed to save read history' });
   });
 });
 

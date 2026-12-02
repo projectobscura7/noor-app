@@ -101,7 +101,7 @@ Findings are merged into the register in §8. A finding is only accepted with a 
 
 | Risk | Why it matters | Workstream |
 |---|---|---|
-| **Quran + prayer-log + dhikr sync shipped; bulk read history remains** (COR-05) | Prayer logs merge by date with a dirty queue; dhikr sessions sync idempotently by client id; both isolate accounts. Full read history is still local-only | B / C |
+| **Per-user sync shipped: Quran, prayer logs, dhikr, read history** (COR-05) | Prayer logs merge by date with a dirty queue; dhikr sessions sync idempotently by client id; read verses upload in idempotent chunks. All isolate accounts; anonymous→account claim remains | B / C |
 | **SQLite DB blobs (password hashes) remain in git history** (SEC-05) | Irreversible credential exposure to anyone with repo read access; private today, one visibility change away from public | A / ops |
 | Dev/build dependency advisories (SEC-14) | Supply-chain hygiene; unreachable at runtime today, but expensive to ignore | A |
 | ~~CI exposes all production secrets to every job; mutable action tags~~ (SEC-06) | Fixed: secrets are per-job/step, actions are SHA-pinned, checkout credentials are not persisted, `contents: read` | A / G |
@@ -205,7 +205,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 
 ### Phase 2 — Contracts & data integrity
 
-- **Finish per-user data sync (COR-05):** Quran (bookmarks, collections, lastRead), prayer logs and dhikr sessions now pull/push. Remaining: bulk read-history upload and an anonymous→account claim endpoint for server rows written while signed out.
+- **Per-user data sync (COR-05) is shipped:** Quran (bookmarks, collections, lastRead), prayer logs, dhikr sessions and full read history now pull/push. Remaining: an anonymous→account claim endpoint for server rows written while signed out, and cross-device deletion/conflict timestamps where mutable.
 - **Fix collection deletion (COR-06):** merge/delete bookmarks that would collide on the partial unique index, inside one transaction; add the `Bookmark.collectionId` index.
 - **Seed resurrection (DATA-01):** ✅ shipped — persistent `AppConfig` seed markers stop restarts from re-inserting deleted curated rows; the static ebook merge only runs before a successful seed.
 - **Prayer-log dirty-entry queue (DATA-04):** POST the changed date, not the last array element.
@@ -315,7 +315,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | COR-02 | High | Saving a bookmark note or assigning a collection appended a duplicate; the collection picker never opened | `BookmarksView.tsx:38-53,256-288` | **Fixed** — `updateBookmark`, dialog keyed off selection |
 | COR-03 | High | Algerian/Moroccan/JAKIM prayer methods mapped to Egyptian/Singapore codes (wrong core timings) | `prayer-times/route.ts:12-15` | **Fixed** — 19/21/17, cache v3, test |
 | COR-04 | High | Newsletter confirmation links 404ed: root page rewritten to `/en/newsletter/verify`; "Resend" pointed at a nonexistent route | `email-shared.ts:53`, `proxy.ts`, `newsletter/verify/page.tsx` | **Fixed** — locale-agnostic path + working links; live-verified |
-| COR-05 | High | Bookmarks/collections/progress/dhikr/prayer logs never reached the server; per-user APIs/tables were unused | `useQuranStore.ts:117-316` | **Partially fixed** — Quran pull/push + `PATCH /api/bookmarks`, prayer-log pull/push with a dirty-date queue, and idempotent dhikr-session sync; bulk read history remains |
+| COR-05 | High | Bookmarks/collections/progress/dhikr/prayer logs never reached the server; per-user APIs/tables were unused | `useQuranStore.ts:117-316` | **Fixed** — Quran pull/push + `PATCH /api/bookmarks`, prayer-log sync with a dirty-date queue, idempotent dhikr sync, and chunked bulk read-history upload; all isolate accounts |
 | COR-06 | Medium | Deleting a collection could violate the partial unique bookmark index via `ON DELETE SET NULL` (500) | `schema.prisma:76`, migration `20261121090000` | **Fixed** — colliding rows merged/deleted in one transaction; two regression tests |
 | COR-07 | Medium | Forgot-password cooldown never decremented; resend failures silent | `ForgotPasswordForm.tsx:16,37,71,179` | **Fixed** — interval effect + error surface |
 | COR-08 | Medium | Account preferences never loaded; saving clobbers stored values; language selector inert | `account/page.client.tsx:305-310,390-405` | **Planned** — prefill from GET/session, wire locale/theme |
@@ -402,7 +402,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 ### 8.8 Top 10 next actions
 
 1. **Approve and execute the git-history purge** (`prisma/prisma/dev.db`) and rotate every secret that lived in `.env`; gitleaks and the runtime audit now gate CI.
-2. **Finish per-user sync**: Quran bookmarks/collections/lastRead, prayer logs and dhikr sessions now pull/push; add bulk read-history upload and an anonymous→account claim endpoint for server rows written while signed out.
+2. **Per-user sync is shipped**: Quran bookmarks/collections/lastRead, prayer logs, dhikr sessions and bulk read history all pull/push; the remaining step is an anonymous→account claim endpoint for server rows written while signed out.
 3. ~~Fix collection deletion, the `Bookmark.collectionId` index and the CI index assertion~~ — done (`7ac289d`).
 4. ~~Stop lazy seeders from resurrecting deleted content~~ — done (`586dc3d`). Next: pagination for unbounded list reads (DATA-06) and admin bulk-write transactions (DATA-05).
 5. ~~Harden CI: scope secrets per job/environment, pin actions to SHAs, add `permissions: contents: read`~~ — done (`90aa795`).
@@ -607,6 +607,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **E2E:** the smoke suite now covers `/en/dhikr` too — 6/6 pass.
 - **Build:** `-cUJMjgIPBqSJRL3kJUgp`.
 - **Remaining:** bulk read-history upload and the anonymous→account claim for other data types.
+
+### 2026-12-02 — Bulk read-history sync (COR-05)
+
+- **Bulk endpoint:** new `POST /api/progress/bulk` accepts `{ verses: [{ surahNumber, ayahNumber }] }`, max 500 per request, and inserts with `createMany({ skipDuplicates: true })` on the existing per-owner unique keys. Duplicate verses inside one request are collapsed first. It deliberately does not touch `LastRead`, so a catch-up cannot rewind the resume position; the single-verse route keeps owning that.
+- **Client upload:** `src/lib/read-history-sync.ts` parses/validates `surah:ayah` keys, removes everything the server already returned from `GET /api/progress`, deduplicates, and chunks the rest (500/request). `useQuranSync` now pushes those chunks after merging remote history, stopping on the first non-OK response. The endpoint is idempotent, so retried chunks are harmless.
+- **Rate limit:** 30 bulk requests/min per IP (heavier than the 60/min single-verse route) — enough for 15k verses/min while a normal reading session sends at most one small chunk per debounce.
+- **Tests:** 17 helper tests (`read-history-sync.test.ts`) plus 6 route tests (rate limit, DB unavailable, validation/bounds, user rows, anonymous rows, failure). **699 tests** total. Coverage floors pass (statements 60.35 / branches 58.63 / functions 52.61 / lines 62.79).
+- **Build:** `VUGuDK-0lna8iHK5oGkCJ`; E2E 6/6.
+- **Remaining:** anonymous→account claim endpoint and cross-device deletion/conflict timestamps for mutable data.
 
 ---
 

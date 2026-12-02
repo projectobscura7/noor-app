@@ -28,6 +28,7 @@ import {
   type RemoteCollection,
   type RemoteProgress,
 } from '@/lib/quran-sync';
+import { chunkReadVerses, missingReadVerses } from '@/lib/read-history-sync';
 
 const SYNC_USER_KEY = 'noor-quran-sync-user';
 const PENDING_DELETES_KEY = 'noor-quran-pending-deletes';
@@ -275,6 +276,25 @@ export function useQuranSync(): void {
               ...(bookmark.note ? { note: bookmark.note } : {}),
             }),
           });
+        }
+
+        // 4b. Upload read verses that exist only on this device. The bulk
+        // endpoint is idempotent, so a chunk retried after a lost response is
+        // harmless; chunks stay under its 500-verse limit.
+        if (progressRes.ok) {
+          const missing = missingReadVerses(
+            useQuranStore.getState().readVerses,
+            remoteProgress
+          );
+          for (const chunk of chunkReadVerses(missing)) {
+            const res = await fetch('/api/progress/bulk', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({ verses: chunk }),
+            });
+            if (!res.ok) break;
+          }
         }
 
         // 5. Push the resume position when it differs from the server.
