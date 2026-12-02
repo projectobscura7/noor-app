@@ -48,6 +48,8 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 | Types | `npm run typecheck:baseline` | ✅ 0 errors (baseline 0) |
 | Tests | `npm test` | ✅ 34 files / 653 tests |
 | Build | `npm run build` | ✅ passes after clearing the stale `.next` junctions (BUILD_ID `PBLPfParJkZ9AwdMZomPL`) |
+| Bundle budget | `npm run check:bundle` | ✅ 4,013 KiB / 4,688 KiB (99 chunks) |
+| Lighthouse | CI (`npx @lhci/cli@0.16.1 autorun`) | Warn-level categories + LCP/CLS/TBT thresholds; first CI run pending |
 | Live sweep | `npm run verify:live` (needs a server) | Run after Phase 1 |
 | Dependency audit | `npm audit` | 12 advisories: 1 critical, 4 high, 7 moderate — **all in dev/build tooling** (eslint, prisma config, Sentry bundler); none reachable from the HTTP runtime |
 
@@ -190,7 +192,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | SEC-10 | Per-bucket rate-limit cleanup | `rate-limit.ts` | Mixed-window regression test passes | ✅ Done |
 | COR-01/02/03/04/15 | Fix verified correctness defects (timezone countdown, bookmark duplication, method codes, newsletter 404, blog ISR) | per finding | One regression test per fix | ✅ Done |
 | DATA-03 | Lazy-seed catalogs with static fallback; never cache an empty list | four catalog routes | Empty DB serves static data; tests updated | ✅ Done |
-| OPS-02 | Add secret scan (gitleaks) + `npm audit --omit=dev` gate to CI | `.github/workflows/ci.yml` | CI fails on a planted secret or runtime high/critical advisory | Planned |
+| OPS-02 | Add secret scan (gitleaks) + runtime audit + Lighthouse/bundle budgets | `.github/workflows/ci.yml` | Bundle budget and Lighthouse gate CI; gitleaks/audit/coverage/E2E remain | Partial |
 | OPS-01 | Document the Windows Prisma build lock and add a clean-build script | scripts, README | `npm run build:clean` works from PowerShell | Planned |
 
 **Session result:** the verified P0/P1 set is fixed or mitigated; 653 tests pass; lint/typecheck 0. The remaining Phase 1 items require approval (history rewrite) or a dependency/CI window.
@@ -273,7 +275,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 
 **Definition of done for a task:** verified root cause → minimal fix → regression test → docs updated → gate run → diff reviewed for unrelated churn.
 
-**New gates to add:** coverage threshold (lib/API ≥ 80%), Playwright smoke (login, prayer times, Quran reader, bookmark, admin), Lighthouse CI budgets, gitleaks, `npm audit --omit=dev`, locale parity, dead-export check.
+**New gates:** ✅ JS bundle budget (`npm run check:bundle`, 4.8 MB uncompressed) · ✅ Lighthouse CI on `/en` (standalone server, warnings plus LCP/CLS/TBT thresholds) · remaining: coverage threshold (lib/API ≥ 80%), Playwright smoke (login, prayer times, Quran reader, bookmark, admin), gitleaks, `npm audit --omit=dev`, locale parity, dead-export check.
 
 ---
 
@@ -388,7 +390,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | ID | Sev | Finding | Evidence | Status / next |
 |---|---|---|---|---|
 | OPS-01 | Medium | Windows Prisma DLL lock blocks local production builds while the dev server runs | AGENTS.md, observed EPERM | **Mitigated** — documented; clean-build script pending |
-| OPS-02 | Medium | No coverage threshold, E2E, Lighthouse, secret-scan or runtime-audit gates | CI | **Partially fixed** — committed-secret/database guard + index assertion added; gitleaks, coverage, E2E and Lighthouse remain |
+| OPS-02 | Medium | No coverage threshold, E2E, Lighthouse, secret-scan or runtime-audit gates | CI | **Partially fixed** — committed-secret/database guard, index assertion, JS bundle budget and Lighthouse CI added; gitleaks, coverage, E2E and runtime audit remain |
 | OPS-03 | Low | `start` script used POSIX-only `NODE_ENV=...` (fails in PowerShell) | `package.json` | **Fixed** |
 | OPS-04 | Low | README/AGENTS drift (Prisma 6, 523 tests, `master`, Node 22+) | docs | **Fixed** |
 | OPS-05 | Low | Live sweep expected a JSON admin token after auth moved to an HttpOnly cookie | `scripts/verify-phase-d.js` | **Fixed** — cookie round-trip; 35/37 checks pass (2 environment failures) |
@@ -404,7 +406,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 7. ~~Split eager app views, render MDX on the server, honor reduced motion~~ — done (`e796396`). ~~Restore ISR/SSG for the landing pages~~ — done (`58b6b0b`). ~~Paginate CMS lists and aggregate tags in SQL~~ — done (`433eee6`). ~~Split in-app locale dictionaries into on-demand chunks~~ — done (`3fa311a`). ~~Use `next/image` for CMS covers~~ — done (`eed4c68`). ~~Add browser max-age and reuse fresh prayer data~~ — done (`72e1b0a`). ~~Stream audio-bundle frames~~ — done (`5a66c4e`). Next performance work: Lighthouse CI + bundle budgets (PERF-05), then the remaining UX/i18n and quality-gate items.
 7. **Split heavy app views** (`dynamic()`), render MDX on the server, and move landing/CMS pages back to ISR.
 8. Localize the **in-app shell and auth/account flows**; add a locale-parity CI check (currently 0 missing keys).
-9. Add **quality gates**: coverage ≥80% for lib/API, Playwright smoke for critical flows, Lighthouse budgets, `npm audit --omit=dev`, dead-export scan.
+9. ~~Add Lighthouse budgets and a JS bundle budget~~ — done. Remaining quality gates: coverage ≥80% for lib/API, Playwright smoke for critical flows, gitleaks/`npm audit --omit=dev`, dead-export scan.
 10. Finish the visible UX defects: account preferences loading, logged-out account redirect, search error states, Study Plan, Qibla heading, legal pages, icon ARIA labels.
 
 ---
@@ -509,7 +511,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Least privilege:** `permissions: contents: read` workflow-wide; `persist-credentials: false` on every checkout; job timeouts; PR-only concurrency cancellation.
 - **Supply chain:** every action is pinned to a full commit SHA (`checkout`, `setup-node`, `upload/download-artifact`, `vercel-action`, `ssh-action`), with the human-readable tag in a comment.
 - **Recurrence guard:** the lint job now fails if a `.env` or `*.db`/`*.sqlite` file is tracked, and the test job already asserts the hand-written indexes after migration.
-- **Still open (OPS-02):** gitleaks, coverage threshold, Playwright E2E, Lighthouse budgets, and a runtime-audit gate.
+- **Later added:** JS bundle budget + Lighthouse CI (see the quality-gates entry below). Still open: gitleaks, coverage threshold, Playwright E2E and a runtime-audit gate.
+
+### 2026-12-02 — Quality gates: bundle budget + Lighthouse
+
+- **Bundle budget:** `scripts/check-bundle-size.mjs` sums every client chunk in `.next/static/chunks` and fails above `BUNDLE_BUDGET_BYTES` (default 4.8 MB uncompressed). Current: **4,013 KiB / 4,688 KiB**, 99 chunks. Wired into the CI build job as `npm run check:bundle`.
+- **Lighthouse CI:** `.lighthouserc.json` starts the standalone production server (`PORT=3000 node .next/standalone/server.js`), audits `/en`, and asserts LCP ≤ 2.5 s, CLS ≤ 0.1, TBT ≤ 300 ms plus category scores (warnings while the a11y/i18n pass is pending). CI stages `public` + `.next/static` into the standalone output and supplies dummy, non-secret production env values required by the startup guard. Reports upload as a 7-day artifact.
+- **Verified locally:** standalone server serves `/en` and a `/_next/static` chunk with 200; `next start` was rejected in favor of the standalone entrypoint because of Next's `output: standalone` warning.
+- **Still open (OPS-02):** gitleaks, coverage threshold, Playwright E2E, runtime-audit gate.
 
 ### 2026-12-02 — Performance slice (committed `e796396`)
 
