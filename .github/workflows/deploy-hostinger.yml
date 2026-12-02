@@ -33,6 +33,7 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push')
     environment: production
+    timeout-minutes: 20
     env:
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
@@ -40,7 +41,7 @@ jobs:
     steps:
       - name: Deploy via SSH
         if: ${{ env.VPS_HOST != '' && env.VPS_APP_DIR != '' }}
-        uses: appleboy/ssh-action@v1
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
