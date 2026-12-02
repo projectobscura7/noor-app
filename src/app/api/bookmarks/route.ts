@@ -120,6 +120,102 @@ export async function POST(request: NextRequest) {
   }
 }
 
+const patchSchema = z
+  .object({
+    note: z.string().max(2000).nullable().optional(),
+    collectionId: z.string().min(1).max(64).nullable().optional(),
+  })
+  .refine((data) => data.note !== undefined || data.collectionId !== undefined, {
+    message: 'Nothing to update',
+  });
+
+/**
+ * PATCH /api/bookmarks?id= — update a note or move a bookmark between
+ * collections. Moving onto an existing (surah, ayah, collection) merges the
+ * two rows instead of violating the partial unique index.
+ */
+export async function PATCH(request: NextRequest) {
+  if (!(await checkRateLimit(`bookmarks-patch:${getClientIp(request)}`, { limit: 30 }))) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+  }
+  if (!(await isDbAvailable())) {
+    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+  }
+  const userId = await getSessionUserId();
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+    if (!id || id.length > 64) {
+      return NextResponse.json({ error: 'id is required' }, { status: 400 });
+    }
+
+    const parsed = patchSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
+        { status: 400 }
+      );
+    }
+    const { note, collectionId } = parsed.data;
+    const owner = await resolveDataOwner(userId);
+
+    const existing = await db.bookmark.findUnique({ where: { id } });
+    const owned =
+      existing &&
+      existing.userId === owner.userId &&
+      existing.anonymousId === owner.anonymousId;
+    if (!owned) {
+      return NextResponse.json({ error: 'Bookmark not found' }, { status: 404 });
+    }
+
+    if (collectionId) {
+      const collection = await db.bookmarkCollection.findFirst({
+        where: { id: collectionId, ...owner },
+      });
+      if (!collection) {
+        return NextResponse.json({ error: 'Invalid collectionId' }, { status: 400 });
+      }
+    }
+
+    // Moving onto an existing bookmark for the same ayah: merge into it.
+    if (collectionId !== undefined && collectionId !== existing.collectionId) {
+      const duplicate = await db.bookmark.findFirst({
+        where: {
+          ...owner,
+          surahNumber: existing.surahNumber,
+          ayahNumber: existing.ayahNumber,
+          collectionId: collectionId ?? null,
+        },
+        include: { collection: true },
+      });
+      if (duplicate && duplicate.id !== id) {
+        const mergedNote = note !== undefined ? note : (existing.note ?? duplicate.note);
+        const updated = await db.bookmark.update({
+          where: { id: duplicate.id },
+          data: { ...(mergedNote !== undefined ? { note: mergedNote } : {}) },
+          include: { collection: true },
+        });
+        await db.bookmark.delete({ where: { id } });
+        return NextResponse.json(updated);
+      }
+    }
+
+    const updated = await db.bookmark.update({
+      where: { id },
+      data: {
+        ...(note !== undefined ? { note } : {}),
+        ...(collectionId !== undefined ? { collectionId } : {}),
+      },
+      include: { collection: true },
+    });
+
+    return NextResponse.json(updated);
+  } catch (error) {
+    log.error('update failed', { error });
+    return NextResponse.json({ error: 'Failed to update bookmark' }, { status: 500 });
+  }
+}
+
 export async function DELETE(request: NextRequest) {
   // A6: throttle public writes (per IP, 30/min)
   if (!(await checkRateLimit(`bookmarks-del:${getClientIp(request)}`, { limit: 30 }))) {

@@ -7,7 +7,7 @@
 
 ## 0. Executive summary
 
-The original brief assumed a buggy prototype with hardcoded values and dead weight. The verified baseline tells a more useful story: **Noor is already a mature, production-leaning application** with strict TypeScript (0 errors), 0 lint problems, 622 passing tests, CI, structured logging, rate limiting, Redis-backed caching, security headers, and an audited API surface. A root-and-branch rewrite would destroy value.
+The original brief assumed a buggy prototype with hardcoded values and dead weight. The verified baseline tells a more useful story: **Noor is already a mature, production-leaning application** with strict TypeScript (0 errors), 0 lint problems, 633 passing tests, CI, structured logging, rate limiting, Redis-backed caching, security headers, and an audited API surface. A root-and-branch rewrite would destroy value.
 
 The audits did find real, material defects — including an **account pre-hijacking path**, a broken OAuth identity mapping, wrong prayer-method codes, an unwired per-user data layer, and a password hash in git history. Those are the reason this program is worth doing; they are not evidence that the foundation is wrong.
 
@@ -19,7 +19,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 4. **Raise the product ceiling** — accessibility, motion, i18n completeness, and engagement features.
 5. **Protect the gains** — CI gates, observability, rollback, and documentation that matches reality.
 
-**Progress in this session:** 50 files changed (+551/−166). Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Re-verified **622/622 tests, 0 lint, 0 type errors**. The production build re-run is pending only because the local dev server holds Next's Prisma DLL lock. The top unresolved product gap is **per-user data sync**; the top unresolved operational risk is **the password hash in git history**.
+**Progress in this session:** Phase 1 is committed on `overhaul/phase-1` (`da8b034`, 58 files, +1302/−166); Phase 2's Quran sync slice is in the working tree. Fixed the account pre-hijacking and OAuth identity bugs, the open redirect, wrong prayer-method codes, the prayer-home timezone/countdown, bookmark duplication, newsletter 404s, email HTML injection, the rate-limiter cleanup bypass, catalog seeding, and the largest performance/memory hazards (Sentry sampling, L1 byte budget, translation fan-out). Hardened the public audio/ZIP/prayer/search endpoints. Added authenticated pull/push sync for bookmarks, collections and reading position, with a new bookmark PATCH endpoint and a tested local-id/server-id reconciliation layer. Re-verified **633/633 tests, 0 lint, 0 type errors** and a **passing production build** (BUILD_ID `KR7ID6aRqRa3P0Whjcr5L`). Remaining top gaps: prayer/dhikr sync, CI/analytics hardening, and **the password hash in git history**.
 
 ---
 
@@ -46,8 +46,8 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 |---|---|---|
 | Lint | `npm run lint:baseline` | ✅ 0 errors / 0 warnings (baseline 0) |
 | Types | `npm run typecheck:baseline` | ✅ 0 errors (baseline 0) |
-| Tests | `npm test` | ✅ 27 files / 622 tests |
-| Build | `npm run build` | ⏸ blocked locally by the running dev server's Prisma DLL lock; CI build job is the source of truth |
+| Tests | `npm test` | ✅ 28 files / 633 tests |
+| Build | `npm run build` | ✅ passes after clearing the stale `.next` junctions (BUILD_ID `KR7ID6aRqRa3P0Whjcr5L`) |
 | Live sweep | `npm run verify:live` (needs a server) | Run after Phase 1 |
 | Dependency audit | `npm audit` | 12 advisories: 1 critical, 4 high, 7 moderate — **all in dev/build tooling** (eslint, prisma config, Sentry bundler); none reachable from the HTTP runtime |
 
@@ -62,7 +62,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 | Pages | 36 |
 | React components | 119 |
 | Library modules | 80 |
-| Test files / tests | 27 / 622 |
+| Test files / tests | 28 / 633 |
 | Explicit `any` | 24 |
 | `console.*` calls | 50 |
 | TODO/FIXME/HACK | 2 |
@@ -86,16 +86,16 @@ Findings are merged into the register in §8. A finding is only accepted with a 
 ### 3.1 Genuine strengths (protect these)
 
 - **Security architecture:** `next-auth` sessions with async scrypt hashing, timing-equalized login, HMAC admin tokens, rate limiting (L1 in-process → L2 Upstash), URL allowlists for SSRF, storage containment, CSP/security headers, startup env validation.
-- **Data layer:** PostgreSQL + Prisma 7 driver adapter, per-user scoping, offline-first local persistence (server sync is the main open gap, COR-05), DB-first content with static fallback.
+- **Data layer:** PostgreSQL + Prisma 7 driver adapter, per-user scoping, offline-first local persistence with authenticated Quran sync (prayer/dhikr sync pending, COR-05), DB-first content with static fallback.
 - **Performance foundations:** LRU + Redis cache with stampede collapsing, streaming proxies, `maxDuration` on routes, CDN cache headers.
-- **Quality infrastructure:** strict TypeScript with zero-error baselines, 622 tests, CI (lint → typecheck → tests → build), structured JSON logging with request IDs.
+- **Quality infrastructure:** strict TypeScript with zero-error baselines, 633 tests, CI (lint → typecheck → tests → build), structured JSON logging with request IDs.
 - **Design foundations:** OKLCH token system with light/dark variants, Geist + Amiri fonts, Radix primitives, PWA shell, responsive landing.
 
 ### 3.2 Residual risks (what this program addresses)
 
 | Risk | Why it matters | Workstream |
 |---|---|---|
-| **Per-user data never reaches the server** (COR-05) | Bookmarks, progress, prayer/dhikr history are lost on storage eviction or device change; sign-in syncs nothing despite the product claim | B / C |
+| **Quran sync shipped; prayer/dhikr sync and conflict timestamps remain** (COR-05) | Bookmarks/collections/lastRead now survive device changes, but prayer logs, dhikr sessions and full read history are still local-only | B / C |
 | **SQLite DB blobs (password hashes) remain in git history** (SEC-05) | Irreversible credential exposure to anyone with repo read access; private today, one visibility change away from public | A / ops |
 | Dev/build dependency advisories (SEC-14) | Supply-chain hygiene; unreachable at runtime today, but expensive to ignore | A |
 | CI exposes all production secrets to every job; mutable action tags (SEC-06) | A compromised install script or action tag can exfiltrate the database/auth/OAuth/email secrets | A / G |
@@ -170,10 +170,10 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - [x] Re-verify prior audit fixes (scrypt, Caddy SSRF, DB port exposure, service-worker privacy).
 - [x] Fix open redirect (`safeCallbackUrl` + 6 tests).
 - [x] Fix Windows-incompatible `start` script.
-- [x] Correct README/AGENTS drift (Prisma 7, 622 tests, branch, Node, `.env.example`).
+- [x] Correct README/AGENTS drift (Prisma 7, 633 tests, branch, Node, `.env.example`).
 - [x] Add regression tests: safe redirect, locale routing, L1 byte bounds, zoned clock, prayer-method mapping, pre-hijack claim, mixed rate-limit windows.
 - [x] Live-verify the newsletter confirmation link and the admin HttpOnly-cookie round-trip.
-- [ ] Re-run production build with the dev server stopped.
+- [x] Re-run production build after clearing the stale `.next` junctions (BUILD_ID `KR7ID6aRqRa3P0Whjcr5L`).
 - **Gate:** all four checks green; baseline recorded in this document.
 
 ### Phase 1 — P0 security & correctness
@@ -193,13 +193,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | OPS-02 | Add secret scan (gitleaks) + `npm audit --omit=dev` gate to CI | `.github/workflows/ci.yml` | CI fails on a planted secret or runtime high/critical advisory | Planned |
 | OPS-01 | Document the Windows Prisma build lock and add a clean-build script | scripts, README | `npm run build:clean` works from PowerShell | Planned |
 
-**Session result:** the verified P0/P1 set is fixed or mitigated; 622 tests pass; lint/typecheck 0. The remaining Phase 1 items require approval (history rewrite) or a dependency/CI window.
+**Session result:** the verified P0/P1 set is fixed or mitigated; 633 tests pass; lint/typecheck 0. The remaining Phase 1 items require approval (history rewrite) or a dependency/CI window.
 
 **Gate:** `lint:baseline`, `typecheck:baseline`, `npm test`, build; targeted regression tests; no baseline increase.
 
 ### Phase 2 — Contracts & data integrity
 
-- **Wire per-user data sync (COR-05):** bookmarks, collections, reading progress, prayer log and dhikr sessions call the existing APIs with optimistic updates and an anonymous→account claim on sign-in. Add conflict tests for offline→online convergence.
+- **Finish per-user data sync (COR-05):** the Quran slice is shipped (bookmarks, collections, lastRead pull/push + PATCH endpoint). Remaining: prayer-log and dhikr sync, bulk read-history upload, cross-device deletion/conflict timestamps, and an anonymous→account claim endpoint.
 - **Fix collection deletion (COR-06):** merge/delete bookmarks that would collide on the partial unique index, inside one transaction; add the `Bookmark.collectionId` index.
 - **Seed tombstones (DATA-01):** deleted curated content must not resurrect on restart; stop merging static rows once the catalog is seeded.
 - **Prayer-log dirty-entry queue (DATA-04):** POST the changed date, not the last array element.
@@ -309,7 +309,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | COR-02 | High | Saving a bookmark note or assigning a collection appended a duplicate; the collection picker never opened | `BookmarksView.tsx:38-53,256-288` | **Fixed** — `updateBookmark`, dialog keyed off selection |
 | COR-03 | High | Algerian/Moroccan/JAKIM prayer methods mapped to Egyptian/Singapore codes (wrong core timings) | `prayer-times/route.ts:12-15` | **Fixed** — 19/21/17, cache v3, test |
 | COR-04 | High | Newsletter confirmation links 404ed: root page rewritten to `/en/newsletter/verify`; "Resend" pointed at a nonexistent route | `email-shared.ts:53`, `proxy.ts`, `newsletter/verify/page.tsx` | **Fixed** — locale-agnostic path + working links; live-verified |
-| COR-05 | High | Bookmarks/collections/progress/dhikr/prayer logs never reach the server; per-user APIs/tables are unused, sign-in syncs nothing | `useQuranStore.ts:117-316`, API call-site scan | **Open — Phase 2 top product priority** |
+| COR-05 | High | Bookmarks/collections/progress/dhikr/prayer logs never reached the server; per-user APIs/tables were unused | `useQuranStore.ts:117-316` | **Partially fixed** — authenticated Quran pull/push + `PATCH /api/bookmarks` + reconciliation tests; prayer-log/dhikr and full history remain |
 | COR-06 | Medium | Deleting a collection can violate the partial unique bookmark index via `ON DELETE SET NULL` (500) | `schema.prisma:76`, migration `20261121090000` | **Planned** — merge/delete colliding rows in one transaction |
 | COR-07 | Medium | Forgot-password cooldown never decremented; resend failures silent | `ForgotPasswordForm.tsx:16,37,71,179` | **Fixed** — interval effect + error surface |
 | COR-08 | Medium | Account preferences never loaded; saving clobbers stored values; language selector inert | `account/page.client.tsx:305-310,390-405` | **Planned** — prefill from GET/session, wire locale/theme |
@@ -396,7 +396,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 ### 8.8 Top 10 next actions
 
 1. **Approve and execute the git-history purge** (`prisma/prisma/dev.db`) and rotate every secret that lived in `.env`; add gitleaks to CI.
-2. **Wire per-user data sync** (bookmarks, collections, progress, prayer log, dhikr) with optimistic updates and an anonymous→account claim on sign-in. This is the largest product-integrity gap.
+2. **Finish per-user sync**: Quran bookmarks, collections and lastRead now pull/push; add prayer-log + dhikr sync, bulk read history, conflict timestamps, and an anonymous→account claim endpoint.
 3. Fix **collection deletion** against the partial unique bookmark index (transactional merge), then add the `Bookmark.collectionId` index and a CI index assertion.
 4. Add **seed tombstones** so admin-deleted curated content never resurrects.
 5. Harden **CI**: scope secrets per job/environment, pin actions to SHAs, add `permissions: contents: read`.
@@ -427,7 +427,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 
 ### 2026-12-02 — Phase 0 + Phase 1 hardening
 
-**Baseline:** lint 0, typecheck 0, 605→622 tests, 451 tracked files, 59 routes. Six parallel read-only audits produced ~90 raw findings; the deduplicated, verified set is §8.
+**Baseline:** lint 0, typecheck 0, 605→633 tests, 451 tracked files, 59 routes. Six parallel read-only audits produced ~90 raw findings; the deduplicated, verified set is §8.
 
 **Security (fixed or mitigated)**
 - Account pre-hijacking closed: re-registering an unverified email replaces the password hash atomically and never echoes the stored id/name; OAuth linking an unverified password account clears the attacker-chosen password; regression test added.
@@ -455,20 +455,31 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Surah detail validates `id` 1–114, dedupes/caps translations at 5, and bounds the raw parameter; invalid ids no longer reach the upstream or cache key.
 
 **Dependencies & docs**
-- `npm run start` is cross-platform; README/AGENTS updated (Prisma 7, 622 tests, `main`, Node 20.9+); `.env.example` drift fixed (dead AWS vars removed, public API/log/Sentry knobs documented).
+- `npm run start` is cross-platform; README/AGENTS updated (Prisma 7, 633 tests, `main`, Node 20.9+); `.env.example` drift fixed (dead AWS vars removed, public API/log/Sentry knobs documented).
 - Live sweep updated for the HttpOnly admin cookie: admin round-trip now passes (35/37; the two failures are the local DB being down and an upstream search 502).
 
 **Verification**
-- `npm test`: 27 files / **622 tests pass**.
+- `npm test`: 28 files / **633 tests pass**.
 - `npm run lint:baseline`: **0 errors / 0 warnings**.
 - `npm run typecheck:baseline`: **0 errors**.
-- Working tree: **50 files, +551/−166**.
-- Production build not re-run: dev server PID 87276 holds `.next`'s Prisma DLL. Stop it briefly and run `npm run build`.
+- Phase 1 commit: **58 files, +1302/−166** on `overhaul/phase-1` (`da8b034`).
+- Production build: **passes** (BUILD_ID `KR7ID6aRqRa3P0Whjcr5L`). The earlier EPERM was a stale `.next` junction, not a live server; clearing the junctions resolved it. Dev server is serving on :3000.
 
 **Requires approval**
-- Git-history purge + rotation of every secret that lived in `.env` (destructive, outward-facing).
-- Stop the dev server for a clean production build.
+- Git-history purge + rotation of every secret that lived in `.env` (destructive, outward-facing) — runbook prepared in `docs/SECURITY-HISTORY-PURGE.md`.
 - Dependency refresh (dev-only advisories; deferred to avoid mutating `node_modules` under a running server).
+
+### 2026-12-02 — Phase 2 slice: Quran user-data sync
+
+- **Server:** new `PATCH /api/bookmarks?id=` updates a note or moves a bookmark between collections; moving onto an occupied `(surah, ayah, collection)` merges the two rows instead of violating the partial unique index. Five route tests added.
+- **Client engine:** `src/lib/quran-sync.ts` (pure merge/diff helpers) + `src/hooks/use-quran-sync.ts` (authenticated pull/push).
+  - Pulls collections, bookmarks and reading history; uploads local-only rows; pushes local notes; deletes locally-removed rows; pushes the resume position.
+  - Normalizes local UUIDs to server cuids via natural keys; local note wins when non-empty (server fills gaps).
+  - Debounced (1.5 s), retries on `online` and tab re-focus, and never uploads another account's local data (per-account marker in `localStorage`).
+  - `markVerseRead` now updates `lastRead`, so "continue reading" and the synced position track the actual verse.
+- **Store:** new `resetUserData` clears bookmarks, collections, history and resume state when a different account signs in.
+- **Tests:** 6 reconciliation tests (collection name matching, id remapping, note merge, removal diff, progress history) + 5 PATCH route tests. Total **633 tests**.
+- **Remaining:** prayer-log + dhikr sync, bulk read-history upload, cross-device deletion propagation/conflict timestamps, anonymous→account claim endpoint.
 
 ---
 

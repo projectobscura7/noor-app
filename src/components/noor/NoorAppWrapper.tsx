@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useNoorStore, type NoorViewType } from '@/stores/useNoorStore';
 import { SettingsProvider } from '@/lib/app-settings';
 import NoorShell from '@/components/noor/NoorShell';
+import { useQuranSync } from '@/hooks/use-quran-sync';
 import { usePathname, useRouter } from '@/i18n/request';
 
 type AppViewType = 'prayer-times' | 'quran' | 'dhikr' | 'qibla' | 'ebooks' | 'calendar';
@@ -51,6 +52,9 @@ export default function NoorAppWrapper({
   const pathname = usePathname();
   const router = useRouter();
   const syncedOnceRef = useRef(false);
+
+  // Pull/push bookmarks, collections and reading progress for signed-in users.
+  useQuranSync();
 
   // The Quran views (ReaderView, SearchView, TafsirPanel, TranslationsLibrary)
   // use TanStack Query. Without this provider they crash at render with

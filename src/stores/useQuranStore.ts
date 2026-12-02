@@ -50,6 +50,8 @@ interface QuranState {
   lastReadSurah: number | null;
   lastReadAyah: number | null;
   setLastRead: (surah: number, ayah: number) => void;
+  /** Clear device-local user data when a different account signs in. */
+  resetUserData: () => void;
   
   // Settings
   settings: AppSettings;
@@ -173,6 +175,9 @@ export const useQuranStore = create<QuranState>()(
           existingLog[today] = currentCount + 1;
           return {
             readVerses: state.readVerses.includes(key) ? state.readVerses : [...state.readVerses, key],
+            // Keep "continue reading" in step with the verse actually read.
+            lastReadSurah: surah,
+            lastReadAyah: ayah,
             dailyVerseLog: existingLog,
           };
         });
@@ -183,6 +188,15 @@ export const useQuranStore = create<QuranState>()(
       lastReadSurah: null,
       lastReadAyah: null,
       setLastRead: (surah, ayah) => set({ lastReadSurah: surah, lastReadAyah: ayah }),
+      resetUserData: () => set({
+        bookmarks: [],
+        collections: [],
+        readVerses: [],
+        readDates: [],
+        dailyVerseLog: {},
+        lastReadSurah: null,
+        lastReadAyah: null,
+      }),
       
       // Settings
       settings: defaultSettings,

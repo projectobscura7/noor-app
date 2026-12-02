@@ -47,7 +47,7 @@ vi.mock('@/lib/rate-limit', () => ({
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
-import { GET as bookmarksGet, POST as bookmarksPost, DELETE as bookmarksDelete } from '@/app/api/bookmarks/route';
+import { GET as bookmarksGet, POST as bookmarksPost, PATCH as bookmarksPatch, DELETE as bookmarksDelete } from '@/app/api/bookmarks/route';
 import { GET as collectionsGet, POST as collectionsPost, DELETE as collectionsDelete } from '@/app/api/collections/route';
 import { GET as progressGet, POST as progressPost } from '@/app/api/progress/route';
 import { GET as prayerLogGet, POST as prayerLogPost } from '@/app/api/prayer-log/route';
@@ -78,6 +78,14 @@ function postJson(path: string, body: unknown): NextRequest {
 
 function del(path: string): NextRequest {
   return req(path, { method: 'DELETE' });
+}
+
+function patchJson(path: string, body: unknown): NextRequest {
+  return req(path, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+    headers: { 'content-type': 'application/json' },
+  });
 }
 
 const IP = '127.0.0.1';
@@ -370,6 +378,89 @@ describe('DELETE /api/bookmarks', () => {
 
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: 'Failed to delete bookmark' });
+  });
+});
+
+describe('PATCH /api/bookmarks', () => {
+  it('returns 429 when the rate limiter denies the request', async () => {
+    checkRateLimitMock.mockResolvedValueOnce(false);
+
+    const res = await bookmarksPatch(patchJson('/api/bookmarks?id=b1', { note: 'x' }));
+
+    expect(res.status).toBe(429);
+    expect(checkRateLimitMock).toHaveBeenCalledWith(`bookmarks-patch:${IP}`, { limit: 30 });
+  });
+
+  it('returns 404 for an unknown or foreign bookmark', async () => {
+    dbMock.bookmark.findUnique.mockResolvedValueOnce(null);
+    expect((await bookmarksPatch(patchJson('/api/bookmarks?id=b1', { note: 'x' }))).status).toBe(404);
+
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmark.findUnique.mockResolvedValueOnce({ id: 'b2', userId: 'user-2', anonymousId: null });
+    expect((await bookmarksPatch(patchJson('/api/bookmarks?id=b2', { note: 'x' }))).status).toBe(404);
+    expect(dbMock.bookmark.update).not.toHaveBeenCalled();
+  });
+
+  it('updates the note on an owned bookmark', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmark.findUnique.mockResolvedValueOnce({
+      id: 'b1',
+      userId: 'user-1',
+      anonymousId: null,
+      surahNumber: 2,
+      ayahNumber: 255,
+      collectionId: null,
+      note: null,
+    });
+    dbMock.bookmark.update.mockResolvedValueOnce({ id: 'b1', note: 'updated' });
+
+    const res = await bookmarksPatch(patchJson('/api/bookmarks?id=b1', { note: 'updated' }));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: 'b1', note: 'updated' });
+    expect(dbMock.bookmark.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'b1' }, data: { note: 'updated' } })
+    );
+  });
+
+  it('merges into the existing row when moving onto an occupied collection slot', async () => {
+    getSessionUserIdMock.mockResolvedValue('user-1');
+    dbMock.bookmark.findUnique.mockResolvedValueOnce({
+      id: 'b1',
+      userId: 'user-1',
+      anonymousId: null,
+      surahNumber: 2,
+      ayahNumber: 255,
+      collectionId: null,
+      note: 'source note',
+    });
+    dbMock.bookmarkCollection.findFirst.mockResolvedValueOnce({ id: 'c1', userId: 'user-1' });
+    dbMock.bookmark.findFirst.mockResolvedValueOnce({
+      id: 'b2',
+      userId: 'user-1',
+      surahNumber: 2,
+      ayahNumber: 255,
+      collectionId: 'c1',
+      note: 'existing note',
+    });
+    dbMock.bookmark.update.mockResolvedValueOnce({ id: 'b2', note: 'source note' });
+
+    const res = await bookmarksPatch(
+      patchJson('/api/bookmarks?id=b1', { collectionId: 'c1' })
+    );
+
+    expect(res.status).toBe(200);
+    expect(dbMock.bookmark.delete).toHaveBeenCalledWith({ where: { id: 'b1' } });
+    expect(dbMock.bookmark.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'b2' } })
+    );
+  });
+
+  it('rejects an empty patch body', async () => {
+    const res = await bookmarksPatch(patchJson('/api/bookmarks?id=b1', {}));
+
+    expect(res.status).toBe(400);
+    expect(dbMock.bookmark.update).not.toHaveBeenCalled();
   });
 });
 
