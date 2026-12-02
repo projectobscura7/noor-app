@@ -354,6 +354,8 @@ const en: TranslationDict = {
     verse: 'Verse',
     verses: 'verses',
     bookmarks: 'Bookmarks',
+    bookmark: 'Bookmark',
+    removeBookmark: 'Remove bookmark',
     noBookmarks: 'No bookmarks yet',
     noBookmarksDesc: 'Bookmark verses while reading to find them later',
     addNote: 'Add Note',

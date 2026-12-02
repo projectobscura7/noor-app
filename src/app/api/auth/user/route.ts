@@ -14,8 +14,11 @@ export const maxDuration = 30;
 const patchSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   image: z.url().optional(),
+  // Zod v4 runs this refine for an omitted optional field too, so guard the
+  // undefined case. Without it, a name-only PATCH (the profile form) threw
+  // `Cannot read properties of undefined (reading 'length')` and returned 500.
   preferences: z.record(z.string(), z.unknown()).optional().refine(
-    (p) => JSON.stringify(p).length <= 32_000,
+    (p) => p === undefined || JSON.stringify(p).length <= 32_000,
     { message: 'preferences too large' }
   ),
   currentPassword: z.string().min(1).max(128).optional(),

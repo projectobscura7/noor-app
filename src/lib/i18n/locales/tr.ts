@@ -354,6 +354,8 @@ const tr: TranslationDict = {
     verse: 'Ayet',
     verses: 'ayet',
     bookmarks: 'Yer İmleri',
+    bookmark: 'Yer imi',
+    removeBookmark: 'Yer imini kaldır',
     noBookmarks: 'Henüz yer imi yok',
     noBookmarksDesc: 'Daha sonra bulmak için okurken ayetleri yer imlerine ekleyin',
     addNote: 'Not Ekle',

@@ -354,6 +354,8 @@ const ru: TranslationDict = {
     verse: 'Аят',
     verses: 'аятов',
     bookmarks: 'Закладки',
+    bookmark: 'Закладка',
+    removeBookmark: 'Удалить закладку',
     noBookmarks: 'Закладок пока нет',
     noBookmarksDesc: 'Добавляйте закладки на аяты во время чтения',
     addNote: 'Добавить заметку',

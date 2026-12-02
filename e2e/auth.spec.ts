@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * Authenticated account flows (requires the seeded E2E user).
+ *
+ * The E2E server wrapper creates the user (`e2e@noor.test`) in its dedicated
+ * database and resets that user's rows before every run.
+ */
+const EMAIL = process.env.E2E_USER_EMAIL ?? 'e2e@noor.test';
+const PASSWORD = process.env.E2E_USER_PASSWORD ?? 'NoorE2E!2026';
+
+test.describe('account session', () => {
+  test('unauthenticated visitors are sent to the login page', async ({ page }) => {
+    await page.goto('/en/account');
+    await expect(page).toHaveURL(/\/en\/login/);
+    await expect(page.locator('#email')).toBeVisible();
+  });
+
+  test('signs in, edits the profile, survives a reload and signs out', async ({ page }) => {
+    await page.goto('/en/login');
+    await page.fill('#email', EMAIL);
+    await page.fill('#password', PASSWORD);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+
+    await expect(page).toHaveURL(/\/en\/account/);
+    await expect(page.locator('#email')).toHaveValue(EMAIL);
+    await expect(page.locator('#name')).toHaveValue('E2E User');
+
+    // Profile update goes through PATCH /api/auth/user and is reflected in the
+    // refreshed JWT, so it must survive a full page load.
+    const updatedName = `E2E User ${Date.now()}`;
+    await page.locator('#name').fill(updatedName);
+    await page.getByRole('button', { name: 'Save Changes' }).click();
+    await expect(page.getByText('Profile updated')).toBeVisible();
+
+    await page.reload();
+    await expect(page).toHaveURL(/\/en\/account/);
+    await expect(page.locator('#name')).toHaveValue(updatedName);
+
+    await page.getByRole('button', { name: 'User menu' }).click();
+    const signOutRequest = page.waitForResponse(
+      (res) => res.url().includes('/api/auth/signout') && res.request().method() === 'POST'
+    );
+    await page.getByRole('button', { name: 'Logout' }).click();
+    // NextAuth's redirect callback absolutizes the callback URL against
+    // NEXTAUTH_URL, which must be an https placeholder for production env
+    // validation. The sign-out POST still clears the cookie; the follow-up
+    // navigation targets that placeholder, so come back to the local origin.
+    await signOutRequest;
+    await page.goto('/en');
+    await expect(page).toHaveURL(/\/en\/?$/);
+
+    // The session cookie is gone: the protected area redirects again.
+    await page.goto('/en/account');
+    await expect(page).toHaveURL(/\/en\/login/);
+  });
+});

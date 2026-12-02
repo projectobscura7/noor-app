@@ -39,6 +39,15 @@ Setup, env vars, scripts: `README.md`.
 - Prisma `postinstall` runs `prisma generate` — a fresh `npm install` needs a valid `prisma/schema.prisma` (it is committed).
 - Force-stopping `next dev` (or running it over a `next build` output) can leave a corrupt `.next/dev/prerender-manifest.json`; every page then 500s with `SyntaxError: Unexpected non-whitespace character after JSON at position N`. Stop dev, delete `.next`, and start dev again. The same JSON error should always be diagnosed by validating `.next/**/*.json` first.
 
+## E2E (Playwright)
+
+- `npm run e2e` runs against the last `npm run build` output; rebuild after app changes. The harness stages `.next/static` into `.next/standalone` and starts the standalone server on `127.0.0.1:3100`.
+- Authenticated specs need the seeded database. Locally, `scripts/e2e/ensure-db.mjs` starts (or reuses) the disposable `noor-e2e-postgres` Docker container on `127.0.0.1:5433`; `scripts/e2e/prepare-db.mjs` applies migrations and upserts `e2e@noor.test` / `NoorE2E!2026`, clearing that user's rows. CI uses its Postgres service via `DATABASE_URL` and skips the Docker step.
+- `prepare-db.mjs` refuses non-local database hosts. Never point `E2E_DATABASE_URL` at a real or staging database — it deletes that user's rows.
+- E2E admin credentials default to the wrapper's test-only values when `ADMIN_PASSWORD`/`ADMIN_SECRET` are unset; set them explicitly to override.
+- `E2E_SKIP_DB_SETUP=1` skips container/migration/seed work only when you deliberately reuse a prepared database.
+- Seeded data exists only in the throwaway E2E database; never create that user or those credentials in a real environment.
+
 ## Git
 
 - Default branch: `main` (the local `master` name is historical); CI triggers on `main`, `develop` and `master` — push to `main` for CI/deploy.

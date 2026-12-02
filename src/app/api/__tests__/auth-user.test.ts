@@ -255,18 +255,34 @@ describe('PATCH /api/auth/user', () => {
     expect(dbMock.user.update).not.toHaveBeenCalled();
   });
 
-  it('cannot reach the "No valid fields" 400 with an empty body (optional refine throws: 500, documented defect)', async () => {
-    // In zod 4 `.optional().refine((p) => JSON.stringify(p).length <= 32_000)`
-    // also runs for `undefined`, so `safeParse({})` throws a TypeError and the
-    // route catch answers 500 instead of the intended
-    // 400 { error: 'No valid fields to update' }. Pinned as current behavior;
-    // flip to 400 after the route schema is fixed.
+  it('rejects an empty body with the "No valid fields" 400 instead of crashing', async () => {
+    // Regression: in zod 4 `.optional().refine(...)` also ran for `undefined`,
+    // so `safeParse({})` threw and the route answered 500. The refine now
+    // guards undefined, so the intended 400 is reachable.
     vi.mocked(getServerSession).mockResolvedValue(sessionFor());
+    dbMock.user.findUnique.mockResolvedValue({ id: 'user-1', preferences: null });
 
     const res = await userPatch(jsonReq('/api/auth/user', 'PATCH', {}));
-    expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: 'Failed to update profile' });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'No valid fields to update' });
     expect(dbMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it('updates a name without requiring preferences (profile form)', async () => {
+    vi.mocked(getServerSession).mockResolvedValue(sessionFor());
+    dbMock.user.findUnique.mockResolvedValue({ id: 'user-1', preferences: null });
+    dbMock.user.update.mockResolvedValue({ id: 'user-1', name: 'E2E User Updated' });
+
+    const res = await userPatch(jsonReq('/api/auth/user', 'PATCH', { name: 'E2E User Updated' }));
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).user).toEqual({ id: 'user-1', name: 'E2E User Updated' });
+    expect(dbMock.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'user-1' },
+        data: { name: 'E2E User Updated' },
+      })
+    );
   });
 
   it('updates name/image and merges preferences into the stored object', async () => {

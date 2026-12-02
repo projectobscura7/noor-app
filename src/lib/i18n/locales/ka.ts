@@ -354,6 +354,8 @@ const ka: TranslationDict = {
     verse: 'აია',
     verses: 'აია',
     bookmarks: 'სანიშნეები',
+    bookmark: 'სანიშნე',
+    removeBookmark: 'სანიშნის წაშლა',
     noBookmarks: 'სანიშნეები ჯერ არ არის',
     noBookmarksDesc: 'დაამატეთ სანიშნეები აიებს კითხვისას, რათა მოგვიანებით იპოვოთ',
     addNote: 'შენიშვნის დამატება',

@@ -354,6 +354,8 @@ const az: TranslationDict = {
     verse: 'Ayah',
     verses: 'ayah',
     bookmarks: 'İşarələr',
+    bookmark: 'İşarə',
+    removeBookmark: 'İşarəni sil',
     noBookmarks: 'Hələ işarə yoxdur',
     noBookmarksDesc: 'Oxuma zamanı ayah-ları işarələyin ki, sonra asanlıqla tapasınız',
     addNote: 'Qeyd Əlavə Et',

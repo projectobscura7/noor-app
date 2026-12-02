@@ -1,0 +1,102 @@
+/**
+ * Prepare the isolated E2E database: apply migrations, then upsert the seeded
+ * verified user and clear that user's rows so every run starts from a known
+ * state. Runs before the standalone server starts.
+ *
+ * Safety: refuses a non-local database so this can never wipe a staging or
+ * production schema. CI's service container and the local Docker instance are
+ * both localhost.
+ */
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { randomBytes, scrypt } from 'node:crypto';
+import { promisify } from 'node:util';
+
+const scryptAsync = promisify(scrypt);
+
+const EMAIL = process.env.E2E_USER_EMAIL || 'e2e@noor.test';
+const PASSWORD = process.env.E2E_USER_PASSWORD || 'NoorE2E!2026';
+const NAME = process.env.E2E_USER_NAME || 'E2E User';
+
+const databaseUrl = process.env.E2E_DATABASE_URL || process.env.DATABASE_URL;
+if (!databaseUrl) {
+  console.error('[e2e-seed] DATABASE_URL/E2E_DATABASE_URL is not set');
+  process.exit(1);
+}
+
+let host;
+try {
+  host = new URL(databaseUrl).hostname;
+} catch {
+  console.error('[e2e-seed] DATABASE_URL is not a valid URL');
+  process.exit(1);
+}
+if (!['localhost', '127.0.0.1', '::1'].includes(host)) {
+  console.error(`[e2e-seed] refusing to seed a non-local database host: ${host}`);
+  process.exit(1);
+}
+
+/** Same format as src/lib/password.ts: scrypt$<saltHex>$<hashHex>. */
+async function hashPassword(password) {
+  const salt = randomBytes(16);
+  const hash = await scryptAsync(password, salt, 64, { N: 16384, maxmem: 64 * 1024 * 1024 });
+  return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
+}
+
+console.log(`[e2e-seed] applying migrations to ${host}/${new URL(databaseUrl).pathname.slice(1)}`);
+execFileSync(
+  process.execPath,
+  ['node_modules/prisma/build/index.js', 'migrate', 'deploy'],
+  {
+    stdio: 'inherit',
+    env: { ...process.env, DATABASE_URL: databaseUrl },
+  }
+);
+
+const require = createRequire(import.meta.url);
+const { PrismaClient } = require('@prisma/client');
+const { PrismaPg } = require('@prisma/adapter-pg');
+
+const db = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: databaseUrl }),
+});
+
+try {
+  const passwordHash = await hashPassword(PASSWORD);
+  const user = await db.user.upsert({
+    where: { email: EMAIL },
+    create: {
+      email: EMAIL,
+      name: NAME,
+      passwordHash,
+      emailVerified: new Date(),
+    },
+    update: {
+      name: NAME,
+      passwordHash,
+      emailVerified: new Date(),
+      provider: null,
+      providerAccountId: null,
+      image: null,
+      preferences: null,
+    },
+  });
+
+  // Reset per-user state so bookmark/sync assertions start clean. Never delete
+  // the User row itself: scheduled scripts and the session JWT stay stable.
+  await db.$transaction([
+    db.bookmark.deleteMany({ where: { userId: user.id } }),
+    db.bookmarkCollection.deleteMany({ where: { userId: user.id } }),
+    db.readingProgress.deleteMany({ where: { userId: user.id } }),
+    db.lastRead.deleteMany({ where: { userId: user.id } }),
+    db.prayerLog.deleteMany({ where: { userId: user.id } }),
+    db.dhikrSession.deleteMany({ where: { userId: user.id } }),
+    db.userSession.deleteMany({ where: { userId: user.id } }),
+    db.emailVerificationToken.deleteMany({ where: { userId: user.id } }),
+    db.passwordResetToken.deleteMany({ where: { userId: user.id } }),
+  ]);
+
+  console.log(`[e2e-seed] ready: ${EMAIL} (verified, password reset)`);
+} finally {
+  await db.$disconnect();
+}
