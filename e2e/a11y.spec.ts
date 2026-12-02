@@ -14,9 +14,11 @@ for (const path of routes) {
   test(`${path} has no critical or serious accessibility violations`, async ({ page }) => {
     await page.goto(path, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('load');
-    // Let entrance animations settle so axe does not inspect a mid-transition
-    // subtree with transient aria attributes or computed contrast.
-    await page.waitForTimeout(1000);
+    // Let API-driven UI (prayer times, settings) settle, then give entrance
+    // animations time so axe does not inspect a mid-transition subtree with
+    // transient aria attributes or computed contrast.
+    await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
+    await page.waitForTimeout(500);
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa'])

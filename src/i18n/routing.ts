@@ -74,6 +74,18 @@ export const routing = defineRouting({
       ar: '/الحساب',
       ru: '/аккаунт',
     },
+    // Legal pages are linked from the registration form (UX-08 will add the
+    // pages themselves; the localized paths already keep the locale).
+    '/terms': {
+      en: '/terms',
+      ar: '/الشروط',
+      ru: '/условия',
+    },
+    '/privacy': {
+      en: '/privacy',
+      ar: '/الخصوصية',
+      ru: '/конфиденциальность',
+    },
     '/prayer-times': {
       en: '/prayer-times',
       ar: '/أوقات-الصلاة',

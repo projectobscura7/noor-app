@@ -14,10 +14,13 @@ import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { MoonStar, Mail, Lock, User, Bell, Moon, Palette, Save, Loader2, Eye, EyeOff, Shield, Key, LogOut, Globe, Smartphone, Monitor, X, Sun, CalendarDays, KeyRound, BadgeCheck, BadgeAlert } from 'lucide-react';
 import { toast } from 'sonner';
-import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
+import { Link, useRouter } from '@/i18n/request';
 
 // Session Manager Card Component
 function SessionManagerCard({ userId }: { userId: string }) {
+  const t = useTranslations('account');
+  const locale = useLocale();
   const [sessions, setSessions] = useState<Array<{
     id: string;
     ip: string | null;
@@ -41,7 +44,7 @@ function SessionManagerCard({ userId }: { userId: string }) {
   const fetchSessions = async () => {
     try {
       const res = await fetch('/api/auth/sessions');
-      if (!res.ok) throw new Error('Failed to fetch sessions');
+      if (!res.ok) throw new Error(t('sessionsLoadFailed'));
       const data = await res.json();
       setSessions(data.sessions);
 
@@ -53,7 +56,7 @@ function SessionManagerCard({ userId }: { userId: string }) {
       }
     } catch (err) {
       console.error('Failed to fetch sessions:', err);
-      toast.error('Failed to load sessions');
+      toast.error(t('sessionsLoadFailed'));
     } finally {
       setLoading(false);
     }
@@ -68,19 +71,19 @@ function SessionManagerCard({ userId }: { userId: string }) {
       });
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error || 'Failed to revoke session');
+        throw new Error(data.error || t('sessionRevokeFailed'));
       }
-      toast.success('Session revoked');
+      toast.success(t('sessionRevoked'));
       fetchSessions();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to revoke session');
+      toast.error(err instanceof Error ? err.message : t('sessionRevokeFailed'));
     } finally {
       setRevoking(null);
     }
   };
 
   const handleRevokeAll = async () => {
-    if (!confirm('Revoke all other sessions? You will stay logged in on this device.')) return;
+    if (!confirm(t('revokeAllConfirm'))) return;
     setRevokingAll(true);
     try {
       // DELETE on the collection = revoke all others; the current session is
@@ -90,19 +93,19 @@ function SessionManagerCard({ userId }: { userId: string }) {
       });
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error || 'Failed to revoke sessions');
+        throw new Error(data.error || t('sessionsRevokeFailed'));
       }
-      toast.success('All other sessions revoked');
+      toast.success(t('sessionsRevoked'));
       fetchSessions();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to revoke sessions');
+      toast.error(err instanceof Error ? err.message : t('sessionsRevokeFailed'));
     } finally {
       setRevokingAll(false);
     }
   };
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleString('en-US', {
+    return new Date(dateStr).toLocaleString(locale, {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
@@ -124,9 +127,9 @@ function SessionManagerCard({ userId }: { userId: string }) {
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
             <Shield className="w-5 h-5" />
-            Sessions
+            {t('sessions')}
           </CardTitle>
-          <CardDescription>Manage your active sessions</CardDescription>
+          <CardDescription>{t('manageSessions')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
@@ -155,9 +158,9 @@ function SessionManagerCard({ userId }: { userId: string }) {
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
               <Shield className="w-5 h-5" />
-              Sessions
+              {t('sessions')}
             </CardTitle>
-            <CardDescription>Manage your active sessions</CardDescription>
+            <CardDescription>{t('manageSessions')}</CardDescription>
           </div>
           {activeSessions.length > 1 && (
             <Button
@@ -168,14 +171,14 @@ function SessionManagerCard({ userId }: { userId: string }) {
               className="gap-2"
             >
               {revokingAll ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
-              Revoke All Others
+              {t('revokeAllOthers')}
             </Button>
           )}
         </div>
       </CardHeader>
       <CardContent>
         {activeSessions.length === 0 ? (
-          <p className="text-muted-foreground text-center py-4">No active sessions</p>
+          <p className="text-muted-foreground text-center py-4">{t('noActiveSessions')}</p>
         ) : (
           <div className="space-y-3">
             {activeSessions.map((session) => (
@@ -191,19 +194,19 @@ function SessionManagerCard({ userId }: { userId: string }) {
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <p className="font-medium text-foreground">{session.deviceInfo || 'Unknown Device'}</p>
+                      <p className="font-medium text-foreground">{session.deviceInfo || t('unknownDevice')}</p>
                       {session.id === currentSessionId && (
-                        <span className="px-2 py-0.5 text-xs bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-full">Current</span>
+                        <span className="px-2 py-0.5 text-xs bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-full">{t('current')}</span>
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground flex items-center gap-1">
                       <Globe className="w-3 h-3" />
-                      {session.ip && session.ip !== 'oauth' ? session.ip : 'OAuth Login'}
+                      {session.ip && session.ip !== 'oauth' ? session.ip : t('oauthLogin')}
                       {session.location && ` · ${session.location}`}
                     </p>
                     <p className="text-xs text-muted-foreground/80">
-                      Last active: {formatDate(session.lastActive)}
-                      {session.createdAt && ` · Created: ${formatDate(session.createdAt)}`}
+                      {t('lastActive')}: {formatDate(session.lastActive)}
+                      {session.createdAt && ` · ${t('created')}: ${formatDate(session.createdAt)}`}
                     </p>
                   </div>
                 </div>
@@ -231,7 +234,7 @@ function SessionManagerCard({ userId }: { userId: string }) {
           <details className="mt-6">
             <summary className="text-muted-foreground text-sm cursor-pointer flex items-center gap-2">
               <X className="w-4 h-4" />
-              Revoked Sessions ({revokedSessions.length})
+              {t('revokedSessions', { count: revokedSessions.length })}
             </summary>
             <div className="mt-3 space-y-2 max-h-48 overflow-y-auto">
               {revokedSessions.slice(0, 10).map((session) => (
@@ -241,14 +244,14 @@ function SessionManagerCard({ userId }: { userId: string }) {
                       <X className="w-4 h-4 text-muted-foreground/70" />
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">{session.deviceInfo || 'Unknown Device'}</p>
-                      <p className="text-xs text-muted-foreground/80">Revoked: {formatDate(session.revokedAt!)}</p>
+                      <p className="text-sm text-muted-foreground">{session.deviceInfo || t('unknownDevice')}</p>
+                      <p className="text-xs text-muted-foreground/80">{t('revoked')}: {formatDate(session.revokedAt!)}</p>
                     </div>
                   </div>
                 </div>
               ))}
               {revokedSessions.length > 10 && (
-                <p className="text-xs text-muted-foreground/80 text-center py-2">+ {revokedSessions.length - 10} more revoked sessions</p>
+                <p className="text-xs text-muted-foreground/80 text-center py-2">{t('moreRevoked', { count: revokedSessions.length - 10 })}</p>
               )}
             </div>
           </details>
@@ -259,9 +262,9 @@ function SessionManagerCard({ userId }: { userId: string }) {
 }
 
 const TABS = [
-  { id: 'profile', label: 'Profile', icon: User },
-  { id: 'preferences', label: 'Preferences', icon: Palette },
-  { id: 'security', label: 'Security', icon: Shield },
+  { id: 'profile', labelKey: 'profile', icon: User },
+  { id: 'preferences', labelKey: 'preferences', icon: Palette },
+  { id: 'security', labelKey: 'security', icon: Shield },
 ] as const;
 
 type TabId = 'profile' | 'preferences' | 'security';
@@ -283,6 +286,12 @@ interface AccountPageClientProps {
 export default function AccountPageClient({ initialSession }: AccountPageClientProps) {
   const { data: session, update, status } = useSession();
   const searchParams = useSearchParams();
+  const t = useTranslations('account');
+  const ta = useTranslations('auth.register');
+  const tAuth = useTranslations('auth');
+  const tc = useTranslations('common');
+  const router = useRouter();
+  const locale = useLocale();
   const [activeTab, setActiveTab] = useState<TabId>('profile');
   const [isSaving, setIsSaving] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -357,7 +366,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
   if (!user) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-muted-foreground">Please sign in to access your account.</p>
+        <p className="text-muted-foreground">{t('signInRequired')}</p>
       </div>
     );
   }
@@ -377,11 +386,11 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: profile.name }),
       });
-      if (!res.ok) throw new Error('Failed to update profile');
+      if (!res.ok) throw new Error(t('profileUpdateFailed'));
       await update({ name: profile.name });
-      toast.success('Profile updated');
+      toast.success(t('profileUpdated'));
     } catch {
-      toast.error('Failed to update profile');
+      toast.error(t('profileUpdateFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -395,10 +404,10 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ preferences }),
       });
-      if (!res.ok) throw new Error('Failed to update preferences');
-      toast.success('Preferences saved');
+      if (!res.ok) throw new Error(t('preferencesSaveFailed'));
+      toast.success(t('preferencesSaved'));
     } catch {
-      toast.error('Failed to save preferences');
+      toast.error(t('preferencesSaveFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -406,15 +415,15 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
 
   const handlePasswordChange = async () => {
     if (!hasPassword) {
-      toast.error('Cannot change password for social login accounts');
+      toast.error(t('socialPassword'));
       return;
     }
     if (security.newPassword !== security.confirmPassword) {
-      toast.error('Passwords do not match');
+      toast.error(ta('passwordsMismatch'));
       return;
     }
     if (security.newPassword.length < 8) {
-      toast.error('Password must be at least 8 characters');
+      toast.error(ta('weakPassword'));
       return;
     }
     setIsSaving(true);
@@ -432,16 +441,16 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
         throw new Error(data.error || 'Failed to change password');
       }
       setSecurity({ ...security, currentPassword: '', newPassword: '', confirmPassword: '' });
-      toast.success('Password changed');
+      toast.success(t('passwordChanged'));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to change password');
+      toast.error(err instanceof Error ? err.message : t('passwordChangeFailed'));
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleDeleteAccount = async () => {
-    if (!confirm('Are you sure you want to delete your account? This action cannot be undone.')) return;
+    if (!confirm(t('deleteAccountConfirm'))) return;
     setIsSaving(true);
     try {
       const res = await fetch('/api/auth/user', {
@@ -454,16 +463,16 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
       });
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error || 'Failed to delete account');
+        throw new Error(data.error || t('accountDeleteFailed'));
       }
-      toast.success('Account deleted');
+      toast.success(t('accountDeleted'));
       // Remove cached API responses/pages for the deleted account before
       // navigating away (the Cache API is origin-scoped and would otherwise
       // survive on this device).
       await purgeUserCaches();
-      window.location.href = '/';
+      router.push('/');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete account');
+      toast.error(err instanceof Error ? err.message : t('accountDeleteFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -490,17 +499,20 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                 {user?.emailVerified && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-full border border-emerald-500/30">
                     <BadgeCheck className="w-3.5 h-3.5" />
-                    Email verified
+                    {t('emailVerified')}
                   </span>
                 )}
                 {user?.provider && user.provider !== 'credentials' && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-full border border-emerald-500/30">
                     <KeyRound className="w-3.5 h-3.5" />
-                    {user.provider.charAt(0).toUpperCase() + user.provider.slice(1)} account
+                    {t('accountBadge', {
+                      provider:
+                        user.provider.charAt(0).toUpperCase() + user.provider.slice(1),
+                    })}
                   </span>
                 )}
                 <span className="px-2.5 py-1 text-xs bg-muted text-foreground/80 rounded-full border border-border">
-                  Member
+                  {t('member')}
                 </span>
               </div>
             </div>
@@ -516,9 +528,9 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
           </div>
           <div className="min-w-0">
             <p className="text-base font-semibold text-foreground leading-tight truncate">
-              {user?.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '—'}
+              {user?.createdAt ? new Date(user.createdAt).toLocaleDateString(locale, { month: 'short', year: 'numeric' }) : '—'}
             </p>
-            <p className="text-xs text-muted-foreground">Member since</p>
+            <p className="text-xs text-muted-foreground">{t('memberSince')}</p>
           </div>
         </div>
         <div className="rounded-2xl border border-border bg-card/70 backdrop-blur-sm p-4 flex items-center gap-3">
@@ -529,9 +541,9 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
             <p className="text-base font-semibold text-foreground leading-tight truncate">
               {user?.provider && user.provider !== 'credentials'
                 ? user.provider.charAt(0).toUpperCase() + user.provider.slice(1)
-                : 'Email & Password'}
+                : t('emailPassword')}
             </p>
-            <p className="text-xs text-muted-foreground">Sign-in method</p>
+            <p className="text-xs text-muted-foreground">{t('signInMethod')}</p>
           </div>
         </div>
         <div className="rounded-2xl border border-border bg-card/70 backdrop-blur-sm p-4 flex items-center gap-3">
@@ -542,9 +554,9 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
           </div>
           <div className="min-w-0">
             <p className={`text-base font-semibold leading-tight truncate ${user?.emailVerified ? 'text-foreground' : 'text-red-700 dark:text-red-300'}`}>
-              {user?.emailVerified ? 'Verified' : 'Unverified'}
+              {user?.emailVerified ? t('verified') : t('unverified')}
             </p>
-            <p className="text-xs text-muted-foreground">Email status</p>
+            <p className="text-xs text-muted-foreground">{t('emailStatus')}</p>
           </div>
         </div>
       </div>
@@ -554,13 +566,13 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
           no Radix Tabs context needed. */}
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <nav
-          aria-label="Account sections"
+          aria-label={t('title')}
           className="flex shrink-0 flex-row gap-1 overflow-x-auto rounded-2xl border border-border bg-muted/40 p-1.5 lg:w-56 lg:flex-col lg:overflow-visible lg:p-2"
         >
-          {TABS.map(({ id, label, icon: Icon }) => (
+          {TABS.map(({ id, labelKey, icon: Icon }) => (
             <Link
               key={id}
-              href={`/account?tab=${id}`}
+              href={{ pathname: '/account', query: { tab: id } }}
               aria-current={activeTab === id ? 'page' : undefined}
               className={`flex items-center gap-3 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
                 activeTab === id
@@ -569,7 +581,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" />
-              <span>{label}</span>
+              <span>{t(labelKey)}</span>
             </Link>
           ))}
         </nav>
@@ -579,12 +591,12 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
         <motion.div className="space-y-6 animate-in fade-in-0 zoom-in-95 duration-200">
           <Card className="bg-card/70 border-border backdrop-blur-sm">
             <CardHeader>
-              <CardTitle className="text-lg">Profile Information</CardTitle>
-              <CardDescription>Update your personal information</CardDescription>
+              <CardTitle className="text-lg">{t('profile')}</CardTitle>
+              <CardDescription>{t('profileDescription')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="name">Name</Label>
+                <Label htmlFor="name">{t('name')}</Label>
                 <Input
                   id="name"
                   value={profile.name}
@@ -594,7 +606,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">{t('email')}</Label>
                 <Input
                   id="email"
                   type="email"
@@ -602,10 +614,10 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                   disabled
                   className="bg-muted/40 border-border cursor-not-allowed"
                 />
-                <p className="text-xs text-muted-foreground/80">Email cannot be changed. Contact support if needed.</p>
+                <p className="text-xs text-muted-foreground/80">{t('emailLocked')}</p>
               </div>
               <Button onClick={handleProfileSave} disabled={isSaving} className="w-full sm:w-auto">
-                {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}Save Changes
+                {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}{t('saveChanges')}
               </Button>
             </CardContent>
           </Card>
@@ -613,8 +625,8 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
           {/* Connected Accounts */}
           <Card className="bg-card/70 border-border backdrop-blur-sm">
             <CardHeader>
-              <CardTitle className="text-lg">Connected Accounts</CardTitle>
-              <CardDescription>Manage your linked social accounts</CardDescription>
+              <CardTitle className="text-lg">{t('connectedAccounts')}</CardTitle>
+              <CardDescription>{t('connectedAccountsDescription')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between p-4 bg-muted/40 rounded-lg border border-border">
@@ -623,11 +635,11 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                     <MoonStar className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                   </div>
                   <div>
-                    <p className="font-medium">Email & Password</p>
-                    <p className="text-xs text-muted-foreground">Primary authentication method</p>
+                    <p className="font-medium">{t('emailPassword')}</p>
+                    <p className="text-xs text-muted-foreground">{t('primaryAuthentication')}</p>
                   </div>
                 </div>
-                <span className="px-2 py-1 text-xs bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-full">Active</span>
+                <span className="px-2 py-1 text-xs bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-full">{t('active')}</span>
               </div>
               {user?.provider && user.provider !== 'credentials' && (
                 <div className="flex items-center justify-between p-4 bg-muted/40 rounded-lg border border-border">
@@ -641,10 +653,10 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                     </div>
                     <div>
                       <p className="font-medium">{user.provider.charAt(0).toUpperCase() + user.provider.slice(1)}</p>
-                      <p className="text-xs text-muted-foreground">Connected</p>
+                      <p className="text-xs text-muted-foreground">{t('connected')}</p>
                     </div>
                   </div>
-                  <span className="px-2 py-1 text-xs bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-full">Linked</span>
+                  <span className="px-2 py-1 text-xs bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-full">{t('linked')}</span>
                 </div>
               )}
             </CardContent>
@@ -656,33 +668,39 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
         <motion.div className="space-y-6 animate-in fade-in-0 zoom-in-95 duration-200">
           <Card className="bg-card/70 border-border backdrop-blur-sm">
             <CardHeader>
-              <CardTitle className="text-lg">Appearance</CardTitle>
-              <CardDescription>Customize how Noor looks</CardDescription>
+              <CardTitle className="text-lg">{t('appearance')}</CardTitle>
+              <CardDescription>{t('appearanceDescription')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label>Theme</Label>
+                <Label>{tc('theme')}</Label>
                 <div className="grid grid-cols-3 gap-3">
-                  {(['light', 'dark', 'system'] as const).map((t) => (
+                  {(['light', 'dark', 'system'] as const).map((themeValue) => (
                     <button
-                      key={t}
+                      key={themeValue}
                       onClick={() => {
-                        setPreferences({ ...preferences, theme: t });
-                        setTheme(t);
+                        setPreferences({ ...preferences, theme: themeValue });
+                        setTheme(themeValue);
                       }}
                       className={`p-4 rounded-lg border-2 transition-all ${
-                        preferences.theme === t
+                        preferences.theme === themeValue
                           ? 'border-emerald-500 bg-emerald-500/10'
                           : 'border-border hover:border-border'
                       }`}
                     >
-                      <span className="capitalize">{t}</span>
+                      <span>
+                        {themeValue === 'light'
+                          ? t('themeLight')
+                          : themeValue === 'dark'
+                            ? t('themeDark')
+                            : t('themeSystem')}
+                      </span>
                     </button>
                   ))}
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Language</Label>
+                <Label>{t('language')}</Label>
                 <select
                   value={preferences.language}
                   onChange={(e) => setPreferences({ ...preferences, language: e.target.value })}
@@ -701,14 +719,14 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
 
           <Card className="bg-card/70 border-border backdrop-blur-sm">
             <CardHeader>
-              <CardTitle className="text-lg">Notifications</CardTitle>
-              <CardDescription>Choose what notifications you receive</CardDescription>
+              <CardTitle className="text-lg">{t('notifications')}</CardTitle>
+              <CardDescription>{t('notificationsDescription')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <label className="flex items-center justify-between cursor-pointer">
                 <div>
-                  <p className="font-medium">Email Notifications</p>
-                  <p className="text-sm text-muted-foreground">Receive updates via email</p>
+                  <p className="font-medium">{t('emailNotifications')}</p>
+                  <p className="text-sm text-muted-foreground">{t('emailNotificationsDescription')}</p>
                 </div>
                 <input
                   type="checkbox"
@@ -720,8 +738,8 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
               <Separator className="border-border" />
               <label className="flex items-center justify-between cursor-pointer">
                 <div>
-                  <p className="font-medium">Prayer Time Notifications</p>
-                  <p className="text-sm text-muted-foreground">Get notified for prayer times</p>
+                  <p className="font-medium">{t('prayerNotifications')}</p>
+                  <p className="text-sm text-muted-foreground">{t('prayerNotificationsDescription')}</p>
                 </div>
                 <input
                   type="checkbox"
@@ -734,7 +752,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
           </Card>
 
           <Button onClick={handlePreferencesSave} disabled={isSaving} className="w-full sm:w-auto">
-            {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}Save Preferences
+            {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}{t('savePreferences')}
           </Button>
         </motion.div>
       )}
@@ -747,25 +765,26 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
                     <Key className="w-5 h-5" />
-                    Change Password
+                    {t('changePassword')}
                   </CardTitle>
-                  <CardDescription>Update your password</CardDescription>
+                  <CardDescription>{t('updatePasswordDescription')}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="currentPassword">Current Password</Label>
+                    <Label htmlFor="currentPassword">{t('currentPassword')}</Label>
                     <div className="relative">
                       <Input
                         id="currentPassword"
                         type={security.showCurrent ? 'text' : 'password'}
                         value={security.currentPassword}
                         onChange={(e) => setSecurity({ ...security, currentPassword: e.target.value })}
-                        placeholder="Enter current password"
+                        placeholder={t('enterCurrentPassword')}
                         className="bg-muted/40 border-border pr-10"
                       />
                       <button
                         type="button"
                         onClick={() => setSecurity({ ...security, showCurrent: !security.showCurrent })}
+                        aria-label={security.showCurrent ? tAuth('hidePassword') : tAuth('showPassword')}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-muted-foreground"
                       >
                         {security.showCurrent ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -773,19 +792,20 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="newPassword">New Password</Label>
+                    <Label htmlFor="newPassword">{t('newPassword')}</Label>
                     <div className="relative">
                       <Input
                         id="newPassword"
                         type={security.showNew ? 'text' : 'password'}
                         value={security.newPassword}
                         onChange={(e) => setSecurity({ ...security, newPassword: e.target.value })}
-                        placeholder="At least 8 characters"
+                        placeholder={ta('passwordHint')}
                         className="bg-muted/40 border-border pr-10"
                       />
                       <button
                         type="button"
                         onClick={() => setSecurity({ ...security, showNew: !security.showNew })}
+                        aria-label={security.showNew ? tAuth('hidePassword') : tAuth('showPassword')}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-muted-foreground"
                       >
                         {security.showNew ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -793,19 +813,20 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                    <Label htmlFor="confirmPassword">{t('confirmNewPassword')}</Label>
                     <div className="relative">
                       <Input
                         id="confirmPassword"
                         type={security.showConfirm ? 'text' : 'password'}
                         value={security.confirmPassword}
                         onChange={(e) => setSecurity({ ...security, confirmPassword: e.target.value })}
-                        placeholder="Confirm new password"
+                        placeholder={t('confirmNewPassword')}
                         className="bg-muted/40 border-border pr-10"
                       />
                       <button
                         type="button"
                         onClick={() => setSecurity({ ...security, showConfirm: !security.showConfirm })}
+                        aria-label={security.showConfirm ? tAuth('hidePassword') : tAuth('showPassword')}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-muted-foreground"
                       >
                         {security.showConfirm ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -813,7 +834,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                     </div>
                   </div>
                   <Button onClick={handlePasswordChange} disabled={isSaving} className="w-full sm:w-auto">
-                    {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Key className="w-4 h-4 mr-2" />}Change Password
+                    {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Key className="w-4 h-4 mr-2" />}{t('changePassword')}
                   </Button>
                 </CardContent>
               </Card>
@@ -825,12 +846,12 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
               <CardHeader>
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Shield className="w-5 h-5" />
-                  Security
+                  {t('security')}
                 </CardTitle>
-                <CardDescription>You signed up with {user?.provider}. Password management is handled by your provider.</CardDescription>
+                <CardDescription>{t('socialSecurity')}</CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground text-sm">To change your password, please visit your {user?.provider} account settings.</p>
+                <p className="text-muted-foreground text-sm">{t('socialSecurityBody', { provider: user?.provider ?? '' })}</p>
               </CardContent>
             </Card>
           )}
@@ -840,9 +861,9 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
             <CardHeader>
               <CardTitle className="text-lg text-red-600 dark:text-red-400 flex items-center gap-2">
                 <Shield className="w-5 h-5" />
-                Danger Zone
+                {t('dangerZone')}
               </CardTitle>
-              <CardDescription>Irreversible actions</CardDescription>
+              <CardDescription>{t('dangerZoneDescription')}</CardDescription>
             </CardHeader>
             <CardContent>
               <Button
@@ -851,7 +872,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
                 disabled={isSaving}
                 className="w-full sm:w-auto bg-red-600/20 border-red-500/30 hover:bg-red-600/30"
               >
-                {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Shield className="w-4 h-4 mr-2" />}Delete Account
+                {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Shield className="w-4 h-4 mr-2" />}{t('deleteAccount')}
               </Button>
             </CardContent>
           </Card>

@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Mail, Lock, Eye, EyeOff, Chrome, Github } from 'lucide-react';
 import { signIn } from 'next-auth/react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { Link, useRouter } from '@/i18n/request';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,6 +19,8 @@ import AuthLayout from '@/components/auth/AuthLayout';
 export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const t = useTranslations('auth.login');
+  const ta = useTranslations('auth');
   const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'), '/account');
 
   const [email, setEmail] = useState('');
@@ -42,23 +45,25 @@ export default function LoginForm() {
 
       if (res?.error) {
         if (res.error === 'RATE_LIMIT') {
-          setError('Too many login attempts. Please wait a moment.');
+          setError(t('tooManyRequests'));
         } else if (res.error === 'EMAIL_NOT_VERIFIED') {
-          setError('Please verify your email before signing in. Check your inbox.');
+          setError(t('emailNotVerified'));
         } else {
-          setError('Invalid email or password');
+          setError(t('invalidCredentials'));
         }
         trackFormSubmit('login', false);
       } else if (res?.ok) {
         trackFormSubmit('login', true);
         trackAuthEvent('login', 'email');
-        toast.success('Welcome back!');
-        router.push(callbackUrl);
+        toast.success(t('welcomeBack'));
+        // The callback is an internal path from the query string; next-intl
+        // localises known pathnames and leaves already-localised URLs alone.
+        router.push(callbackUrl as Parameters<typeof router.push>[0]);
         router.refresh();
       }
     } catch (err) {
       trackFormSubmit('login', false);
-      setError('Something went wrong. Please try again.');
+      setError(ta('genericError'));
     } finally {
       setIsLoading(false);
     }
@@ -70,15 +75,15 @@ export default function LoginForm() {
   };
 
   return (
-    <AuthLayout 
-      title="Welcome Back" 
-      subtitle="Sign in to your Noor account" 
+    <AuthLayout
+      title={t('welcomeBack')}
+      subtitle={t('signInToContinue')}
       variant="login"
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div className="space-y-2">
           <Label htmlFor="email" className="text-sm font-medium text-white/80">
-            Email
+            {t('email')}
           </Label>
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
@@ -99,13 +104,13 @@ export default function LoginForm() {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label htmlFor="password" className="text-sm font-medium text-white/80">
-              Password
+              {t('password')}
             </Label>
             <Link
               href="/forgot-password"
               className="text-xs text-emerald-400 hover:text-emerald-300 transition-colors"
             >
-              Forgot password?
+              {t('forgotPassword')}
             </Link>
           </div>
           <div className="relative">
@@ -125,7 +130,7 @@ export default function LoginForm() {
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-label={showPassword ? ta('hidePassword') : ta('showPassword')}
             >
               {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
             </button>
@@ -139,7 +144,7 @@ export default function LoginForm() {
               onCheckedChange={(checked) => setRememberMe(checked === true)}
               className="data-[state=checked]:bg-emerald-500 data-[state=checked]:border-emerald-500"
             />
-            <span className="text-sm text-white/70">Remember me (30 days)</span>
+            <span className="text-sm text-white/70">{t('rememberMe')}</span>
           </Label>
         </div>
 
@@ -165,10 +170,10 @@ export default function LoginForm() {
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
               </svg>
-              Signing in...
+              {t('signingIn')}
             </span>
           ) : (
-            'Sign In'
+            t('signIn')
           )}
         </Button>
       </form>
@@ -178,7 +183,7 @@ export default function LoginForm() {
           <span className="w-full border-t border-white/10" />
         </div>
         <div className="relative flex justify-center text-sm">
-          <span className="px-4 bg-[#0A0A0F]/80 text-white/30">Or continue with</span>
+          <span className="px-4 bg-[#0A0A0F]/80 text-white/30">{ta('orContinueWith')}</span>
         </div>
       </div>
 
@@ -204,9 +209,9 @@ export default function LoginForm() {
       </div>
 
       <p className="text-center text-sm text-white/50 mt-6">
-        Don&apos;t have an account?{' '}
+        {t('noAccount')}{' '}
         <Link href="/register" className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors">
-          Create one
+          {t('createAccount')}
         </Link>
       </p>
     </AuthLayout>

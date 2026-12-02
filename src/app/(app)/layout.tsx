@@ -1,17 +1,18 @@
 'use client';
 
 import { useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTheme } from 'next-themes';
+import { useTranslations } from 'next-intl';
 import GalaxyBackgroundClient from '@/app/(auth)/GalaxyBackgroundClient';
 import UserMenu from '@/components/auth/UserMenu';
-import Link from 'next/link';
+import { Link, useRouter } from '@/i18n/request';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const t = useTranslations('account');
   const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -21,7 +22,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (status === 'unauthenticated') {
-      router.push('/login?callbackUrl=/account');
+      router.replace({ pathname: '/login', query: { callbackUrl: '/account' } });
     }
   }, [status, router]);
 
@@ -48,7 +49,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       {showGalaxy && <GalaxyBackgroundClient />}
       <header className="relative z-20 border-b border-border bg-background/70 backdrop-blur-2xl sticky top-0">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link href="/account" className="flex items-center gap-2.5" aria-label="Noor home">
+          <Link href={{ pathname: '/account' }} className="flex items-center gap-2.5" aria-label="Noor home">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-white">
                 <path d="M12 2L9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2z" fill="currentColor" />
@@ -59,9 +60,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
           <nav className="flex items-center gap-4">
-            <Link href="/account?tab=profile" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Profile</Link>
-            <Link href="/account?tab=preferences" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Preferences</Link>
-            <Link href="/account?tab=security" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Security</Link>
+            <Link href={{ pathname: '/account', query: { tab: 'profile' } }} className="text-sm text-muted-foreground hover:text-foreground transition-colors">{t('profile')}</Link>
+            <Link href={{ pathname: '/account', query: { tab: 'preferences' } }} className="text-sm text-muted-foreground hover:text-foreground transition-colors">{t('preferences')}</Link>
+            <Link href={{ pathname: '/account', query: { tab: 'security' } }} className="text-sm text-muted-foreground hover:text-foreground transition-colors">{t('security')}</Link>
             <UserMenu compact />
           </nav>
         </div>
