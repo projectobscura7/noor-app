@@ -41,7 +41,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          EVENT_PATH: ${{ github.event_path }}
         run: |
           set -euo pipefail
 
@@ -79,8 +78,11 @@ jobs:
 
           # If main advanced after this CI run started, the tested merge ref no
           # longer matches what would land. Leave the PR open for a fresh run.
-          base_at_run=$(jq -r \
-            '.workflow_run.pull_requests[0].base.sha // empty' "$EVENT_PATH")
+          base_at_run=""
+          if [ -n "${GITHUB_EVENT_PATH:-}" ] && [ -f "${GITHUB_EVENT_PATH}" ]; then
+            base_at_run=$(jq -r \
+              '.workflow_run.pull_requests[0].base.sha // empty' "$GITHUB_EVENT_PATH")
+          fi
           current_base=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
           if [ -n "$base_at_run" ] && [ "$base_at_run" != "$current_base" ]; then
             echo "main moved from $base_at_run to $current_base after this run; skipping."
