@@ -791,6 +791,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Tests:** new `dhikr-content` unit tests; smoke test asserts the new Settings → Dhikr path and Turkish copy; axe covers `/en/dhikr`.
 - **Verification:** 958 unit tests; lint/typecheck 0; build `qBrrkV9hW0uHcNWtl6chu`; Playwright **32/32**.
 
+### 2026-12-03 — Dhikr audio
+
+- **Playback:** every adhkar entry has a self-hosted MP3 (`public/audio/dhikr/`). The hero and each card get a play/pause control; one shared audio element enforces single playback and resets on end/error.
+- **Content:** the Alhamdulillah, Astaghfirullah and La hawla entries now use the recorded complete adhkar (waking, istighfar with tawbah, leaving-home dua), with the matching sources (Bukhari 6314, Muslim 2702, Abu Dawud 5095). The other four keep their short form.
+- **Provenance:** `docs/DHIKR-AUDIO.md` records the upstream dataset, reciter and file mapping. Audio stays local, so no new CSP media host is needed.
+- **Tests:** content tests assert every item points at an existing file; the smoke test starts playback and asserts the audio source.
+- **Verification:** 958 unit tests; lint/typecheck 0; build `0WIDauXwU2zx_SpFAvREQ`; Playwright **32/32**.
+
 ---
 
 ## 11. Metrics and review cadence

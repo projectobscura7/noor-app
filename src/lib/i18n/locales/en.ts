@@ -180,11 +180,11 @@ const en: TranslationDict = {
   dhikr: {
     descriptions: {
       subhanallah: 'Glory be to Allah',
-      alhamdulillah: 'All praise is for Allah',
+      alhamdulillah: 'All praise is for Allah who gave us life after death, and to Him is the return',
       allahuakbar: 'Allah is the Greatest',
       lailahaillallah: 'There is no god but Allah',
-      astaghfirullah: 'I seek forgiveness from Allah',
-      lahawla: 'No power except with Allah',
+      astaghfirullah: "I seek Allah's forgiveness and turn to Him in repentance",
+      lahawla: 'In the name of Allah, I place my trust in Allah; there is no power except with Allah',
       subhanallahiwabihamdihi: 'Glory & Praise to Allah',
     },
     title: 'Dhikr',
@@ -194,6 +194,9 @@ const en: TranslationDict = {
     sourceLabel: 'Source',
     copy: 'Copy',
     copied: 'Dhikr copied',
+    listen: 'Listen',
+    pause: 'Pause',
+    audioError: 'Could not play this audio.',
     reward: {
       subhanallah: 'A tree in Paradise',
       alhamdulillah: 'Scales filled with reward',

@@ -180,11 +180,11 @@ const tr: TranslationDict = {
   dhikr: {
     descriptions: {
       subhanallah: "Allah'ı tesbih etmek",
-      alhamdulillah: "Hamd Allah'a mahsustur",
+      alhamdulillah: "Bizi ölümden sonra dirilten Allah'a hamd olsun; dönüş de O'nadır",
       allahuakbar: 'Allah en büyüktür',
       lailahaillallah: "Allah'tan başka ilah yoktur",
-      astaghfirullah: "Allah'tan bağışlanma dilerim",
-      lahawla: "Güç yalnız Allah'tandır",
+      astaghfirullah: "Allah'tan bağışlanma diler ve O'na tövbe ederim",
+      lahawla: "Allah'ın adıyla: Allah'a tevekkül ettim; güç yalnız Allah'tandır",
       subhanallahiwabihamdihi: "Allah'a hamd ve tesbih",
     },
     title: 'Zikir',
@@ -194,6 +194,9 @@ const tr: TranslationDict = {
     sourceLabel: 'Kaynak',
     copy: 'Kopyala',
     copied: 'Zikir kopyalandı',
+    listen: 'Dinle',
+    pause: 'Duraklat',
+    audioError: 'Ses oynatılamadı.',
     reward: {
       subhanallah: 'Cennette bir ağaç',
       alhamdulillah: 'Mizan sevapla dolar',

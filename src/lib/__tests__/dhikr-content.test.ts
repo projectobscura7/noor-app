@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DHIKR_CONTENT, dhikrOfTheDay } from '@/lib/dhikr-content';
 import en from '@/lib/i18n/locales/en';
@@ -18,6 +20,8 @@ describe('dhikr content', () => {
       expect(item.source).toBeTruthy();
       expect(dictionary.descriptions[item.id]).toBeTruthy();
       expect(dictionary.reward[item.id]).toBeTruthy();
+      expect(item.audioUrl).toBe(`/audio/dhikr/${item.id}.mp3`);
+      expect(existsSync(join(process.cwd(), 'public', item.audioUrl!))).toBe(true);
     }
   });
 

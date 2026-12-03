@@ -180,11 +180,11 @@ const az: TranslationDict = {
   dhikr: {
     descriptions: {
       subhanallah: 'Allahı tərifləmək',
-      alhamdulillah: 'Bütün həmd Allah üçündür',
+      alhamdulillah: 'Bizi ölümdən sonra dirildən Allaha həmd olsun; dönüş də Onadır',
       allahuakbar: 'Allah ən böyükdür',
       lailahaillallah: 'Allahdan başqa ilah yoxdur',
-      astaghfirullah: 'Allahdan bağışlanma diləyirəm',
-      lahawla: 'Güc yalnız Allahdandır',
+      astaghfirullah: 'Allahdan bağışlanma diləyir və Ona tövbə edirəm',
+      lahawla: 'Allahın adı ilə: Allaha təvəkkül etdim; güc yalnız Allahdandır',
       subhanallahiwabihamdihi: 'Allaha həmd və tərif',
     },
     title: 'Zikr',
@@ -194,6 +194,9 @@ const az: TranslationDict = {
     sourceLabel: 'Mənbə',
     copy: 'Kopyala',
     copied: 'Zikr kopyalandı',
+    listen: 'Dinlə',
+    pause: 'Dayandır',
+    audioError: 'Bu səsi oxutmaq mümkün olmadı.',
     reward: {
       subhanallah: 'Cənnətdə bir ağac',
       alhamdulillah: 'Mükafatla dolu tərəzilər',

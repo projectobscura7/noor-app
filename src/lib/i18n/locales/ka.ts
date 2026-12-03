@@ -180,11 +180,11 @@ const ka: TranslationDict = {
   dhikr: {
     descriptions: {
       subhanallah: 'ალლაჰის დიდება',
-      alhamdulillah: 'ყოველი ქება ალლაჰს ეკუთვნის',
+      alhamdulillah: 'ქება ალლაჰს, რომელმაც სიკვდილის შემდეგ გაგვაცოცხლა; დაბრუნებაც მისკენაა',
       allahuakbar: 'ალლაჰი უდიდესია',
       lailahaillallah: 'არ არის ღმერთი ალლაჰის გარდა',
-      astaghfirullah: 'ალლაჰს შენდობას ვთხოვ',
-      lahawla: 'ძალა მხოლოდ ალლაჰისგანაა',
+      astaghfirullah: 'ალლაჰს შენდობას ვთხოვ და მისკენ ვბრუნდები',
+      lahawla: 'ალლაჰის სახელით: ალლაჰს ვენდე; ძალა მხოლოდ ალლაჰისგანაა',
       subhanallahiwabihamdihi: 'დიდება და ქება ალლაჰს',
     },
     title: 'ზიქრი',
@@ -194,6 +194,9 @@ const ka: TranslationDict = {
     sourceLabel: 'წყარო',
     copy: 'კოპირება',
     copied: 'ზიქრი დაკოპირდა',
+    listen: 'მოსმენა',
+    pause: 'პაუზა',
+    audioError: 'აუდიოს დაკვრა ვერ მოხერხდა.',
     reward: {
       subhanallah: 'ხე სამოთავარეოში',
       alhamdulillah: 'საზღვარი საკმარისი საფასურითაა სავსე',
