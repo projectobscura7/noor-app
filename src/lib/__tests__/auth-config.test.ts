@@ -9,6 +9,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => {
+  // OAuth providers are registered only when both credentials exist; give the
+  // suite dummy values so the profile-mapping tests can reach them.
+  process.env.GOOGLE_CLIENT_ID = 'test-google-id';
+  process.env.GOOGLE_CLIENT_SECRET = 'test-google-secret';
+  process.env.GITHUB_CLIENT_ID = 'test-github-id';
+  process.env.GITHUB_CLIENT_SECRET = 'test-github-secret';
   function model() {
     return {
       findUnique: vi.fn(),

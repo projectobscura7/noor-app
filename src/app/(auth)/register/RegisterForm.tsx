@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Mail, Lock, User, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { GoogleIcon, GitHubIcon } from '@/components/icons/brand-icons';
-import { signIn } from 'next-auth/react';
+import { getProviders, signIn } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/request';
@@ -33,6 +33,17 @@ export default function RegisterForm() {
   const [error, setError] = useState<string | null>(null);
   const [devVerificationUrl, setDevVerificationUrl] = useState<string | null>(null);
   const [passwordStrength, setPasswordStrength] = useState(0);
+  const [socialProviders, setSocialProviders] = useState({ google: false, github: false });
+
+  // Only render OAuth buttons the server actually has credentials for.
+  useEffect(() => {
+    getProviders()
+      .then((providers) => {
+        const ids = providers ? Object.keys(providers) : [];
+        setSocialProviders({ google: ids.includes('google'), github: ids.includes('github') });
+      })
+      .catch(() => {});
+  }, []);
 
   const checkPasswordStrength = (pwd: string) => {
     let strength = 0;
@@ -308,35 +319,43 @@ export default function RegisterForm() {
         </Button>
       </form>
 
-      <div className="relative py-4">
-        <div className="absolute inset-0 flex items-center">
-          <span className="w-full border-t border-white/10" />
-        </div>
-        <div className="relative flex justify-center text-sm">
-          <span className="px-4 bg-[#0A0A0F]/80 text-white/30">{ta('orContinueWith')}</span>
-        </div>
-      </div>
+      {(socialProviders.google || socialProviders.github) && (
+        <>
+          <div className="relative py-4">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t border-white/10" />
+            </div>
+            <div className="relative flex justify-center text-sm">
+              <span className="px-4 bg-[#0A0A0F]/80 text-white/30">{ta('orContinueWith')}</span>
+            </div>
+          </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Button
-          variant="outline"
-          onClick={() => handleSocialLogin('google')}
-          disabled={isLoading}
-          className="h-11 bg-white/5 border-white/10 hover:bg-white/10 text-white"
-        >
-          <GoogleIcon className="w-5 h-5 me-2" />
-          Google
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => handleSocialLogin('github')}
-          disabled={isLoading}
-          className="h-11 bg-white/5 border-white/10 hover:bg-white/10 text-white"
-        >
-          <GitHubIcon className="w-5 h-5 me-2" />
-          GitHub
-        </Button>
-      </div>
+          <div className={`grid gap-3 ${socialProviders.google && socialProviders.github ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {socialProviders.google && (
+              <Button
+                variant="outline"
+                onClick={() => handleSocialLogin('google')}
+                disabled={isLoading}
+                className="h-11 bg-white/5 border-white/10 hover:bg-white/10 text-white"
+              >
+                <GoogleIcon className="w-5 h-5 me-2" />
+                Google
+              </Button>
+            )}
+            {socialProviders.github && (
+              <Button
+                variant="outline"
+                onClick={() => handleSocialLogin('github')}
+                disabled={isLoading}
+                className="h-11 bg-white/5 border-white/10 hover:bg-white/10 text-white"
+              >
+                <GitHubIcon className="w-5 h-5 me-2" />
+                GitHub
+              </Button>
+            )}
+          </div>
+        </>
+      )}
 
       <p className="text-center text-sm text-white/50 mt-6">
         {t('alreadyHaveAccount')}{' '}
