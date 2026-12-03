@@ -82,11 +82,15 @@ export default function NoorAppWrapper({
     }
   }, [initialView, setCurrentView]);
 
-  // URL → view (deep link or browser Back).
+  // URL → view (deep link or browser Back). This must run only when the
+  // pathname changes — depending on `currentView` made it fire after every
+  // in-app nav click and revert the view to the one implied by the old URL
+  // before the view→URL effect could push the new route. Read the live store
+  // value so the effect never closes over a stale view.
   useEffect(() => {
     const view = pathToView[pathname];
-    if (view && view !== currentView) setCurrentView(view);
-  }, [pathname, currentView, setCurrentView]);
+    if (view && view !== useNoorStore.getState().currentView) setCurrentView(view);
+  }, [pathname, setCurrentView]);
 
   // View → URL (bottom nav/sidebar). Skip the first render: the incoming URL
   // already determines the initial view.
