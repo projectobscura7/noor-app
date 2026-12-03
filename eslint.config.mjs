@@ -15,17 +15,6 @@ export default tseslint.config(
       "@typescript-eslint/prefer-as-const": "off",
       "@typescript-eslint/no-unused-disable-directive": "off",
       "@typescript-eslint/no-require-imports": "off",
-      // React rules
-      "react-hooks/exhaustive-deps": "off",
-      "react-hooks/purity": "off",
-      "react-hooks/rules-of-hooks": "off",
-      "react/no-unescaped-entities": "off",
-      "react/display-name": "off",
-      "react/prop-types": "off",
-      "react/react-in-jsx-scope": "off",
-      // Next.js rules
-      "@next/next/no-img-element": "off",
-      "@next/next/no-html-link-for-pages": "off",
       // General JavaScript rules
       "prefer-const": "off",
       "no-unused-vars": "off",
@@ -41,14 +30,6 @@ export default tseslint.config(
       "no-unreachable": "off",
       "no-useless-escape": "off",
       "no-useless-assignment": "off",
-      // React hooks rules
-      "react-hooks/set-state-in-effect": "off",
-      "react-hooks/immutability": "off",
-      "react-hooks/preserve-manual-memoization": "off",
-      "react-hooks/refs": "off",
-      "react-hooks/static-components": "off",
-      // React compiler rules
-      "react-compiler/react-compiler": "off",
     },
   },
   {
