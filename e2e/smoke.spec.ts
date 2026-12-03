@@ -50,6 +50,12 @@ test('bottom navigation opens the selected section', async ({ page }) => {
   await bottomNav.getByRole('button', { name: 'Qibla' }).click();
   await expect(page).toHaveURL(/\/en\/qibla$/);
   await expect(page.getByText('Qibla Direction')).toBeVisible();
+
+  // Dhikr left the bottom nav for the Library; Settings keeps it reachable.
+  await bottomNav.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: /^Dhikr/ }).click();
+  await expect(page).toHaveURL(/\/en\/dhikr$/);
+  await expect(page.getByText('Digital Dhikr Counter')).toBeVisible();
 });
 
 test('restores the persisted in-app locale without a hydration mismatch', async ({ page }) => {

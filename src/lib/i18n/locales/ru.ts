@@ -309,6 +309,7 @@ const ru: TranslationDict = {
     detectMyLocation: 'Определить моё местоположение',
     orSearchCity: 'или найдите город',
     prayerCalculation: 'Расчёт намаза',
+    dhikrDesc: 'Зикр и размышление',
     calculationMethod: 'Метод расчёта',
     asrMethod: 'Метод Аср (Ханафи / Шафи\'и)',
     timeFormat: 'Формат времени',

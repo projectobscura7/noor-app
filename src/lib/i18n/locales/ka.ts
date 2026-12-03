@@ -309,6 +309,7 @@ const ka: TranslationDict = {
     detectMyLocation: 'ჩემი მდებარეობის განსაზღვრა',
     orSearchCity: 'ან მოძებნეთ ქალაქი',
     prayerCalculation: 'ნამაზის გამოთვლა',
+    dhikrDesc: 'ზიქრი და ფიქრი',
     calculationMethod: 'გამოთვლის მეთოდი',
     asrMethod: 'ასრის მეთოდი (ჰანაფი / შაფიი)',
     timeFormat: 'დროის ფორმატი',

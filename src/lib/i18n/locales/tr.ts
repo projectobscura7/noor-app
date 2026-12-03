@@ -309,6 +309,7 @@ const tr: TranslationDict = {
     detectMyLocation: 'Konumumu Tespit Et',
     orSearchCity: 'veya bir şehir ara',
     prayerCalculation: 'Namaz Hesaplama',
+    dhikrDesc: 'Zikir ve tefekkür',
     calculationMethod: 'Hesaplama Yöntemi',
     asrMethod: 'İkindi Yöntemi (Hanefi / Şafii)',
     timeFormat: 'Zaman Biçimi',
