@@ -1,5 +1,6 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { sendEmail } from '@/lib/email';
 import { escapeHtml, getContactRecipient } from '@/lib/email-shared';
@@ -26,15 +27,12 @@ const schema = z.object({
 export async function POST(request: NextRequest) {
   try {
     if (!(await checkRateLimit(`contact:${getClientIp(request)}`, { limit: 3, windowMs: 60_000 }))) {
-      return NextResponse.json({ error: 'Too many requests. Please try again later.' }, { status: 429 });
+      return apiRateLimited('Too many requests. Please try again later.');
     }
 
     const parsed = await parseJsonBody(request, schema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'All fields are required and valid' },
-        { status: 400 }
-      );
+      return apiError('All fields are required and valid', 400);
     }
     const { name, email, subject, message, honeypot } = parsed.data;
 
@@ -70,7 +68,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: 'Message sent successfully. We\'ll get back to you soon!' });
   } catch (error) {
     log.error('contact form failed', { error });
-    return NextResponse.json({ error: 'Failed to send message. Please try again later.' }, { status: 500 });
+    return apiError('Failed to send message. Please try again later.', 500);
   }
 }
 

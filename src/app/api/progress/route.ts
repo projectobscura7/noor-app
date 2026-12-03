@@ -1,5 +1,6 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiDatabaseUnavailable, apiError, apiErrorWithDetails, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -36,26 +37,23 @@ export async function GET() {
     return NextResponse.json(progress, { headers: NO_STORE });
   } catch (error) {
     log.error('list failed', { error });
-    return NextResponse.json({ error: 'Failed to load progress' }, { status: 500 });
+    return apiError('Failed to load progress', 500);
   }
 }
 
 export async function POST(request: NextRequest) {
   // A6: throttle public writes (per IP, 60/min — progress updates are frequent)
   if (!(await checkRateLimit(`progress:${getClientIp(request)}`, { limit: 60 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
   const userId = await getSessionUserId();
   try {
     const parsed = await parseJsonBody(request, createSchema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
     const { surahNumber, ayahNumber } = parsed.data;
     const owner = await resolveDataOwner(userId);
@@ -109,6 +107,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     log.error('progress write failed', { error });
-    return NextResponse.json({ error: 'Failed to save progress' }, { status: 500 });
+    return apiError('Failed to save progress', 500);
   }
 }

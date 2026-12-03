@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiErrorWithDetails, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { getDb, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -33,7 +34,7 @@ const schema = z
 export async function POST(request: NextRequest) {
   try {
     if (!(await checkRateLimit(`feedback:${getClientIp(request)}`, { limit: 10, windowMs: 60_000 }))) {
-      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+      return apiRateLimited();
     }
 
     // Separate parse so a malformed body is a 400, not a 500.
@@ -41,15 +42,12 @@ export async function POST(request: NextRequest) {
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+      return apiError('Invalid JSON body', 400);
     }
 
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
     const { type, title, content, email, url, userAgent, rating, honeypot } = parsed.data;
 
@@ -60,7 +58,7 @@ export async function POST(request: NextRequest) {
 
     const db = getDb();
     if (!(await isDbAvailable())) {
-      return NextResponse.json({ error: 'Service temporarily unavailable' }, { status: 503 });
+      return apiError('Service temporarily unavailable', 503);
     }
 
     // F023: userId comes from the session, never from the request body.
@@ -85,6 +83,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: 'Feedback submitted successfully', id: feedback.id });
   } catch (error) {
     log.error('feedback submit failed', { error });
-    return NextResponse.json({ error: 'Failed to submit feedback' }, { status: 500 });
+    return apiError('Failed to submit feedback', 500);
   }
 }

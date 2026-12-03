@@ -1,5 +1,6 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { getDb } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -22,18 +23,15 @@ export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req);
     if (!(await checkRateLimit(`reset:send:${ip}`, { limit: 3, windowMs: 3600_000 }))) {
-      return NextResponse.json({ error: 'Too many requests. Please try again later.' }, { status: 429 });
+      return apiRateLimited('Too many requests. Please try again later.');
     }
     if (process.env.NODE_ENV === 'production' && !isEmailConfigured()) {
-      return NextResponse.json(
-        { error: 'Password reset email is temporarily unavailable. Please try again later.' },
-        { status: 503 }
-      );
+      return apiError('Password reset email is temporarily unavailable. Please try again later.', 503);
     }
 
     const parsed = await parseJsonBody(req, schema);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });
+      return apiError('Invalid email address', 400);
     }
     const { email } = parsed.data;
 
@@ -76,6 +74,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     log.error('forgot-password failed', { error: err });
-    return NextResponse.json({ error: 'Failed to send reset email' }, { status: 500 });
+    return apiError('Failed to send reset email', 500);
   }
 }

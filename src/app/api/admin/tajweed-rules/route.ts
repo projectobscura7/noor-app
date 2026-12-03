@@ -1,6 +1,7 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { requireAdmin } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiDatabaseUnavailable, apiError, apiErrorWithDetails, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { db, isDbAvailable } from '@/lib/db';
@@ -27,7 +28,7 @@ const upsertSchema = z
 
 async function checkDb() {
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
   return null;
 }
@@ -57,7 +58,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ rules }, { headers: NO_STORE });
   } catch (error) {
     log.error('tajweed rules fetch failed', { error });
-    return NextResponse.json({ error: 'Failed to fetch tajweed rules' }, { status: 500 });
+    return apiError('Failed to fetch tajweed rules', 500);
   }
 }
 
@@ -70,16 +71,13 @@ export async function POST(request: NextRequest) {
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:tajweed:post:${ip}`, { limit: 60, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   try {
     const parsed = await parseJsonBody(request, upsertSchema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
     const { id, label, labelAr, color, description, isActive = true, sortOrder = 0 } = parsed.data;
 
@@ -95,10 +93,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ rule }, { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      return NextResponse.json({ error: 'Tajweed rule with this id already exists' }, { status: 409 });
+      return apiError('Tajweed rule with this id already exists', 409);
     }
     log.error('tajweed rule upsert failed', { error });
-    return NextResponse.json({ error: 'Failed to create/update tajweed rule' }, { status: 500 });
+    return apiError('Failed to create/update tajweed rule', 500);
   }
 }
 
@@ -111,14 +109,14 @@ export async function DELETE(request: NextRequest) {
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:tajweed:delete:${ip}`, { limit: 30, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   const { searchParams } = new URL(request.url);
   const id = searchParams.get('id');
 
   if (!id || id.length > 10) {
-    return NextResponse.json({ error: 'id is required' }, { status: 400 });
+    return apiError('id is required', 400);
   }
 
   try {
@@ -128,9 +126,9 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-      return NextResponse.json({ error: 'Tajweed rule not found' }, { status: 404 });
+      return apiError('Tajweed rule not found', 404);
     }
     log.error('tajweed rule delete failed', { error });
-    return NextResponse.json({ error: 'Failed to delete tajweed rule' }, { status: 500 });
+    return apiError('Failed to delete tajweed rule', 500);
   }
 }

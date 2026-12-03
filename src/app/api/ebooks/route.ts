@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { db, isDbAvailable } from '@/lib/db';
@@ -162,14 +163,14 @@ export async function GET(request: Request) {
 export async function POST(request: NextRequest) {
   // Download tracking — no auth required, but rate limited (A6, 30/min per IP)
   if (!(await checkRateLimit(`ebook-dl:${getClientIp(request)}`, { limit: 30 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   let parsed: z.infer<typeof downloadSchema>;
   try {
     parsed = downloadSchema.parse(await request.json());
   } catch {
-    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+    return apiError('Invalid request', 400);
   }
 
   if (!(await isDbAvailable())) {
@@ -185,9 +186,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-      return NextResponse.json({ error: 'Ebook not found' }, { status: 404 });
+      return apiError('Ebook not found', 404);
     }
     log.error('download tracking failed', { error });
-    return NextResponse.json({ error: 'Failed to track download' }, { status: 500 });
+    return apiError('Failed to track download', 500);
   }
 }

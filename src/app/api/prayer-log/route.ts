@@ -1,5 +1,6 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiErrorWithDetails, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest) {
 
   // Validate date shapes to avoid garbage in the query
   if ((from && !dateRe.test(from)) || (to && !dateRe.test(to))) {
-    return NextResponse.json({ error: 'Invalid date format (YYYY-MM-DD)' }, { status: 400 });
+    return apiError('Invalid date format (YYYY-MM-DD)', 400);
   }
 
   try {
@@ -70,7 +71,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(logs, { headers: NO_STORE });
   } catch (error) {
     log.error('fetch failed', { error });
-    return NextResponse.json({ error: 'Failed to fetch prayer log' }, { status: 500 });
+    return apiError('Failed to fetch prayer log', 500);
   }
 }
 
@@ -78,7 +79,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   // A6: throttle public writes (per IP, 30/min)
   if (!(await checkRateLimit(`prayer-log:${getClientIp(request)}`, { limit: 30 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
   if (!(await isDbAvailable())) {
     return NextResponse.json({ success: true, persisted: false });
@@ -88,10 +89,7 @@ export async function POST(request: NextRequest) {
   try {
     const parsed = await parseJsonBody(request, postSchema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
     const { date } = parsed.data;
     const owner = await resolveDataOwner(userId);
@@ -156,6 +154,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(record, { headers: NO_STORE });
   } catch (error) {
     log.error('upsert failed', { error });
-    return NextResponse.json({ error: 'Failed to save prayer log' }, { status: 500 });
+    return apiError('Failed to save prayer log', 500);
   }
 }

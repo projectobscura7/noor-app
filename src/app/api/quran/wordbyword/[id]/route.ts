@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError } from '@/lib/api-response';
 import { QURAN_API_BASE } from '@/lib/api-config';
 import { cachedJson } from '@/lib/kv';
 import { cdnCacheHeaders } from '@/lib/cache-headers';
@@ -20,7 +21,7 @@ export async function GET(
   const surahNumber = parseInt(id);
 
   if (isNaN(surahNumber) || surahNumber < 1 || surahNumber > 114) {
-    return NextResponse.json({ error: 'Invalid surah number' }, { status: 400 });
+    return apiError('Invalid surah number', 400);
   }
 
   const { searchParams } = new URL(request.url);
@@ -44,9 +45,6 @@ export async function GET(
   } catch (error) {
     const status = (error as { upstreamStatus?: number }).upstreamStatus ?? 500;
     log.error('word-by-word failed', { id, error });
-    return NextResponse.json(
-      { error: 'Failed to fetch word-by-word data' },
-      { status }
-    );
+    return apiError('Failed to fetch word-by-word data', status);
   }
 }

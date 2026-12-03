@@ -5,6 +5,7 @@
  * for the whole file) with Range support so downloads can resume.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { createReadStream } from 'fs';
 import { stat } from 'fs/promises';
 import { Readable } from 'stream';
@@ -20,7 +21,7 @@ export const maxDuration = 60;
 export async function GET(request: NextRequest) {
   // 31 MB per request — cap the damage from a download loop.
   if (!(await checkRateLimit(`download-zip:${getClientIp(request)}`, { limit: 30, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   const zipPath = join(process.cwd(), 'public', 'noor-app.zip');
@@ -31,15 +32,15 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       // Archive intentionally absent (e.g. not regenerated) — actionable 404.
-      return NextResponse.json({ error: 'Archive not available' }, { status: 404 });
+      return apiError('Archive not available', 404);
     }
     log.error('zip stat failed', { error });
-    return NextResponse.json({ error: 'Failed to read archive' }, { status: 500 });
+    return apiError('Failed to read archive', 500);
   }
 
   const total = fileStat.size;
   if (total === 0) {
-    return NextResponse.json({ error: 'Archive is empty' }, { status: 503 });
+    return apiError('Archive is empty', 503);
   }
 
   let start = 0;
@@ -101,6 +102,6 @@ export async function GET(request: NextRequest) {
     return new NextResponse(webStream, { status, headers });
   } catch (error) {
     log.error('zip stream failed', { error });
-    return NextResponse.json({ error: 'Failed to stream archive' }, { status: 500 });
+    return apiError('Failed to stream archive', 500);
   }
 }

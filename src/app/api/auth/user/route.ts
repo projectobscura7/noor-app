@@ -1,5 +1,6 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiErrorWithDetails, apiRateLimited, apiUnauthorized } from '@/lib/api-response';
 import { getServerSession } from 'next-auth';
 import { z } from 'zod';
 import { authOptions } from '@/lib/auth';
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
     const session = await getSession(req);
     const userId = session?.user?.id;
     if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return apiUnauthorized();
     }
 
     const db = getDb();
@@ -65,13 +66,13 @@ export async function GET(req: NextRequest) {
     });
 
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return apiError('User not found', 404);
     }
 
     return NextResponse.json({ user }, { headers: NO_STORE });
   } catch (err) {
     log.error('user GET failed', { error: err });
-    return NextResponse.json({ error: 'Failed to fetch profile' }, { status: 500 });
+    return apiError('Failed to fetch profile', 500);
   }
 }
 
@@ -80,24 +81,24 @@ export async function PATCH(req: NextRequest) {
     const session = await getSession(req);
     const userId = session?.user?.id;
     if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return apiUnauthorized();
     }
 
     const ip = getClientIp(req);
     if (!(await checkRateLimit(`user:update:${ip}`, { limit: 20, windowMs: 60_000 }))) {
-      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+      return apiRateLimited();
     }
 
     const parsed = await parseJsonBody(req, patchSchema);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid request', details: parsed.error.issues.map(i => i.message) }, { status: 400 });
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map(i => i.message), 400);
     }
     const { name, image, preferences, currentPassword, newPassword } = parsed.data;
 
     const db = getDb();
     const user = await db.user.findUnique({ where: { id: userId } });
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return apiError('User not found', 404);
     }
 
     const updateData: Record<string, unknown> = {};
@@ -116,16 +117,16 @@ export async function PATCH(req: NextRequest) {
 
     if (currentPassword !== undefined && newPassword !== undefined) {
       if (!user.passwordHash) {
-        return NextResponse.json({ error: 'Cannot change password for social login accounts' }, { status: 400 });
+        return apiError('Cannot change password for social login accounts', 400);
       }
       if (!(await verifyPassword(currentPassword, user.passwordHash))) {
-        return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 });
+        return apiError('Current password is incorrect', 400);
       }
       updateData.passwordHash = await hashPassword(newPassword);
     }
 
     if (Object.keys(updateData).length === 0) {
-      return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+      return apiError('No valid fields to update', 400);
     }
 
     const updatedUser = await db.user.update({
@@ -154,7 +155,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ user: updatedUser });
   } catch (err) {
     log.error('user PATCH failed', { error: err });
-    return NextResponse.json({ error: 'Failed to update profile' }, { status: 500 });
+    return apiError('Failed to update profile', 500);
   }
 }
 
@@ -163,35 +164,35 @@ export async function DELETE(req: NextRequest) {
     const session = await getSession(req);
     const userId = session?.user?.id;
     if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return apiUnauthorized();
     }
 
     const ip = getClientIp(req);
     if (!(await checkRateLimit(`user:delete:${ip}`, { limit: 2, windowMs: 3600_000 }))) {
-      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+      return apiRateLimited();
     }
 
     const parsed = await parseJsonBody(req, deleteSchema);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid request', details: parsed.error.issues.map(i => i.message) }, { status: 400 });
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map(i => i.message), 400);
     }
     const { password, confirm } = parsed.data;
     if (!confirm) {
-      return NextResponse.json({ error: 'Please confirm account deletion' }, { status: 400 });
+      return apiError('Please confirm account deletion', 400);
     }
 
     const db = getDb();
     const user = await db.user.findUnique({ where: { id: userId } });
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return apiError('User not found', 404);
     }
 
     if (user.passwordHash) {
       if (!password) {
-        return NextResponse.json({ error: 'Password required for deletion' }, { status: 400 });
+        return apiError('Password required for deletion', 400);
       }
       if (!(await verifyPassword(password, user.passwordHash))) {
-        return NextResponse.json({ error: 'Incorrect password' }, { status: 400 });
+        return apiError('Incorrect password', 400);
       }
     }
 
@@ -200,6 +201,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ success: true, message: 'Account deleted' });
   } catch (err) {
     log.error('user DELETE failed', { error: err });
-    return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
+    return apiError('Failed to delete account', 500);
   }
 }

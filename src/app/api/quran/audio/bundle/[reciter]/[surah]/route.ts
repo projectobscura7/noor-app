@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import {
   getAyahCount,
   getAbsoluteAyahNumber,
@@ -138,18 +139,18 @@ export async function GET(
 
   // Whole-surah downloads relay hundreds of MB from upstream.
   if (!(await checkRateLimit(`audio-bundle:${getClientIp(request)}`, { limit: 10, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   if (!isKnownReciter(reciter)) {
-    return NextResponse.json({ error: 'Unknown reciter' }, { status: 400 });
+    return apiError('Unknown reciter', 400);
   }
   if (!/^\d{1,3}$/.test(surah)) {
-    return NextResponse.json({ error: 'Invalid surah' }, { status: 400 });
+    return apiError('Invalid surah', 400);
   }
   const surahNumber = Number(surah);
   if (surahNumber < 1 || surahNumber > 114) {
-    return NextResponse.json({ error: 'Invalid surah' }, { status: 400 });
+    return apiError('Invalid surah', 400);
   }
 
   const qualityParam = request.nextUrl.searchParams.get('quality');
@@ -157,7 +158,7 @@ export async function GET(
   if (qualityParam !== null) {
     const parsed = Number(qualityParam);
     if (!(VALID_QUALITIES as readonly number[]).includes(parsed)) {
-      return NextResponse.json({ error: 'Invalid quality' }, { status: 400 });
+      return apiError('Invalid quality', 400);
     }
     qualityOverride = parsed;
   }
@@ -170,7 +171,7 @@ export async function GET(
   let targets: number[];
   if (onlyParam !== null) {
     if (onlyParam.length > 4096) {
-      return NextResponse.json({ error: 'only list too long' }, { status: 400 });
+      return apiError('only list too long', 400);
     }
     const wanted = new Set<number>();
     for (const part of onlyParam.split(',')) {
@@ -181,7 +182,7 @@ export async function GET(
     }
     targets = [...wanted].sort((a, b) => a - b);
     if (targets.length === 0) {
-      return NextResponse.json({ error: 'No valid ayahs' }, { status: 400 });
+      return apiError('No valid ayahs', 400);
     }
   } else {
     targets = Array.from({ length: ayahCount }, (_, i) => i + 1);

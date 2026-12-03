@@ -1,5 +1,6 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { getDb } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -19,12 +20,12 @@ export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req);
     if (!(await checkRateLimit(`reset:check:${ip}`, { limit: 10, windowMs: 60_000 }))) {
-      return NextResponse.json({ error: 'Too many requests. Please wait a minute.' }, { status: 429 });
+      return apiRateLimited('Too many requests. Please wait a minute.');
     }
 
     const parsed = await parseJsonBody(req, schema);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid token or password' }, { status: 400 });
+      return apiError('Invalid token or password', 400);
     }
     const { token, password } = parsed.data;
 
@@ -36,13 +37,13 @@ export async function POST(req: NextRequest) {
     });
 
     if (!resetToken) {
-      return NextResponse.json({ error: 'Invalid or expired reset link' }, { status: 400 });
+      return apiError('Invalid or expired reset link', 400);
     }
     if (resetToken.used) {
-      return NextResponse.json({ error: 'This reset link has already been used' }, { status: 400 });
+      return apiError('This reset link has already been used', 400);
     }
     if (new Date() > resetToken.expires) {
-      return NextResponse.json({ error: 'Reset link has expired. Request a new one.' }, { status: 400 });
+      return apiError('Reset link has expired. Request a new one.', 400);
     }
 
     const passwordHash = await hashPassword(password);
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (!claimed) {
-      return NextResponse.json({ error: 'Reset link has expired or was already used' }, { status: 400 });
+      return apiError('Reset link has expired or was already used', 400);
     }
 
     // Password reset invalidates every existing session (F040).
@@ -75,6 +76,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, message: 'Password reset successfully' });
   } catch (err) {
     log.error('reset-password failed', { error: err });
-    return NextResponse.json({ error: 'Failed to reset password' }, { status: 500 });
+    return apiError('Failed to reset password', 500);
   }
 }

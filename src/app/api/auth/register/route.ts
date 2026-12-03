@@ -1,5 +1,6 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiDatabaseUnavailable, apiError, apiErrorWithDetails, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { hashPassword } from '@/lib/password';
@@ -24,27 +25,21 @@ const schema = z.object({
 
 export async function POST(request: NextRequest) {
   if (!(await checkRateLimit(`register:${getClientIp(request)}`, { limit: 5 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
   // Fail before creating an account that can never be verified. In
   // development the route still works and returns a dev verification link.
   if (process.env.NODE_ENV === 'production' && !isEmailConfigured()) {
-    return NextResponse.json(
-      { error: 'Email delivery is not configured. Registration is temporarily unavailable.' },
-      { status: 503 }
-    );
+    return apiError('Email delivery is not configured. Registration is temporarily unavailable.', 503);
   }
 
   try {
     const parsed = await parseJsonBody(request, schema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
     const { email, password, name } = parsed.data;
 
@@ -52,10 +47,7 @@ export async function POST(request: NextRequest) {
 
     if (existing) {
       if (existing.emailVerified) {
-        return NextResponse.json(
-          { error: 'An account with this email already exists' },
-          { status: 409 }
-        );
+        return apiError('An account with this email already exists', 409);
       }
 
       // Account exists but is not verified. Whoever clicks the verification
@@ -92,10 +84,7 @@ export async function POST(request: NextRequest) {
           log.warn('verification email not delivered; returning development link', { error });
         } else {
           log.error('verification email failed (resend)', { error });
-          return NextResponse.json(
-            { error: 'Verification email could not be sent. Please try again later.' },
-            { status: 502 }
-          );
+          return apiError('Verification email could not be sent. Please try again later.', 502);
         }
       }
 
@@ -138,10 +127,7 @@ export async function POST(request: NextRequest) {
         log.warn('verification email not delivered; returning development link', { error });
       } else {
         log.error('verification email failed after successful registration', { error });
-        return NextResponse.json(
-          { error: 'Account created, but the verification email could not be sent. Please try again later.' },
-          { status: 502 }
-        );
+        return apiError('Account created, but the verification email could not be sent. Please try again later.', 502);
       }
     }
 
@@ -151,6 +137,6 @@ export async function POST(request: NextRequest) {
     );
   } catch (error) {
     log.error('registration failed', { error });
-    return NextResponse.json({ error: 'Registration failed' }, { status: 500 });
+    return apiError('Registration failed', 500);
   }
 }

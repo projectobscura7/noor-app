@@ -1,6 +1,7 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { requireAdmin } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiErrorWithDetails, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { getJobQueue, initializeJobHandlers } from '@/lib/job-queue';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -57,7 +58,7 @@ function requireAuth(request: NextRequest) {
 
 async function rateLimit(request: NextRequest, key: string, limit: number): Promise<NextResponse | null> {
   if (!(await checkRateLimit(`${key}:${getClientIp(request)}`, { limit, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
   return null;
 }
@@ -85,7 +86,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ stats });
   } catch (error) {
     log.error('jobs stats failed', { error });
-    return NextResponse.json({ error: 'Failed to load job stats' }, { status: 500 });
+    return apiError('Failed to load job stats', 500);
   }
 }
 
@@ -100,10 +101,7 @@ export async function POST(request: NextRequest) {
   try {
     const parsed = await parseJsonBody(request, enqueueSchema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
     const { type, payload, priority, maxAttempts, scheduledAt } = parsed.data;
 
@@ -117,7 +115,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ jobId });
   } catch (error) {
     log.error('job enqueue failed', { error });
-    return NextResponse.json({ error: 'Failed to enqueue job' }, { status: 500 });
+    return apiError('Failed to enqueue job', 500);
   }
 }
 
@@ -133,17 +131,17 @@ export async function DELETE(request: NextRequest) {
     const jobId = searchParams.get('jobId');
 
     if (!jobId || jobId.length > 64) {
-      return NextResponse.json({ error: 'jobId is required' }, { status: 400 });
+      return apiError('jobId is required', 400);
     }
 
     const cancelled = await queue.cancelJob(jobId);
     if (!cancelled) {
-      return NextResponse.json({ error: 'Job not found or cannot be cancelled' }, { status: 404 });
+      return apiError('Job not found or cannot be cancelled', 404);
     }
 
     return NextResponse.json({ success: true });
   } catch (error) {
     log.error('job cancel failed', { error });
-    return NextResponse.json({ error: 'Failed to cancel job' }, { status: 500 });
+    return apiError('Failed to cancel job', 500);
   }
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiNotFound, apiRateLimited } from '@/lib/api-response';
 import { db, isDbAvailable } from '@/lib/db';
 import { createReadStream } from 'fs';
 import { stat } from 'fs/promises';
@@ -64,12 +65,12 @@ export async function GET(
 ) {
   // F018/F178: unthrottled streaming was an open bandwidth relay.
   if (!(await checkRateLimit(`ebook-stream:${getClientIp(request)}`, { limit: 60, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   const { id } = await params;
   if (!id || id.length > 64) {
-    return NextResponse.json({ error: 'Invalid id' }, { status: 400 });
+    return apiError('Invalid id', 400);
   }
 
   let ebook: { id: string; title: string; fileName: string; fileUrl: string; mimeType: string } | null = null;
@@ -82,7 +83,7 @@ export async function GET(
     const s = STATIC_EBOOKS.find(b => b.id === id);
     if (s) ebook = { id: s.id, title: s.title, fileName: s.fileName, fileUrl: s.fileUrl, mimeType: 'application/pdf' };
   }
-  if (!ebook || !ebook.fileUrl) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (!ebook || !ebook.fileUrl) return apiNotFound();
 
   const range = request.headers.get('range');
 
@@ -92,7 +93,7 @@ export async function GET(
       // D2: containment check before opening the file (defense in depth)
       const filePath = resolveInsidePublic(ebook.fileUrl);
       if (!filePath) {
-        return NextResponse.json({ error: 'Invalid stored path' }, { status: 400 });
+        return apiError('Invalid stored path', 400);
       }
       const fileStat = await stat(filePath);
       const total = fileStat.size;
@@ -136,7 +137,7 @@ export async function GET(
       return new NextResponse(webStream, { status, headers });
     } catch (error) {
       log.error('local stream failed', { id, error });
-      return NextResponse.json({ error: 'File not readable' }, { status: 500 });
+      return apiError('File not readable', 500);
     }
   }
 
@@ -155,14 +156,14 @@ export async function GET(
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       if (!isAllowedEbookUrl(url)) {
         clearTimeout(timeout);
-        return NextResponse.json({ error: 'URL not allowed' }, { status: 403 });
+        return apiError('URL not allowed', 403);
       }
       upstreamRes = await fetch(url, { headers: upstreamHeaders, redirect: 'manual', signal: controller.signal });
       if (upstreamRes.status >= 300 && upstreamRes.status < 400) {
         const location = upstreamRes.headers.get('location');
         if (!location) {
           clearTimeout(timeout);
-          return NextResponse.json({ error: 'Upstream redirect without location' }, { status: 502 });
+          return apiError('Upstream redirect without location', 502);
         }
         url = new URL(location, url).toString();
         continue;
@@ -170,10 +171,10 @@ export async function GET(
       break;
     }
     clearTimeout(timeout);
-    if (!upstreamRes) return NextResponse.json({ error: 'Upstream unreachable' }, { status: 502 });
+    if (!upstreamRes) return apiError('Upstream unreachable', 502);
     if (!upstreamRes.ok && upstreamRes.status !== 206) {
       log.warn('upstream error', { id, status: upstreamRes.status });
-      return NextResponse.json({ error: `Upstream ${upstreamRes.status}` }, { status: 502 });
+      return apiError(`Upstream ${upstreamRes.status}`, 502);
     }
     const headers = new Headers();
     headers.set('Content-Type', ebook.mimeType || 'application/pdf');
@@ -188,12 +189,12 @@ export async function GET(
     if (cr) headers.set('Content-Range', cr); if (cl) headers.set('Content-Length', cl);
     // D2: pass the upstream body through unbuffered
     if (!upstreamRes.body) {
-      return NextResponse.json({ error: 'Upstream returned no body' }, { status: 502 });
+      return apiError('Upstream returned no body', 502);
     }
     return new NextResponse(upstreamRes.body, { status: upstreamRes.status, headers });
   } catch (error: any) {
-    if (error?.name === 'AbortError') return NextResponse.json({ error: 'Timeout' }, { status: 504 });
+    if (error?.name === 'AbortError') return apiError('Timeout', 504);
     log.error('upstream fetch failed', { id, error });
-    return NextResponse.json({ error: 'Fetch failed' }, { status: 502 });
+    return apiError('Fetch failed', 502);
   }
 }

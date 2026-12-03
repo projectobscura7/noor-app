@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited, apiUnauthorized } from '@/lib/api-response';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getDb } from '@/lib/db';
@@ -17,32 +18,32 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const session = await getServerSession(authOptions);
     const userId = session?.user?.id;
     if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return apiUnauthorized();
     }
 
     const { id } = await params;
     if (!id || typeof id !== 'string' || id.length > 64) {
-      return NextResponse.json({ error: 'Invalid session id' }, { status: 400 });
+      return apiError('Invalid session id', 400);
     }
 
     const ip = getClientIp(req);
     if (!(await checkRateLimit(`sessions:revoke:${ip}`, { limit: 20, windowMs: 60_000 }))) {
-      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+      return apiRateLimited();
     }
 
     const db = getDb();
     const target = await db.userSession.findUnique({ where: { id } });
 
     if (!target) {
-      return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+      return apiError('Session not found', 404);
     }
 
     if (target.userId !== userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+      return apiError('Unauthorized', 403);
     }
 
     if (target.revokedAt) {
-      return NextResponse.json({ error: 'Session already revoked' }, { status: 400 });
+      return apiError('Session already revoked', 400);
     }
 
     await db.userSession.update({
@@ -53,6 +54,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return NextResponse.json({ success: true, message: 'Session revoked' });
   } catch (err) {
     log.error('session revoke failed', { error: err });
-    return NextResponse.json({ error: 'Failed to revoke session' }, { status: 500 });
+    return apiError('Failed to revoke session', 500);
   }
 }

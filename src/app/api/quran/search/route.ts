@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiRateLimited } from '@/lib/api-response';
 
 import { QURAN_API_BASE } from '@/lib/api-config';
 import { getCachedJson, setCachedJson } from '@/lib/kv';
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   // Arbitrary query strings are part of the shared cache key; throttle before
   // they can mint unbounded upstream calls and Redis entries.
   if (!(await checkRateLimit(`quran-search:${getClientIp(request)}`, { limit: 30, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   const { searchParams } = new URL(request.url);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { fetchStreamWithFailover } from '@/lib/fetch-with-failover';
 import {
   getAyahCount,
@@ -40,21 +41,21 @@ export async function GET(
   const { folder, file } = await params;
 
   if (!(await checkRateLimit(`audio-everyayah:${getClientIp(request)}`, { limit: 120, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   if (!/^[a-zA-Z0-9_-]+$/.test(folder)) {
-    return NextResponse.json({ error: 'Invalid folder' }, { status: 400 });
+    return apiError('Invalid folder', 400);
   }
   if (!/^\d{6}$/.test(file)) {
-    return NextResponse.json({ error: 'Invalid file (use SSSAAA)' }, { status: 400 });
+    return apiError('Invalid file (use SSSAAA)', 400);
   }
 
   const surah = Number(file.slice(0, 3));
   const ayahInSurah = Number(file.slice(3));
   const ayahCount = getAyahCount(surah);
   if (ayahCount === 0 || ayahInSurah < 1 || ayahInSurah > ayahCount) {
-    return NextResponse.json({ error: 'Invalid surah/ayah' }, { status: 400 });
+    return apiError('Invalid surah/ayah', 400);
   }
 
   // Direct archive storage nodes are ~3x faster than archive.org/download
@@ -79,7 +80,7 @@ export async function GET(
 
   if (!result || !result.body) {
     log.error('audio source failed', { folder, file, range: request.headers.get('range') ?? null });
-    return NextResponse.json({ error: 'Audio source failed' }, { status: 502 });
+    return apiError('Audio source failed', 502);
   }
 
   // Some CDN bitrates respond as octet-stream; normalize so the player and the

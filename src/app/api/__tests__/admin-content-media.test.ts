@@ -327,7 +327,7 @@ describe('DELETE /api/admin/media', () => {
 
     const res = await mediaDelete(req('/api/admin/media?id=m1', { method: 'DELETE' }, true));
     expect(res.status).toBe(500);
-    expect((await res.json()).success).toBe(false);
+    expect(await res.json()).toEqual({ error: 'Delete failed' });
   });
 });
 
@@ -425,7 +425,7 @@ describe('PUT /api/admin/settings', () => {
 
     const res = await settingsPut(putJson('/api/admin/settings', { site_name: 'X' }, true));
     expect(res.status).toBe(500);
-    expect((await res.json()).success).toBe(false);
+    expect(await res.json()).toEqual({ error: 'Failed to update settings' });
   });
 });
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { AUDIO_CDN_BASE, EVERYAYAH_BASE, VERSES_AUDIO_BASE } from '@/lib/api-config';
 import { fetchStreamWithFailover } from '@/lib/fetch-with-failover';
 import { getSurahAndAyah } from '@/lib/audio-cache';
@@ -42,25 +43,25 @@ export async function GET(
   const { reciter, ayah: ayahStr } = await params;
 
   if (!(await checkRateLimit(`audio-ayah:${getClientIp(request)}`, { limit: 300, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   const ayahNum = Number(ayahStr);
   if (!Number.isInteger(ayahNum) || ayahNum < 1 || ayahNum > 6236) {
-    return NextResponse.json({ error: 'Invalid ayah number' }, { status: 400 });
+    return apiError('Invalid ayah number', 400);
   }
 
   // Reciter allowlist (F054): only known ar.* ids with a configured upstream
   // (plus everyayah failover) are proxied. Previously any `ar.<junk>` was
   // forwarded to the CDN. To add a reciter, extend ISLAMIC_TO_EVERYAYAH.
   if (!Object.prototype.hasOwnProperty.call(ISLAMIC_TO_EVERYAYAH, reciter)) {
-    return NextResponse.json({ error: 'Unknown reciter' }, { status: 400 });
+    return apiError('Unknown reciter', 400);
   }
 
   const { searchParams } = new URL(request.url);
   const quality = parseInt(searchParams.get('quality') || '128', 10);
   if (quality !== 64 && quality !== 128) {
-    return NextResponse.json({ error: 'Invalid quality (use 64 or 128)' }, { status: 400 });
+    return apiError('Invalid quality (use 64 or 128)', 400);
   }
 
   // Build failover URL list
@@ -90,13 +91,13 @@ export async function GET(
   });
 
   if (!result || !result.body) {
-    return NextResponse.json({ error: 'All audio sources failed' }, { status: 502 });
+    return apiError('All audio sources failed', 502);
   }
 
   // Only serve real audio: anything else (HTML/JS from a compromised or
   // mistyped upstream) would be edge-cached immutable for 7 days (F054).
   if (!result.contentType || !result.contentType.toLowerCase().startsWith('audio/')) {
-    return NextResponse.json({ error: 'Upstream returned non-audio content' }, { status: 502 });
+    return apiError('Upstream returned non-audio content', 502);
   }
 
   const headers: Record<string, string> = {

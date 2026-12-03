@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { requireAdmin } from '@/lib/api-helpers';
 import { db, isDbAvailable } from '@/lib/db';
 import { basename } from 'path';
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(media, { headers: NO_STORE });
   } catch (error) {
     log.error('media list failed', { error });
-    return NextResponse.json({ error: 'Failed to fetch media' }, { status: 500 });
+    return apiError('Failed to fetch media', 500);
   }
 }
 
@@ -58,12 +59,12 @@ export async function POST(request: NextRequest) {
   if (denied) return denied;
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'File uploads require a persistent database' }, { status: 503 });
+    return apiError('File uploads require a persistent database', 503);
   }
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:media:upload:${ip}`, { limit: 20, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   try {
@@ -74,34 +75,28 @@ export async function POST(request: NextRequest) {
     const rawFolder = (formData.get('folder') as string) || 'uploads';
 
     if (!file) {
-      return NextResponse.json({ error: 'No file provided' }, { status: 400 });
+      return apiError('No file provided', 400);
     }
 
     // ── A2: sanitize folder against traversal + allowlist ──
     const folder = basename(rawFolder.replace(/\\/g, '/'));
     if (!ALLOWED_FOLDERS.has(folder)) {
-      return NextResponse.json(
-        { error: `Invalid folder. Allowed: ${[...ALLOWED_FOLDERS].join(', ')}` },
-        { status: 400 }
-      );
+      return apiError(`Invalid folder. Allowed: ${[...ALLOWED_FOLDERS].join(', ')}`, 400);
     }
 
     // ── A2: size limit ──
     if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json({ error: 'File size must be under 20MB' }, { status: 400 });
+      return apiError('File size must be under 20MB', 400);
     }
 
     // ── A2: extension + MIME allowlist ──
     const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
     if (!ALLOWED_EXTENSIONS.has(ext)) {
-      return NextResponse.json(
-        { error: 'Invalid file type. Allowed: JPG, PNG, WEBP, GIF, PDF, EPUB' },
-        { status: 400 }
-      );
+      return apiError('Invalid file type. Allowed: JPG, PNG, WEBP, GIF, PDF, EPUB', 400);
     }
     const mime = file.type || 'application/octet-stream';
     if (!ALLOWED_MIME_PREFIXES.some((p) => mime.startsWith(p))) {
-      return NextResponse.json({ error: 'Invalid MIME type' }, { status: 400 });
+      return apiError('Invalid MIME type', 400);
     }
 
     const bytes = await file.arrayBuffer();
@@ -129,10 +124,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(mediaFile, { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message === 'Path traversal detected') {
-      return NextResponse.json({ error: 'Invalid path' }, { status: 400 });
+      return apiError('Invalid path', 400);
     }
     log.error('media upload failed', { error });
-    return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
+    return apiError('Upload failed', 500);
   }
 }
 
@@ -141,12 +136,12 @@ export async function DELETE(request: NextRequest) {
   if (denied) return denied;
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ success: false, error: 'Requires persistent database' }, { status: 503 });
+    return apiError('Requires persistent database', 503);
   }
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:media:delete:${ip}`, { limit: 30, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   try {
@@ -154,7 +149,7 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get('id');
 
     if (!id || id.length > 64) {
-      return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+      return apiError('Missing id', 400);
     }
 
     const mediaFile = await db.mediaFile.findUnique({ where: { id } });
@@ -174,6 +169,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     log.error('media delete failed', { error });
-    return NextResponse.json({ success: false, error: 'Delete failed' }, { status: 500 });
+    return apiError('Delete failed', 500);
   }
 }

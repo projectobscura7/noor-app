@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { getDb } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { generateToken, hashToken, TOKEN_EXPIRY } from '@/lib/tokens';
@@ -17,13 +18,10 @@ export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req);
     if (!(await checkRateLimit(`verify:send:${ip}`, { limit: 3, windowMs: 60_000 }))) {
-      return NextResponse.json({ error: 'Too many requests. Please wait a minute.' }, { status: 429 });
+      return apiRateLimited('Too many requests. Please wait a minute.');
     }
     if (process.env.NODE_ENV === 'production' && !isEmailConfigured()) {
-      return NextResponse.json(
-        { error: 'Email delivery is not configured. Please try again later.' },
-        { status: 503 }
-      );
+      return apiError('Email delivery is not configured. Please try again later.', 503);
     }
 
     const body = await readJsonBody<{ email?: unknown; token?: unknown }>(req);
@@ -45,10 +43,10 @@ export async function POST(req: NextRequest) {
         include: { user: true },
       });
       if (!verificationToken) {
-        return NextResponse.json({ error: 'Invalid or expired token' }, { status: 400 });
+        return apiError('Invalid or expired token', 400);
       }
       if (verificationToken.user.emailVerified) {
-        return NextResponse.json({ error: 'Email already verified' }, { status: 400 });
+        return apiError('Email already verified', 400);
       }
       userEmail = verificationToken.user.email;
       userName = verificationToken.user.name ?? 'User';
@@ -71,16 +69,13 @@ export async function POST(req: NextRequest) {
           log.warn('verification email not delivered; returning development link', { error });
         } else {
           log.error('verification email failed (resend)', { error });
-          return NextResponse.json(
-            { error: 'Verification email could not be sent. Please try again later.' },
-            { status: 502 }
-          );
+          return apiError('Verification email could not be sent. Please try again later.', 502);
         }
       }
     } else if (email) {
       // Original flow: resend by email
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });
+        return apiError('Invalid email address', 400);
       }
 
       const user = await db.user.findUnique({ where: { email: email.toLowerCase() } });
@@ -89,7 +84,7 @@ export async function POST(req: NextRequest) {
       }
 
       if (user.emailVerified) {
-        return NextResponse.json({ error: 'Email already verified' }, { status: 400 });
+        return apiError('Email already verified', 400);
       }
 
       userEmail = user.email;
@@ -112,14 +107,11 @@ export async function POST(req: NextRequest) {
           log.warn('verification email not delivered; returning development link', { error });
         } else {
           log.error('verification email failed (resend by email)', { error });
-          return NextResponse.json(
-            { error: 'Verification email could not be sent. Please try again later.' },
-            { status: 502 }
-          );
+          return apiError('Verification email could not be sent. Please try again later.', 502);
         }
       }
     } else {
-      return NextResponse.json({ error: 'Email or token required' }, { status: 400 });
+      return apiError('Email or token required', 400);
     }
 
     return NextResponse.json({
@@ -128,6 +120,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     console.error('[send-verification] error:', err);
-    return NextResponse.json({ error: 'Failed to send verification email' }, { status: 500 });
+    return apiError('Failed to send verification email', 500);
   }
 }

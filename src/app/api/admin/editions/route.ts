@@ -6,6 +6,7 @@
  * edition is usable without a redeploy (survives restarts via the DB).
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { db, isDbAvailable } from '@/lib/db';
 import { requireAdmin } from '@/lib/api-helpers';
 import { registerEdition, unregisterEdition } from '@/lib/quran-editions';
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ editions: rows, source: 'db', total: rows.length }, { headers: NO_STORE });
   } catch (error) {
     log.error('edition list failed', { error });
-    return NextResponse.json({ error: 'Failed to fetch editions' }, { status: 500 });
+    return apiError('Failed to fetch editions', 500);
   }
 }
 
@@ -56,18 +57,18 @@ export async function POST(request: NextRequest) {
 
   // A4/A6 pattern: per-IP throttle on mutations
   if (!(await checkRateLimit(`admin-editions:${getClientIp(request)}`, { limit: 60 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Editions require a persistent database' }, { status: 503 });
+    return apiError('Editions require a persistent database', 503);
   }
 
   let body: { id?: unknown; kind?: unknown; name?: unknown; language?: unknown; meta?: unknown };
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return apiError('Invalid JSON body', 400);
   }
 
   const id = typeof body.id === 'string' ? body.id.trim() : '';
@@ -76,19 +77,16 @@ export async function POST(request: NextRequest) {
   const language = typeof body.language === 'string' ? body.language.trim() : '';
 
   if (!ID_RE.test(id)) {
-    return NextResponse.json(
-      { error: 'Invalid id — 2-64 chars, letters/digits/._- only' },
-      { status: 400 }
-    );
+    return apiError('Invalid id — 2-64 chars, letters/digits/._- only', 400);
   }
   if (!KIND_RE.test(kind)) {
-    return NextResponse.json({ error: "kind must be 'translation' or 'tafsir'" }, { status: 400 });
+    return apiError('kind must be \'translation\' or \'tafsir\'', 400);
   }
   if (!name || name.length > MAX_NAME) {
-    return NextResponse.json({ error: `name is required (max ${MAX_NAME} chars)` }, { status: 400 });
+    return apiError(`name is required (max ${MAX_NAME} chars)`, 400);
   }
   if (!LANG_RE.test(language)) {
-    return NextResponse.json({ error: "language must be a code like 'en' or 'zh-Hans'" }, { status: 400 });
+    return apiError('language must be a code like \'en\' or \'zh-Hans\'', 400);
   }
 
   const meta = body.meta && typeof body.meta === 'object' && !Array.isArray(body.meta)
@@ -96,7 +94,7 @@ export async function POST(request: NextRequest) {
     : { id, kind, name, language };
 
   if (JSON.stringify(meta).length > MAX_META_BYTES) {
-    return NextResponse.json({ error: 'meta payload too large' }, { status: 413 });
+    return apiError('meta payload too large', 413);
   }
 
   try {
@@ -113,7 +111,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ edition, updated: Boolean(existing) }, { status: existing ? 200 : 201 });
   } catch (error) {
     log.error('edition upsert failed', { error });
-    return NextResponse.json({ error: 'Failed to save edition' }, { status: 500 });
+    return apiError('Failed to save edition', 500);
   }
 }
 
@@ -122,17 +120,17 @@ export async function DELETE(request: NextRequest) {
   if (denied) return denied;
 
   if (!(await checkRateLimit(`admin-editions:${getClientIp(request)}`, { limit: 60 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Editions require a persistent database' }, { status: 503 });
+    return apiError('Editions require a persistent database', 503);
   }
 
   const { searchParams } = new URL(request.url);
   const id = (searchParams.get('id') || '').trim();
   if (!ID_RE.test(id)) {
-    return NextResponse.json({ error: 'Invalid id' }, { status: 400 });
+    return apiError('Invalid id', 400);
   }
 
   try {
@@ -141,9 +139,9 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true, id });
   } catch (error) {
     if ((error as { code?: string }).code === 'P2025') {
-      return NextResponse.json({ error: 'Edition not found' }, { status: 404 });
+      return apiError('Edition not found', 404);
     }
     log.error('edition delete failed', { error });
-    return NextResponse.json({ error: 'Failed to delete edition' }, { status: 500 });
+    return apiError('Failed to delete edition', 500);
   }
 }
