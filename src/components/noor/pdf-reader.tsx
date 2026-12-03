@@ -62,7 +62,7 @@ export function PdfReader({ ebook, onClose }: PdfReaderProps) {
         if (!response.ok) throw new Error(`Server returned ${response.status}`);
         const arrayBuffer = await response.arrayBuffer();
         if (cancelled) return;
-        const doc = await pdfjsLib.getDocument({ data: arrayBuffer, cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/cmaps/', cMapPacked: true }).promise;
+        const doc = await pdfjsLib.getDocument({ data: arrayBuffer, cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/cmaps/', cMapPacked: true }).promise;
         if (cancelled) { try { doc.destroy(); } catch {} return; }
         pdfDocRef.current = doc;
         setTotalPages(doc.numPages);

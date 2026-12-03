@@ -750,6 +750,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **ARCH-05:** `src/lib/api-response.ts` centralizes the `{ error }` envelope (`apiError`, `apiErrorWithDetails`, `apiRateLimited`, `apiDatabaseUnavailable`, `apiUnauthorized`, `apiNotFound`). A one-off codemod migrated 306 sites, plus seven manual migrations (including the admin login/media/settings `{ success: false, error }` responses, whose flag no client read): 313 call sites across 41 route files. No inline `{ error }` JSON remains. The six `{ code, status: 'Error' }` bodies mirror the upstream alquran.cloud contract and are intentionally unchanged.
 - **Verification:** 939 unit tests; lint/typecheck 0.
 
+### 2026-12-03 — Major dependency upgrades (ADR-0002)
+
+- **Upgraded:** ESLint 10 + `@eslint/js` 10 (unused `eslint-plugin-react`/`eslint-plugin-react-hooks` and their dead rules removed), jsdom 31, lucide-react 1.87 (brand icons moved to `src/components/icons/brand-icons.tsx`), framer-motion 14, recharts 3 and pdfjs-dist 6.5.438 (served worker and cMap URL synced). Each landed as its own commit on `chore/major-upgrades`.
+- **Deferred:** TypeScript 7 (`typescript-eslint` supports `<6.1`), Prisma 8 (release candidate only) and `@types/node` 26 (runtime is Node 22/24).
+- **Repair:** an interrupted extract left `@sentry/server-runtime-injection` empty; `npm install` restored it before the build.
+- **Verification:** 939 unit tests; lint/typecheck 0; build `dVyxzZsMGZNZA12iNNbWi`; bundle 4135 KiB of 4688; **25/25 public Playwright specs** (smoke/axe/RTL). Authenticated specs run in CI.
+
 ---
 
 ## 11. Metrics and review cadence
