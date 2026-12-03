@@ -105,39 +105,51 @@ export const authOptions: NextAuthOptions = {
         }
       },
     }),
-    GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID!,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-      authorization: {
-        params: { scope: 'openid email profile', prompt: 'consent', access_type: 'offline' },
-      },
-      profile(profile) {
-        return {
-          id: profile.sub,
-          email: profile.email,
-          name: profile.name,
-          image: profile.picture,
-          emailVerified: profile.email_verified ? new Date() : null,
-          provider: 'google',
-          providerAccountId: profile.sub,
-        };
-      },
-    }),
-    GitHubProvider({
-      clientId: process.env.GITHUB_CLIENT_ID!,
-      clientSecret: process.env.GITHUB_CLIENT_SECRET!,
-      profile(profile) {
-        return {
-          id: String(profile.id),
-          email: profile.email ?? `${profile.login}@github.local`,
-          name: profile.name ?? profile.login,
-          image: profile.avatar_url,
-          emailVerified: profile.verified ? new Date() : null,
-          provider: 'github',
-          providerAccountId: String(profile.id),
-        };
-      },
-    }),
+    // Only register a provider when both credentials exist. Otherwise
+    // /api/auth/providers advertises a button that can only fail with
+    // OAuthSignin, which is exactly what happened on the dev tunnel before
+    // the client credentials were configured.
+    ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+      ? [
+          GoogleProvider({
+            clientId: process.env.GOOGLE_CLIENT_ID!,
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+            authorization: {
+              params: { scope: 'openid email profile', prompt: 'consent', access_type: 'offline' },
+            },
+            profile(profile) {
+              return {
+                id: profile.sub,
+                email: profile.email,
+                name: profile.name,
+                image: profile.picture,
+                emailVerified: profile.email_verified ? new Date() : null,
+                provider: 'google',
+                providerAccountId: profile.sub,
+              };
+            },
+          }),
+        ]
+      : []),
+    ...(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
+      ? [
+          GitHubProvider({
+            clientId: process.env.GITHUB_CLIENT_ID!,
+            clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+            profile(profile) {
+              return {
+                id: String(profile.id),
+                email: profile.email ?? `${profile.login}@github.local`,
+                name: profile.name ?? profile.login,
+                image: profile.avatar_url,
+                emailVerified: profile.verified ? new Date() : null,
+                provider: 'github',
+                providerAccountId: String(profile.id),
+              };
+            },
+          }),
+        ]
+      : []),
   ],
   callbacks: {
     async signIn({ user, account, profile }) {
