@@ -9,6 +9,7 @@ import { STATIC_EBOOKS } from '@/lib/ebooks-static';
 import { isAllowedEbookUrl } from '@/lib/url-allowlist';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
+import { parseRange } from '@/lib/http-range';
 
 const log = createLogger('ebooks/stream');
 
@@ -24,27 +25,6 @@ function resolveInsidePublic(relPath: string): string | null {
   const full = resolve(PUBLIC_ROOT, relPath.replace(/^[/\\]+/, ''));
   if (full !== PUBLIC_ROOT && !full.startsWith(PUBLIC_ROOT + sep)) return null;
   return full;
-}
-
-/** RFC 7233 single-range parser. Returns null for absent/multi-range requests. */
-function parseRange(range: string, total: number): { start: number; end: number } | null {
-  // Only the first single range is honored; multi-range (comma) is rejected.
-  if (range.includes(',')) return null;
-  const m = range.match(/^bytes=(\d*)-(\d*)$/);
-  if (!m) return null;
-
-  if (m[1] === '' && m[2] === '') return null;
-  if (m[1] === '') {
-    // Suffix range: last N bytes — previously served the FIRST N bytes (F025)
-    const suffix = parseInt(m[2], 10);
-    if (!Number.isFinite(suffix) || suffix <= 0) return null;
-    if (suffix >= total) return { start: 0, end: total - 1 };
-    return { start: total - suffix, end: total - 1 };
-  }
-  const start = parseInt(m[1], 10);
-  const end = m[2] !== '' ? Math.min(parseInt(m[2], 10), total - 1) : total - 1;
-  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= total) return null;
-  return { start, end };
 }
 
 export async function OPTIONS() {

@@ -72,6 +72,7 @@ export function buildContentSecurityPolicy(options: CspOptions = {}): string {
       'https://the-quran-project.github.io',
       'https://archive.org',
       'https://*.archive.org',
+      'https://*.public.blob.vercel-storage.com',
     ].join(' '),
     `connect-src ${connectSources.join(' ')}`,
     "worker-src 'self' blob:",

@@ -1,286 +1,506 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
-import { BookOpen, Check, Copy, MoonStar, Pause, Play, Sparkles } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { useToday } from '@/hooks/use-today';
 import {
-  DHIKR_CONTENT,
-  dhikrOfTheDay,
-  type DhikrContentItem,
-} from '@/lib/dhikr-content';
+  AlertCircle,
+  BookOpen,
+  Headphones,
+  Loader2,
+  Pause,
+  Play,
+  Search,
+  Video,
+  X,
+} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useDhikrLibrary } from '@/hooks/use-dhikr-library';
+import {
+  DHIKR_LANGUAGES,
+  DHIKR_LANGUAGE_LABEL_KEYS,
+  DHIKR_TYPE_LABEL_KEYS,
+  DHIKR_TYPES,
+  type DhikrLanguage,
+  type DhikrType,
+} from '@/lib/dhikr-config';
+import type { DhikrLibraryItem } from '@/lib/dhikr-content';
 import { useT } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+const TYPE_ICONS: Record<DhikrType, typeof Headphones> = {
+  audio: Headphones,
+  video: Video,
+  text: BookOpen,
 };
+
+function typeLabel(t: ReturnType<typeof useT>, type: DhikrType): string {
+  return t(DHIKR_TYPE_LABEL_KEYS[type]);
+}
+
+function languageLabel(t: ReturnType<typeof useT>, language: DhikrLanguage): string {
+  return t(DHIKR_LANGUAGE_LABEL_KEYS[language]);
+}
+
+function itemSummary(item: DhikrLibraryItem): string {
+  return item.description || item.translation || item.body || '';
+}
 
 export default function DhikrView() {
   const t = useT();
-  const today = useToday();
-  const daily = useMemo(() => dhikrOfTheDay(today), [today]);
-  const remaining = useMemo(
-    () => DHIKR_CONTENT.filter((item) => item.id !== daily.id),
-    [daily.id]
-  );
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [playingId, setPlayingId] = useState<string | null>(null);
-  const copyTimer = useRef<number | null>(null);
+  const [search, setSearch] = useState('');
+  const [language, setLanguage] = useState<DhikrLanguage | 'all'>('all');
+  const [activeTab, setActiveTab] = useState<DhikrType>('audio');
+  const [playingItem, setPlayingItem] = useState<DhikrLibraryItem | null>(null);
+  const [videoItem, setVideoItem] = useState<DhikrLibraryItem | null>(null);
+  const [readItem, setReadItem] = useState<DhikrLibraryItem | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const effectiveQuery = search.trim().length >= 2 ? search : '';
+  const { data, isLoading, isError, error, refetch, isFetching } = useDhikrLibrary(
+    effectiveQuery,
+    language
+  );
+
+  const groups = useMemo(
+    () => ({
+      audio: data?.audio ?? [],
+      video: data?.video ?? [],
+      text: data?.text ?? [],
+    }),
+    [data]
+  );
+  const searching = search.trim().length >= 2;
 
   useEffect(
     () => () => {
-      if (copyTimer.current) window.clearTimeout(copyTimer.current);
       const audio = audioRef.current;
       if (audio) {
         audio.pause();
         audio.src = '';
       }
+      const video = videoRef.current;
+      if (video) {
+        video.pause();
+        video.src = '';
+      }
     },
     []
   );
 
-  const copyDhikr = useCallback(
-    async (item: DhikrContentItem) => {
-      const text = [
-        item.arabic,
-        item.transliteration,
-        t(`dhikr.descriptions.${item.id}`),
-        `${t('dhikr.sourceLabel')}: ${item.source}`,
-      ].join('\n');
+  const pauseAudio = useCallback(() => {
+    audioRef.current?.pause();
+    setPlayingItem(null);
+  }, []);
 
-      try {
-        if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
-        await navigator.clipboard.writeText(text);
-        setCopiedId(item.id);
-        toast.success(t('dhikr.copied'));
-        if (copyTimer.current) window.clearTimeout(copyTimer.current);
-        copyTimer.current = window.setTimeout(() => {
-          setCopiedId((current) => (current === item.id ? null : current));
-          copyTimer.current = null;
-        }, 1600);
-      } catch {
-        toast.error(t('common.error'));
-      }
-    },
-    [t]
-  );
-
-  const togglePlayback = useCallback(
-    (item: DhikrContentItem) => {
-      if (!item.audioUrl) return;
+  const toggleAudio = useCallback(
+    (item: DhikrLibraryItem) => {
+      if (!item.mediaUrl) return;
       const audio = audioRef.current;
       if (!audio) return;
 
-      if (playingId === item.id) {
+      if (playingItem?.id === item.id) {
         audio.pause();
-        setPlayingId(null);
+        setPlayingItem(null);
         return;
       }
 
       audio.pause();
-      audio.src = item.audioUrl;
+      audio.src = item.mediaUrl;
       audio.currentTime = 0;
       void audio
         .play()
-        .then(() => setPlayingId(item.id))
-        .catch(() => setPlayingId(null));
+        .then(() => setPlayingItem(item))
+        .catch(() => {
+          setPlayingItem(null);
+          toast.error(t('dhikr.audioError'));
+        });
     },
-    [playingId]
+    [playingItem, t]
   );
 
-  const reportAudioError = useCallback(() => {
-    setPlayingId(null);
-    toast.error(t('dhikr.audioError'));
-  }, [t]);
+  const openVideo = useCallback(
+    (item: DhikrLibraryItem) => {
+      pauseAudio();
+      setVideoItem(item);
+    },
+    [pauseAudio]
+  );
+
+  const closeVideo = () => {
+    const video = videoRef.current;
+    if (video) {
+      video.pause();
+      video.currentTime = 0;
+    }
+    setVideoItem(null);
+  };
+
+  const renderCard = (item: DhikrLibraryItem) => {
+    const Icon = TYPE_ICONS[item.type];
+    const playing = playingItem?.id === item.id;
+
+    return (
+      <article
+        key={item.id}
+        className="flex h-full flex-col rounded-2xl bg-card p-4 shadow-sm transition-shadow hover:shadow-md"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-900 text-amber-200 shadow-sm">
+              <Icon className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="truncate text-sm font-semibold text-foreground">{item.title}</h3>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <Badge variant="secondary" className="text-[9px] font-medium">
+                  {languageLabel(t, item.language)}
+                </Badge>
+                <Badge variant="outline" className="text-[9px] font-medium">
+                  {typeLabel(t, item.type)}
+                </Badge>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {item.arabic && (
+          <p
+            className={cn(
+              'font-arabic mt-3 text-lg leading-relaxed text-foreground',
+              item.arabic.length > 44 && 'text-base'
+            )}
+            lang="ar"
+            dir="rtl"
+          >
+            {item.arabic}
+          </p>
+        )}
+
+        {itemSummary(item) && (
+          <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{itemSummary(item)}</p>
+        )}
+
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+          {item.type === 'audio' && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8"
+              disabled={!item.mediaUrl}
+              onClick={() => toggleAudio(item)}
+              aria-pressed={playing}
+            >
+              {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              <span className="ms-1.5">{playing ? t('dhikr.pause') : t('dhikr.listen')}</span>
+            </Button>
+          )}
+          {item.type === 'video' && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8"
+              disabled={!item.mediaUrl}
+              onClick={() => openVideo(item)}
+            >
+              <Video className="h-3.5 w-3.5" />
+              <span className="ms-1.5">{t('dhikr.watch')}</span>
+            </Button>
+          )}
+          {item.type === 'text' && (
+            <Button size="sm" variant="outline" className="h-8" onClick={() => setReadItem(item)}>
+              <BookOpen className="h-3.5 w-3.5" />
+              <span className="ms-1.5">{t('common.read')}</span>
+            </Button>
+          )}
+          {item.source && (
+            <span className="truncate text-[10px] text-muted-foreground">{item.source}</span>
+          )}
+        </div>
+      </article>
+    );
+  };
+
+  const renderGroup = (type: DhikrType) => {
+    const items = groups[type];
+    if (items.length === 0) {
+      const emptyKey =
+        type === 'audio'
+          ? 'dhikr.emptyAudio'
+          : type === 'video'
+            ? 'dhikr.emptyVideo'
+            : 'dhikr.emptyText';
+      return (
+        <div className="rounded-2xl border border-dashed border-border/70 bg-card/40 px-4 py-10 text-center">
+          <p className="text-sm text-muted-foreground">{t(emptyKey)}</p>
+        </div>
+      );
+    }
+    return <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{items.map(renderCard)}</div>;
+  };
+
+  if (isLoading && !data) {
+    return (
+      <div className="flex h-full flex-col">
+        <div className="reader-scroll flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-4xl space-y-4 px-4 py-6 sm:px-6">
+            <Skeleton className="h-9 w-40 rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Skeleton className="h-40 rounded-2xl" />
+              <Skeleton className="h-40 rounded-2xl" />
+              <Skeleton className="h-40 rounded-2xl" />
+              <Skeleton className="h-40 rounded-2xl" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex h-full flex-col" data-playing={playingId ?? 'none'}>
-      <audio
-        ref={audioRef}
-        preload="none"
-        onEnded={() => setPlayingId(null)}
-        onError={reportAudioError}
-        className="hidden"
-      />
+    <div className="flex h-full flex-col" data-playing={playingItem?.id ?? 'none'}>
       <div className="reader-scroll flex-1 overflow-y-auto">
         <div className="px-4 pb-10 sm:px-6">
-          <div className="mx-auto max-w-3xl lg:max-w-4xl">
-            <motion.header
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="pb-5 pt-6"
-            >
+          <div className="mx-auto max-w-4xl lg:max-w-5xl">
+            <header className="pb-5 pt-6">
               <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 {t('dhikr.title')}
               </h1>
               <p className="mt-1 text-xs text-muted-foreground">{t('dhikr.subtitle')}</p>
-            </motion.header>
+            </header>
 
-            {/* ── Dhikr of the day ── */}
-            <motion.section
-              variants={fadeUp}
-              initial="hidden"
-              animate="show"
-              className="mb-6"
-            >
-              <article className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800 p-5 text-white shadow-xl shadow-navy-950/20 sm:p-7">
-                <div className="islamic-pattern-star pointer-events-none absolute inset-0 opacity-20" />
-                <div className="pointer-events-none absolute -end-12 -top-16 h-52 w-52 rounded-full bg-blue-400/20 blur-3xl" />
-                <div className="pointer-events-none absolute -bottom-20 -start-10 h-52 w-52 rounded-full bg-amber-300/10 blur-3xl" />
+            <div className="relative mb-3">
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <label htmlFor="dhikr-search" className="sr-only">
+                {t('common.search')}
+              </label>
+              <Input
+                id="dhikr-search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('dhikr.searchPlaceholder')}
+                className="h-11 ps-9 pe-9"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute end-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:text-foreground"
+                  aria-label={t('common.close')}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+              {isFetching && effectiveQuery && (
+                <Loader2 className="absolute end-9 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+              )}
+            </div>
 
-                <div className="relative flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/80 backdrop-blur-sm">
-                    <Sparkles className="h-3 w-3" />
-                    {t('dhikr.ofTheDay')}
-                  </span>
-                  <MoonStar className="h-5 w-5 text-amber-200/70" aria-hidden="true" />
-                </div>
+            <div className="mb-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar" role="group" aria-label={t('dhikr.languageFilter')}>
+              <Button
+                type="button"
+                size="sm"
+                variant={language === 'all' ? 'default' : 'outline'}
+                className="h-7 shrink-0 rounded-full px-3 text-[11px]"
+                aria-pressed={language === 'all'}
+                onClick={() => setLanguage('all')}
+              >
+                {t('dhikr.allLanguages')}
+              </Button>
+              {DHIKR_LANGUAGES.map((code) => (
+                <Button
+                  key={code}
+                  type="button"
+                  size="sm"
+                  variant={language === code ? 'default' : 'outline'}
+                  className="h-7 shrink-0 rounded-full px-3 text-[11px]"
+                  aria-pressed={language === code}
+                  onClick={() => setLanguage(code)}
+                >
+                  {languageLabel(t, code)}
+                </Button>
+              ))}
+            </div>
 
-                <div className="relative mt-6">
-                  <p
-                    className={`font-arabic leading-loose text-white ${
-                      daily.arabic.length > 40 ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl'
-                    }`}
-                    lang="ar"
-                    dir="rtl"
-                  >
-                    {daily.arabic}
+            {data?.source === 'fallback' && (
+              <div className="mb-4 rounded-xl border border-amber-200/70 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200">
+                {t('dhikr.fallbackNotice')}
+              </div>
+            )}
+
+            {playingItem && (
+              <div className="mb-4 flex items-center gap-3 rounded-2xl bg-card p-3 shadow-sm">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-900 text-amber-200">
+                  <Headphones className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    {t('dhikr.nowPlaying')}
                   </p>
-                  <p className="mt-3 text-sm font-medium text-amber-200/90">
-                    {daily.transliteration}
-                  </p>
-                  <p className="mt-2 text-base leading-relaxed text-white/85">
-                    {t(`dhikr.descriptions.${daily.id}`)}
-                  </p>
+                  <p className="truncate text-sm font-semibold text-foreground">{playingItem.title}</p>
                 </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => pauseAudio()}
+                  aria-label={t('dhikr.pause')}
+                >
+                  <Pause className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            )}
 
-                <div className="relative mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px]">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 font-medium text-white/80">
-                    <Sparkles className="h-3 w-3 text-amber-200/80" />
-                    {t(`dhikr.reward.${daily.id}`)}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-white/55">
-                    <BookOpen className="h-3 w-3" />
-                    {t('dhikr.sourceLabel')}: {daily.source}
-                  </span>
-                </div>
+            {isError && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+                <span className="flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  {error instanceof Error ? error.message : t('dhikr.loadError')}
+                </span>
+                <Button size="sm" variant="outline" onClick={() => void refetch()}>
+                  {t('common.retry')}
+                </Button>
+              </div>
+            )}
 
-                <div className="relative mt-5 flex flex-wrap gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-9 rounded-xl bg-white/10 px-4 text-xs font-semibold text-white hover:bg-white/15 hover:text-white"
-                    onClick={() => togglePlayback(daily)}
-                    aria-pressed={playingId === daily.id}
-                  >
-                    {playingId === daily.id ? (
-                      <Pause className="h-3.5 w-3.5 me-1.5" />
-                    ) : (
-                      <Play className="h-3.5 w-3.5 me-1.5" />
-                    )}
-                    {playingId === daily.id ? t('dhikr.pause') : t('dhikr.listen')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-9 rounded-xl bg-white/10 px-4 text-xs font-semibold text-white hover:bg-white/15 hover:text-white"
-                    onClick={() => void copyDhikr(daily)}
-                  >
-                    {copiedId === daily.id ? (
-                      <Check className="h-3.5 w-3.5 me-1.5 text-emerald-300" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5 me-1.5" />
-                    )}
-                    {copiedId === daily.id ? t('dhikr.copied') : t('dhikr.copy')}
-                  </Button>
-                </div>
-              </article>
-            </motion.section>
-
-            {/* ── The rest of the catalogue ── */}
-            <motion.section variants={fadeUp} initial="hidden" animate="show">
-              <h2 className="mb-3 px-0.5 text-sm font-semibold text-foreground">
-                {t('dhikr.allAdhkar')}
-              </h2>
-              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {remaining.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex h-full flex-col rounded-2xl bg-card p-4 shadow-sm transition-shadow hover:shadow-md"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p
-                          className={`font-arabic leading-relaxed text-foreground ${
-                            item.arabic.length > 40 ? 'text-lg' : 'text-xl'
-                          }`}
-                          lang="ar"
-                          dir="rtl"
-                        >
-                          {item.arabic}
-                        </p>
-                        <p className="mt-1 text-[11px] font-medium text-muted-foreground">
-                          {item.transliteration}
-                        </p>
+            {searching ? (
+              <section className="space-y-6">
+                <h2 className="text-sm font-semibold text-foreground">
+                  {t('dhikr.searchResults')}
+                </h2>
+                {DHIKR_TYPES.every((type) => groups[type].length === 0) ? (
+                  <div className="rounded-2xl border border-dashed border-border/70 px-4 py-10 text-center text-sm text-muted-foreground">
+                    {t('common.noResults')}
+                  </div>
+                ) : (
+                  DHIKR_TYPES.map((type) =>
+                    groups[type].length > 0 ? (
+                      <div key={type}>
+                        <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          {typeLabel(t, type)}
+                          <Badge variant="secondary" className="text-[9px]">
+                            {groups[type].length}
+                          </Badge>
+                        </h3>
+                        {renderGroup(type)}
                       </div>
-                      <div className="flex shrink-0 items-center gap-0.5">
-                        {item.audioUrl && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                            onClick={() => togglePlayback(item)}
-                            aria-label={`${t(playingId === item.id ? 'dhikr.pause' : 'dhikr.listen')}: ${item.transliteration}`}
-                            aria-pressed={playingId === item.id}
-                          >
-                            {playingId === item.id ? (
-                              <Pause className="h-3.5 w-3.5" />
-                            ) : (
-                              <Play className="h-3.5 w-3.5" />
-                            )}
-                          </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          onClick={() => void copyDhikr(item)}
-                          aria-label={`${t('dhikr.copy')}: ${item.transliteration}`}
-                        >
-                          {copiedId === item.id ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                          ) : (
-                            <Copy className="h-3.5 w-3.5" />
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-
-                    <p className="mt-3 text-sm text-foreground">
-                      {t(`dhikr.descriptions.${item.id}`)}
-                    </p>
-
-                    <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-3 text-[10px]">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-800 dark:text-amber-300">
-                        <Sparkles className="h-3 w-3" />
-                        {t(`dhikr.reward.${item.id}`)}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-muted-foreground">
-                        <BookOpen className="h-3 w-3" />
-                        {item.source}
-                      </span>
-                    </div>
-                  </li>
+                    ) : null
+                  )
+                )}
+              </section>
+            ) : (
+              <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as DhikrType)}>
+                <TabsList className="grid h-10 w-full grid-cols-3">
+                  {DHIKR_TYPES.map((type) => {
+                    const Icon = TYPE_ICONS[type];
+                    return (
+                      <TabsTrigger key={type} value={type} className="gap-1.5">
+                        <Icon className="h-3.5 w-3.5" />
+                        {typeLabel(t, type)}
+                        <span className="text-[10px] text-muted-foreground">
+                          {groups[type].length}
+                        </span>
+                      </TabsTrigger>
+                    );
+                  })}
+                </TabsList>
+                {DHIKR_TYPES.map((type) => (
+                  <TabsContent key={type} value={type} className="mt-3">
+                    {renderGroup(type)}
+                  </TabsContent>
                 ))}
-              </ul>
-            </motion.section>
+              </Tabs>
+            )}
           </div>
         </div>
       </div>
+
+      <audio
+        ref={audioRef}
+        preload="none"
+        onEnded={() => setPlayingItem(null)}
+        onError={() => {
+          setPlayingItem(null);
+          toast.error(t('dhikr.audioError'));
+        }}
+        className="hidden"
+      />
+
+      <Dialog open={Boolean(videoItem)} onOpenChange={(open) => !open && closeVideo()}>
+        <DialogContent className="max-w-3xl overflow-hidden p-0">
+          {videoItem && (
+            <>
+              <DialogHeader className="px-5 pb-2 pt-5">
+                <DialogTitle>{videoItem.title}</DialogTitle>
+                <DialogDescription>
+                  {languageLabel(t, videoItem.language)}
+                  {videoItem.source ? ` · ${videoItem.source}` : ''}
+                </DialogDescription>
+              </DialogHeader>
+              <video
+                ref={videoRef}
+                src={videoItem.mediaUrl ?? undefined}
+                controls
+                autoPlay
+                playsInline
+                className="max-h-[70vh] w-full bg-black"
+                onError={() => toast.error(t('dhikr.videoError'))}
+              />
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(readItem)} onOpenChange={(open) => !open && setReadItem(null)}>
+        <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
+          {readItem && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{readItem.title}</DialogTitle>
+                <DialogDescription>
+                  {languageLabel(t, readItem.language)}
+                  {readItem.source ? ` · ${readItem.source}` : ''}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                {readItem.arabic && (
+                  <p
+                    className="font-arabic text-2xl leading-loose text-foreground"
+                    lang="ar"
+                    dir="rtl"
+                  >
+                    {readItem.arabic}
+                  </p>
+                )}
+                {readItem.transliteration && (
+                  <p className="text-sm font-medium text-muted-foreground">
+                    {readItem.transliteration}
+                  </p>
+                )}
+                {readItem.translation && (
+                  <p className="text-sm leading-relaxed text-foreground">{readItem.translation}</p>
+                )}
+                {readItem.body && (
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+                    {readItem.body}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,39 +1,53 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DHIKR_CONTENT, dhikrOfTheDay } from '@/lib/dhikr-content';
-import en from '@/lib/i18n/locales/en';
+import {
+  SEED_DHIKR_ITEMS,
+  seedDhikrFallback,
+  toPublicDhikrItem,
+} from '@/lib/dhikr-content';
+import { buildDhikrSearchText } from '@/lib/dhikr-search';
 
-const dictionary = en.dhikr as unknown as {
-  descriptions: Record<string, string>;
-  reward: Record<string, string>;
-};
+describe('Dhikr seed/fallback catalogue', () => {
+  it('contains the seven bundled audio entries with existing files', () => {
+    expect(SEED_DHIKR_ITEMS).toHaveLength(7);
+    expect(new Set(SEED_DHIKR_ITEMS.map((item) => item.seedKey)).size).toBe(7);
+    expect(SEED_DHIKR_ITEMS.every((item) => item.type === 'audio')).toBe(true);
 
-describe('dhikr content', () => {
-  it('has unique, fully populated entries with localized copy and sources', () => {
-    expect(DHIKR_CONTENT.length).toBeGreaterThan(0);
-    expect(new Set(DHIKR_CONTENT.map((item) => item.id)).size).toBe(DHIKR_CONTENT.length);
-
-    for (const item of DHIKR_CONTENT) {
+    for (const item of SEED_DHIKR_ITEMS) {
       expect(item.arabic).toBeTruthy();
       expect(item.transliteration).toBeTruthy();
+      expect(item.translation).toBeTruthy();
       expect(item.source).toBeTruthy();
-      expect(dictionary.descriptions[item.id]).toBeTruthy();
-      expect(dictionary.reward[item.id]).toBeTruthy();
-      expect(item.audioUrl).toBe(`/audio/dhikr/${item.id}.mp3`);
-      expect(existsSync(join(process.cwd(), 'public', item.audioUrl!))).toBe(true);
+      expect(item.mediaUrl).toBe(`/audio/dhikr/${item.seedKey}.mp3`);
+      expect(existsSync(join(process.cwd(), 'public', item.mediaUrl!))).toBe(true);
     }
   });
 
-  it('selects a stable dhikr for a local date and rotates the next day', () => {
-    const first = new Date(2026, 11, 3);
-    const next = new Date(2026, 11, 4);
-
-    expect(dhikrOfTheDay(first)).toEqual(dhikrOfTheDay(first));
-    expect(dhikrOfTheDay(next).id).not.toBe(dhikrOfTheDay(first).id);
+  it('falls back to audio-only data and never leaks seed keys', () => {
+    const response = seedDhikrFallback();
+    expect(response.source).toBe('fallback');
+    expect(response.audio).toHaveLength(7);
+    expect(response.video).toEqual([]);
+    expect(response.text).toEqual([]);
+    expect(response.audio[0]).not.toHaveProperty('seedKey');
+    expect(toPublicDhikrItem(SEED_DHIKR_ITEMS[0])).not.toHaveProperty('seedKey');
   });
 
-  it('rejects an empty catalogue', () => {
-    expect(() => dhikrOfTheDay(new Date(), [])).toThrow(/at least one item/);
+  it('searches Arabic without harakat and filters by language', () => {
+    const arabic = seedDhikrFallback('سبحان الله');
+    expect(arabic.audio.map((item) => item.id)).toContain('dhikr_seed_subhanallah');
+    expect(arabic.audio.length).toBeGreaterThan(0);
+
+    const english = seedDhikrFallback('', 'en');
+    expect(english.audio).toEqual([]);
+    const arabicOnly = seedDhikrFallback('', 'ar');
+    expect(arabicOnly.audio).toHaveLength(7);
+  });
+
+  it('builds a normalized search haystack', () => {
+    expect(buildDhikrSearchText({ title: 'SubhanAllah', arabic: 'سُبْحَانَ اللَّهِ' })).toBe(
+      'subhanallah سبحان الله'
+    );
   });
 });

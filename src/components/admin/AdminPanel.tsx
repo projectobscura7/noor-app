@@ -24,12 +24,14 @@ const BooksView = dynamic(() => import('./BooksView'), { ssr: false });
 const SettingsView = dynamic(() => import('./SettingsView'), { ssr: false });
 const UsersView = dynamic(() => import('./UsersView'), { ssr: false });
 const JobsView = dynamic(() => import('./JobsView'), { ssr: false });
+const DhikrAdminView = dynamic(() => import('./DhikrAdminView'), { ssr: false });
 
 // ── Dynamic admin section registry: add sections by adding entries here ──
 const ADMIN_SECTIONS: Record<string, { title: string; component: React.ComponentType<any> | null; icon?: React.ReactNode }> = {
   dashboard: { title: 'Dashboard',   component: DashboardView },
   media:     { title: 'Media Library',  component: MediaLibraryView },
   books:     { title: 'Books',          component: BooksView },
+  dhikr:     { title: 'Dhikr Library',   component: DhikrAdminView },
   users:     { title: 'Users',          component: UsersView, icon: <Users className="w-5 h-5" /> },
   jobs:      { title: 'Jobs',           component: JobsView, icon: <Activity className="w-5 h-5" /> },
   settings:  { title: 'Settings',       component: SettingsView },

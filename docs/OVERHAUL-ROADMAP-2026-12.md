@@ -799,6 +799,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Tests:** content tests assert every item points at an existing file; the smoke test starts playback and asserts the audio source.
 - **Verification:** 958 unit tests; lint/typecheck 0; build `0WIDauXwU2zx_SpFAvREQ`; Playwright **32/32**.
 
+### 2026-12-03 — Admin-managed Dhikr library
+
+- **Dynamic content:** added `DhikrContent` + `DhikrContentType`; the seven existing audio entries are migration seed data only. Admin CRUD now owns audio/video/read entries; public Audio/Video/Read tabs render API groups, counts and cards rather than hardcoded item lists. Types, languages, search fields, file formats and bounds live in `src/lib/dhikr-config.ts`.
+- **Admin:** new Admin → Dhikr section with search/type/language/status filters, pagination, create/edit dialog, 50 MB audio/video upload, structured read fields, publish and sort controls, and delete confirmation.
+- **Media:** durable local storage via `DHIKR_MEDIA_DIR` (optional Blob driver), extension-derived MIME, cleanup on replace/delete, and a Range-capable `/api/dhikr/media/:id` route. Seed static MP3s are protected from deletion; CSP allows the optional Blob host.
+- **Search:** normalized `searchText` makes Arabic search diacritic-insensitive and Latin search case-insensitive; `/api/dhikr/library` returns grouped published results with an audio-only fallback when the DB is unavailable.
+- **UX:** app Dhikr screen rebuilt with global search, language chips, Audio/Video/Read tabs, one-at-a-time audio plus a now-playing bar, video dialog and structured reading dialog; all five shell locales updated.
+- **Verification:** 980 unit tests; lint/typecheck 0; build `I-Qr_-YiA54w1c41NH5I5`; Playwright **33/33**.
+
 ---
 
 ## 11. Metrics and review cadence
