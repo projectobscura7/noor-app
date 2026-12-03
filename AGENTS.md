@@ -54,6 +54,7 @@ Setup, env vars, scripts: `README.md`.
 - Default branch: `main` (the local `master` name is historical); CI triggers on `main`, `develop` and `master` — push to `main` for CI/deploy.
 - Style: imperative-mood, scoped commit messages, e.g. `feat(quran): add word-by-word highlight`, `fix(auth): rate-limit reset endpoint`.
 - Before pushing a large refactor, run the full check suite (rule 4).
+- Merging is gated by `.github/workflows/merge-gate.yml`: when a PR's `CI/CD Pipeline` run succeeds it merges the PR if it targets `main`, is not a draft, has no `no-automerge` label, is at the tested head SHA, `main` has not advanced since the run, and the merge state is `CLEAN`. Branch protection/rulesets require GitHub Pro on a private repo on the free plan, so this workflow is the gate. Opt out per PR with the `no-automerge` label or by keeping it a draft.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -757,6 +757,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Repair:** an interrupted extract left `@sentry/server-runtime-injection` empty; `npm install` restored it before the build.
 - **Verification:** 939 unit tests; lint/typecheck 0; build `dVyxzZsMGZNZA12iNNbWi`; bundle 4135 KiB of 4688; **25/25 public Playwright specs** (smoke/axe/RTL). Authenticated specs run in CI.
 
+### 2026-12-03 — Merge gate workflow
+
+- **Why:** branch protection and repository rulesets both return 403 on a private repository on the free plan. Without required checks, `gh pr merge --auto` merged PR #3 while Build/E2E were still running (Lint and Tests had passed, and the remaining jobs later passed too).
+- **Gate:** `.github/workflows/merge-gate.yml` runs when the `CI/CD Pipeline` workflow completes for a pull request. It merges only if the run succeeded, the PR is open and not a draft, it targets `main`, it has no `no-automerge` label, the PR head is the tested SHA, `main` has not advanced since the run, and the merge state is `CLEAN`. Merges are serialized with a concurrency group.
+- **Caveat:** merges made with `GITHUB_TOKEN` do not trigger follow-up workflow runs. The pull-request run already validated the merge ref, and the guards prevent merging a stale base. Opt out per PR with the `no-automerge` label or by keeping it a draft.
+
 ---
 
 ## 11. Metrics and review cadence
