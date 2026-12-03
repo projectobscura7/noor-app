@@ -1,6 +1,10 @@
 // Prayer Times Calculation - Extended with multiple calculation methods
 // Based on spherical trigonometry for sun position
 
+/** Canonical display and calculation order — consumed by the home screen. */
+export const PRAYER_KEYS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+export type PrayerKey = (typeof PRAYER_KEYS)[number];
+
 export interface PrayerTimes {
   fajr: string;
   sunrise: string;

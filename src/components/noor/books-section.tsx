@@ -212,13 +212,19 @@ export function BooksSection() {
           {/* View Toggle */}
           <div className="flex items-center bg-muted rounded-lg p-0.5">
             <button
+              type="button"
               onClick={() => setViewMode('grid')}
+              aria-label={t('books.gridView')}
+              aria-pressed={viewMode === 'grid'}
               className={`p-1.5 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-background shadow-sm' : 'text-muted-foreground'}`}
             >
               <Grid className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('list')}
+              aria-label={t('books.listView')}
+              aria-pressed={viewMode === 'list'}
               className={`p-1.5 rounded-md transition-colors ${viewMode === 'list' ? 'bg-background shadow-sm' : 'text-muted-foreground'}`}
             >
               <List className="w-4 h-4" />
@@ -239,7 +245,12 @@ export function BooksSection() {
       </div>
 
       {/* Category Filter */}
-      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+      <div
+        className="flex gap-2 overflow-x-auto pb-1 no-scrollbar"
+        role="group"
+        aria-label={t('books.categories')}
+        tabIndex={0}
+      >
         <Badge
           variant={activeCategory === 'All' ? 'default' : 'secondary'}
           className="cursor-pointer shrink-0"
@@ -260,7 +271,12 @@ export function BooksSection() {
       </div>
 
       {/* Language Filter — dynamic, built from actual book data */}
-      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+      <div
+        className="flex gap-2 overflow-x-auto pb-1 no-scrollbar"
+        role="group"
+        aria-label={t('books.languages')}
+        tabIndex={0}
+      >
         <Badge
           variant={activeLanguage === 'All' ? 'default' : 'outline'}
           className="cursor-pointer shrink-0 gap-1"

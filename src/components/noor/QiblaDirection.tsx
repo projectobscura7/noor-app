@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Compass, MapPin, AlertCircle } from 'lucide-react';
+import { AlertCircle, Check, Compass, Gauge, MapPin, Navigation } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -10,111 +10,94 @@ import { useNoorStore } from '@/stores/useNoorStore';
 import { useAppSettings } from '@/lib/app-settings';
 import { LOCATION_ERROR_KEYS } from '@/lib/geolocation';
 import { useT } from '@/lib/i18n';
+import { useDeviceCompass } from '@/hooks/use-device-compass';
+import {
+  distanceToKaabaKm,
+  magneticDeclination,
+  magneticToTrueHeading,
+  qiblaBearing,
+  shortestAngleDelta,
+} from '@/lib/qibla';
+import { cn } from '@/lib/utils';
 
-const QIBLA_LAT = 21.4225;
-const QIBLA_LON = 39.8262;
+const CARDINAL_KEYS = [
+  { key: 'qibla.north', angle: 0 },
+  { key: 'qibla.east', angle: 90 },
+  { key: 'qibla.south', angle: 180 },
+  { key: 'qibla.west', angle: 270 },
+] as const;
 
-function calculateQiblaDirection(lat: number, lon: number): number {
-  const latRad = (lat * Math.PI) / 180;
-  const lonRad = (lon * Math.PI) / 180;
-  const kaabaLatRad = (QIBLA_LAT * Math.PI) / 180;
-  const kaabaLonRad = (QIBLA_LON * Math.PI) / 180;
-
-  const dLon = kaabaLonRad - lonRad;
-  const x = Math.sin(dLon);
-  const y = Math.cos(latRad) * Math.tan(kaabaLatRad) - Math.sin(latRad) * Math.cos(dLon);
-
-  let qibla = (Math.atan2(x, y) * 180) / Math.PI;
-  if (qibla < 0) qibla += 360;
-  return qibla;
+function KaabaMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <path d="M12 2.8 20.2 7 12 11.2 3.8 7 12 2.8Z" fill="currentColor" opacity="0.5" />
+      <path d="M3.8 7 12 11.2v10L3.8 17V7Z" fill="currentColor" opacity="0.82" />
+      <path d="M20.2 7 12 11.2v10l8.2-4.2V7Z" fill="currentColor" opacity="0.65" />
+      <path d="M7.2 13.2h9.6v1.6H7.2z" fill="white" opacity="0.85" />
+      <path d="M13.1 14.8h2.3v4.1h-2.3z" fill="white" opacity="0.7" />
+    </svg>
+  );
 }
 
+/**
+ * Qibla finder.
+ *
+ * The compass rose rotates by the live true-north heading while the Kaaba
+ * marker stays fixed on the rose at the great-circle bearing. Turning the
+ * phone until the marker sits under the fixed pointer means facing the Qibla.
+ */
 export default function QiblaDirection() {
   const t = useT();
   // The live app's single source of truth for location is app-settings.
   const { settings, hydrated, detecting, locationError } = useAppSettings();
   const openSettings = useNoorStore((s) => s.openSettings);
+  const { status, enabled, enable, heading, accuracy, tilt } = useDeviceCompass();
 
-  const [deviceHeading, setDeviceHeading] = useState<number | null>(null);
-  const [compassError, setCompassError] = useState<string | null>(null);
-  const [useCompass, setUseCompass] = useState(false);
+  const qiblaAngle = useMemo(
+    () => qiblaBearing(settings.latitude, settings.longitude),
+    [settings.latitude, settings.longitude]
+  );
+  const distance = useMemo(
+    () => distanceToKaabaKm(settings.latitude, settings.longitude),
+    [settings.latitude, settings.longitude]
+  );
+  // Browser compasses report magnetic north. The Qibla bearing is true north,
+  // so applying the local WMM declination removes a systematic error that is
+  // >6° in Baku and double digits at some latitudes.
+  const declination = useMemo(
+    () => magneticDeclination(settings.latitude, settings.longitude),
+    [settings.latitude, settings.longitude]
+  );
 
-  const qiblaAngle = calculateQiblaDirection(settings.latitude, settings.longitude);
-  const hasLocation =
-    Number.isFinite(settings.latitude) && Number.isFinite(settings.longitude);
+  const trueHeading = heading === null ? null : magneticToTrueHeading(heading, declination);
+  const delta = trueHeading === null ? null : shortestAngleDelta(trueHeading, qiblaAngle);
+  const aligned = delta !== null && Math.abs(delta) <= 5;
+  const compassActive = status === 'active' && trueHeading !== null;
 
-  // Device orientation for compass
+  // Keep the rose rotation continuous so crossing north animates the short
+  // way instead of spinning almost a full turn.
+  const [roseRotation, setRoseRotation] = useState(0);
   useEffect(() => {
-    if (!useCompass || typeof window === 'undefined') return;
+    if (trueHeading === null) return;
+    setRoseRotation((previous) => previous + shortestAngleDelta(previous, -trueHeading));
+  }, [trueHeading]);
 
-    const handleOrientation = (e: DeviceOrientationEvent) => {
-      // iOS reports an absolute magnetic heading; `alpha` alone is relative to
-      // wherever the device happened to start, so it can point anywhere.
-      const iosHeading = (e as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading;
-      const absolute = typeof iosHeading === 'number'
-        ? iosHeading
-        : e.absolute && e.alpha !== null
-          ? 360 - e.alpha
-          : null;
-      if (absolute === null) return;
-
-      // Compensate for the screen rotation so the arrow points at the Kaaba
-      // regardless of how the phone is held.
-      const screenAngle = typeof screen !== 'undefined' && screen.orientation
-        ? screen.orientation.angle
-        : (window as unknown as { orientation?: number }).orientation ?? 0;
-      setDeviceHeading(((absolute + screenAngle) % 360 + 360) % 360);
-    };
-
-    // Chrome exposes an explicitly absolute event; iOS only has the relative
-    // one with `webkitCompassHeading`.
-    window.addEventListener('deviceorientationabsolute', handleOrientation as EventListener);
-    window.addEventListener('deviceorientation', handleOrientation);
-    return () => {
-      window.removeEventListener('deviceorientationabsolute', handleOrientation as EventListener);
-      window.removeEventListener('deviceorientation', handleOrientation);
-    };
-  }, [useCompass]);
-
-  const handleUseCompass = async () => {
-    setCompassError(null);
-    try {
-      const orientationEvent = typeof DeviceOrientationEvent !== 'undefined'
-        ? (DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> })
-        : null;
-      if (typeof orientationEvent?.requestPermission === 'function') {
-        const response = await orientationEvent.requestPermission();
-        if (response !== 'granted') {
-          setCompassError(t('qibla.compassDenied'));
-          return;
-        }
-      }
-      setUseCompass(true);
-    } catch {
-      setCompassError(t('qibla.compassDenied'));
+  const wasAligned = useRef(false);
+  useEffect(() => {
+    if (aligned && !wasAligned.current && typeof navigator !== 'undefined') {
+      navigator.vibrate?.(35);
     }
-  };
-
-  const displayAngle = deviceHeading !== null ? qiblaAngle - deviceHeading : qiblaAngle;
-  const distance = hasLocation
-    ? (() => {
-        const R = 6371;
-        const dLat = ((QIBLA_LAT - settings.latitude) * Math.PI) / 180;
-        const dLon = ((QIBLA_LON - settings.longitude) * Math.PI) / 180;
-        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos((settings.latitude * Math.PI) / 180) * Math.cos((QIBLA_LAT * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return Math.round(R * c);
-      })()
-    : 0;
+    wasAligned.current = aligned;
+  }, [aligned]);
 
   if (!hydrated) {
     return (
-      <div className="flex flex-col h-full">
-        <div className="flex-1 overflow-y-auto reader-scroll">
-          <div className="px-4 sm:px-6 py-8">
-            <div className="max-w-lg mx-auto flex flex-col items-center">
-              <Skeleton className="w-64 h-64 rounded-full" />
-              <Skeleton className="h-4 w-32 mt-4 rounded" />
+      <div className="flex h-full flex-col">
+        <div className="reader-scroll flex-1 overflow-y-auto">
+          <div className="px-4 py-8 sm:px-6">
+            <div className="mx-auto flex max-w-lg flex-col items-center">
+              <Skeleton className="h-64 w-64 rounded-full" />
+              <Skeleton className="mt-4 h-4 w-32 rounded" />
             </div>
           </div>
         </div>
@@ -123,152 +106,267 @@ export default function QiblaDirection() {
   }
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex-1 overflow-y-auto reader-scroll">
-        <div className="px-4 sm:px-6 pb-8">
-          <div className="max-w-lg mx-auto">
-
+    <div className="flex h-full flex-col">
+      <div className="reader-scroll flex-1 overflow-y-auto">
+        <div className="px-4 pb-8 sm:px-6">
+          <div className="mx-auto max-w-lg">
             {/* Header */}
-            <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="pt-6 pb-6">
-              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">{t('qibla.title')}</h1>
-              <p className="text-xs text-muted-foreground mt-0.5">{t('qibla.subtitle')}</p>
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="pb-6 pt-6"
+            >
+              <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                {t('qibla.title')}
+              </h1>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t('qibla.subtitle')}</p>
             </motion.div>
 
-            <>
-                {/* Compass */}
-                <div className="flex justify-center mb-6">
-                  <div className="relative w-64 h-64 sm:w-72 sm:h-72">
-                    {/* Outer ring */}
-                    <div className="absolute inset-0 rounded-full border-4 border-border/50 bg-card" />
-                    <div className="absolute inset-2 rounded-full border border-border/30" />
+            {/* Compass */}
+            <div
+              className="relative mx-auto mb-5 flex h-64 w-64 items-center justify-center sm:h-72 sm:w-72 [--compass-label:6.5rem] [--compass-marker:4.6rem] [--compass-tick:7.2rem] sm:[--compass-label:7.35rem] sm:[--compass-marker:5.35rem] sm:[--compass-tick:8.15rem]"
+              role="img"
+              aria-label={t('qibla.bearingLine', {
+                angle: Math.round(qiblaAngle),
+                distance: Math.round(distance).toLocaleString(),
+              })}
+            >
+              <div
+                className={cn(
+                  'absolute inset-0 rounded-full bg-gradient-to-br from-navy-800 via-navy-900 to-navy-950 shadow-2xl shadow-navy-950/30 transition-shadow duration-500',
+                  aligned && 'shadow-emerald-500/25'
+                )}
+              >
+                <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_35%_22%,rgba(96,165,250,0.22),transparent_55%)]" />
+                <div className="absolute inset-2 rounded-full border border-white/10" />
+                <div className="absolute inset-5 rounded-full border border-white/5" />
 
-                    {/* Direction markers */}
-                    {(['qibla.north', 'qibla.east', 'qibla.south', 'qibla.west'] as const).map((key, i) => {
-                      const angle = i * 90;
-                      const dir = t(key);
-                      return (
-                        <div
-                          key={key}
-                          className="absolute text-xs font-bold text-muted-foreground"
-                          style={{
-                            top: '50%', left: '50%',
-                            transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(-108px) rotate(-${angle}deg)`,
-                          }}
-                        >
-                          {i === 0 ? <span className="text-rose-500">{dir}</span> : dir}
-                        </div>
-                      );
-                    })}
+                <motion.div
+                  className="absolute inset-0"
+                  aria-hidden="true"
+                  animate={{ rotate: roseRotation }}
+                  transition={{ type: 'spring', stiffness: 120, damping: 24, mass: 0.6 }}
+                >
+                  {/* Tick marks — 5° minor, 10° medium, 30° major. */}
+                  {Array.from({ length: 72 }).map((_, index) => {
+                    const angle = index * 5;
+                    const isMajor = index % 6 === 0;
+                    const isMedium = index % 2 === 0;
+                    return (
+                      <div
+                        key={angle}
+                        className={cn(
+                          'absolute left-1/2 top-1/2 rounded-full',
+                          isMajor ? 'bg-white/45' : isMedium ? 'bg-white/25' : 'bg-white/10'
+                        )}
+                        style={{
+                          width: isMajor ? 2 : 1,
+                          height: isMajor ? 9 : isMedium ? 5 : 3,
+                          transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(calc(-1 * var(--compass-tick)))`,
+                        }}
+                      />
+                    );
+                  })}
 
-                    {/* Tick marks */}
-                    {Array.from({ length: 36 }).map((_, i) => {
-                      const angle = i * 10;
-                      const isMajor = i % 3 === 0;
-                      return (
-                        <div
-                          key={i}
-                          className="absolute bg-muted-foreground/20"
-                          style={{
-                            top: '50%', left: '50%',
-                            width: isMajor ? '2px' : '1px',
-                            height: isMajor ? '10px' : '6px',
-                            transformOrigin: `center ${-108}px`,
-                            transform: `rotate(${angle}deg)`,
-                          }}
-                        />
-                      );
-                    })}
-
-                    {/* Qibla Arrow */}
-                    <motion.div
-                      className="absolute inset-0 flex items-center justify-center"
-                      animate={{ rotate: -displayAngle }}
-                      transition={{ type: 'spring', damping: 20, stiffness: 100 }}
+                  {/* Cardinal labels */}
+                  {CARDINAL_KEYS.map(({ key, angle }) => (
+                    <span
+                      key={key}
+                      className={cn(
+                        'absolute left-1/2 top-1/2 text-[11px] font-semibold',
+                        angle === 0 ? 'text-amber-300' : 'text-white/60'
+                      )}
+                      style={{
+                        transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(calc(-1 * var(--compass-label))) rotate(${-angle}deg) rotate(${-roseRotation}deg)`,
+                      }}
                     >
-                      <div className="relative">
-                        {/* Kaaba icon */}
-                        <div className="w-12 h-12 rounded-xl bg-amber-500 flex items-center justify-center shadow-lg shadow-amber-200/30 dark:shadow-amber-900/30">
-                          <Compass className="h-6 w-6 text-white" />
-                        </div>
-                        {/* Arrow pointing up */}
-                        <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-r-[6px] border-b-[8px] border-l-transparent border-r-transparent border-b-amber-500" />
-                      </div>
-                    </motion.div>
+                      {t(key)}
+                    </span>
+                  ))}
 
-                    {/* Center dot */}
-                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-muted-foreground/30" />
-                  </div>
-                </div>
-
-                {/* Info */}
-                <div className="text-center mb-6">
-                  <p className="text-3xl font-bold text-foreground tabular-nums">
-                    {`${Math.round(qiblaAngle)}°`}
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {t('qibla.bearingLine', {
-                      angle: Math.round(qiblaAngle),
-                      distance: distance.toLocaleString(),
-                    })}
-                  </p>
-                </div>
-
-                {/* Compass toggle */}
-                <div className="flex flex-col items-center gap-2 mb-6">
-                  {!useCompass ? (
-                    <Button variant="outline" size="sm" onClick={handleUseCompass}>
-                      <Compass className="h-3.5 w-3.5 me-1.5" /> {t('qibla.useCompass')}
-                    </Button>
-                  ) : (
-                    <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                      <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      {deviceHeading !== null ? `${Math.round(deviceHeading)}°` : t('qibla.calibrating')}
+                  {/* Kaaba marker on the rose, fixed at the true bearing */}
+                  <div
+                    className="absolute left-1/2 top-1/2 z-10"
+                    style={{
+                      transform: `translate(-50%, -50%) rotate(${qiblaAngle}deg) translateY(calc(-1 * var(--compass-marker)))`,
+                    }}
+                  >
+                    <div
+                      className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-orange-500 text-navy-950 shadow-lg shadow-amber-500/30"
+                      style={{ transform: `rotate(${-qiblaAngle}deg) rotate(${-roseRotation}deg)` }}
+                    >
+                      <KaabaMark className="h-5 w-5" />
                     </div>
+                  </div>
+                </motion.div>
+
+                {/* Fixed pointer: the direction the top of the phone faces. */}
+                {compassActive && (
+                  <div
+                    className="absolute left-1/2 top-0 z-30 -translate-x-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className={cn(
+                        'h-0 w-0 border-x-[7px] border-t-[10px] border-x-transparent drop-shadow',
+                        aligned ? 'border-t-emerald-400' : 'border-t-amber-300'
+                      )}
+                    />
+                  </div>
+                )}
+
+                {/* Centre read-out */}
+                <div className="absolute left-1/2 top-1/2 z-20 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-white/5 backdrop-blur-sm">
+                  {compassActive && delta !== null ? (
+                    aligned ? (
+                      <Check className="h-6 w-6 text-emerald-300" />
+                    ) : (
+                      <span className="text-sm font-bold tabular-nums text-white">
+                        {Math.abs(Math.round(delta))}°
+                      </span>
+                    )
+                  ) : (
+                    <Compass className="h-6 w-6 text-white/45" />
                   )}
-                  {compassError && (
-                    <p className="text-xs text-destructive flex items-center gap-1">
-                      <AlertCircle className="h-3.5 w-3.5" /> {compassError}
+                </div>
+              </div>
+            </div>
+
+            {/* Compass status */}
+            <div className="mb-5 flex flex-col items-center gap-2 text-center">
+              {/* Announce only the alignment milestone, not every live degree. */}
+              <span className="sr-only" role="status">
+                {aligned ? t('qibla.aligned') : ''}
+              </span>
+
+              {status === 'idle' && (
+                <Button variant="outline" size="sm" onClick={() => void enable()}>
+                  <Compass className="h-3.5 w-3.5 me-1.5" /> {t('qibla.useCompass')}
+                </Button>
+              )}
+
+              {status === 'requesting' && (
+                <p className="text-xs font-medium text-muted-foreground">{t('qibla.calibrating')}</p>
+              )}
+
+              {status === 'waiting' && (
+                <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                  <div className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+                  {t('qibla.waiting')}
+                </div>
+              )}
+
+              {status === 'denied' && (
+                <p className="flex items-center gap-1 text-xs text-destructive">
+                  <AlertCircle className="h-3.5 w-3.5" /> {t('qibla.compassDenied')}
+                </p>
+              )}
+
+              {status === 'unsupported' && (
+                <p className="flex max-w-sm items-center gap-1.5 text-xs text-muted-foreground">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {t('qibla.unsupported')}
+                </p>
+              )}
+
+              {compassActive && delta !== null && (
+                <>
+                  <div
+                    className={cn(
+                      'inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold',
+                      aligned
+                        ? 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300'
+                        : 'bg-amber-500/10 text-amber-800 dark:bg-amber-400/10 dark:text-amber-300'
+                    )}
+                  >
+                    {aligned ? (
+                      <Check className="h-4 w-4" />
+                    ) : (
+                      <Navigation className={cn('h-4 w-4', delta < 0 && '-scale-x-100')} />
+                    )}
+                    {aligned
+                      ? t('qibla.aligned')
+                      : t(delta > 0 ? 'qibla.turnRight' : 'qibla.turnLeft', {
+                          angle: Math.round(Math.abs(delta)),
+                        })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                    {accuracy !== null && (
+                      <span className="inline-flex items-center gap-1">
+                        <Gauge className="h-3 w-3" /> {t('qibla.accuracy', { angle: Math.round(accuracy) })}
+                      </span>
+                    )}
+                    <span>{t('qibla.trueNorth')}</span>
+                  </div>
+
+                  {accuracy !== null && accuracy > 25 && (
+                    <p className="max-w-xs text-[11px] text-amber-700 dark:text-amber-300">
+                      {t('qibla.calibrationHint')}
                     </p>
                   )}
-                </div>
 
-                {/* Location info */}
-                <Card className="border-0 shadow-sm">
-                  <div className="p-4">
-                    <div className="flex items-center gap-2.5">
-                      <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm text-muted-foreground truncate">
-                          {settings.locationName ||
-                            `${settings.latitude.toFixed(2)}°, ${settings.longitude.toFixed(2)}°`}
-                        </p>
-                        {detecting ? (
-                          <p className="text-[10px] text-muted-foreground">
-                            {t('home.detectingLocation')}
-                          </p>
-                        ) : !settings.locationDetected ? (
-                          <p className="text-[10px] text-amber-600 dark:text-amber-400">
-                            {t('location.defaultTitle')}
-                          </p>
-                        ) : locationError ? (
-                          <p className="text-[10px] text-amber-600 dark:text-amber-400">
-                            {t(LOCATION_ERROR_KEYS[locationError])}
-                          </p>
-                        ) : null}
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-[10px] shrink-0"
-                        onClick={() => openSettings('location')}
-                      >
-                        {t('settings.changeLocation')}
-                      </Button>
-                    </div>
+                  {tilt > 40 && (
+                    <p className="max-w-xs text-[11px] text-amber-700 dark:text-amber-300">
+                      {t('qibla.levelHint')}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Bearings */}
+            <div className="mb-4 grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-card p-4 text-center shadow-sm">
+                <p className="text-2xl font-bold tabular-nums text-foreground">
+                  {Math.round(qiblaAngle)}°
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">{t('qibla.fromNorth')}</p>
+              </div>
+              <div className="rounded-2xl bg-card p-4 text-center shadow-sm">
+                <p className="text-2xl font-bold tabular-nums text-foreground">
+                  {Math.round(distance).toLocaleString()}
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {t('qibla.toKaaba')} · km
+                </p>
+              </div>
+            </div>
+
+            {/* Location info */}
+            <Card className="border-0 shadow-sm">
+              <div className="p-4">
+                <div className="flex items-center gap-2.5">
+                  <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm text-muted-foreground">
+                      {settings.locationName ||
+                        `${settings.latitude.toFixed(2)}°, ${settings.longitude.toFixed(2)}°`}
+                    </p>
+                    {detecting ? (
+                      <p className="text-[10px] text-muted-foreground">
+                        {t('home.detectingLocation')}
+                      </p>
+                    ) : !settings.locationDetected ? (
+                      <p className="text-[10px] text-amber-700 dark:text-amber-300">
+                        {t('location.defaultTitle')}
+                      </p>
+                    ) : locationError ? (
+                      <p className="text-[10px] text-amber-700 dark:text-amber-300">
+                        {t(LOCATION_ERROR_KEYS[locationError])}
+                      </p>
+                    ) : null}
                   </div>
-                </Card>
-              </>
-
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 shrink-0 px-2 text-[10px]"
+                    onClick={() => openSettings('location')}
+                  >
+                    {t('settings.changeLocation')}
+                  </Button>
+                </div>
+              </div>
+            </Card>
           </div>
         </div>
       </div>

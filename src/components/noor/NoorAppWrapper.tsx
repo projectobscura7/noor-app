@@ -2,51 +2,24 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useNoorStore, type NoorViewType } from '@/stores/useNoorStore';
+import { useNoorStore } from '@/stores/useNoorStore';
 import { SettingsProvider } from '@/lib/app-settings';
 import NoorShell from '@/components/noor/NoorShell';
 import { useQuranSync } from '@/hooks/use-quran-sync';
 import { useLocalPrayerLog } from '@/hooks/use-local-prayer-log';
 import { usePathname, useRouter } from '@/i18n/request';
-
-type AppViewType = 'prayer-times' | 'quran' | 'dhikr' | 'qibla' | 'ebooks' | 'calendar';
-
-const routeToView: Record<AppViewType, NoorViewType> = {
-  'prayer-times': 'home',
-  'quran': 'quran',
-  'dhikr': 'tasbeeh',
-  'qibla': 'qibla',
-  'ebooks': 'ebooks',
-  'calendar': 'calendar',
-};
-
-/** In-app view ↔ website route, so Back and deep links stay in sync. */
-const viewToPath: Partial<
-  Record<NoorViewType, '/prayer-times' | '/quran' | '/dhikr' | '/qibla' | '/calendar' | '/ebooks'>
-> = {
-  home: '/prayer-times',
-  quran: '/quran',
-  tasbeeh: '/dhikr',
-  qibla: '/qibla',
-  calendar: '/calendar',
-  ebooks: '/ebooks',
-};
-
-const pathToView: Partial<Record<string, NoorViewType>> = {
-  '/prayer-times': 'home',
-  '/quran': 'quran',
-  '/dhikr': 'tasbeeh',
-  '/qibla': 'qibla',
-  '/calendar': 'calendar',
-  '/ebooks': 'ebooks',
-};
+import {
+  pathForView,
+  viewForPath,
+  type AppRouteView,
+} from '@/lib/app-navigation';
 
 export default function NoorAppWrapper({
   locale,
   initialView
 }: {
   locale: string;
-  initialView?: AppViewType
+  initialView?: AppRouteView
 }) {
   const setCurrentView = useNoorStore((s) => s.setCurrentView);
   const currentView = useNoorStore((s) => s.currentView);
@@ -77,9 +50,8 @@ export default function NoorAppWrapper({
   );
 
   useEffect(() => {
-    if (initialView && routeToView[initialView]) {
-      setCurrentView(routeToView[initialView]);
-    }
+    const view = initialView ? viewForPath(`/${initialView}`) : undefined;
+    if (view) setCurrentView(view);
   }, [initialView, setCurrentView]);
 
   // URL → view (deep link or browser Back). This must run only when the
@@ -88,7 +60,7 @@ export default function NoorAppWrapper({
   // before the view→URL effect could push the new route. Read the live store
   // value so the effect never closes over a stale view.
   useEffect(() => {
-    const view = pathToView[pathname];
+    const view = viewForPath(pathname);
     if (view && view !== useNoorStore.getState().currentView) setCurrentView(view);
   }, [pathname, setCurrentView]);
 
@@ -104,7 +76,7 @@ export default function NoorAppWrapper({
       return;
     }
     const view = useNoorStore.getState().currentView;
-    const target = viewToPath[view];
+    const target = pathForView(view);
     if (target && pathname !== target) {
       router.push(target);
     }

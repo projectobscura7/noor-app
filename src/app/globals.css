@@ -26,6 +26,17 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-navy-50: var(--navy-50);
+  --color-navy-100: var(--navy-100);
+  --color-navy-200: var(--navy-200);
+  --color-navy-300: var(--navy-300);
+  --color-navy-400: var(--navy-400);
+  --color-navy-500: var(--navy-500);
+  --color-navy-600: var(--navy-600);
+  --color-navy-700: var(--navy-700);
+  --color-navy-800: var(--navy-800);
+  --color-navy-900: var(--navy-900);
+  --color-navy-950: var(--navy-950);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -73,6 +84,19 @@
   --chart-3: oklch(0.55 0.15 250);
   --chart-4: oklch(0.62 0.20 30);
   --chart-5: oklch(0.58 0.18 310);
+  /* Midnight-blue family used by the night prayer, the Qibla compass and the
+     Continue Reading surface. Fixed in both themes so surfaces stay navy. */
+  --navy-50: oklch(0.972 0.013 255);
+  --navy-100: oklch(0.94 0.03 255);
+  --navy-200: oklch(0.88 0.05 255);
+  --navy-300: oklch(0.78 0.08 255);
+  --navy-400: oklch(0.65 0.11 258);
+  --navy-500: oklch(0.52 0.14 260);
+  --navy-600: oklch(0.42 0.14 262);
+  --navy-700: oklch(0.33 0.12 263);
+  --navy-800: oklch(0.25 0.09 264);
+  --navy-900: oklch(0.18 0.07 265);
+  --navy-950: oklch(0.12 0.05 265);
   --sidebar: oklch(0.98 0.008 150);
   --sidebar-foreground: oklch(0.15 0.03 160);
   --sidebar-primary: oklch(0.52 0.17 155);
@@ -84,36 +108,38 @@
 }
 
 .dark {
-  --background: oklch(0.12 0.02 160);
-  --foreground: oklch(0.92 0.015 155);
-  --card: oklch(0.16 0.025 160);
-  --card-foreground: oklch(0.92 0.015 155);
-  --popover: oklch(0.16 0.025 160);
-  --popover-foreground: oklch(0.92 0.015 155);
+  /* Night surfaces carry a navy cast rather than the old green-black, so the
+     midnight-blue accents feel native to the theme. */
+  --background: oklch(0.13 0.028 258);
+  --foreground: oklch(0.93 0.012 250);
+  --card: oklch(0.17 0.032 258);
+  --card-foreground: oklch(0.93 0.012 250);
+  --popover: oklch(0.17 0.032 258);
+  --popover-foreground: oklch(0.93 0.012 250);
   --primary: oklch(0.62 0.18 155);
   --primary-foreground: oklch(0.12 0.02 160);
-  --secondary: oklch(0.22 0.03 160);
-  --secondary-foreground: oklch(0.90 0.015 155);
-  --muted: oklch(0.22 0.025 160);
-  --muted-foreground: oklch(0.62 0.02 155);
+  --secondary: oklch(0.235 0.035 258);
+  --secondary-foreground: oklch(0.91 0.012 250);
+  --muted: oklch(0.235 0.03 258);
+  --muted-foreground: oklch(0.67 0.025 250);
   --accent: oklch(0.78 0.14 85);
   --accent-foreground: oklch(0.12 0.02 70);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(0.28 0.03 160);
-  --input: oklch(0.28 0.03 160);
+  --border: oklch(0.30 0.035 258);
+  --input: oklch(0.30 0.035 258);
   --ring: oklch(0.62 0.18 155);
   --chart-1: oklch(0.62 0.18 155);
   --chart-2: oklch(0.78 0.14 85);
   --chart-3: oklch(0.55 0.15 250);
   --chart-4: oklch(0.65 0.20 30);
   --chart-5: oklch(0.58 0.18 310);
-  --sidebar: oklch(0.14 0.022 160);
-  --sidebar-foreground: oklch(0.92 0.015 155);
+  --sidebar: oklch(0.155 0.03 258);
+  --sidebar-foreground: oklch(0.93 0.012 250);
   --sidebar-primary: oklch(0.62 0.18 155);
   --sidebar-primary-foreground: oklch(0.12 0.02 160);
-  --sidebar-accent: oklch(0.22 0.03 160);
-  --sidebar-accent-foreground: oklch(0.90 0.015 155);
-  --sidebar-border: oklch(0.28 0.03 160);
+  --sidebar-accent: oklch(0.235 0.035 258);
+  --sidebar-accent-foreground: oklch(0.91 0.012 250);
+  --sidebar-border: oklch(0.30 0.035 258);
   --sidebar-ring: oklch(0.62 0.18 155);
 }
 
