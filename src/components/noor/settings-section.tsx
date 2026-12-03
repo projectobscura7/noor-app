@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import {
   Settings, MapPin, Globe, Clock, Info,
   ChevronRight, RotateCcw, Check, Search, Star,
-  GraduationCap, Building2, Landmark, CalendarDays, Moon, Sun, Monitor,
+  GraduationCap, Building2, Landmark, CalendarDays, Moon, Sun, Monitor, Hand,
   BookOpen, Type, Eye, Palette, Mic, Languages, Repeat, X,
   Download, Headphones, Loader2, Trash2, HardDrive, CircleCheck, WifiOff,
 } from 'lucide-react';
@@ -501,6 +501,29 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">{t('calendar.title')}</p>
                   <p className="text-xs text-muted-foreground truncate">{todayHijriLabel}</p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+            </CardContent>
+          </button>
+        </Card>
+      </motion.div>
+
+      {/* ── Dhikr shortcut ───────────────────────────────────── */}
+      <motion.div {...item(3.7)}>
+        <Card className="overflow-hidden">
+          <button
+            onClick={() => setCurrentView('tasbeeh')}
+            className="w-full text-start"
+          >
+            <CardContent className="p-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-white shadow-sm">
+                  <Hand className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">{t('nav.dhikr')}</p>
+                  <p className="text-xs text-muted-foreground truncate">{t('settings.dhikrDesc')}</p>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />

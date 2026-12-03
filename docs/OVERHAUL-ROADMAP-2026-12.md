@@ -778,6 +778,11 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Accessibility:** the axe gate now covers `/en/qibla` and `/en/ebooks`; the Library's grid/list toggles gained names and pressed state, and its category/language scrollers became keyboard-focusable groups. The bottom-nav E2E waits for a `data-noor-ready` hydration marker instead of racing the pre-hydration window.
 - **Verification:** 955 unit tests; lint/typecheck 0; build `si9FpNXbt2nfCMDfuFe_z`; Playwright **32/32**.
 
+### 2026-12-03 — Dhikr shortcut in Settings
+
+- **Entry point:** after Library took Dhikr's bottom-nav slot, Settings now has a Dhikr shortcut that opens the existing view and keeps `/dhikr` deep links working. The shortcut and the smoke test cover the Settings → Dhikr path.
+- **Intent:** the current tasbeeh counter is a temporary screen. Dhikr content is expected to become audio, video, hadith or another remembrance format later; replacing the screen does not require navigation changes.
+
 ---
 
 ## 11. Metrics and review cadence

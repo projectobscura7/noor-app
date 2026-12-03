@@ -309,6 +309,7 @@ const az: TranslationDict = {
     detectMyLocation: 'Mövqeyimi Tap',
     orSearchCity: 'və ya şəhər axtarın',
     prayerCalculation: 'Namaz Hesablaması',
+    dhikrDesc: 'Zikr və təfəkkür',
     calculationMethod: 'Hesablama Metodu',
     asrMethod: 'Əsr Metodu (Hənəfi / Şafii)',
     timeFormat: 'Vaxt Formatı',

@@ -309,6 +309,7 @@ const en: TranslationDict = {
     detectMyLocation: 'Detect My Location',
     orSearchCity: 'or search a city',
     prayerCalculation: 'Prayer Calculation',
+    dhikrDesc: 'Remembrance and reflection',
     calculationMethod: 'Calculation Method',
     asrMethod: "Asr Method (Hanafi / Shafi'i)",
     timeFormat: 'Time Format',
