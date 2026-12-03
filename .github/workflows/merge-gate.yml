@@ -1,0 +1,114 @@
+name: Merge Gate
+
+# Branch protection and repository rulesets require GitHub Pro for a private
+# repository on the free plan. This workflow provides the equivalent gate:
+# when the "CI/CD Pipeline" run for a pull request concludes successfully, the
+# PR is merged — but only if it is the exact head commit that CI tested, it
+# targets main, and main has not advanced since the run.
+#
+# Opt out for a PR by adding the `no-automerge` label or keeping it a draft.
+#
+# Note: merges performed with GITHUB_TOKEN do not trigger further workflow
+# runs. The pull-request run already validated the merge ref, and the guards
+# below ensure the merge result is the tree that passed.
+
+on:
+  workflow_run:
+    workflows: ["CI/CD Pipeline"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# Serialize merges so two green PRs cannot merge against the same base tip.
+concurrency:
+  group: merge-gate
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: Merge green PR
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Merge the PR at the tested head SHA
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          EVENT_PATH: ${{ github.event_path }}
+        run: |
+          set -euo pipefail
+
+          pr=$(gh api "repos/$REPO/commits/$HEAD_SHA/pulls" \
+            --jq '.[] | select(.state == "open") | .number' | head -1)
+          if [ -z "${pr:-}" ]; then
+            echo "No open pull request for $HEAD_SHA; nothing to merge."
+            exit 0
+          fi
+
+          meta=$(gh pr view "$pr" --repo "$REPO" \
+            --json state,isDraft,baseRefName,mergeStateStatus,labels \
+            --jq '{state,isDraft,baseRefName,mergeStateStatus,labels:[.labels[].name]}')
+          echo "PR #$pr: $meta"
+
+          state=$(echo "$meta" | jq -r .state)
+          draft=$(echo "$meta" | jq -r .isDraft)
+          base=$(echo "$meta" | jq -r .baseRefName)
+          labels=$(echo "$meta" | jq -r '.labels[]' | tr '\n' ' ')
+
+          if [ "$state" != "OPEN" ] || [ "$draft" = "true" ]; then
+            echo "PR #$pr is $state (draft=$draft); skipping."
+            exit 0
+          fi
+          if [ "$base" != "main" ]; then
+            echo "PR #$pr targets $base, not main; skipping."
+            exit 0
+          fi
+          case " $labels " in
+            *" no-automerge "*)
+              echo "PR #$pr is labelled no-automerge; skipping."
+              exit 0
+              ;;
+          esac
+
+          # If main advanced after this CI run started, the tested merge ref no
+          # longer matches what would land. Leave the PR open for a fresh run.
+          base_at_run=$(jq -r \
+            '.workflow_run.pull_requests[0].base.sha // empty' "$EVENT_PATH")
+          current_base=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          if [ -n "$base_at_run" ] && [ "$base_at_run" != "$current_base" ]; then
+            echo "main moved from $base_at_run to $current_base after this run; skipping."
+            exit 0
+          fi
+
+          # Wait briefly for GitHub to settle the check suite, then require a
+          # clean merge state (no conflicts, no pending checks).
+          status=$(echo "$meta" | jq -r .mergeStateStatus)
+          for _ in $(seq 1 12); do
+            if [ "$status" = "CLEAN" ]; then break; fi
+            case "$status" in
+              UNKNOWN|UNSTABLE)
+                sleep 10
+                status=$(gh pr view "$pr" --repo "$REPO" \
+                  --json mergeStateStatus --jq .mergeStateStatus)
+                ;;
+              *)
+                break
+                ;;
+            esac
+          done
+
+          if [ "$status" != "CLEAN" ]; then
+            echo "PR #$pr merge state is $status; skipping."
+            exit 0
+          fi
+
+          gh pr merge "$pr" --repo "$REPO" --merge \
+            --match-head-commit "$HEAD_SHA"
+          echo "Merged PR #$pr at $HEAD_SHA."
