@@ -783,6 +783,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Entry point:** after Library took Dhikr's bottom-nav slot, Settings now has a Dhikr shortcut that opens the existing view and keeps `/dhikr` deep links working. The shortcut and the smoke test cover the Settings → Dhikr path.
 - **Intent:** the current tasbeeh counter is a temporary screen. Dhikr content is expected to become audio, video, hadith or another remembrance format later; replacing the screen does not require navigation changes.
 
+### 2026-12-03 — Dhikr library replaces the counter
+
+- **Content:** the counter is gone. `DhikrView` now renders a data-driven catalogue from `src/lib/dhikr-content.ts`: a stable “dhikr of the day” (rotates at local midnight), seven adhkar with Arabic, transliteration, localized meaning and reward, and a hadith/Qur'an source. Every entry has a copy action.
+- **Future content:** `DhikrContentItem` already reserves `audioUrl`/`videoUrl`; adding a player later is a data change in one place, not a screen rewrite.
+- **Cleanup:** the tasbeeh store fields/actions were removed, the shell view id is now `dhikr`, and Settings remains the entry point with its nav item highlighted while Dhikr is open.
+- **Tests:** new `dhikr-content` unit tests; smoke test asserts the new Settings → Dhikr path and Turkish copy; axe covers `/en/dhikr`.
+- **Verification:** 958 unit tests; lint/typecheck 0; build `qBrrkV9hW0uHcNWtl6chu`; Playwright **32/32**.
+
 ---
 
 ## 11. Metrics and review cadence

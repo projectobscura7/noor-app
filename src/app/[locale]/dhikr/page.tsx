@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
   return {
     title: t('title') || 'Dhikr — Noor',
-    description: t('description') || 'Dhikr counter and tasbeeh.',
+    description: t('description') || 'Dhikr, remembrance and reflections.',
   };
 }
 

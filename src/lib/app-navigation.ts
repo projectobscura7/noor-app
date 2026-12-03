@@ -44,7 +44,7 @@ export const APP_ROUTES = [
   { view: 'qibla', path: '/qibla', labelKey: 'nav.qibla', inNav: true },
   { view: 'calendar', path: '/calendar', labelKey: 'nav.calendar', inNav: true },
   // Deep link only: the bottom nav gives its slot to the Library.
-  { view: 'tasbeeh', path: '/dhikr', labelKey: 'nav.dhikr', inNav: false },
+  { view: 'dhikr', path: '/dhikr', labelKey: 'nav.dhikr', inNav: false },
 ] as const satisfies readonly AppRoute[];
 
 /** Bottom-nav order (plus the settings panel, which has no route). */

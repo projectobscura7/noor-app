@@ -17,7 +17,7 @@ const PrayerHome = dynamic(() => import('@/components/noor/PrayerHome'), {
   ssr: false,
   loading: () => <ShellViewLoading />,
 });
-const TasbeehCounter = dynamic(() => import('@/components/noor/TasbeehCounter'), {
+const DhikrView = dynamic(() => import('@/components/noor/DhikrView'), {
   ssr: false,
   loading: () => <ShellViewLoading />,
 });
@@ -88,7 +88,7 @@ function SettingsLoading() {
 const NAV_ICONS: Record<NoorViewType, typeof Star> = {
   home: Star,
   quran: BookOpen,
-  tasbeeh: Hand,
+  dhikr: Hand,
   qibla: Compass,
   calendar: CalendarDays,
   ebooks: Library,
@@ -114,6 +114,11 @@ export default function NoorShell() {
     label: t(item.labelKey),
     icon: NAV_ICONS[item.id],
   }));
+
+  // Dhikr is reached from Settings rather than a tab, so keep the Settings
+  // item highlighted while it is open.
+  const isViewActive = (id: NoorViewType) =>
+    currentView === id || (id === 'more' && currentView === 'dhikr');
 
   const handleNav = (view: NoorViewType) => {
     if (view === 'more') {
@@ -191,7 +196,7 @@ export default function NoorShell() {
   const renderView = () => {
     switch (currentView) {
       case 'home': return <PrayerHome />;
-      case 'tasbeeh': return <TasbeehCounter />;
+      case 'dhikr': return <DhikrView />;
       case 'qibla': return <QiblaDirection />;
       case 'calendar': return <CalendarView />;
       case 'ebooks': return <BooksSection />;
@@ -254,7 +259,7 @@ export default function NoorShell() {
         {/* Nav Links */}
         <nav className="flex-1 overflow-y-auto py-3 px-2.5 space-y-0.5">
           {mainNavItems.map((item) => {
-            const isActive = currentView === item.id;
+            const isActive = isViewActive(item.id);
             const Icon = item.icon;
             return (
               <button
@@ -320,7 +325,7 @@ export default function NoorShell() {
           <div className="max-w-3xl mx-auto">
             <div className="flex items-center px-1 py-1">
               {mainNavItems.map((item) => {
-                const isActive = currentView === item.id;
+                const isActive = isViewActive(item.id);
                 const Icon = item.icon;
 
                 return (

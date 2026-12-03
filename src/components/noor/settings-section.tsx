@@ -513,7 +513,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
       <motion.div {...item(3.7)}>
         <Card className="overflow-hidden">
           <button
-            onClick={() => setCurrentView('tasbeeh')}
+            onClick={() => setCurrentView('dhikr')}
             className="w-full text-start"
           >
             <CardContent className="p-4 flex items-center justify-between">
