@@ -1,5 +1,6 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiDatabaseUnavailable, apiError, apiErrorWithDetails, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -39,20 +40,17 @@ export async function POST(request: NextRequest) {
   // Bulk writes are heavier than single progress posts; keep the per-IP rate
   // limit lower than the single-verse route.
   if (!(await checkRateLimit(`progress-bulk:${getClientIp(request)}`, { limit: 30 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
   const userId = await getSessionUserId();
 
   try {
     const parsed = await parseJsonBody(request, bulkSchema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
 
     const owner = await resolveDataOwner(userId);
@@ -88,6 +86,6 @@ export async function POST(request: NextRequest) {
     );
   } catch (error) {
     log.error('bulk write failed', { error });
-    return NextResponse.json({ error: 'Failed to save read history' }, { status: 500 });
+    return apiError('Failed to save read history', 500);
   }
 }

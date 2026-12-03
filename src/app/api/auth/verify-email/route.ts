@@ -1,5 +1,6 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { getDb } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -18,12 +19,12 @@ export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req);
     if (!(await checkRateLimit(`verify:check:${ip}`, { limit: 10, windowMs: 60_000 }))) {
-      return NextResponse.json({ error: 'Too many requests. Please wait a minute.' }, { status: 429 });
+      return apiRateLimited('Too many requests. Please wait a minute.');
     }
 
     const parsed = await parseJsonBody(req, schema);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 400 });
+      return apiError('Invalid token', 400);
     }
     const { token } = parsed.data;
 
@@ -36,13 +37,13 @@ export async function POST(req: NextRequest) {
     });
 
     if (!verificationToken) {
-      return NextResponse.json({ error: 'Invalid or expired verification link' }, { status: 400 });
+      return apiError('Invalid or expired verification link', 400);
     }
     if (verificationToken.used) {
-      return NextResponse.json({ error: 'This verification link has already been used' }, { status: 400 });
+      return apiError('This verification link has already been used', 400);
     }
     if (new Date() > verificationToken.expires) {
-      return NextResponse.json({ error: 'Verification link has expired. Request a new one.' }, { status: 400 });
+      return apiError('Verification link has expired. Request a new one.', 400);
     }
 
     // Atomic claim (F035): conditional updateMany prevents double redemption.
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (!claimed) {
-      return NextResponse.json({ error: 'Verification link has expired or was already used' }, { status: 400 });
+      return apiError('Verification link has expired or was already used', 400);
     }
 
     // Welcome email is best-effort: the account IS verified even if this
@@ -74,6 +75,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, message: 'Email verified successfully' });
   } catch (err) {
     log.error('verify-email failed', { error: err });
-    return NextResponse.json({ error: 'Failed to verify email' }, { status: 500 });
+    return apiError('Failed to verify email', 500);
   }
 }

@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { apiNotFound } from '@/lib/api-response';
 
 /**
  * SECURITY (Phase A1, docs/BACKEND-AUDIT.md §6 finding #1):
@@ -10,7 +10,7 @@ import { NextResponse } from 'next/server';
  * again, it must live outside the deployed app and require authentication.
  */
 export function GET() {
-  return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  return apiNotFound();
 }
 
 export const dynamic = 'force-dynamic';

@@ -1,5 +1,6 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiDatabaseUnavailable, apiError, apiErrorWithDetails, apiRateLimited } from '@/lib/api-response';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
@@ -43,26 +44,23 @@ export async function GET() {
   } catch (error) {
     // Distinguish "no bookmarks" from "DB is down" (was a masked 200 []).
     log.error('list failed', { error });
-    return NextResponse.json({ error: 'Failed to load bookmarks' }, { status: 500 });
+    return apiError('Failed to load bookmarks', 500);
   }
 }
 
 export async function POST(request: NextRequest) {
   // A6: throttle public writes (per IP, 30/min)
   if (!(await checkRateLimit(`bookmarks:${getClientIp(request)}`, { limit: 30 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
   const userId = await getSessionUserId();
   try {
     const parsed = await parseJsonBody(request, createSchema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
     const { surahNumber, ayahNumber, collectionId, note } = parsed.data;
     const owner = await resolveDataOwner(userId);
@@ -74,7 +72,7 @@ export async function POST(request: NextRequest) {
         where: { id: collectionId, ...owner },
       });
       if (!owned) {
-        return NextResponse.json({ error: 'Invalid collectionId' }, { status: 400 });
+        return apiError('Invalid collectionId', 400);
       }
     }
 
@@ -117,7 +115,7 @@ export async function POST(request: NextRequest) {
     }
   } catch (error) {
     log.error('create failed', { error });
-    return NextResponse.json({ error: 'Failed to create bookmark' }, { status: 500 });
+    return apiError('Failed to create bookmark', 500);
   }
 }
 
@@ -137,25 +135,22 @@ const patchSchema = z
  */
 export async function PATCH(request: NextRequest) {
   if (!(await checkRateLimit(`bookmarks-patch:${getClientIp(request)}`, { limit: 30 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
   const userId = await getSessionUserId();
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id || id.length > 64) {
-      return NextResponse.json({ error: 'id is required' }, { status: 400 });
+      return apiError('id is required', 400);
     }
 
     const parsed = await parseJsonBody(request, patchSchema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
     const { note, collectionId } = parsed.data;
     const owner = await resolveDataOwner(userId);
@@ -166,7 +161,7 @@ export async function PATCH(request: NextRequest) {
       existing.userId === owner.userId &&
       existing.anonymousId === owner.anonymousId;
     if (!owned) {
-      return NextResponse.json({ error: 'Bookmark not found' }, { status: 404 });
+      return apiError('Bookmark not found', 404);
     }
 
     if (collectionId) {
@@ -174,7 +169,7 @@ export async function PATCH(request: NextRequest) {
         where: { id: collectionId, ...owner },
       });
       if (!collection) {
-        return NextResponse.json({ error: 'Invalid collectionId' }, { status: 400 });
+        return apiError('Invalid collectionId', 400);
       }
     }
 
@@ -213,17 +208,17 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json(updated);
   } catch (error) {
     log.error('update failed', { error });
-    return NextResponse.json({ error: 'Failed to update bookmark' }, { status: 500 });
+    return apiError('Failed to update bookmark', 500);
   }
 }
 
 export async function DELETE(request: NextRequest) {
   // A6: throttle public writes (per IP, 30/min)
   if (!(await checkRateLimit(`bookmarks-del:${getClientIp(request)}`, { limit: 30 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
   const userId = await getSessionUserId();
   try {
@@ -241,7 +236,7 @@ export async function DELETE(request: NextRequest) {
         existing.userId === owner.userId &&
         existing.anonymousId === owner.anonymousId;
       if (!owned) {
-        return NextResponse.json({ error: 'Bookmark not found' }, { status: 404 });
+        return apiError('Bookmark not found', 404);
       }
       await db.bookmark.delete({ where: { id } });
       return NextResponse.json({ success: true });
@@ -251,7 +246,7 @@ export async function DELETE(request: NextRequest) {
     const surahNumber = Number(surahParam);
     const ayahNumber = Number(ayahParam);
     if (!Number.isInteger(surahNumber) || !Number.isInteger(ayahNumber) || surahNumber < 1 || surahNumber > 114 || ayahNumber < 1) {
-      return NextResponse.json({ error: 'Invalid surah or ayah number (or missing id)' }, { status: 400 });
+      return apiError('Invalid surah or ayah number (or missing id)', 400);
     }
 
     await db.bookmark.deleteMany({
@@ -261,6 +256,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     log.error('delete failed', { error });
-    return NextResponse.json({ error: 'Failed to delete bookmark' }, { status: 500 });
+    return apiError('Failed to delete bookmark', 500);
   }
 }

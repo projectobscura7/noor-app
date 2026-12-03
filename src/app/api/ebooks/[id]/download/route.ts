@@ -7,6 +7,7 @@
  * for DB-supplied URLs). `?track=0` skips the download counter.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiNotFound, apiRateLimited } from '@/lib/api-response';
 import { db, isDbAvailable } from '@/lib/db';
 import { createReadStream } from 'fs';
 import { stat } from 'fs/promises';
@@ -49,12 +50,12 @@ export async function GET(
 ) {
   // F018/F178: the download counter was inflatable by any IP at any rate.
   if (!(await checkRateLimit(`ebook-dl:${getClientIp(request)}`, { limit: 30, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   const { id } = await params;
   if (!id || id.length > 64) {
-    return NextResponse.json({ error: 'Invalid id' }, { status: 400 });
+    return apiError('Invalid id', 400);
   }
 
   let ebook: { title: string; fileName: string; fileUrl: string; fileSize: number; mimeType: string } | null = null;
@@ -67,7 +68,7 @@ export async function GET(
     const s = STATIC_EBOOKS.find(b => b.id === id);
     if (s) ebook = { title: s.title, fileName: s.fileName, fileUrl: s.fileUrl, fileSize: s.fileSize, mimeType: 'application/pdf' };
   }
-  if (!ebook || !ebook.fileUrl) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (!ebook || !ebook.fileUrl) return apiNotFound();
 
   const track = new URL(request.url).searchParams.get('track') !== '0';
   if (track && (await isDbAvailable())) {
@@ -82,7 +83,7 @@ export async function GET(
   if (ebook.fileUrl.startsWith('http')) {
     // A5: SSRF guard — only https + allowlisted ebook domains may be redirected to
     if (!isAllowedEbookUrl(ebook.fileUrl)) {
-      return NextResponse.json({ error: 'URL not allowed' }, { status: 403 });
+      return apiError('URL not allowed', 403);
     }
     return NextResponse.redirect(ebook.fileUrl, { status: 302 });
   }
@@ -90,7 +91,7 @@ export async function GET(
   try {
     const filePath = resolveInsidePublic(ebook.fileUrl);
     if (!filePath) {
-      return NextResponse.json({ error: 'Invalid stored path' }, { status: 400 });
+      return apiError('Invalid stored path', 400);
     }
 
     const fileStat = await stat(filePath);
@@ -118,7 +119,7 @@ export async function GET(
     });
   } catch (error) {
     log.error('download stream failed', { id, error });
-    return NextResponse.json({ error: 'File not readable' }, { status: 500 });
+    return apiError('File not readable', 500);
   }
 }
 

@@ -1,5 +1,6 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiDatabaseUnavailable, apiError, apiErrorWithDetails, apiRateLimited } from '@/lib/api-response';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
@@ -36,26 +37,23 @@ export async function GET() {
     return NextResponse.json(collections, { headers: NO_STORE });
   } catch (error) {
     log.error('list failed', { error });
-    return NextResponse.json({ error: 'Failed to load collections' }, { status: 500 });
+    return apiError('Failed to load collections', 500);
   }
 }
 
 export async function POST(request: NextRequest) {
   // A6: throttle public writes (per IP, 20/min — collection creation is rare)
   if (!(await checkRateLimit(`collections:${getClientIp(request)}`, { limit: 20 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
   const userId = await getSessionUserId();
   try {
     const parsed = await parseJsonBody(request, createSchema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
     const { name, description, color } = parsed.data;
     const owner = await resolveDataOwner(userId);
@@ -87,17 +85,17 @@ export async function POST(request: NextRequest) {
     }
   } catch (error) {
     log.error('create failed', { error });
-    return NextResponse.json({ error: 'Failed to create collection' }, { status: 500 });
+    return apiError('Failed to create collection', 500);
   }
 }
 
 export async function DELETE(request: NextRequest) {
   // F160: public write without a rate limit
   if (!(await checkRateLimit(`collections-del:${getClientIp(request)}`, { limit: 20, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
   const userId = await getSessionUserId();
   try {
@@ -106,7 +104,7 @@ export async function DELETE(request: NextRequest) {
 
     if (!id || id.length > 64) {
       // F185: missing id previously "succeeded"
-      return NextResponse.json({ error: 'id is required' }, { status: 400 });
+      return apiError('id is required', 400);
     }
 
     // B4: ownership check — 404 (not 403) to avoid resource enumeration
@@ -117,7 +115,7 @@ export async function DELETE(request: NextRequest) {
       existing.userId === owner.userId &&
       existing.anonymousId === owner.anonymousId;
     if (!owned) {
-      return NextResponse.json({ error: 'Collection not found' }, { status: 404 });
+      return apiError('Collection not found', 404);
     }
 
     // Deleting a collection normally lets the FK set bookmark.collectionId to
@@ -167,6 +165,6 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     // F161: DB failures previously reported as success
     log.error('delete failed', { error });
-    return NextResponse.json({ error: 'Failed to delete collection' }, { status: 500 });
+    return apiError('Failed to delete collection', 500);
   }
 }

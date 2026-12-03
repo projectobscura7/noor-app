@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { checkAdminAuth } from '@/lib/admin-auth';
+import { apiUnauthorized } from '@/lib/api-response';
 
 /**
  * Shared guard for admin route handlers.
@@ -10,5 +11,5 @@ import { checkAdminAuth } from '@/lib/admin-auth';
  */
 export function requireAdmin(request: NextRequest): NextResponse | null {
   if (checkAdminAuth(request)) return null;
-  return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  return apiUnauthorized();
 }

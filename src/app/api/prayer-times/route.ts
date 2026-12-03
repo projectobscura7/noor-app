@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { PRAYER_API_URL } from '@/lib/api-config';
 import { getCachedJson, setCachedJson } from '@/lib/kv';
 import { cdnCacheHeaders } from '@/lib/cache-headers';
@@ -28,7 +29,7 @@ const CACHE_TTL_SEC = 60 * 60;
 export async function GET(request: NextRequest) {
   // Bounds upstream calls and Redis key growth for arbitrary coordinates.
   if (!(await checkRateLimit(`prayer-times:${getClientIp(request)}`, { limit: 60, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   const { searchParams } = new URL(request.url);
@@ -40,10 +41,10 @@ export async function GET(request: NextRequest) {
 
   // Validate inputs before they reach the cache key or the upstream URL
   if (isNaN(lat) || lat < -90 || lat > 90) {
-    return NextResponse.json({ error: 'Invalid latitude' }, { status: 400 });
+    return apiError('Invalid latitude', 400);
   }
   if (isNaN(lon) || lon < -180 || lon > 180) {
-    return NextResponse.json({ error: 'Invalid longitude' }, { status: 400 });
+    return apiError('Invalid longitude', 400);
   }
   // Accept method slugs ('mwl', 'isna', ...) or raw Aladhan numeric codes (the
   // client store sends the numeric code, e.g. 3 = MWL).
@@ -52,7 +53,7 @@ export async function GET(request: NextRequest) {
     METHOD_MAP[methodParam] ??
     (Number.isInteger(numericMethod) && numericMethod >= 1 && numericMethod <= 23 ? numericMethod : 3);
   if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isRealDate(date))) {
-    return NextResponse.json({ error: 'Invalid date (expected YYYY-MM-DD)' }, { status: 400 });
+    return apiError('Invalid date (expected YYYY-MM-DD)', 400);
   }
   const school = asrSchool(asrMethod);
 
@@ -116,7 +117,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(result, { headers: cdnCacheHeaders(CACHE_TTL_SEC) });
   } catch (error) {
     log.error('upstream failed', { error });
-    return NextResponse.json({ error: 'Failed to fetch prayer times' }, { status: 502 });
+    return apiError('Failed to fetch prayer times', 502);
   }
 }
 

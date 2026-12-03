@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited, apiUnauthorized } from '@/lib/api-response';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getDb } from '@/lib/db';
@@ -14,12 +15,12 @@ export async function GET(req: NextRequest) {
     const session = await getServerSession(authOptions);
     const userId = session?.user?.id;
     if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return apiUnauthorized();
     }
 
     const ip = getClientIp(req);
     if (!(await checkRateLimit(`sessions:list:${ip}`, { limit: 30, windowMs: 60_000 }))) {
-      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+      return apiRateLimited();
     }
 
     const db = getDb();
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ sessions, currentSessionId: session?.user?.currentSessionId ?? null }, { headers: NO_STORE });
   } catch (err) {
     log.error('sessions GET failed', { error: err });
-    return NextResponse.json({ error: 'Failed to fetch sessions' }, { status: 500 });
+    return apiError('Failed to fetch sessions', 500);
   }
 }
 
@@ -56,12 +57,12 @@ export async function DELETE(req: NextRequest) {
     const session = await getServerSession(authOptions);
     const userId = session?.user?.id;
     if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return apiUnauthorized();
     }
 
     const ip = getClientIp(req);
     if (!(await checkRateLimit(`sessions:revoke_all:${ip}`, { limit: 5, windowMs: 3600_000 }))) {
-      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+      return apiRateLimited();
     }
 
     const currentSessionId = session?.user?.currentSessionId ?? undefined;
@@ -79,6 +80,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ success: true, message: 'All other sessions revoked', count: result.count });
   } catch (err) {
     log.error('sessions revoke-all failed', { error: err });
-    return NextResponse.json({ error: 'Failed to revoke sessions' }, { status: 500 });
+    return apiError('Failed to revoke sessions', 500);
   }
 }

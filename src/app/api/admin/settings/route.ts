@@ -1,6 +1,7 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { requireAdmin } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiDatabaseUnavailable, apiError, apiErrorWithDetails, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -57,7 +58,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(settingsMap, { headers: NO_STORE });
   } catch (error) {
     log.error('settings fetch failed', { error });
-    return NextResponse.json({ error: 'Failed to fetch settings' }, { status: 500 });
+    return apiError('Failed to fetch settings', 500);
   }
 }
 
@@ -66,21 +67,18 @@ export async function PUT(request: NextRequest) {
   if (denied) return denied;
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:settings:put:${ip}`, { limit: 60, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   try {
     const parsed = await parseJsonBody(request, settingsSchema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
     const entries = Object.entries(parsed.data);
 
@@ -100,6 +98,6 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ success: true, count: entries.length });
   } catch (error) {
     log.error('settings update failed', { error });
-    return NextResponse.json({ success: false, error: 'Failed to update settings' }, { status: 500 });
+    return apiError('Failed to update settings', 500);
   }
 }

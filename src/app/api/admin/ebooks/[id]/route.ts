@@ -1,6 +1,7 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { requireAdmin } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiErrorWithDetails, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -34,35 +35,29 @@ export async function PUT(
   if (denied) return denied;
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json(
-      { error: 'Requires persistent database (not available on Vercel serverless)' },
-      { status: 503 }
-    );
+    return apiError('Requires persistent database (not available on Vercel serverless)', 503);
   }
 
   const { id } = await params;
   if (!id || id.length > 64) {
-    return NextResponse.json({ error: 'Invalid ebook id' }, { status: 400 });
+    return apiError('Invalid ebook id', 400);
   }
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:ebooks:put:${ip}`, { limit: 60, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   try {
     const parsed = await parseJsonBody(request, updateSchema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
     const body = parsed.data;
 
     const existing = await db.ebook.findUnique({ where: { id } });
     if (!existing) {
-      return NextResponse.json({ error: 'Ebook not found' }, { status: 404 });
+      return apiError('Ebook not found', 404);
     }
 
     const updateData: Record<string, unknown> = {};
@@ -85,7 +80,7 @@ export async function PUT(
     return NextResponse.json(ebook);
   } catch (error) {
     log.error('ebook update failed', { id, error });
-    return NextResponse.json({ error: 'Update failed' }, { status: 500 });
+    return apiError('Update failed', 500);
   }
 }
 
@@ -97,20 +92,17 @@ export async function DELETE(
   if (denied) return denied;
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json(
-      { error: 'Requires persistent database (not available on Vercel serverless)' },
-      { status: 503 }
-    );
+    return apiError('Requires persistent database (not available on Vercel serverless)', 503);
   }
 
   const { id } = await params;
   if (!id || id.length > 64) {
-    return NextResponse.json({ error: 'Invalid ebook id' }, { status: 400 });
+    return apiError('Invalid ebook id', 400);
   }
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:ebooks:delete:${ip}`, { limit: 30, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   try {
@@ -132,6 +124,6 @@ export async function DELETE(
     return NextResponse.json({ success: true });
   } catch (error) {
     log.error('ebook delete failed', { id, error });
-    return NextResponse.json({ error: 'Delete failed' }, { status: 500 });
+    return apiError('Delete failed', 500);
   }
 }

@@ -1,5 +1,6 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { getDb, isDbAvailable } from '@/lib/db';
 import { sendEmail } from '@/lib/email';
@@ -22,32 +23,29 @@ const schema = z.object({
 export async function POST(request: NextRequest) {
   try {
     if (!(await checkRateLimit(`newsletter:${getClientIp(request)}`, { limit: 5, windowMs: 60_000 }))) {
-      return NextResponse.json({ error: 'Too many requests. Please try again later.' }, { status: 429 });
+      return apiRateLimited('Too many requests. Please try again later.');
     }
 
     const parsed = await parseJsonBody(request, schema);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });
+      return apiError('Invalid email address', 400);
     }
     // F020: normalized once — case-variant duplicates collapsed.
     const { email, source } = parsed.data;
 
     const db = getDb();
     if (!(await isDbAvailable())) {
-      return NextResponse.json({ error: 'Service temporarily unavailable' }, { status: 503 });
+      return apiError('Service temporarily unavailable', 503);
     }
     // Do not create a subscriber that can never confirm in production.
     if (process.env.NODE_ENV === 'production' && !isEmailConfigured()) {
-      return NextResponse.json(
-        { error: 'Email delivery is not configured. Newsletter signup is temporarily unavailable.' },
-        { status: 503 }
-      );
+      return apiError('Email delivery is not configured. Newsletter signup is temporarily unavailable.', 503);
     }
 
     const existing = await db.newsletterSubscriber.findUnique({ where: { email } });
 
     if (existing?.verified) {
-      return NextResponse.json({ error: 'This email is already subscribed' }, { status: 400 });
+      return apiError('This email is already subscribed', 400);
     }
 
     // Resend verification for unverified subscriber (token rotation keeps a
@@ -84,10 +82,7 @@ export async function POST(request: NextRequest) {
         log.warn('newsletter email not delivered; returning development link', { error });
       } else {
         log.error('newsletter email failed after subscribe', { error });
-        return NextResponse.json(
-          { error: 'Subscription created, but the confirmation email could not be sent. Please try again later.' },
-          { status: 502 }
-        );
+        return apiError('Subscription created, but the confirmation email could not be sent. Please try again later.', 502);
       }
     }
 
@@ -97,6 +92,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     log.error('newsletter subscribe failed', { error });
-    return NextResponse.json({ error: 'Failed to subscribe' }, { status: 500 });
+    return apiError('Failed to subscribe', 500);
   }
 }

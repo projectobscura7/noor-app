@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import {
   ADMIN_SESSION_COOKIE,
   ADMIN_TOKEN_TTL_MS,
@@ -16,10 +17,7 @@ export const maxDuration = 30;
 export async function POST(request: NextRequest) {
   // Rate limiting — 5 attempts / minute / IP
   if (!(await checkAdminLoginRateLimit(getClientIp(request)))) {
-    return NextResponse.json(
-      { success: false, error: 'Too many attempts. Please try again later.' },
-      { status: 429 }
-    );
+    return apiRateLimited('Too many attempts. Please try again later.');
   }
 
   try {
@@ -27,7 +25,7 @@ export async function POST(request: NextRequest) {
     const { password } = body;
 
     if (!password || typeof password !== 'string') {
-      return NextResponse.json({ success: false, error: 'Password is required' }, { status: 400 });
+      return apiError('Password is required', 400);
     }
 
     const token = validateAdminPassword(password);
@@ -49,8 +47,8 @@ export async function POST(request: NextRequest) {
     }
 
     log.warn('admin login rejected', { ip: getClientIp(request) });
-    return NextResponse.json({ success: false, error: 'Invalid password' }, { status: 401 });
+    return apiError('Invalid password', 401);
   } catch {
-    return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
+    return apiError('Invalid request', 400);
   }
 }

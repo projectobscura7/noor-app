@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiDatabaseUnavailable, apiError, apiErrorWithDetails, apiRateLimited } from '@/lib/api-response';
 import { requireAdmin } from '@/lib/api-helpers';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
@@ -30,7 +31,7 @@ const upsertSchema = z
 
 async function checkDb() {
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
   return null;
 }
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ events }, { headers: NO_STORE });
   } catch (error) {
     log.error('islamic events fetch failed', { error });
-    return NextResponse.json({ error: 'Failed to fetch islamic events' }, { status: 500 });
+    return apiError('Failed to fetch islamic events', 500);
   }
 }
 
@@ -73,7 +74,7 @@ export async function POST(request: NextRequest) {
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:islamic-events:post:${ip}`, { limit: 60, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   try {
@@ -89,10 +90,7 @@ export async function POST(request: NextRequest) {
 
     const parsed = upsertSchema.safeParse(normalized);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
     const { hijriMonth, hijriDay, name, nameAr, type, color, description, isActive = true } = parsed.data;
     const id = `event-${hijriMonth}-${hijriDay}`;
@@ -109,10 +107,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ event }, { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      return NextResponse.json({ error: 'Event for this date already exists' }, { status: 409 });
+      return apiError('Event for this date already exists', 409);
     }
     log.error('islamic event upsert failed', { error });
-    return NextResponse.json({ error: 'Failed to create/update islamic event' }, { status: 500 });
+    return apiError('Failed to create/update islamic event', 500);
   }
 }
 
@@ -125,7 +123,7 @@ export async function DELETE(request: NextRequest) {
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:islamic-events:delete:${ip}`, { limit: 30, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   const { searchParams } = new URL(request.url);
@@ -133,7 +131,7 @@ export async function DELETE(request: NextRequest) {
   const hijriDay = (searchParams.get('hijriDay') || '').slice(0, 2);
 
   if (!hijriMonth || !hijriDay || !/^\d{1,2}$/.test(hijriMonth) || !/^\d{1,2}$/.test(hijriDay)) {
-    return NextResponse.json({ error: 'hijriMonth and hijriDay are required' }, { status: 400 });
+    return apiError('hijriMonth and hijriDay are required', 400);
   }
 
   const id = `event-${Number(hijriMonth)}-${Number(hijriDay)}`;
@@ -145,9 +143,9 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-      return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+      return apiError('Event not found', 404);
     }
     log.error('islamic event delete failed', { error });
-    return NextResponse.json({ error: 'Failed to delete islamic event' }, { status: 500 });
+    return apiError('Failed to delete islamic event', 500);
   }
 }

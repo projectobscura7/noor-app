@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (date && !dateRe.test(date)) {
-    return NextResponse.json({ error: 'Invalid date format (YYYY-MM-DD)' }, { status: 400 });
+    return apiError('Invalid date format (YYYY-MM-DD)', 400);
   }
 
   // A sessions request must never become a publicly cacheable catalog
@@ -70,7 +71,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     // A DB error must not become a silently cacheable types-only response.
     log.error('sessions fetch failed', { error });
-    return NextResponse.json({ error: 'Failed to load dhikr sessions' }, { status: 500 });
+    return apiError('Failed to load dhikr sessions', 500);
   }
 }
 
@@ -78,7 +79,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   // A6: throttle public writes (per IP, 60/min — sessions can be frequent)
   if (!(await checkRateLimit(`dhikr:${getClientIp(request)}`, { limit: 60 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
   if (!(await isDbAvailable())) {
     return NextResponse.json({ success: true, persisted: false });
@@ -99,14 +100,14 @@ export async function POST(request: NextRequest) {
     const date = typeof body.date === 'string' ? body.date : new Date().toISOString().split('T')[0];
 
     if (typeof type !== 'string' || !VALID_TYPES.has(type)) {
-      return NextResponse.json({ error: 'Invalid dhikr type' }, { status: 400 });
+      return apiError('Invalid dhikr type', 400);
     }
     const countNum = Number(count);
     if (!Number.isFinite(countNum) || countNum < 1 || countNum > 10_000) {
-      return NextResponse.json({ error: 'Invalid count (1-10000)' }, { status: 400 });
+      return apiError('Invalid count (1-10000)', 400);
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return NextResponse.json({ error: 'Invalid date format (YYYY-MM-DD)' }, { status: 400 });
+      return apiError('Invalid date format (YYYY-MM-DD)', 400);
     }
 
     // Offline clients retry uploads; a stable client id makes the write
@@ -116,7 +117,7 @@ export async function POST(request: NextRequest) {
         ? body.clientId
         : undefined;
     if (body.clientId !== undefined && !clientId) {
-      return NextResponse.json({ error: 'Invalid client id' }, { status: 400 });
+      return apiError('Invalid client id', 400);
     }
 
     const owner = await resolveDataOwner(userId);
@@ -146,7 +147,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(session, { status: 201 });
   } catch (error) {
     log.error('session write failed', { error });
-    return NextResponse.json({ error: 'Failed to save dhikr session' }, { status: 500 });
+    return apiError('Failed to save dhikr session', 500);
   }
 }
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiDatabaseUnavailable, apiError, apiRateLimited } from '@/lib/api-response';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getSessionUserId } from '@/lib/auth';
@@ -60,15 +61,15 @@ function bookmarkKey(bookmark: {
 export async function POST() {
   const userId = await getSessionUserId();
   if (!userId) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    return apiError('Authentication required', 401);
   }
   if (
     !(await checkRateLimit(`claim:${userId}`, { limit: 5, windowMs: 60 * 60 * 1000 }))
   ) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
 
   const anonymousId = await getAnonymousId();
@@ -281,9 +282,6 @@ export async function POST() {
     return NextResponse.json({ success: true, claimed }, { headers: NO_STORE });
   } catch (error) {
     log.error('claim failed', { error });
-    return NextResponse.json(
-      { error: 'Failed to claim anonymous data' },
-      { status: 500 }
-    );
+    return apiError('Failed to claim anonymous data', 500);
   }
 }

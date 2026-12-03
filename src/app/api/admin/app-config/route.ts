@@ -1,5 +1,11 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { requireAdmin } from '@/lib/api-helpers';
+import {
+  apiDatabaseUnavailable,
+  apiError,
+  apiErrorWithDetails,
+  apiRateLimited,
+} from '@/lib/api-response';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
@@ -31,7 +37,7 @@ const upsertSchema = z
 
 async function checkDb() {
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
   return null;
 }
@@ -62,7 +68,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ configs }, { headers: NO_STORE });
   } catch (error) {
     log.error('app-config fetch failed', { error });
-    return NextResponse.json({ error: 'Failed to fetch config' }, { status: 500 });
+    return apiError('Failed to fetch config', 500);
   }
 }
 
@@ -75,16 +81,13 @@ export async function POST(request: NextRequest) {
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:app-config:post:${ip}`, { limit: 60, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   try {
     const parsed = await parseJsonBody(request, upsertSchema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
 
     const { key, value, type = 'json', section = 'general', isPublic = false } = parsed.data;
@@ -96,7 +99,7 @@ export async function POST(request: NextRequest) {
       try {
         parsedValue = JSON.parse(value) as Prisma.InputJsonValue;
       } catch {
-        return NextResponse.json({ error: 'Invalid JSON for type json' }, { status: 400 });
+        return apiError('Invalid JSON for type json', 400);
       }
     }
 
@@ -110,7 +113,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ config }, { status: 201 });
   } catch (error) {
     log.error('app-config upsert failed', { error });
-    return NextResponse.json({ error: 'Failed to create/update config' }, { status: 500 });
+    return apiError('Failed to create/update config', 500);
   }
 }
 
@@ -123,7 +126,7 @@ export async function DELETE(request: NextRequest) {
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:app-config:delete:${ip}`, { limit: 30, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   try {
@@ -131,7 +134,7 @@ export async function DELETE(request: NextRequest) {
     const key = searchParams.get('key');
 
     if (!key || key.length > 200) {
-      return NextResponse.json({ error: 'key is required' }, { status: 400 });
+      return apiError('key is required', 400);
     }
 
     await db.appConfig.delete({ where: { key } });
@@ -139,9 +142,9 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-      return NextResponse.json({ error: 'Config not found' }, { status: 404 });
+      return apiError('Config not found', 404);
     }
     log.error('app-config delete failed', { error });
-    return NextResponse.json({ error: 'Failed to delete config' }, { status: 500 });
+    return apiError('Failed to delete config', 500);
   }
 }

@@ -1,6 +1,7 @@
 import { parseJsonBody } from '@/lib/read-json';
 import { requireAdmin } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiDatabaseUnavailable, apiError, apiErrorWithDetails, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { db, isDbAvailable } from '@/lib/db';
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
   if (denied) return denied;
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
 
   try {
@@ -98,7 +99,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     log.error('admin users fetch failed', { error });
-    return NextResponse.json({ error: 'Failed to fetch users' }, { status: 500 });
+    return apiError('Failed to fetch users', 500);
   }
 }
 
@@ -107,21 +108,18 @@ export async function PATCH(request: NextRequest) {
   if (denied) return denied;
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:users:patch:${ip}`, { limit: 60, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   try {
     const parsed = await parseJsonBody(request, patchSchema);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid request', details: parsed.error.issues.map((i) => i.message) },
-        { status: 400 }
-      );
+      return apiErrorWithDetails('Invalid request', parsed.error.issues.map((i) => i.message), 400);
     }
     const { id, ...data } = parsed.data;
 
@@ -151,14 +149,14 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2025') {
-        return NextResponse.json({ error: 'User not found' }, { status: 404 });
+        return apiError('User not found', 404);
       }
       if (error.code === 'P2002') {
-        return NextResponse.json({ error: 'Email already in use' }, { status: 409 });
+        return apiError('Email already in use', 409);
       }
     }
     log.error('admin user update failed', { error });
-    return NextResponse.json({ error: 'Failed to update user' }, { status: 500 });
+    return apiError('Failed to update user', 500);
   }
 }
 
@@ -167,12 +165,12 @@ export async function DELETE(request: NextRequest) {
   if (denied) return denied;
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json({ error: 'Database not available' }, { status: 503 });
+    return apiDatabaseUnavailable();
   }
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:users:delete:${ip}`, { limit: 30, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   try {
@@ -180,7 +178,7 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get('id');
 
     if (!id || id.length > 64) {
-      return NextResponse.json({ error: 'User ID required' }, { status: 400 });
+      return apiError('User ID required', 400);
     }
 
     await db.user.delete({ where: { id } });
@@ -189,9 +187,9 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return apiError('User not found', 404);
     }
     log.error('admin user delete failed', { error });
-    return NextResponse.json({ error: 'Failed to delete user' }, { status: 500 });
+    return apiError('Failed to delete user', 500);
   }
 }

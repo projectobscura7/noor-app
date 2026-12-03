@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiError, apiRateLimited } from '@/lib/api-response';
 import { requireAdmin } from '@/lib/api-helpers';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(ebooks, { headers: NO_STORE });
   } catch (error) {
     log.error('ebook list failed', { error });
-    return NextResponse.json({ error: 'Failed to fetch ebooks' }, { status: 500 });
+    return apiError('Failed to fetch ebooks', 500);
   }
 }
 
@@ -52,15 +53,12 @@ export async function POST(request: NextRequest) {
   if (denied) return denied;
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json(
-      { error: 'Ebook uploads require a persistent database (not available on Vercel serverless)' },
-      { status: 503 }
-    );
+    return apiError('Ebook uploads require a persistent database (not available on Vercel serverless)', 503);
   }
 
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`admin:ebooks:post:${ip}`, { limit: 20, windowMs: 60_000 }))) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    return apiRateLimited();
   }
 
   try {
@@ -82,7 +80,7 @@ export async function POST(request: NextRequest) {
     const featured = formData.get('featured') === 'true';
 
     if (!title || title.length > MAX_TITLE) {
-      return NextResponse.json({ error: `Title is required (max ${MAX_TITLE} chars)` }, { status: 400 });
+      return apiError(`Title is required (max ${MAX_TITLE} chars)`, 400);
     }
 
     // File is optional if content is provided
@@ -94,17 +92,14 @@ export async function POST(request: NextRequest) {
     if (file) {
       // Max 200MB
       if (file.size > 200 * 1024 * 1024) {
-        return NextResponse.json({ error: 'File size must be under 200MB' }, { status: 400 });
+        return apiError('File size must be under 200MB', 400);
       }
 
       const allowedExtensions = ['.pdf', '.epub', '.txt', '.doc', '.docx'];
       const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
 
       if (!allowedExtensions.includes(ext)) {
-        return NextResponse.json(
-          { error: 'Invalid file type. Allowed: PDF, EPUB, TXT, DOC, DOCX' },
-          { status: 400 }
-        );
+        return apiError('Invalid file type. Allowed: PDF, EPUB, TXT, DOC, DOCX', 400);
       }
 
       // MIME type derived from the extension allowlist — never trust the
@@ -137,10 +132,7 @@ export async function POST(request: NextRequest) {
       fileUrl = stored.url;
       fileSize = file.size;
     } else if (!content) {
-      return NextResponse.json(
-        { error: 'Either a file or content is required' },
-        { status: 400 }
-      );
+      return apiError('Either a file or content is required', 400);
     }
 
     const ebook = await db.ebook.create({
@@ -164,6 +156,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(ebook, { status: 201 });
   } catch (error) {
     log.error('ebook upload failed', { error });
-    return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
+    return apiError('Upload failed', 500);
   }
 }
