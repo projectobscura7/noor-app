@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Mail, Lock, Eye, EyeOff, Chrome, Github } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
+import { GoogleIcon, GitHubIcon } from '@/components/icons/brand-icons';
 import { signIn } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -194,7 +195,7 @@ export default function LoginForm() {
           disabled={isLoading}
           className="h-11 bg-white/5 border-white/10 hover:bg-white/10 text-white"
         >
-          <Chrome className="w-5 h-5 mr-2" />
+          <GoogleIcon className="w-5 h-5 me-2" />
           Google
         </Button>
         <Button
@@ -203,7 +204,7 @@ export default function LoginForm() {
           disabled={isLoading}
           className="h-11 bg-white/5 border-white/10 hover:bg-white/10 text-white"
         >
-          <Github className="w-5 h-5 mr-2" />
+          <GitHubIcon className="w-5 h-5 me-2" />
           GitHub
         </Button>
       </div>
