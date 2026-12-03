@@ -1,6 +1,6 @@
 # ADR 0002 — Major dependency upgrades: order, gates and deferrals
 
-- **Status:** Accepted
+- **Status:** Accepted — implemented 2026-12-03
 - **Date:** 2026-12-03
 - **Related:** roadmap §12 non-goals, SEC-14, dependency refresh 2026-12-02
 
@@ -76,3 +76,26 @@ Order (lowest risk first):
   smoke tests cover the two upgrades that a typecheck cannot fully validate.
 - Any upgrade that cannot pass the gate is reverted and recorded here instead of
   being force-fitted.
+
+## Result (2026-12-03)
+
+All six upgrades landed as individual commits on `chore/major-upgrades`:
+
+| Package | Version | Notes |
+|---|---|---|
+| `eslint` + `@eslint/js` | 10.16.0 / 10.0.1 | removed unused `eslint-plugin-react` (peer stops at 9) and `eslint-plugin-react-hooks`, plus their dead rule entries |
+| `jsdom` | 31.0.1 | test environment only |
+| `lucide-react` | 1.87.0 | brand icons moved to `src/components/icons/brand-icons.tsx` |
+| `framer-motion` | 14.14.0 | API unchanged for the app's usage |
+| `recharts` | 3.11.3 | admin dashboard typechecks unchanged |
+| `pdfjs-dist` | 6.5.438 | `public/pdf.worker.min.mjs` and the cMap URL synced to the same version |
+
+Verification after the batch: **939 unit tests**, lint/typecheck 0, production
+build `dVyxzZsMGZNZA12iNNbWi`, bundle **4135 KiB** (budget 4688), and **25/25
+public Playwright specs** (smoke, axe, RTL). The authenticated specs need the
+disposable Postgres and run in CI. The Sentry package tree was repaired once
+during the batch after an interrupted extract left
+`@sentry/server-runtime-injection` empty; `npm install` restored it.
+
+Still deferred: TypeScript 7 (lint toolchain), Prisma 8 (RC only) and
+`@types/node` 26 (runtime major).
