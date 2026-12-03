@@ -210,6 +210,9 @@ jobs:
           name: lighthouse-reports
           path: .lighthouseci
           retention-days: 7
+          # upload-artifact v4+ excludes hidden files by default; the LHCI
+          # output directory starts with a dot.
+          include-hidden-files: true
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
