@@ -56,6 +56,12 @@ test('bottom navigation opens the selected section', async ({ page }) => {
   await page.getByRole('button', { name: /^Dhikr/ }).click();
   await expect(page).toHaveURL(/\/en\/dhikr$/);
   await expect(page.getByText('Dhikr of the Day')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Listen', exact: true }).click();
+  await expect(page.locator('[data-playing]')).not.toHaveAttribute('data-playing', 'none');
+  await expect
+    .poll(() => page.locator('audio').evaluate((element) => (element as HTMLAudioElement).src))
+    .toContain('/audio/dhikr/');
 });
 
 test('restores the persisted in-app locale without a hydration mismatch', async ({ page }) => {

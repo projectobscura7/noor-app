@@ -180,11 +180,11 @@ const ru: TranslationDict = {
   dhikr: {
     descriptions: {
       subhanallah: 'Прославление Аллаха',
-      alhamdulillah: 'Вся хвала — Аллаху',
+      alhamdulillah: 'Хвала Аллаху, Который оживил нас после смерти, и к Нему — возвращение',
       allahuakbar: 'Аллах Велик',
       lailahaillallah: 'Нет бога, кроме Аллаха',
-      astaghfirullah: 'Прошу прощения у Аллаха',
-      lahawla: 'Сила только от Аллаха',
+      astaghfirullah: 'Прошу прощения у Аллаха и обращаюсь к Нему с покаянием',
+      lahawla: 'С именем Аллаха: я уповаю на Аллаха; сила только от Аллаха',
       subhanallahiwabihamdihi: 'Слава и хвала Аллаху',
     },
     title: 'Зикр',
@@ -194,6 +194,9 @@ const ru: TranslationDict = {
     sourceLabel: 'Источник',
     copy: 'Копировать',
     copied: 'Зикр скопирован',
+    listen: 'Слушать',
+    pause: 'Пауза',
+    audioError: 'Не удалось воспроизвести аудио.',
     reward: {
       subhanallah: 'Дерево в Раю',
       alhamdulillah: 'Чаши весов, полные награды',
