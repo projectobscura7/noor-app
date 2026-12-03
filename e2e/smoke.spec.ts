@@ -33,6 +33,22 @@ test('login page renders the credential form', async ({ page }) => {
   await expect(page.locator('#password')).toBeVisible();
 });
 
+test('bottom navigation opens the selected section', async ({ page }) => {
+  // Regression: the URL→view effect used to depend on currentView, so every
+  // in-app nav click was reverted to the view implied by the old URL.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/en/prayer-times', { waitUntil: 'domcontentloaded' });
+
+  const bottomNav = page.locator('nav').last();
+  await bottomNav.getByRole('button', { name: 'Dhikr' }).click();
+  await expect(page).toHaveURL(/\/en\/dhikr$/);
+  await expect(page.getByText('Digital Dhikr Counter')).toBeVisible();
+
+  await bottomNav.getByRole('button', { name: 'Qibla' }).click();
+  await expect(page).toHaveURL(/\/en\/qibla$/);
+  await expect(page.getByText('Qibla Direction')).toBeVisible();
+});
+
 test('restores the persisted in-app locale without a hydration mismatch', async ({ page }) => {
   const hydrationErrors: string[] = [];
   page.on('console', (message) => {
