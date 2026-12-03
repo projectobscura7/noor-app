@@ -11,7 +11,7 @@ const routes = [
   { path: '/en', title: /Noor/, name: 'English landing page' },
   { path: '/en/quran', title: /Quran/i, name: 'Quran' },
   { path: '/en/prayer-times', title: /Prayer Times/i, name: 'Prayer times' },
-  { path: '/en/dhikr', title: /Dhikr/i, name: 'Dhikr counter' },
+  { path: '/en/dhikr', title: /Dhikr/i, name: 'Dhikr library' },
   { path: '/en/login', title: /Login/i, name: 'Login' },
   { path: '/en/terms', title: /Terms of Service/i, name: 'Terms of service' },
   { path: '/en/privacy', title: /Privacy Policy/i, name: 'Privacy policy' },
@@ -55,7 +55,7 @@ test('bottom navigation opens the selected section', async ({ page }) => {
   await bottomNav.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: /^Dhikr/ }).click();
   await expect(page).toHaveURL(/\/en\/dhikr$/);
-  await expect(page.getByText('Digital Dhikr Counter')).toBeVisible();
+  await expect(page.getByText('Dhikr of the Day')).toBeVisible();
 });
 
 test('restores the persisted in-app locale without a hydration mismatch', async ({ page }) => {
@@ -82,8 +82,8 @@ test('restores the persisted in-app locale without a hydration mismatch', async 
   await expect(page.getByText('Bugünkü Namaz Vakitleri', { exact: true }).first()).toBeVisible();
 
   await page.goto('/en/dhikr');
-  await expect(page.getByText('Tesbih', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('Mevcut zikir', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Günün zikri', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Tüm zikirler', { exact: true }).first()).toBeVisible();
 
   await page.goto('/en/qibla');
   await expect(page.getByText('Kıble Yönü', { exact: true }).first()).toBeVisible();

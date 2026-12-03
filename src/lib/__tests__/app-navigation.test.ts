@@ -16,8 +16,8 @@ describe('app navigation config', () => {
       'calendar',
       'more',
     ]);
-    expect(viewForPath('/dhikr')).toBe('tasbeeh');
-    expect(pathForView('tasbeeh')).toBe('/dhikr');
+    expect(viewForPath('/dhikr')).toBe('dhikr');
+    expect(pathForView('dhikr')).toBe('/dhikr');
   });
 
   it('round-trips every route and keeps paths unique', () => {
