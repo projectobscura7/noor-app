@@ -44,7 +44,7 @@ export function MiniCalendar({
         <div className="p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-sm">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-white shadow-sm">
                 <CalendarDays className="h-4.5 w-4.5" />
               </div>
               <div className="min-w-0">
@@ -85,7 +85,7 @@ export function MiniCalendar({
                   key={`${day.date.getFullYear()}-${day.date.getMonth()}-${index}`}
                   className={`relative mx-auto flex h-7 w-7 items-center justify-center rounded-md text-[10px] font-medium leading-none ${
                     !day.isCurrentMonth
-                      ? 'text-muted-foreground/25'
+                      ? 'font-normal text-muted-foreground'
                       : day.isToday
                         ? 'bg-primary font-bold text-primary-foreground'
                         : day.isFriday

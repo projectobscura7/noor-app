@@ -5,9 +5,8 @@ import { motion } from 'framer-motion';
 import {
   Sun, Moon, Sunrise, Sunset, Clock, MapPin, RefreshCw,
   BookOpen, Sparkles, Compass, Hand, Settings, Library,
-  ChevronRight, AlertCircle, Star, Loader2,
+  ChevronRight, AlertCircle, Loader2,
 } from 'lucide-react';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNoorStore, type NoorViewType } from '@/stores/useNoorStore';
@@ -17,56 +16,104 @@ import { useT, useLocale } from '@/lib/i18n';
 import { useVerseOfTheDay } from '@/hooks/use-verse-of-the-day';
 import { useAppSettings } from '@/lib/app-settings';
 import { usePrayerTimes } from '@/hooks/use-prayer-times';
-import { formatPrayerTime } from '@/lib/prayer-times';
+import { formatPrayerTime, prayerTimeToMinutes } from '@/lib/prayer-times';
 import { normalizeTimeZone, zonedClock } from '@/lib/timezone';
 import { getHijriDayOffset, fromLocalDateKey } from '@/lib/calendar';
 import { LOCATION_ERROR_KEYS } from '@/lib/geolocation';
 import { LocationPickerDialog } from '@/components/noor/location-picker-dialog';
 import { MiniCalendar } from '@/components/noor/mini-calendar';
+import { cn } from '@/lib/utils';
 
+const PRAYER_ORDER = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+const WEEKDAY_FULL_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
+
+/**
+ * Each prayer gets its own colour family so the day reads as a journey rather
+ * than a wall of green: indigo dawn, amber noon, terracotta afternoon, rose
+ * sunset, violet night. The hero gradient follows the next prayer.
+ */
+const PRAYER_STYLES: Record<string, {
+  icon: typeof Sun;
+  hero: string;
+  tile: string;
+  iconBg: string;
+  accent: string;
+  glow: string;
+}> = {
+  fajr: {
+    icon: Moon,
+    hero: 'from-[#101c3a] via-[#142850] to-[#0d3b3a]',
+    tile: 'border-indigo-200/70 bg-indigo-50/70 dark:border-indigo-800/40 dark:bg-indigo-950/30',
+    iconBg: 'from-indigo-400 to-blue-700',
+    accent: 'text-indigo-700 dark:text-indigo-300',
+    glow: 'bg-indigo-300/20',
+  },
+  sunrise: {
+    icon: Sunrise,
+    hero: 'from-[#3a1d0e] via-[#5a2a12] to-[#7a3a16]',
+    tile: 'border-orange-200/70 bg-orange-50/70 dark:border-orange-800/40 dark:bg-orange-950/30',
+    iconBg: 'from-amber-400 to-orange-600',
+    accent: 'text-orange-700 dark:text-orange-300',
+    glow: 'bg-amber-300/20',
+  },
+  dhuhr: {
+    icon: Sun,
+    hero: 'from-[#3f2a04] via-[#5f3e06] to-[#7a4e08]',
+    tile: 'border-amber-200/70 bg-amber-50/70 dark:border-amber-800/40 dark:bg-amber-950/30',
+    iconBg: 'from-amber-400 to-yellow-600',
+    accent: 'text-amber-700 dark:text-amber-300',
+    glow: 'bg-amber-200/25',
+  },
+  asr: {
+    icon: Clock,
+    hero: 'from-[#3a1b10] via-[#552614] to-[#6a3118]',
+    tile: 'border-rose-200/70 bg-rose-50/60 dark:border-rose-900/40 dark:bg-rose-950/25',
+    iconBg: 'from-orange-500 to-rose-700',
+    accent: 'text-rose-700 dark:text-rose-300',
+    glow: 'bg-orange-300/20',
+  },
+  maghrib: {
+    icon: Sunset,
+    hero: 'from-[#3a0f2a] via-[#5a1738] to-[#2a1030]',
+    tile: 'border-rose-200/70 bg-rose-50/70 dark:border-rose-900/40 dark:bg-rose-950/30',
+    iconBg: 'from-rose-500 to-pink-700',
+    accent: 'text-rose-700 dark:text-rose-300',
+    glow: 'bg-rose-300/20',
+  },
+  isha: {
+    icon: Moon,
+    hero: 'from-[#1b1236] via-[#241548] to-[#0d2340]',
+    tile: 'border-violet-200/70 bg-violet-50/70 dark:border-violet-800/40 dark:bg-violet-950/30',
+    iconBg: 'from-violet-500 to-purple-800',
+    accent: 'text-violet-700 dark:text-violet-300',
+    glow: 'bg-violet-300/20',
+  },
+};
 
 /** Shown until the persisted settings are loaded, avoiding a wrong-city flash. */
 function PrayerHomeSkeleton() {
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex-1 overflow-y-auto reader-scroll">
-        <div className="px-4 sm:px-6 py-6">
-          <div className="max-w-4xl lg:max-w-5xl mx-auto space-y-4">
+    <div className="flex h-full flex-col">
+      <div className="reader-scroll flex-1 overflow-y-auto">
+        <div className="px-4 py-6 sm:px-6">
+          <div className="mx-auto max-w-4xl space-y-4 lg:max-w-5xl">
             <div className="flex items-center justify-between">
-              <Skeleton className="h-10 w-44 rounded-xl" />
-              <Skeleton className="h-10 w-32 rounded-xl" />
+              <Skeleton className="h-12 w-52 rounded-2xl" />
+              <Skeleton className="h-12 w-36 rounded-2xl" />
             </div>
-            <Skeleton className="h-4 w-40 mx-auto rounded" />
-            <Skeleton className="h-44 w-full rounded-2xl" />
+            <Skeleton className="h-52 w-full rounded-[1.75rem]" />
             <Skeleton className="h-28 w-full rounded-2xl" />
+            <Skeleton className="h-44 w-full rounded-2xl" />
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Skeleton className="h-40 rounded-2xl" />
+              <Skeleton className="h-40 rounded-2xl" />
+            </div>
           </div>
         </div>
       </div>
     </div>
   );
 }
-
-function timeToMinutes(timeStr: string | undefined): number {
-  if (!timeStr) return 0;
-  const parts = timeStr.split(' ');
-  const time = parts[0];
-  const period = parts[1] || '';
-  const [h, m] = time.split(':').map(Number);
-  if (isNaN(h) || isNaN(m)) return 0;
-  let hours = h;
-  if (period === 'PM' || period === 'م') hours += 12;
-  if ((period === 'AM' || period === 'ص') && hours === 12) hours = 0;
-  return hours * 60 + (m || 0);
-}
-
-const prayerIcons: Record<string, { icon: typeof Sun; gradient: string }> = {
-  fajr: { icon: Moon, gradient: 'from-slate-600 to-indigo-800' },
-  sunrise: { icon: Sunrise, gradient: 'from-orange-400 to-amber-600' },
-  dhuhr: { icon: Sun, gradient: 'from-amber-400 to-yellow-600' },
-  asr: { icon: Clock, gradient: 'from-orange-400 to-orange-700' },
-  maghrib: { icon: Sunset, gradient: 'from-rose-500 to-pink-700' },
-  isha: { icon: Moon, gradient: 'from-violet-600 to-purple-800' },
-};
 
 const fadeUp = {
   hidden: { opacity: 0, y: 12 },
@@ -78,10 +125,17 @@ const stagger = {
   show: { transition: { staggerChildren: 0.06 } },
 };
 
+function CrescentMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+    </svg>
+  );
+}
+
 export default function PrayerHome() {
   const t = useT();
   const locale = useLocale();
-  const WEEKDAY_FULL_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
   const setCurrentView = useNoorStore((s) => s.setCurrentView);
   const openSettings = useNoorStore((s) => s.openSettings);
   const { setCurrentSurah, setCurrentView: setQuranView, setCurrentSurahData, setTranslationData, lastReadSurah, lastReadAyah, getDailyGoalProgress, getReadingStreak } = useQuranStore();
@@ -91,6 +145,7 @@ export default function PrayerHome() {
   const [countdown, setCountdown] = useState('');
   const [nextPrayer, setNextPrayer] = useState<string>('');
   const [nextPrayerTomorrow, setNextPrayerTomorrow] = useState(false);
+  const [nextProgress, setNextProgress] = useState(0);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [zoneMinutes, setZoneMinutes] = useState<number | null>(null);
   const [locationOpen, setLocationOpen] = useState(false);
@@ -121,10 +176,10 @@ export default function PrayerHome() {
       const currentSeconds = clock?.seconds ?? now.getSeconds();
       setZoneMinutes(currentMinutes);
 
-      const prayerOrder = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
-      let found = false;
-      for (const prayer of prayerOrder) {
-        const prayerMinutes = timeToMinutes(timings[prayer as keyof typeof timings]);
+      let next = '';
+      let tomorrow = false;
+      for (const prayer of PRAYER_ORDER) {
+        const prayerMinutes = prayerTimeToMinutes(timings[prayer as keyof typeof timings]);
         if (prayerMinutes > currentMinutes) {
           // Count down the true remaining seconds, not the current second-of-minute.
           const remaining = prayerMinutes * 60 - (currentMinutes * 60 + currentSeconds);
@@ -132,23 +187,34 @@ export default function PrayerHome() {
           const mins = Math.floor((remaining % 3600) / 60);
           const secs = remaining % 60;
           setCountdown(`${hours}h ${mins}m ${secs}s`);
-          setNextPrayer(prayer);
-          found = true;
+          next = prayer;
           break;
         }
       }
-      if (!found) {
-        const fajrMinutes = timeToMinutes(timings.fajr);
+      if (!next) {
+        const fajrMinutes = prayerTimeToMinutes(timings.fajr);
         const remaining =
           (24 * 60 - currentMinutes) * 60 - currentSeconds + fajrMinutes * 60;
         const hours = Math.floor(remaining / 3600);
         const mins = Math.floor((remaining % 3600) / 60);
         setCountdown(`${hours}h ${mins}m`);
-        setNextPrayer('fajr');
-        setNextPrayerTomorrow(true);
-      } else {
-        setNextPrayerTomorrow(false);
+        next = 'fajr';
+        tomorrow = true;
       }
+      setNextPrayer(next);
+      setNextPrayerTomorrow(tomorrow);
+
+      // Fraction of the interval between the previous prayer and the next one,
+      // used by the hero's progress rail.
+      const nextIdx = PRAYER_ORDER.indexOf(next as (typeof PRAYER_ORDER)[number]);
+      const prev = PRAYER_ORDER[(nextIdx - 1 + PRAYER_ORDER.length) % PRAYER_ORDER.length];
+      let prevMinutes = prayerTimeToMinutes(timings[prev as keyof typeof timings]);
+      let nextMinutes = prayerTimeToMinutes(timings[next as keyof typeof timings]);
+      if (tomorrow) nextMinutes += 24 * 60;
+      if (prevMinutes > nextMinutes) prevMinutes -= 24 * 60;
+      const total = (nextMinutes - prevMinutes) * 60;
+      const elapsed = currentMinutes * 60 + currentSeconds - prevMinutes * 60;
+      setNextProgress(total > 0 ? Math.min(1, Math.max(0, elapsed / total)) : 0);
     };
 
     update();
@@ -190,428 +256,436 @@ export default function PrayerHome() {
 
   if (!hydrated) return <PrayerHomeSkeleton />;
 
+  const dayIdx = currentTime.getDay();
+  const weekdayName = t(`home.weekDaysFull.${WEEKDAY_FULL_KEYS[dayIdx]}`);
+  const dateStr = currentTime.toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' });
+  const greeting = dayIdx === 5 ? t('home.fridayGreeting') : t('home.greeting');
+  const style = PRAYER_STYLES[nextPrayer] ?? PRAYER_STYLES.dhuhr;
+  const NextIcon = style.icon;
+  const nextIndex = PRAYER_ORDER.indexOf(nextPrayer as (typeof PRAYER_ORDER)[number]);
+  const previousPrayer = nextIndex >= 0 ? PRAYER_ORDER[(nextIndex - 1 + PRAYER_ORDER.length) % PRAYER_ORDER.length] : PRAYER_ORDER[5];
+  const locationLabel = locationName || `${settings.latitude.toFixed(2)}°, ${settings.longitude.toFixed(2)}°`;
+
+  const quickActions: { id: NoorViewType; label: string; sub?: string; icon: typeof Sun; tone: string; chip: string; text: string }[] = [
+    { id: 'tasbeeh', label: t('nav.dhikr'), sub: t('home.dhikrCounter'), icon: Hand, tone: 'border-amber-200/70 bg-amber-50/80 dark:border-amber-800/40 dark:bg-amber-950/30', chip: 'from-amber-400 to-orange-600', text: 'text-amber-900 dark:text-amber-200' },
+    { id: 'qibla', label: t('nav.qibla'), icon: Compass, tone: 'border-teal-200/70 bg-teal-50/80 dark:border-teal-800/40 dark:bg-teal-950/30', chip: 'from-teal-400 to-cyan-700', text: 'text-teal-900 dark:text-teal-200' },
+    { id: 'ebooks', label: t('nav.books'), sub: t('home.bookLibrary'), icon: Library, tone: 'border-indigo-200/70 bg-indigo-50/80 dark:border-indigo-800/40 dark:bg-indigo-950/30', chip: 'from-indigo-400 to-blue-700', text: 'text-indigo-900 dark:text-indigo-200' },
+    { id: 'more', label: t('nav.settings'), icon: Settings, tone: 'border-stone-200/80 bg-stone-100/80 dark:border-stone-800/50 dark:bg-stone-900/40', chip: 'from-stone-500 to-stone-700', text: 'text-stone-800 dark:text-stone-200' },
+  ];
+
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex-1 overflow-y-auto reader-scroll">
-        <div className="px-4 sm:px-6 pb-8">
-          <div className="max-w-4xl lg:max-w-5xl mx-auto">
+    <div className="flex h-full flex-col">
+      <div className="reader-scroll flex-1 overflow-y-auto">
+        <div className="px-4 pb-10 sm:px-6">
+          <div className="mx-auto max-w-4xl lg:max-w-5xl">
 
             {/* ── Header ── */}
-            <motion.div
+            <motion.header
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4 }}
               className="pt-6 pb-4"
             >
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-md shadow-amber-200/30 dark:shadow-amber-900/30">
-                      <Star className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">نور</h1>
-                      <p className="text-xs text-muted-foreground font-medium">Noor · {t('nav.islamicCompanion')}</p>
-                    </div>
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.26em] text-muted-foreground">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 via-amber-500 to-orange-600 text-stone-950 shadow-sm">
+                      <CrescentMark className="h-4 w-4" />
+                    </span>
+                    <span className="truncate">
+                      Noor<span className="hidden sm:inline"> · {t('nav.islamicCompanion')}</span>
+                    </span>
+                  </div>
+                  <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl" suppressHydrationWarning>
+                    {greeting}
+                  </h1>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setLocationOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/80 px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-sm transition-colors hover:bg-muted/60 hover:text-foreground"
+                    >
+                      {detecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5" />}
+                      <span className="max-w-[11rem] truncate">{detecting ? t('home.detectingLocation') : locationLabel}</span>
+                      <ChevronRight className="h-3 w-3 opacity-60" />
+                    </button>
+                    {!settings.locationDetected && !detecting && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                        {t('location.defaultTitle')}
+                      </span>
+                    )}
                   </div>
                 </div>
-                <div className="text-end">
-                  <p className="text-xl font-semibold text-foreground tabular-nums" suppressHydrationWarning><bdi dir="ltr">{timeStr}</bdi></p>
-                  <p className="text-xs text-muted-foreground" suppressHydrationWarning>
-                    <bdi dir="ltr">
-                      {(() => {
-                        const now = new Date();
-                        const dayIdx = now.getDay();
-                        const weekdayName = t(`home.weekDaysFull.${WEEKDAY_FULL_KEYS[dayIdx]}`);
-                        const dateStr = now.toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' });
-                        return `${weekdayName}, ${dateStr}`;
-                      })()}
-                    </bdi>
+                <div className="shrink-0 text-end">
+                  <p className="text-xl font-semibold tabular-nums text-foreground sm:text-2xl" suppressHydrationWarning>
+                    <bdi dir="ltr">{timeStr}</bdi>
                   </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground" suppressHydrationWarning>
+                    <bdi dir="ltr">{weekdayName}, {dateStr}</bdi>
+                  </p>
+                  {hijri && settings.showHijriDate && (
+                    <p className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300" suppressHydrationWarning>
+                      <bdi dir="ltr">{hijri.full || hijri.formatted}</bdi>
+                    </p>
+                  )}
                 </div>
               </div>
-            </motion.div>
+            </motion.header>
 
-            {/* ── Location bar ── */}
-            <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-3">
-              <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
-                {detecting ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>{t('home.detectingLocation')}</span>
-                  </>
-                ) : (
-                  <>
-                    <MapPin className="h-3.5 w-3.5" />
-                    <span>{locationName || `${settings.latitude.toFixed(2)}°, ${settings.longitude.toFixed(2)}°`}</span>
-                    {!settings.locationDetected && (
-                      <span className="text-amber-800 dark:text-amber-300">· {t('location.defaultTitle')}</span>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 px-2 text-[10px]"
-                      onClick={() => setLocationOpen(true)}
-                    >
-                      {t('settings.changeLocation')}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </motion.div>
-
-            {/* ── Location fallback notice (non-blocking) ── */}
+            {/* ── Location notices ── */}
             {showDefaultLocationNotice && (
               <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
-                <Card className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30">
-                  <div className="p-4">
-                    <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">
-                      {t('location.defaultTitle')}
-                    </p>
-                    <p className="mt-1 text-xs text-amber-800 dark:text-amber-200">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 dark:border-amber-800/40 dark:bg-amber-950/30">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">{t('location.defaultTitle')}</p>
+                    <p className="mt-0.5 text-[11px] text-amber-800/80 dark:text-amber-200/70">
                       <bdi dir="ltr">{t('location.defaultBody', { city: locationName })}</bdi>
                     </p>
                     {locationError && (
-                      <p className="mt-1.5 text-xs text-destructive">
+                      <p className="mt-1 text-[11px] text-destructive">
                         <bdi dir="ltr">{t(LOCATION_ERROR_KEYS[locationError])}</bdi>
                       </p>
                     )}
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Button size="sm" variant="outline" onClick={() => void detectLocation()}>
-                        <RefreshCw className="h-3.5 w-3.5 me-1.5" /> {t('common.retry')}
-                      </Button>
-                      <Button size="sm" onClick={() => setLocationOpen(true)}>
-                        <MapPin className="h-3.5 w-3.5 me-1.5" /> {t('settings.changeLocation')}
-                      </Button>
-                    </div>
                   </div>
-                </Card>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button size="sm" variant="outline" className="h-7 px-2.5 text-[11px]" onClick={() => void detectLocation()}>
+                      <RefreshCw className="h-3 w-3 me-1" /> {t('common.retry')}
+                    </Button>
+                    <Button size="sm" className="h-7 px-2.5 text-[11px]" onClick={() => setLocationOpen(true)}>
+                      <MapPin className="h-3 w-3 me-1" /> {t('settings.changeLocation')}
+                    </Button>
+                  </div>
+                </div>
               </motion.div>
             )}
 
             {settings.locationDetected && locationError && !detecting && (
               <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
-                <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-amber-800 dark:text-amber-300">
-                  <AlertCircle className="h-3.5 w-3.5" />
-                  <span>{t('location.updateFailed', { city: locationName })}</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-2 text-[10px]"
-                    onClick={() => void detectLocation()}
-                  >
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200/70 bg-amber-50/60 px-4 py-2.5 text-[11px] text-amber-900 dark:border-amber-800/40 dark:bg-amber-950/20 dark:text-amber-200">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span className="min-w-0 flex-1">{t('location.updateFailed', { city: locationName })}</span>
+                  <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px]" onClick={() => void detectLocation()}>
                     {t('common.retry')}
                   </Button>
                 </div>
               </motion.div>
             )}
 
-            {/* ── Hijri Date ── */}
-            {hijri && settings.showHijriDate && (
-              <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
-                <Card className="border-0 shadow-sm">
-                  <div className="p-4 text-center">
-                    <p className="text-lg sm:text-xl font-arabic text-foreground/90 leading-relaxed" dir="rtl">
-                      {hijri.fullAr || ''}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-1"><bdi dir="ltr">{hijri.full || hijri.formatted}</bdi></p>
-                  </div>
-                </Card>
-              </motion.div>
-            )}
-
-            {/* ── Next Prayer Countdown ── */}
-            <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
+            {/* ── Next prayer hero ── */}
+            <motion.section variants={fadeUp} initial="hidden" animate="show" className="mb-4">
               {loading && !timings ? (
-                <Card className="border-0 shadow-lg overflow-hidden">
-                  <div className="p-6 sm:p-8 text-center">
-                    <Skeleton className="h-16 w-48 mx-auto mb-3 rounded-lg" />
-                    <Skeleton className="h-4 w-32 mx-auto rounded" />
+                <div className="rounded-[1.75rem] border border-border/50 bg-card p-6 shadow-sm sm:p-8">
+                  <Skeleton className="mx-auto mb-3 h-16 w-48 rounded-xl" />
+                  <Skeleton className="mx-auto h-4 w-32 rounded" />
+                </div>
+              ) : timings && nextPrayer ? (
+                <div className={cn('relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br p-5 text-white shadow-xl shadow-stone-900/10 sm:p-7', style.hero)}>
+                  <div className="islamic-pattern-star pointer-events-none absolute inset-0 opacity-25" />
+                  <div className={cn('pointer-events-none absolute -end-12 -top-16 h-52 w-52 rounded-full blur-3xl', style.glow)} />
+                  <div className="pointer-events-none absolute -bottom-20 -start-10 h-52 w-52 rounded-full bg-white/5 blur-3xl" />
+
+                  <div className="relative flex items-center justify-between gap-3">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/80 backdrop-blur-sm">
+                      <Clock className="h-3 w-3" />
+                      {t('home.nextPrayer')}
+                    </span>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white/70 backdrop-blur-sm">
+                      <NextIcon className="h-4 w-4" />
+                    </span>
                   </div>
-                </Card>
-              ) : timings ? (
-                <Card className="border-0 shadow-lg overflow-hidden relative">
-                  <div className="absolute inset-0 bg-gradient-to-br from-amber-500 via-orange-600 to-rose-600 dark:from-amber-700 dark:via-orange-800 dark:to-rose-900" />
-                  <div className="absolute inset-0 opacity-[0.05]" style={{
-                    backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-                  }} />
-                  <div className="absolute top-3 right-3 sm:top-4 sm:right-4 opacity-10">
-                    <svg width="80" height="80" viewBox="0 0 100 100" fill="none">
-                      <path d="M50 5 C20 5, 5 30, 5 55 L5 95 L95 95 L95 55 C95 30, 80 5, 50 5Z" stroke="white" strokeWidth="2" fill="none" />
-                      <circle cx="50" cy="35" r="15" stroke="white" strokeWidth="1.5" fill="none" />
-                    </svg>
-                  </div>
-                  <div className="relative z-10 p-6 sm:p-8">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center">
-                        <Clock className="h-4 w-4 text-white" />
-                      </div>
-                      <p className="text-xs font-semibold text-amber-100 uppercase tracking-wider">{t('home.nextPrayer')}</p>
-                    </div>
-                    <div className="flex items-end justify-between">
-                      <div>
-                        <p className="text-3xl sm:text-4xl font-bold text-white leading-tight">
+
+                  <div className="relative mt-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
                           {t(`prayer.names.${nextPrayer}`)}
-                          {nextPrayerTomorrow ? ` (${t('home.tomorrow')})` : ''}
-                        </p>
-                        <p className="text-2xl sm:text-3xl font-light text-white/80 mt-1 tabular-nums">
+                        </h2>
+                        <span className="text-lg font-light text-white/70 tabular-nums">
                           <bdi dir="ltr">
-                            {formatPrayerTime(
-                              timings[nextPrayer as keyof typeof timings] || '',
-                              settings.timeFormat24h
-                            )}
+                            {formatPrayerTime(timings[nextPrayer as keyof typeof timings] || '', settings.timeFormat24h)}
                           </bdi>
-                        </p>
+                        </span>
                       </div>
-                      <div className="text-end">
-                        <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums"><bdi dir="ltr">{countdown}</bdi></p>
-                        <p className="text-xs text-amber-200/70 mt-1">{t('home.remaining')}</p>
-                      </div>
+                      {nextPrayerTomorrow && (
+                        <span className="mt-2 inline-flex rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-white/70">
+                          {t('home.tomorrow')}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-start sm:text-end">
+                      <p className="text-3xl font-semibold tabular-nums sm:text-4xl">
+                        <bdi dir="ltr">{countdown}</bdi>
+                      </p>
+                      <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em] text-white/75">{t('home.remaining')}</p>
                     </div>
                   </div>
-                </Card>
-              ) : (
-                <Card className="border-0 shadow-lg overflow-hidden">
-                  <div className="p-6 sm:p-8 text-center">
-                    <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center mx-auto mb-3">
-                      <AlertCircle className="h-7 w-7 text-muted-foreground" />
-                    </div>
-                    <p className="text-sm text-foreground font-medium mb-1">
-                      {t('location.timesUnavailable')}
-                    </p>
-                    <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                      <Button size="sm" variant="outline" onClick={refresh}>
-                        <RefreshCw className="h-3.5 w-3.5 me-1.5" /> {t('common.retry')}
-                      </Button>
-                      <Button size="sm" onClick={() => setLocationOpen(true)}>
-                        <MapPin className="h-3.5 w-3.5 me-1.5" /> {t('settings.changeLocation')}
-                      </Button>
-                    </div>
-                  </div>
-                </Card>
-              )}
-            </motion.div>
 
-            {/* ── Prayer Times Grid ── */}
-            {timings && (
-              <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
-                <Card className="border-0 shadow-sm">
-                  <div className="p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-2">
-                        <h2 className="text-sm font-semibold text-foreground">{t('home.prayerTimes')}</h2>
-                        {!loading && source !== 'api' && (
-                          <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
-                            {source === 'cache' ? t('common.cached') : t('common.offline')}
-                          </span>
-                        )}
-                      </div>
-                      <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground" onClick={refresh}>
-                        <RefreshCw className="h-3 w-3 me-1" /> {t('common.refresh')}
-                      </Button>
+                  <div className="relative mt-6">
+                    <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-white/70">
+                      <span>{t(`prayer.names.${previousPrayer}`)}</span>
+                      <span>{t(`prayer.names.${nextPrayer}`)}</span>
                     </div>
-                    <motion.div variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                      {Object.entries(timings).map(([name, time]) => {
-                        const iconData = prayerIcons[name];
-                        if (!iconData) return null;
-                        const Icon = iconData.icon;
-                        const isNext = name === nextPrayer;
-                        const prayerMins = timeToMinutes(time);
-                        const nowMins =
-                          zoneMinutes ?? currentTime.getHours() * 60 + currentTime.getMinutes();
-                        const isPassed = !isNext && (name === 'fajr' && nowMins > 12 * 60 ? false : prayerMins < nowMins);
-
-                        return (
-                          <motion.div
-                            key={name}
-                            variants={fadeUp}
-                            className={`relative rounded-xl p-3.5 transition-all duration-200 ${
-                              isNext
-                                ? 'bg-amber-50 dark:bg-amber-950/30 border-2 border-amber-400/50 dark:border-amber-600/50 shadow-sm'
-                                : isPassed
-                                  ? 'bg-muted/30 border border-border/30 opacity-60'
-                                  : 'bg-muted/50 border border-border/30 hover:bg-muted/70'
-                            }`}
-                          >
-                            {isNext && (
-                              <div className="absolute -top-1.5 start-3">
-                                <span className="bg-amber-500 text-[#030208] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">{t('common.next')}</span>
-                              </div>
-                            )}
-                            <div className="flex items-center gap-2.5 mb-1.5">
-                              <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${iconData.gradient} flex items-center justify-center shadow-sm`}>
-                                <Icon className="h-4 w-4 text-white" />
-                              </div>
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold text-foreground">{t(`prayer.names.${name}`)}</p>
-                              </div>
-                            </div>
-                            <p className={`text-lg font-bold tabular-nums ${isNext ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
-                              <bdi dir="ltr">{formatPrayerTime(time, settings.timeFormat24h)}</bdi>
-                            </p>
-                          </motion.div>
-                        );
-                      })}
-                    </motion.div>
-                  </div>
-                </Card>
-              </motion.div>
-            )}
-
-            {/* ── Islamic Calendar preview ── */}
-            <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
-              <MiniCalendar
-                onOpen={() => setCurrentView('calendar')}
-                hijriDayOffset={miniHijriOffset}
-              />
-            </motion.div>
-
-            {/* ── Verse of the Day ── */}
-            <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-4">
-              <Card className="cursor-pointer border-0 shadow-sm hover:shadow-md transition-all duration-200" onClick={() => handleOpenQuran(dailyVerse.surah)}>
-                <div className="p-5">
-                  <div className="flex items-center gap-2 mb-3">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center">
-                      <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                    </div>
-                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">{t('quran.verseOfTheDay')}</p>
-                  </div>
-                  <p className="text-xl sm:text-2xl font-arabic text-foreground/90 leading-relaxed mb-2" dir="rtl">
-                    {dailyVerse.arabic}
-                  </p>
-                  <p className="text-sm text-muted-foreground italic leading-relaxed">
-                    &ldquo;{dailyVerse.text}&rdquo;
-                  </p>
-                  <div className="mt-3 flex items-center justify-between">
-                    <p className="text-xs text-muted-foreground font-medium">{dailyVerse.name}</p>
-                    <div className="flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                      <BookOpen className="h-3.5 w-3.5" />
-                      <span>{t('common.read')}</span>
-                      <ChevronRight className="h-3 w-3" />
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/15">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-amber-300 via-amber-200 to-white transition-[width] duration-700 ease-out"
+                        style={{ width: `${Math.round(nextProgress * 100)}%` }}
+                      />
                     </div>
                   </div>
                 </div>
-              </Card>
-            </motion.div>
+              ) : (
+                <div className="rounded-[1.75rem] border border-border/60 bg-card p-6 text-center shadow-sm sm:p-8">
+                  <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-muted">
+                    <AlertCircle className="h-7 w-7 text-muted-foreground" />
+                  </div>
+                  <p className="text-sm font-medium text-foreground">{t('location.timesUnavailable')}</p>
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                    <Button size="sm" variant="outline" onClick={refresh}>
+                      <RefreshCw className="h-3.5 w-3.5 me-1.5" /> {t('common.retry')}
+                    </Button>
+                    <Button size="sm" onClick={() => setLocationOpen(true)}>
+                      <MapPin className="h-3.5 w-3.5 me-1.5" /> {t('settings.changeLocation')}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </motion.section>
 
-            {/* ── Two-Column Cards ── */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              {/* Continue Reading */}
-              <motion.div variants={fadeUp} initial="hidden" animate="show">
-                <Card className="cursor-pointer hover:shadow-md transition-all border-0 shadow-sm h-full" onClick={() => handleOpenQuran(lastReadSurah || 1)}>
-                  <div className="p-5 flex flex-col h-full">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center">
-                        <BookOpen className="h-4.5 w-4.5 text-emerald-600 dark:text-emerald-400" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-foreground">{t('home.continueReading')}</p>
-                        <p className="text-[11px] text-muted-foreground">{t('home.holyQuran')}</p>
-                      </div>
+            {/* ── Prayer journey ── */}
+            {timings && (
+              <motion.section variants={fadeUp} initial="hidden" animate="show" className="mb-4">
+                <div className="rounded-2xl border border-border/50 bg-card p-4 shadow-sm">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-sm font-semibold text-foreground">{t('home.todaysPrayerTimes')}</h2>
+                      {!loading && source !== 'api' && (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+                          {source === 'cache' ? t('common.cached') : t('common.offline')}
+                        </span>
+                      )}
                     </div>
+                    <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground" onClick={refresh}>
+                      <RefreshCw className="h-3 w-3 me-1" /> {t('common.refresh')}
+                    </Button>
+                  </div>
+                  <motion.ol variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                    {PRAYER_ORDER.map((name) => {
+                      const time = timings[name as keyof typeof timings];
+                      const itemStyle = PRAYER_STYLES[name];
+                      const Icon = itemStyle.icon;
+                      const isNext = name === nextPrayer;
+                      const prayerMins = prayerTimeToMinutes(time);
+                      const nowMins = zoneMinutes ?? currentTime.getHours() * 60 + currentTime.getMinutes();
+                      const isPassed = !isNext && prayerMins < nowMins;
+                      return (
+                        <motion.li
+                          key={name}
+                          variants={fadeUp}
+                          className={cn(
+                            'relative rounded-2xl border p-3 transition-all duration-200',
+                            itemStyle.tile,
+                            isNext && 'ring-2 ring-amber-400/80 shadow-sm',
+                            isPassed && 'opacity-60'
+                          )}
+                        >
+                          <div className="mb-2 flex items-center gap-2">
+                            <span className={cn('flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br text-white shadow-sm', itemStyle.iconBg)}>
+                              <Icon className="h-3.5 w-3.5" />
+                            </span>
+                            <span className={cn('truncate text-[11px] font-semibold', itemStyle.accent)}>{t(`prayer.names.${name}`)}</span>
+                            {isNext && (
+                              <span className="ms-auto rounded-full bg-amber-500 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-stone-950">
+                                {t('common.next')}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-lg font-bold tabular-nums text-foreground">
+                            <bdi dir="ltr">{formatPrayerTime(time, settings.timeFormat24h)}</bdi>
+                          </p>
+                        </motion.li>
+                      );
+                    })}
+                  </motion.ol>
+                </div>
+              </motion.section>
+            )}
+
+            {/* ── Verse of the day ── */}
+            <motion.section variants={fadeUp} initial="hidden" animate="show" className="mb-4">
+              <button
+                type="button"
+                onClick={() => handleOpenQuran(dailyVerse.surah)}
+                className="group relative w-full overflow-hidden rounded-2xl border border-amber-200/80 bg-gradient-to-br from-[#fdf8ec] via-[#faf1dc] to-[#f3e5c4] p-5 text-start shadow-sm transition-all duration-200 hover:shadow-md dark:border-amber-900/40 dark:from-[#1c1810] dark:via-[#17130c] dark:to-[#12100a]"
+              >
+                <div className="islamic-pattern-arabesque pointer-events-none absolute inset-0 opacity-[0.12] dark:opacity-[0.08]" />
+                <div className="pointer-events-none absolute -end-10 -top-12 h-36 w-36 rounded-full bg-amber-300/20 blur-2xl dark:bg-amber-500/10" />
+                <div className="relative">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-amber-300 to-orange-500 text-stone-950 shadow-sm">
+                        <Sparkles className="h-4 w-4" />
+                      </span>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-800 dark:text-amber-300">
+                        {t('quran.verseOfTheDay')}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mb-2 font-arabic text-xl leading-loose text-[#4a3410] dark:text-amber-100/90 sm:text-2xl" dir="rtl">
+                    {dailyVerse.arabic}
+                  </p>
+                  <p className="text-sm italic leading-relaxed text-[#6b5a3a] dark:text-amber-100/75">
+                    &ldquo;{dailyVerse.text}&rdquo;
+                  </p>
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-amber-800/70 dark:text-amber-300/60">{dailyVerse.name}</span>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 transition-colors group-hover:text-amber-900 dark:text-amber-300 dark:group-hover:text-amber-200">
+                      <BookOpen className="h-3.5 w-3.5" />
+                      {t('common.read')}
+                      <ChevronRight className="h-3 w-3" />
+                    </span>
+                  </div>
+                </div>
+              </button>
+            </motion.section>
+
+            {/* ── Reading row ── */}
+            <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+              <motion.section variants={fadeUp} initial="hidden" animate="show" className="h-full">
+                <button
+                  type="button"
+                  onClick={() => handleOpenQuran(lastReadSurah || 1)}
+                  className="group relative flex h-full w-full flex-col overflow-hidden rounded-2xl bg-gradient-to-br from-[#063b34] via-[#075047] to-[#0a3a4a] p-5 text-start text-white shadow-sm transition-all duration-200 hover:shadow-lg"
+                >
+                  <div className="islamic-pattern pointer-events-none absolute inset-0 opacity-10" />
+                  <div className="pointer-events-none absolute -end-10 -top-12 h-36 w-36 rounded-full bg-emerald-300/15 blur-2xl" />
+                  <div className="relative mb-3 flex items-center gap-2">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-emerald-200">
+                      <BookOpen className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold">{t('home.continueReading')}</p>
+                      <p className="text-[11px] text-white/55">{t('home.holyQuran')}</p>
+                    </div>
+                  </div>
+                  <div className="relative flex-1">
                     {lastReadSurahInfo ? (
                       <>
-                        <div className="flex-1">
-                          <p className="text-2xl font-arabic text-foreground/90" dir="rtl">{lastReadSurahInfo.name}</p>
-                          <p className="text-sm font-semibold text-foreground mt-1">{lastReadSurahInfo.englishName}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">{t('quran.ayah')} {lastReadAyah || 1}</p>
-                        </div>
-                        <div className="mt-3 flex items-center justify-center gap-1.5 bg-emerald-600 text-white text-xs font-semibold px-4 py-2.5 rounded-xl hover:bg-emerald-700 transition-colors w-full">
-                          <BookOpen className="h-3.5 w-3.5" />
-                          <span>{t('home.resume')}</span>
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </div>
+                        <p className="font-arabic text-2xl text-white/95" dir="rtl">{lastReadSurahInfo.name}</p>
+                        <p className="mt-1 text-sm font-semibold">{lastReadSurahInfo.englishName}</p>
+                        <p className="mt-0.5 text-xs text-white/60">{t('quran.ayah')} {lastReadAyah || 1}</p>
                       </>
                     ) : (
-                      <div className="flex-1 flex flex-col items-center justify-center text-center min-h-[100px]">
-                        <p className="text-sm text-muted-foreground">{t('home.startReading')}</p>
-                      </div>
+                      <p className="text-sm text-white/70">{t('home.startReading')}</p>
                     )}
                   </div>
-                </Card>
-              </motion.div>
+                  <div className="relative mt-3 flex items-center justify-center gap-1.5 rounded-xl bg-white/10 px-4 py-2.5 text-xs font-semibold text-white transition-colors group-hover:bg-white/15">
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>{lastReadSurahInfo ? t('home.resume') : t('home.readQuran')}</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </div>
+                </button>
+              </motion.section>
 
-              {/* Daily Goal */}
-              <motion.div variants={fadeUp} initial="hidden" animate="show">
-                <Card className="border-0 shadow-sm h-full">
-                  <div className="p-5 flex flex-col h-full">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-900/30 flex items-center justify-center">
-                        <Sun className="h-4.5 w-4.5 text-orange-500 dark:text-orange-400" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-foreground">{t('home.readingGoal')}</p>
-                        <p className="text-[11px] text-muted-foreground">
-                          {streak > 0
-                            ? t('home.dayStreak', { count: streak })
-                            : t('home.startStreak')}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-5 flex-1">
-                      <div className="relative w-20 h-20 flex-shrink-0">
-                        <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                          <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-muted/40" />
-                          <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={`${dailyGoal.percent}, 100`} className="text-emerald-500" style={{ transition: 'stroke-dasharray 0.5s ease' }} />
-                        </svg>
-                        <div className="absolute inset-0 flex flex-col items-center justify-center">
-                          <span className="text-lg font-bold text-foreground leading-none">{dailyGoal.percent}%</span>
-                          <span className="text-[9px] text-muted-foreground">{t('home.complete')}</span>
-                        </div>
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <div className="flex items-baseline gap-1">
-                          <span className="text-2xl font-bold text-foreground">{dailyGoal.read}</span>
-                          <span className="text-sm text-muted-foreground">/ {dailyGoal.goal}</span>
-                        </div>
-                        <div className="h-2 bg-muted rounded-full overflow-hidden">
-                          <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${Math.min(dailyGoal.percent, 100)}%` }} />
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          {dailyGoal.percent >= 100
-                            ? t('home.goalComplete')
-                            : t('home.versesToGo', { count: dailyGoal.goal - dailyGoal.read })}
-                        </p>
-                      </div>
+              <motion.section variants={fadeUp} initial="hidden" animate="show" className="h-full">
+                <div className="flex h-full flex-col rounded-2xl border border-amber-200/60 bg-gradient-to-br from-[#fffdf7] to-[#fbf3e2] p-5 shadow-sm dark:border-amber-900/30 dark:from-[#1a1710] dark:to-[#14110b]">
+                  <div className="mb-3 flex items-center gap-2">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-stone-950 shadow-sm">
+                      <Sun className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">{t('home.readingGoal')}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {streak > 0 ? t('home.dayStreak', { count: streak }) : t('home.startStreak')}
+                      </p>
                     </div>
                   </div>
-                </Card>
-              </motion.div>
+                  <div className="flex flex-1 items-center gap-5">
+                    <div className="relative h-20 w-20 flex-shrink-0">
+                      <svg className="h-full w-full -rotate-90" viewBox="0 0 36 36">
+                        <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-amber-200/70 dark:text-amber-900/40" />
+                        <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={`${dailyGoal.percent}, 100`} className="text-amber-500 dark:text-amber-400" style={{ transition: 'stroke-dasharray 0.5s ease' }} />
+                      </svg>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-lg font-bold leading-none text-foreground">{dailyGoal.percent}%</span>
+                        <span className="text-[9px] text-muted-foreground">{t('home.complete')}</span>
+                      </div>
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-2xl font-bold text-foreground">{dailyGoal.read}</span>
+                        <span className="text-sm text-muted-foreground">/ {dailyGoal.goal}</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-amber-100 dark:bg-amber-950/50">
+                        <div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-500" style={{ width: `${Math.min(dailyGoal.percent, 100)}%` }} />
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {dailyGoal.percent >= 100
+                          ? t('home.goalComplete')
+                          : t('home.versesToGo', { count: dailyGoal.goal - dailyGoal.read })}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </motion.section>
             </div>
 
-            {/* ── Quick Access Grid ── */}
-            <motion.div variants={fadeUp} initial="hidden" animate="show" className="mb-5">
-              <h2 className="text-sm font-semibold text-foreground mb-3 px-0.5">{t('home.quickActions')}</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                {([
-                  { id: 'quran' as NoorViewType, labelKey: 'nav.quran', icon: BookOpen, gradient: 'from-emerald-500 to-emerald-700' },
-                  { id: 'tasbeeh' as NoorViewType, labelKey: 'nav.dhikr', icon: Hand, gradient: 'from-amber-500 to-orange-600' },
-                  { id: 'qibla' as NoorViewType, labelKey: 'nav.qibla', icon: Compass, gradient: 'from-teal-500 to-cyan-700' },
-                  { id: 'ebooks' as NoorViewType, labelKey: 'nav.books', icon: Library, gradient: 'from-sky-500 to-blue-700' },
-                  { id: 'more' as NoorViewType, labelKey: 'nav.settings', icon: Settings, gradient: 'from-stone-500 to-stone-700' },
-                ]).map((item) => {
+            {/* ── Quick access ── */}
+            <motion.section variants={fadeUp} initial="hidden" animate="show" className="mb-5">
+              <h2 className="mb-3 px-0.5 text-sm font-semibold text-foreground">{t('home.quickActions')}</h2>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+                <button
+                  type="button"
+                  onClick={() => setCurrentView('quran')}
+                  className="group relative col-span-2 overflow-hidden rounded-2xl bg-gradient-to-br from-[#064e3b] via-[#065f46] to-[#0f766e] p-4 text-start text-white shadow-sm transition-all duration-200 hover:shadow-lg"
+                >
+                  <div className="islamic-pattern-star pointer-events-none absolute inset-0 opacity-15" />
+                  <div className="pointer-events-none absolute -end-8 -top-10 h-28 w-28 rounded-full bg-emerald-300/15 blur-2xl" />
+                  <div className="relative flex items-center gap-3">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10">
+                      <BookOpen className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold">{t('nav.quran')}</p>
+                      <p className="truncate text-[11px] text-white/55">{t('home.readQuran')}</p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-white/50 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                </button>
+
+                {quickActions.map((item) => {
                   const Icon = item.icon;
                   return (
                     <button
                       key={item.id}
+                      type="button"
                       onClick={() => {
-                        if (item.id === 'more') {
-                          openSettings(null);
-                        } else {
-                          setCurrentView(item.id);
-                        }
+                        if (item.id === 'more') openSettings(null);
+                        else setCurrentView(item.id);
                       }}
-                      className="group flex flex-col items-center gap-2.5 p-4 rounded-xl bg-card border border-border/50 hover:shadow-md hover:border-amber-200 dark:hover:border-amber-800/60 transition-all duration-200"
+                      className={cn(
+                        'group flex flex-col items-start gap-3 rounded-2xl border p-4 text-start shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
+                        item.tone
+                      )}
                     >
-                      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${item.gradient} flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform`}>
-                        <Icon className="h-5 w-5 text-white" />
-                      </div>
-                      <span className="text-sm font-medium text-foreground">{t(item.labelKey)}</span>
+                      <span className={cn('flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm', item.chip)}>
+                        <Icon className="h-4.5 w-4.5" />
+                      </span>
+                      <span className={cn('text-sm font-semibold', item.text)}>{item.label}</span>
+                      {item.sub && <span className="-mt-2 text-[10px] opacity-60">{item.sub}</span>}
                     </button>
                   );
                 })}
               </div>
-            </motion.div>
+            </motion.section>
+
+            {/* ── Calendar ── */}
+            <motion.section variants={fadeUp} initial="hidden" animate="show">
+              <MiniCalendar
+                onOpen={() => setCurrentView('calendar')}
+                hijriDayOffset={miniHijriOffset}
+              />
+            </motion.section>
 
             <LocationPickerDialog open={locationOpen} onOpenChange={setLocationOpen} />
           </div>

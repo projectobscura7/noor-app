@@ -319,7 +319,7 @@ export default function NoorShell() {
                     aria-current={isActive ? 'page' : undefined}
                     className={`flex-1 min-w-0 shrink flex-col gap-0.5 h-auto py-2 px-1 rounded-xl relative transition-all duration-200 ${
                       isActive
-                        ? 'text-amber-600 dark:text-amber-400'
+                        ? 'text-amber-700 dark:text-amber-400'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                     onClick={() => handleNav(item.id)}

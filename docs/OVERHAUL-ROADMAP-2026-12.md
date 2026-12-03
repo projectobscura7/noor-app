@@ -763,6 +763,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Gate:** `.github/workflows/merge-gate.yml` runs when the `CI/CD Pipeline` workflow completes for a pull request. It merges only if the run succeeded, the PR is open and not a draft, it targets `main`, it has no `no-automerge` label, the PR head is the tested SHA, `main` has not advanced since the run, and the merge state is `CLEAN`. Merges are serialized with a concurrency group.
 - **Caveat:** merges made with `GITHUB_TOKEN` do not trigger follow-up workflow runs. The pull-request run already validated the merge ref, and the guards prevent merging a stale base. Opt out per PR with the `no-automerge` label or by keeping it a draft.
 
+### 2026-12-03 — Application home redesign
+
+- **Home:** rebuilt `PrayerHome` around a day-aware hierarchy — a next-prayer hero whose gradient follows the upcoming prayer (indigo dawn, bronze noon, terracotta afternoon, rose sunset, violet night) with an interval progress rail; a six-prayer "journey" strip with per-prayer colour families; a parchment Verse of the Day; a deep-teal Continue Reading card; a gold reading-goal ring; a bento quick-access grid; and a warmed MiniCalendar. Emerald is now an accent rather than the only hue.
+- **Bug found and fixed:** the local `timeToMinutes` added 12 hours to 12 PM times (Dhuhr 12:51 PM became 24:51), so after noon the next-prayer countdown pointed at the wrong prayer. The helper now lives in `src/lib/prayer-times.ts` as `prayerTimeToMinutes`, with 12-hour/24-hour and Arabic-marker tests.
+- **Accessibility:** the 10px active bottom-nav label uses amber-700; adjacent-month calendar days are no longer 25%-opacity text. Axe (WCAG 2A/AA) passes on the home at desktop/mobile and light/dark, including a mocked daytime hero.
+- **Verification:** 941 unit tests; lint/typecheck 0; responsive screenshots at desktop/mobile in light/dark.
+
 ---
 
 ## 11. Metrics and review cadence
