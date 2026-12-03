@@ -4,12 +4,13 @@ import { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Star, BookOpen, Hand, Compass, ChevronLeft, Settings, Moon, Sun, Loader2, CalendarDays,
+  Star, BookOpen, Hand, Compass, ChevronLeft, Settings, Moon, Sun, Loader2, CalendarDays, Library,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTheme } from 'next-themes';
 import { useNoorStore, type NoorViewType } from '@/stores/useNoorStore';
 import { useQuranStore } from '@/stores/useQuranStore';
+import { APP_NAV_ITEMS } from '@/lib/app-navigation';
 // Shell views are split into their own chunks: every /prayer-times, /qibla
 // and /calendar visit previously paid for all four statically.
 const PrayerHome = dynamic(() => import('@/components/noor/PrayerHome'), {
@@ -82,14 +83,17 @@ function SettingsLoading() {
   );
 }
 
-const navKeys: { id: NoorViewType; labelKey: string; icon: typeof Star }[] = [
-  { id: 'home', labelKey: 'nav.home', icon: Star },
-  { id: 'quran', labelKey: 'nav.quran', icon: BookOpen },
-  { id: 'tasbeeh', labelKey: 'nav.dhikr', icon: Hand },
-  { id: 'qibla', labelKey: 'nav.qibla', icon: Compass },
-  { id: 'calendar', labelKey: 'nav.calendar', icon: CalendarDays },
-  { id: 'more', labelKey: 'nav.settings', icon: Settings },
-];
+// Icons stay in the render layer; the ordered item list lives in
+// src/lib/app-navigation.ts so routes, deep links and nav cannot drift apart.
+const NAV_ICONS: Record<NoorViewType, typeof Star> = {
+  home: Star,
+  quran: BookOpen,
+  tasbeeh: Hand,
+  qibla: Compass,
+  calendar: CalendarDays,
+  ebooks: Library,
+  more: Settings,
+};
 
 export default function NoorShell() {
   const { currentView, setCurrentView, settingsScrollTarget, openSettings } = useNoorStore();
@@ -105,9 +109,10 @@ export default function NoorShell() {
   // Recomputed on render: `t` is bound to the lazily loaded dictionary, so a
   // memo keyed only on the locale code would keep the English fallback labels
   // after the chunk for the persisted locale arrives.
-  const mainNavItems = navKeys.map((item) => ({
+  const mainNavItems = APP_NAV_ITEMS.map((item) => ({
     ...item,
     label: t(item.labelKey),
+    icon: NAV_ICONS[item.id],
   }));
 
   const handleNav = (view: NoorViewType) => {
@@ -138,7 +143,10 @@ export default function NoorShell() {
   // When in Quran, render full-screen Quran app with a back button
   if (currentView === 'quran') {
     return (
-      <div className="h-[100dvh] flex flex-col bg-background text-foreground overflow-hidden">
+      <div
+        className="h-[100dvh] flex flex-col bg-background text-foreground overflow-hidden"
+        data-noor-ready={themeMounted ? 'true' : undefined}
+      >
         {/* Quran Back Bar */}
         <div className="h-11 border-b border-border/50 bg-card/95 backdrop-blur-sm flex items-center px-3 gap-2 shrink-0 z-50">
           <Button
@@ -200,7 +208,10 @@ export default function NoorShell() {
   };
 
   return (
-    <div className="h-[100dvh] flex flex-col lg:flex-row bg-background text-foreground overflow-hidden">
+    <div
+      className="h-[100dvh] flex flex-col lg:flex-row bg-background text-foreground overflow-hidden"
+      data-noor-ready={themeMounted ? 'true' : undefined}
+    >
 
       {/* ═══════════ DESKTOP SIDEBAR ═══════════ */}
       <aside
@@ -319,7 +330,7 @@ export default function NoorShell() {
                     aria-current={isActive ? 'page' : undefined}
                     className={`flex-1 min-w-0 shrink flex-col gap-0.5 h-auto py-2 px-1 rounded-xl relative transition-all duration-200 ${
                       isActive
-                        ? 'text-amber-600 dark:text-amber-400'
+                        ? 'text-amber-700 dark:text-amber-400'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                     onClick={() => handleNav(item.id)}

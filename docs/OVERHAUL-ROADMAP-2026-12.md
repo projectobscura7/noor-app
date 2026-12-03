@@ -763,6 +763,21 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Gate:** `.github/workflows/merge-gate.yml` runs when the `CI/CD Pipeline` workflow completes for a pull request. It merges only if the run succeeded, the PR is open and not a draft, it targets `main`, it has no `no-automerge` label, the PR head is the tested SHA, `main` has not advanced since the run, and the merge state is `CLEAN`. Merges are serialized with a concurrency group.
 - **Caveat:** merges made with `GITHUB_TOKEN` do not trigger follow-up workflow runs. The pull-request run already validated the merge ref, and the guards prevent merging a stale base. Opt out per PR with the `no-automerge` label or by keeping it a draft.
 
+### 2026-12-03 — Application home redesign
+
+- **Home:** rebuilt `PrayerHome` around a day-aware hierarchy — a next-prayer hero whose gradient follows the upcoming prayer (indigo dawn, bronze noon, terracotta afternoon, rose sunset, navy night) with an interval progress rail; a six-prayer "journey" strip with per-prayer colour families; a parchment Verse of the Day; a deep-navy Continue Reading card; a gold reading-goal ring; and a warmed MiniCalendar. Emerald is now an accent rather than the only hue.
+- **Bug found and fixed:** the local `timeToMinutes` added 12 hours to 12 PM times (Dhuhr 12:51 PM became 24:51), so after noon the next-prayer countdown pointed at the wrong prayer. The helper now lives in `src/lib/prayer-times.ts` as `prayerTimeToMinutes`, with 12-hour/24-hour and Arabic-marker tests.
+- **Accessibility:** the 10px active bottom-nav label uses amber-700; adjacent-month calendar days are no longer 25%-opacity text. Axe (WCAG 2A/AA) passes on the home at desktop/mobile and light/dark, including a mocked daytime hero.
+- **Verification:** 941 unit tests; lint/typecheck 0; responsive screenshots at desktop/mobile in light/dark.
+
+### 2026-12-03 — Navigation config, navy surfaces and Qibla precision
+
+- **Navigation as data:** `src/lib/app-navigation.ts` is now the single source for the shell's routes, labels, bottom-nav order and URL ↔ view sync. The Library took Dhikr's bottom-nav slot; `/dhikr` remains a working deep link. The home's Quick Actions grid was removed, and the prayer journey now renders from `PRAYER_KEYS`/`PRAYER_VISUALS` instead of a second hardcoded list.
+- **Palette and surfaces:** added a fixed navy OKLCH scale, moved dark-mode neutrals from green-black to navy-black, and gave the Isha hero/tile, Continue Reading and the Qibla compass navy surfaces. Prayer tiles are borderless; the next prayer is marked by its `NEXT` chip and a soft glow rather than a ring. The default-location notice's 11px amber text was darkened to clear the contrast gate.
+- **Qibla:** the rose now rotates by the live true-north heading with the Kaaba marker fixed at the great-circle bearing — the old arrow used the inverse rotation and pointed the wrong way. Added WMM2025–2030 magnetic-declination correction (`magvar`), iOS `webkitCompassAccuracy` handling, screen-rotation compensation, circular exponential smoothing with outlier-following, 25 Hz render throttling, live “turn left/right” guidance, a 5° alignment state with haptics, a figure-eight calibration hint and an unsupported/denied state. All maths live in `src/lib/qibla.ts` with tests.
+- **Accessibility:** the axe gate now covers `/en/qibla` and `/en/ebooks`; the Library's grid/list toggles gained names and pressed state, and its category/language scrollers became keyboard-focusable groups. The bottom-nav E2E waits for a `data-noor-ready` hydration marker instead of racing the pre-hydration window.
+- **Verification:** 955 unit tests; lint/typecheck 0; build `si9FpNXbt2nfCMDfuFe_z`; Playwright **32/32**.
+
 ---
 
 ## 11. Metrics and review cadence

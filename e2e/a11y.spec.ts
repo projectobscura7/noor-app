@@ -12,6 +12,8 @@ const routes = [
   '/en',
   '/en/quran',
   '/en/prayer-times',
+  '/en/qibla',
+  '/en/ebooks',
   '/en/dhikr',
   '/en/login',
   '/en/terms',

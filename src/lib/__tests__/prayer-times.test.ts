@@ -17,6 +17,7 @@ import {
   getNextPrayer,
   getPrayerTimes,
   getPrayerTimes24,
+  prayerTimeToMinutes,
 } from '@/lib/prayer-times';
 
 /** Baku — the app's default location (UTC+4). */
@@ -73,6 +74,24 @@ describe('formatPrayerTime', () => {
     expect(formatPrayerTime('not-a-time', true)).toBe('not-a-time');
     // A bare 24-hour value has no AM/PM marker: hours pass through, minutes pad.
     expect(formatPrayerTime('1:05', true)).toBe('01:05');
+  });
+});
+
+describe('prayerTimeToMinutes', () => {
+  it('handles 24-hour and 12-hour clocks without shifting 12 PM', () => {
+    expect(prayerTimeToMinutes('13:05')).toBe(13 * 60 + 5);
+    expect(prayerTimeToMinutes('1:05 PM')).toBe(13 * 60 + 5);
+    expect(prayerTimeToMinutes('12:51 PM')).toBe(12 * 60 + 51);
+    expect(prayerTimeToMinutes('12:05 AM')).toBe(5);
+    expect(prayerTimeToMinutes('6:31 AM')).toBe(6 * 60 + 31);
+  });
+
+  it('accepts the Arabic period markers and malformed input', () => {
+    expect(prayerTimeToMinutes('1:05 م')).toBe(13 * 60 + 5);
+    expect(prayerTimeToMinutes('12:05 ص')).toBe(5);
+    expect(prayerTimeToMinutes(undefined)).toBe(0);
+    expect(prayerTimeToMinutes('')).toBe(0);
+    expect(prayerTimeToMinutes('nope')).toBe(0);
   });
 });
 

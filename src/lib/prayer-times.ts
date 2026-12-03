@@ -1,6 +1,10 @@
 // Prayer Times Calculation - Extended with multiple calculation methods
 // Based on spherical trigonometry for sun position
 
+/** Canonical display and calculation order — consumed by the home screen. */
+export const PRAYER_KEYS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+export type PrayerKey = (typeof PRAYER_KEYS)[number];
+
 export interface PrayerTimes {
   fajr: string;
   sunrise: string;
@@ -246,6 +250,28 @@ export function formatPrayerTime(time: string, use24h: boolean): string {
   if (period === 'PM' && hours < 12) hours += 12;
   if (period === 'AM' && hours === 12) hours = 0;
   return `${String(hours).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/**
+ * Minutes since midnight for a prayer time in either 24-hour ("13:05") or
+ * 12-hour ("1:05 PM", "1:05 م") form.
+ *
+ * 12 PM must stay 12: adding 12 to every PM hour made the next-prayer
+ * countdown treat Dhuhr (12:51 PM) as 24:51, so after noon the home screen
+ * counted down to the wrong prayer.
+ */
+export function prayerTimeToMinutes(timeStr: string | undefined): number {
+  if (!timeStr) return 0;
+  const [clock, period = ''] = timeStr.split(' ');
+  const [h, m] = clock.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
+  let hours = h;
+  if (period === 'PM' || period === 'م') {
+    if (h !== 12) hours = h + 12;
+  } else if ((period === 'AM' || period === 'ص') && h === 12) {
+    hours = 0;
+  }
+  return hours * 60 + m;
 }
 
 // ─── Core Calculation ───────────────────────────────────────────────

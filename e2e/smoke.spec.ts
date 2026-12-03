@@ -38,11 +38,14 @@ test('bottom navigation opens the selected section', async ({ page }) => {
   // in-app nav click was reverted to the view implied by the old URL.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/en/prayer-times', { waitUntil: 'domcontentloaded' });
+  // The nav markup is server-rendered; wait for the shell effect so the click
+  // cannot land in the pre-hydration window (heavier view chunks widen it).
+  await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
 
   const bottomNav = page.locator('nav').last();
-  await bottomNav.getByRole('button', { name: 'Dhikr' }).click();
-  await expect(page).toHaveURL(/\/en\/dhikr$/);
-  await expect(page.getByText('Digital Dhikr Counter')).toBeVisible();
+  await bottomNav.getByRole('button', { name: 'Library' }).click();
+  await expect(page).toHaveURL(/\/en\/ebooks$/);
+  await expect(page.getByText('Islamic Library').first()).toBeVisible();
 
   await bottomNav.getByRole('button', { name: 'Qibla' }).click();
   await expect(page).toHaveURL(/\/en\/qibla$/);
@@ -70,8 +73,7 @@ test('restores the persisted in-app locale without a hydration mismatch', async 
   // The persisted locale applies after mount: the shell nav and the app
   // screens are Turkish, not the English SSR fallback (UX-01/UX-05).
   await expect(page.getByText('Takvim', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('Namaz Vakitleri', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('Hızlı İşlemler', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Bugünkü Namaz Vakitleri', { exact: true }).first()).toBeVisible();
 
   await page.goto('/en/dhikr');
   await expect(page.getByText('Tesbih', { exact: true }).first()).toBeVisible();
