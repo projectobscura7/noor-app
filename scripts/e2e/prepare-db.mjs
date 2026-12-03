@@ -91,6 +91,9 @@ try {
     db.lastRead.deleteMany({ where: { userId: user.id } }),
     db.prayerLog.deleteMany({ where: { userId: user.id } }),
     db.dhikrSession.deleteMany({ where: { userId: user.id } }),
+    // Admin-created Dhikr content is not user-scoped; clear it while preserving
+    // the seven seedKey rows inserted by the migration.
+    db.dhikrContent.deleteMany({ where: { seedKey: null } }),
     db.userSession.deleteMany({ where: { userId: user.id } }),
     db.emailVerificationToken.deleteMany({ where: { userId: user.id } }),
     db.passwordResetToken.deleteMany({ where: { userId: user.id } }),

@@ -7,6 +7,31 @@ import { expect, test } from '@playwright/test';
 const PASSWORD = process.env.ADMIN_PASSWORD ?? 'e2e-admin-password-123';
 
 test.describe('admin panel', () => {
+  test('creates a draft text entry in the Dhikr library', async ({ page }) => {
+    await page.goto('/en/admin');
+    await page.locator('#password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(page.getByText('Content Items')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Dhikr', exact: true }).click();
+    await expect(page.getByText('Dhikr library')).toBeVisible();
+    await page.getByRole('button', { name: 'Add content' }).click();
+
+    await page.getByRole('button', { name: 'text', exact: true }).click();
+    const title = `E2E draft ${Date.now()}`;
+    await page.locator('#dhikr-title').fill(title);
+    await page.locator('#dhikr-translation').fill('A draft reading entry for E2E.');
+    await page.getByLabel('Published').click();
+    await page.getByRole('button', { name: 'Create content' }).click();
+
+    await expect(page.getByText(title)).toBeVisible();
+    await expect(page.getByText('Draft').first()).toBeVisible();
+
+    await page.getByRole('button', { name: `Delete ${title}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByText(title)).toHaveCount(0);
+  });
+
   test('signs in with the admin password, loads the dashboard and logs out', async ({ page }) => {
     await page.goto('/en/admin');
 

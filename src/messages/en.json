@@ -2,7 +2,7 @@
   "common": {
     "appName": "Noor",
     "tagline": "Your trusted Islamic companion",
-    "description": "Prayer times, Quran, Dhikr counter, Qibla compass, and a curated Islamic ebook library — all in one beautiful app.",
+    "description": "Prayer times, Quran, Dhikr library, Qibla compass, and a curated Islamic ebook library — all in one beautiful app.",
     "loading": "Loading...",
     "error": "An error occurred",
     "retry": "Retry",
@@ -112,8 +112,8 @@
         "description": "Read, listen, and study the Quran with translations and tafsir"
       },
       "dhikr": {
-        "title": "Dhikr Counter",
-        "description": "Track your daily remembrances with customizable counters"
+        "title": "Dhikr Library",
+        "description": "Listen, watch, and read curated adhkar and reflections"
       },
       "qibla": {
         "title": "Qibla Compass",
@@ -159,7 +159,7 @@
       "home": "Home Dashboard",
       "quran": "Quran Reader",
       "prayerTimes": "Prayer Times",
-      "dhikr": "Dhikr Counter",
+      "dhikr": "Dhikr Library",
       "shortQuran": "Quran",
       "shortPrayer": "Prayer",
       "shortDhikr": "Dhikr",
@@ -391,9 +391,9 @@
     "bismillah": "In the name of Allah, the Most Gracious, the Most Merciful"
   },
   "dhikr": {
-    "title": "Dhikr Counter",
+    "title": "Dhikr Library",
     "subtitle": "Track your daily remembrances",
-    "description": "Track your daily remembrances with customizable counters and tasbih.",
+    "description": "Listen, watch, and read curated adhkar and reflections.",
     "addDhikr": "Add Dhikr",
     "editDhikr": "Edit Dhikr",
     "deleteDhikr": "Delete Dhikr",
@@ -701,7 +701,7 @@
   },
   "seo": {
     "defaultTitle": "Noor — Your Islamic Companion",
-    "defaultDescription": "Prayer times, Quran, Dhikr counter, Qibla compass, and a curated Islamic ebook library — all in one beautiful app."
+    "defaultDescription": "Prayer times, Quran, Dhikr library, Qibla compass, and a curated Islamic ebook library — all in one beautiful app."
   },
   "auth": {
     "login": {

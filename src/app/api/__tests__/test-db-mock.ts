@@ -85,6 +85,7 @@ export function createDbMock() {
     lastRead,
     prayerLog,
     dhikrSession,
+    dhikrContent: createModelMock(),
     ebook: createModelMock(),
     mediaFile: createModelMock(),
     siteContent: createModelMock(),

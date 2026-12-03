@@ -1,8 +1,14 @@
 # Dhikr audio
 
-The Dhikr library plays self-hosted MP3 clips from `public/audio/dhikr/`.
-Keeping them local means playback works without a third-party request and the
-CSP does not need another media host.
+The seven bundled adhkar recordings live in `public/audio/dhikr/` and are
+seeded as the initial Audio entries in the database migration. They also form
+the audio-only fallback used when the database is unavailable. Admin-uploaded
+audio/video is stored separately under `DHIKR_MEDIA_DIR` (see
+`docs/DHIKR-ADMIN.md`); deleting a seeded row never deletes these bundled
+files.
+
+Keeping the seed clips local means playback works without a third-party
+request and the CSP does not need another media host for them.
 
 ## Source
 

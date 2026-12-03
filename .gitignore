@@ -21,6 +21,9 @@ node_modules
 /.next/
 /out/
 
+# durable local media (admin uploads)
+/.data/
+
 # production
 /build
 

@@ -177,6 +177,43 @@ model DhikrSession {
   @@index([anonymousId, date])
 }
 
+enum DhikrContentType {
+  audio
+  video
+  text
+}
+
+model DhikrContent {
+  id              String            @id @default(cuid())
+  // Stable key for the seven bundled audio seeds; null for admin-created rows.
+  seedKey         String?           @unique
+  type            DhikrContentType
+  title           String
+  description     String?
+  language        String            @default("en")
+  arabic          String?
+  transliteration String?
+  translation     String?
+  source          String?
+  body            String?
+  // Static seed path or absolute blob URL.
+  mediaUrl        String?
+  // Relative key under DHIKR_MEDIA_DIR for local durable uploads.
+  mediaKey        String?
+  mimeType        String?
+  mediaSize       Int?
+  // Normalized lowercase haystack for Arabic-diacritic-insensitive search.
+  searchText      String            @default("")
+  published       Boolean           @default(true)
+  sortOrder       Int               @default(0)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([type, published, sortOrder])
+  @@index([language])
+  @@index([published, createdAt])
+}
+
 model SiteContent {
   id        String   @id @default(cuid())
   key       String   @unique

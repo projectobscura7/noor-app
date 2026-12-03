@@ -55,13 +55,22 @@ test('bottom navigation opens the selected section', async ({ page }) => {
   await bottomNav.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: /^Dhikr/ }).click();
   await expect(page).toHaveURL(/\/en\/dhikr$/);
-  await expect(page.getByText('Dhikr of the Day')).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Audio/ })).toBeVisible();
+  await expect(page.getByText('SubhanAllah').first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'Listen', exact: true }).click();
+  await page.getByRole('button', { name: 'Listen', exact: true }).first().click();
   await expect(page.locator('[data-playing]')).not.toHaveAttribute('data-playing', 'none');
   await expect
     .poll(() => page.locator('audio').evaluate((element) => (element as HTMLAudioElement).src))
     .toContain('/audio/dhikr/');
+
+  await page.getByRole('tab', { name: /Read/ }).click();
+  await expect(page.getByText('No reading content yet.')).toBeVisible();
+  await page.getByRole('tab', { name: /Video/ }).click();
+  await expect(page.getByText('No video content yet.')).toBeVisible();
+
+  await page.getByPlaceholder('Search audio, video and reading').fill('SubhanAllah');
+  await expect(page.getByText('Search results')).toBeVisible();
 });
 
 test('restores the persisted in-app locale without a hydration mismatch', async ({ page }) => {
@@ -88,8 +97,10 @@ test('restores the persisted in-app locale without a hydration mismatch', async 
   await expect(page.getByText('Bugünkü Namaz Vakitleri', { exact: true }).first()).toBeVisible();
 
   await page.goto('/en/dhikr');
-  await expect(page.getByText('Günün zikri', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('Tüm zikirler', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Ses/ }).first()).toBeVisible();
+  await expect(
+    page.getByPlaceholder('Ses, video ve okuma içeriğinde ara')
+  ).toBeVisible();
 
   await page.goto('/en/qibla');
   await expect(page.getByText('Kıble Yönü', { exact: true }).first()).toBeVisible();
