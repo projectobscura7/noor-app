@@ -90,12 +90,17 @@ export default function NoorAppWrapper({
 
   // View → URL (bottom nav/sidebar). Skip the first render: the incoming URL
   // already determines the initial view.
+  // Read the live store value instead of the render closure: in development
+  // React StrictMode re-invokes effects before the state update re-renders, so
+  // the closure still holds the previous view and would push the previous
+  // page's URL, bouncing between /quran and /prayer-times forever.
   useEffect(() => {
     if (!syncedOnceRef.current) {
       syncedOnceRef.current = true;
       return;
     }
-    const target = viewToPath[currentView];
+    const view = useNoorStore.getState().currentView;
+    const target = viewToPath[view];
     if (target && pathname !== target) {
       router.push(target);
     }
