@@ -830,6 +830,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Cache correctness:** managed media URLs now include `?v=<updatedAt>`, so replacing an admin file invalidates browser and offline caches for the old version. Download failures/quota errors surface as toasts; `navigator.storage.persist()` is requested on download.
 - **Verification:** 1028 unit tests; lint/typecheck 0; build `SiVhF4X2_YTo04KtiW6kj`; Playwright **36/36**; bundle budget OK. Production-service-worker tests confirmed cached media playback with the media network blocked and a full offline reload rendering all seven Dhikr cards.
 
+### 2026-12-05 — Dhikr keyboard/focus gate
+
+- Added `e2e/dhikr-keyboard.spec.ts`, covering arrow-key tabs, language chips, favorite heart, seek slider, repeat menu, sleep-timer popover focus restoration, and an axe scan with the player open.
+- The test waits for media metadata before keyboard seeking, avoiding a production-build race where seeking was ignored before duration was known.
+- **Verification:** 1028 unit tests; lint/typecheck 0; build `y7InOEF2Y-TlIABPsJAa_`; Playwright **37/37**; bundle budget OK.
+
 ---
 
 ## 11. Metrics and review cadence
