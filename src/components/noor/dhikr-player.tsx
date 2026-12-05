@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import {
   Heart,
   Pause,
@@ -87,9 +86,7 @@ export function DhikrPlayer({
   onToggleFavorite,
 }: DhikrPlayerProps) {
   const t = useT();
-  const [seekPreview, setSeekPreview] = useState<number | null>(null);
   const max = Math.max(duration, 1);
-  const shownTime = seekPreview ?? currentTime;
 
   const repeatLabel =
     settings.repeatMode === 'one'
@@ -97,6 +94,14 @@ export function DhikrPlayer({
       : settings.repeatMode === 'all'
         ? t('dhikr.repeatAll')
         : t('dhikr.repeatOff');
+
+  const sleepLabel = sleepAtTrackEnd
+    ? t('dhikr.sleepEndOfTrack')
+    : sleepRemainingSec !== null
+      ? t('dhikr.sleepRemaining', {
+          minutes: Math.max(1, Math.ceil(sleepRemainingSec / 60)),
+        })
+      : t('dhikr.sleepTimer');
 
   return (
     <div className="mb-4 rounded-2xl bg-card p-3 shadow-sm">
@@ -123,19 +128,15 @@ export function DhikrPlayer({
 
       <div className="mt-2 flex items-center gap-2">
         <span className="w-10 shrink-0 text-end text-[10px] tabular-nums text-muted-foreground">
-          {formatPlaybackTime(shownTime)}
+          {formatPlaybackTime(currentTime)}
         </span>
         <Slider
           aria-label={t('dhikr.seek')}
-          value={[Math.min(shownTime, max)]}
+          value={[Math.min(currentTime, max)]}
           max={max}
           step={1}
           className="flex-1"
-          onValueChange={(value) => setSeekPreview(value[0] ?? 0)}
-          onValueCommit={(value) => {
-            setSeekPreview(null);
-            onSeek(value[0] ?? 0);
-          }}
+          onValueChange={(value) => onSeek(value[0] ?? 0)}
         />
         <span className="w-10 shrink-0 text-[10px] tabular-nums text-muted-foreground">
           {formatPlaybackTime(duration)}
@@ -239,18 +240,10 @@ export function DhikrPlayer({
               size="sm"
               variant="ghost"
               className="h-8 gap-1.5 px-2 text-[11px]"
-              aria-label={t('dhikr.sleepTimer')}
+              aria-label={sleepLabel}
             >
               <Timer className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">
-                {sleepAtTrackEnd
-                  ? t('dhikr.sleepEndOfTrack')
-                  : sleepRemainingSec !== null
-                    ? t('dhikr.sleepRemaining', {
-                        minutes: Math.max(1, Math.ceil(sleepRemainingSec / 60)),
-                      })
-                    : t('dhikr.sleepTimer')}
-              </span>
+              <span className="hidden sm:inline">{sleepLabel}</span>
             </Button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-44 p-2">
