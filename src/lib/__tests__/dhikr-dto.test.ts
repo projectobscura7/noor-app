@@ -29,12 +29,21 @@ const row = {
 describe('Dhikr DTO mapping', () => {
   it('maps a managed upload to the range-safe media URL', () => {
     const mapped = mapDhikrContentRow(row);
-    expect(mapped.mediaUrl).toBe('/api/dhikr/media/dhikr-1');
+    expect(mapped.mediaUrl).toMatch(/^\/api\/dhikr\/media\/dhikr-1\?v=\d+$/);
     expect(mapped.featured).toBe(true);
     expect(mapped.collections).toEqual([{ id: 'c1', name: 'Morning' }]);
     expect(mapped).not.toHaveProperty('mediaKey');
     expect(mapped).not.toHaveProperty('searchText');
     expect(mapped).not.toHaveProperty('seedKey');
+  });
+
+  it('versions managed media URLs so replacements invalidate caches', () => {
+    const first = mapDhikrContentRow(row);
+    const second = mapDhikrContentRow({
+      ...row,
+      updatedAt: new Date('2026-02-01T00:00:00.000Z'),
+    });
+    expect(first.mediaUrl).not.toBe(second.mediaUrl);
   });
 
   it('falls back to a static media URL and defaults collections', () => {
@@ -56,6 +65,6 @@ describe('Dhikr DTO mapping', () => {
     expect(mapped.published).toBe(true);
     expect(mapped.sortOrder).toBe(4);
     expect(mapped.featuredOrder).toBe(2);
-    expect(mapped.mediaUrl).toBe('/api/dhikr/media/dhikr-1');
+    expect(mapped.mediaUrl).toMatch(/^\/api\/dhikr\/media\/dhikr-1\?v=\d+$/);
   });
 });

@@ -234,6 +234,11 @@ const ru: TranslationDict = {
     sleepExpired: 'Таймер сна завершён.',
     emptyFavorites: 'Пока нет избранного.',
     emptyCollection: 'В этой коллекции пока нет материалов.',
+    download: 'Скачать для офлайн-доступа',
+    removeDownload: 'Удалить скачанное',
+    downloaded: 'Скачано для офлайн-доступа',
+    downloadRemoved: 'Скачанное удалено',
+    downloadError: 'Не удалось скачать файл.',
     loadError: 'Не удалось загрузить зикр.',
     videoError: 'Не удалось воспроизвести видео.',
     reward: {

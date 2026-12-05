@@ -69,7 +69,9 @@ describe('public dhikr library', () => {
     expect(body.audio).toHaveLength(1);
     expect(body.audio[0]).not.toHaveProperty('mediaKey');
     expect(body.audio[0]).not.toHaveProperty('searchText');
-    expect(body.audio[0].mediaUrl).toBe('/api/dhikr/media/content-1');
+    expect(body.audio[0].mediaUrl).toMatch(
+      /^\/api\/dhikr\/media\/content-1\?v=\d+$/
+    );
   });
 
   it('normalizes Arabic search and language filters', async () => {

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DhikrDownloadButton } from '@/components/noor/dhikr-download-button';
 import {
   DHIKR_LANGUAGE_LABEL_KEYS,
   DHIKR_TYPE_LABEL_KEYS,
@@ -164,6 +165,9 @@ export function DhikrCard({
             <BookOpen className="h-3.5 w-3.5" />
             <span className="ms-1.5">{t('common.read')}</span>
           </Button>
+        )}
+        {item.type !== 'text' && (
+          <DhikrDownloadButton url={item.mediaUrl} title={item.title} />
         )}
         {savedProgress && savedProgress.positionSec > 0 && (
           <span className="text-[10px] text-muted-foreground">

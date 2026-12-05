@@ -823,6 +823,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Website i18n:** added a Vitest leaf-key parity test for `src/messages/{en,ru,ar}.json` and removed the unused Arabic-only `home.hero.openApp` key.
 - **Verification:** 1024 unit tests; lint/typecheck 0; build `6J5Q5rb787dHWWdOR4Vcr`; Playwright **36/36**; bundle 4304/4688 KiB; schema drift check reports no difference.
 
+### 2026-12-05 — Dhikr offline library and media downloads
+
+- **Offline library:** service worker `noor-v1.6.1` snapshots the public `/api/dhikr/library` response in `dhikr-library-v1` and deliberately caches the public Dhikr page navigation despite its global `no-store`, so the screen remains browsable offline after a visit. Favorites/progress remain owner-scoped and separate.
+- **Offline media:** admin-uploaded audio/video cards get a download control. Files are stored in the page-owned `dhikr-media-v1` Cache API bucket and served cache-first by the service worker; the same control removes the download. Bundled seed MP3s need no download.
+- **Cache correctness:** managed media URLs now include `?v=<updatedAt>`, so replacing an admin file invalidates browser and offline caches for the old version. Download failures/quota errors surface as toasts; `navigator.storage.persist()` is requested on download.
+- **Verification:** 1028 unit tests; lint/typecheck 0; build `SiVhF4X2_YTo04KtiW6kj`; Playwright **36/36**; bundle budget OK. Production-service-worker tests confirmed cached media playback with the media network blocked and a full offline reload rendering all seven Dhikr cards.
+
 ---
 
 ## 11. Metrics and review cadence

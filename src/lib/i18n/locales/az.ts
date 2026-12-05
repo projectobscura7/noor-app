@@ -234,6 +234,11 @@ const az: TranslationDict = {
     sleepExpired: 'Yuxu taymeri bitdi.',
     emptyFavorites: 'Hələ sevimli yoxdur.',
     emptyCollection: 'Bu kolleksiyada hələ məzmun yoxdur.',
+    download: 'Oflayn yüklə',
+    removeDownload: 'Yükləməni sil',
+    downloaded: 'Oflayn istifadə üçün yükləndi',
+    downloadRemoved: 'Yükləmə silindi',
+    downloadError: 'Fayl yüklənə bilmədi.',
     loadError: 'Zikr məzmunu yüklənmədi.',
     videoError: 'Bu videonu oxutmaq mümkün olmadı.',
     reward: {
