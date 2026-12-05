@@ -10,14 +10,21 @@
  *   noor-vX-quran-audio— streamed avatars of per-ayah audio
  *   quran-audio-<reciter> — user-downloaded recitations (owned by the page,
  *                           never deleted by a version bump)
+ *   dhikr-library-v1  — last successful public Dhikr library response
+ *   dhikr-media-v1    — user-downloaded Dhikr audio/video (owned by the page,
+ *                        survives version bumps)
  */
 
-const SW_VERSION = "noor-v1.5.0";
+const SW_VERSION = "noor-v1.6.1";
 const APP_SHELL_CACHE = `${SW_VERSION}-app-shell`;
 const QURAN_TEXT_CACHE = `${SW_VERSION}-quran-text`;
 const QURAN_AUDIO_CACHE = `${SW_VERSION}-quran-audio`;
 const API_CACHE = `${SW_VERSION}-api`;
 const STATIC_ASSET_CACHE = `${SW_VERSION}-static`;
+// Unversioned so user-downloaded media and the public library snapshot survive
+// a service-worker upgrade.
+const DHIKR_LIBRARY_CACHE = "dhikr-library-v1";
+const DHIKR_MEDIA_CACHE = "dhikr-media-v1";
 const AUDIO_CACHE_MAX = 500;
 const API_CACHE_MAX = 200;
 
@@ -65,6 +72,8 @@ self.addEventListener("activate", (event) => {
         QURAN_AUDIO_CACHE,
         API_CACHE,
         STATIC_ASSET_CACHE,
+        DHIKR_LIBRARY_CACHE,
+        DHIKR_MEDIA_CACHE,
       ]);
       const keys = await caches.keys();
       await Promise.all(
@@ -111,6 +120,16 @@ self.addEventListener("fetch", (event) => {
 
   // API first: an API response must never be treated as a navigation (the old
   // order stored top-level /api/ navigations in the app-shell cache).
+  // Dhikr library JSON is public and safe to snapshot; downloaded media is
+  // served cache-first by the same service worker.
+  if (isSameOrigin && url.pathname === "/api/dhikr/library") {
+    event.respondWith(handleDhikrLibrary(request));
+    return;
+  }
+  if (isSameOrigin && url.pathname.startsWith("/api/dhikr/media/")) {
+    event.respondWith(handleDhikrMedia(request));
+    return;
+  }
   if (isSameOrigin && url.pathname.startsWith("/api/")) {
     event.respondWith(handleApi(request));
     return;
@@ -140,13 +159,17 @@ async function handleNavigation(request) {
     const networkResponse = await fetch(request);
     // Only cache user-independent HTML. Account pages server-render the
     // session (email/name) and carry private/no-store — never store those.
+    // The public Dhikr screen is the one deliberate no-store exception: it is
+    // user-independent and must load offline so downloaded media is usable.
     const cacheControl = (networkResponse.headers.get("cache-control") || "").toLowerCase();
     const contentType = networkResponse.headers.get("content-type") || "";
+    const pathname = new URL(request.url).pathname;
+    const isOfflineDhikrPage = /^\/(?:en|ru|ar)\/dhikr\/?$/.test(pathname);
     const cacheable =
       networkResponse.ok &&
       contentType.includes("text/html") &&
-      !cacheControl.includes("no-store") &&
-      !cacheControl.includes("private");
+      (isOfflineDhikrPage ||
+        (!cacheControl.includes("no-store") && !cacheControl.includes("private")));
     if (cacheable) {
       try {
         await cache.put(request, networkResponse.clone());
@@ -162,7 +185,7 @@ async function handleNavigation(request) {
     // standard unreachable page; only serve the offline shell when actually
     // offline.
     if (navigator.onLine) throw err;
-    const cached = await cache.match(request);
+    const cached = await cache.match(request, { ignoreVary: true });
     if (cached) return cached;
     const offline = await cache.match("/offline.html");
     if (offline) return offline;
@@ -246,6 +269,52 @@ const CACHEABLE_API_PATHS = [
 
 function isCacheableApi(url) {
   return CACHEABLE_API_PATHS.some((re) => re.test(url.pathname));
+}
+
+/**
+ * The Dhikr library is public, user-independent JSON. Cache the last successful
+ * response despite its `no-store` header so a downloaded library remains
+ * browsable offline; online requests always refresh it first.
+ */
+async function handleDhikrLibrary(request) {
+  const cache = await caches.open(DHIKR_LIBRARY_CACHE);
+  try {
+    const networkResponse = await fetch(request);
+    if (networkResponse.ok) {
+      try {
+        await cache.put(request, networkResponse.clone());
+        const keys = await cache.keys();
+        if (keys.length > 20) {
+          await Promise.all(keys.slice(0, keys.length - 20).map((key) => cache.delete(key)));
+        }
+      } catch {
+        /* quota */
+      }
+    }
+    return networkResponse;
+  } catch {
+    const cached = await cache.match(request, { ignoreVary: true });
+    if (cached) return cached;
+    return new Response(JSON.stringify({ error: "offline" }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+}
+
+/**
+ * Cache-first for media the user explicitly downloaded. Non-downloaded media
+ * stays network-only; downloaded files survive SW version bumps.
+ */
+async function handleDhikrMedia(request) {
+  const cache = await caches.open(DHIKR_MEDIA_CACHE);
+  const cached = await cache.match(request, { ignoreVary: true });
+  if (cached) return cached;
+  try {
+    return await fetch(request);
+  } catch {
+    return new Response("", { status: 503 });
+  }
 }
 
 async function handleApi(request) {

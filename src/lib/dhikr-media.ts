@@ -117,7 +117,13 @@ export function dhikrMediaUrl(item: {
   id: string;
   mediaKey?: string | null;
   mediaUrl?: string | null;
+  updatedAt?: Date | string | null;
 }): string | null {
-  if (item.mediaKey) return `/api/dhikr/media/${item.id}`;
+  if (item.mediaKey) {
+    // Version the URL so replacing an admin upload invalidates both browser
+    // and service-worker (offline download) caches for the old file.
+    const version = item.updatedAt ? new Date(item.updatedAt).getTime() : 0;
+    return `/api/dhikr/media/${item.id}${version ? `?v=${version}` : ''}`;
+  }
   return item.mediaUrl ?? null;
 }

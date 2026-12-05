@@ -234,6 +234,11 @@ const ka: TranslationDict = {
     sleepExpired: 'ძილის ტაიმერი დასრულდა.',
     emptyFavorites: 'რჩეულები ჯერ არ არის.',
     emptyCollection: 'ამ კოლექციაში ჯერ არაფერია.',
+    download: 'ოფლაინ ჩამოტვირთვა',
+    removeDownload: 'ჩამოტვირთვის წაშლა',
+    downloaded: 'ოფლაინ გამოყენებისთვის ჩამოტვირთულია',
+    downloadRemoved: 'ჩამოტვირთვა წაიშალა',
+    downloadError: 'ფაილი ვერ ჩამოიტვირთა.',
     loadError: 'ზიქრის შინაარსი ვერ ჩაიტვირთა.',
     videoError: 'ვიდეოს დაკვრა ვერ მოხერხდა.',
     reward: {

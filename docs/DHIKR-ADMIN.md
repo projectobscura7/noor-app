@@ -48,7 +48,15 @@ The default is `<cwd>/.data/dhikr-media` for local development. Back up this dir
 
 If `STORAGE_DRIVER=blob` and `BLOB_READ_WRITE_TOKEN` are configured, Dhikr media is stored in Vercel Blob instead; local uploads remain the supported path for this project’s self-hosted target. `media-src` in the CSP allows the Vercel Blob host for that mode.
 
-Local media is served through `GET /api/dhikr/media/:id` with HTTP Range support, so audio and video seek correctly in the browser. Uploaded files are network-only (the service worker treats `/api/*` as network-only).
+Local media is served through `GET /api/dhikr/media/:id` with HTTP Range support, so audio and video seek correctly in the browser. Managed media URLs include a `?v=<updatedAt>` version, so replacing a file invalidates browser/service-worker caches for the old file.
+
+## Offline downloads
+
+The service worker snapshots the last successful public `/api/dhikr/library` response (`dhikr-library-v1`) so the Dhikr screen remains browsable after a visit without a network. The snapshot is public content only; favorites and progress stay in their owner-scoped local/API paths.
+
+Admin-uploaded audio/video cards expose a download button. Files are stored by the page in the `dhikr-media-v1` Cache API bucket and served cache-first by the service worker, so downloaded items play offline. The same button removes a download. Bundled seed MP3s need no download — they ship with the app and the service worker caches them normally.
+
+Downloads are user-initiated, request `navigator.storage.persist()` when available, and surface quota/network failures as a toast. Browser storage may still evict data under pressure. The cache survives service-worker version bumps and is not purged on sign-out, matching the Quran audio-download policy.
 
 ## Seed data
 

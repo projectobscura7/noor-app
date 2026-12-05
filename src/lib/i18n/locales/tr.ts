@@ -234,6 +234,11 @@ const tr: TranslationDict = {
     sleepExpired: 'Uyku zamanlayıcısı bitti.',
     emptyFavorites: 'Henüz favori yok.',
     emptyCollection: 'Bu koleksiyonda henüz içerik yok.',
+    download: 'Çevrimdışı indir',
+    removeDownload: 'İndirmeyi kaldır',
+    downloaded: 'Çevrimdışı kullanım için indirildi',
+    downloadRemoved: 'İndirme kaldırıldı',
+    downloadError: 'Dosya indirilemedi.',
     loadError: 'Zikir içeriği yüklenemedi.',
     videoError: 'Bu video oynatılamadı.',
     reward: {

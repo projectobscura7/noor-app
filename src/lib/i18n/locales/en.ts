@@ -234,6 +234,11 @@ const en: TranslationDict = {
     sleepExpired: 'Sleep timer finished.',
     emptyFavorites: 'No favorites yet.',
     emptyCollection: 'No content in this collection yet.',
+    download: 'Download for offline',
+    removeDownload: 'Remove download',
+    downloaded: 'Downloaded for offline use',
+    downloadRemoved: 'Download removed',
+    downloadError: 'Could not download this file.',
     loadError: 'Could not load Dhikr content.',
     videoError: 'Could not play this video.',
     reward: {
