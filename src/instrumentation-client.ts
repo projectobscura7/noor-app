@@ -20,10 +20,9 @@ Sentry.init({
     0
   ),
   integrations: [
-    Sentry.replayIntegration({
-      maskAllText: false,
-      blockAllMedia: false,
-    }),
+    // Keep Sentry's privacy defaults: replay text and media stay masked so
+    // activating a DSN later cannot start recording account or content data.
+    Sentry.replayIntegration(),
   ],
   beforeSend(event) {
     // Filter out known non-errors

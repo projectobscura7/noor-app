@@ -305,7 +305,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | SEC-12 | Low | CSP allows `unsafe-inline` scripts (no nonce); defense-in-depth only today | `csp.ts:18-28` | **Deferred** — see ADR-0001: nonces require dynamic rendering and would reverse the static-render performance slice |
 | SEC-13 | Low | Account enumeration/timing differences in register/send-verification/forgot-password | auth routes | **Partially fixed** (register no longer echoes id/name); timing follow-up |
 | SEC-14 | Low | 12 dependency advisories (1 critical, 4 high) — all dev/build tooling, none runtime-reachable | `npm audit` | **Accepted** with monitoring; safe in-range updates planned |
-| SEC-15 | Low | Sentry replay configured unmasked (currently inert because the DSN is not exposed to the client) | `instrumentation-client.ts` | **Mitigated** — session replay 0%, DSN inert; remove mask overrides |
+| SEC-15 | Low | Sentry replay configured unmasked (currently inert because the DSN is not exposed to the client) | `instrumentation-client.ts` | **Fixed** — replay now uses Sentry's privacy defaults (mask text/media); session replay still defaults to 0 and the DSN remains inert until explicitly enabled |
 
 ### 8.2 Correctness & data integrity
 
@@ -815,6 +815,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Player:** extracted `use-dhikr-player`, added queue/next/previous, repeat off/one/all, autoplay next, playback rate, seek/scrub, start over, sleep timer (minutes or end of track), resume positions, video resume and Media Session lock-screen metadata/actions.
 - **UI:** Dhikr cards now expose favorite hearts, collection/featured badges and resume hints; the screen adds collection chips, a favorites filter, Featured/Continue/Favorites rails and a full player bar. All five shell locales gained the new keys.
 - **Verification:** 1023 unit tests; lint/typecheck 0; build `gb55WOTf9-7IJ57Ub1xzv`; Playwright **36/36**; coverage statements 82.7%, branches 77.51%, functions 80.26%, lines 85.11%; bundle 4304/4688 KiB; 5 required indexes present.
+
+### 2026-12-05 — Medium hardening: Sentry privacy, schema drift and website i18n parity
+
+- **Sentry replay:** removed the `maskAllText: false` / `blockAllMedia: false` overrides so a future DSN cannot start recording account or content data; session replay remains opt-in and defaults to 0.
+- **Schema drift gate:** added `npm run db:check-schema` (`prisma migrate diff --from-config-datasource --to-schema --exit-code`) and wired it into the CI test job after `migrate deploy` and the index assertion.
+- **Website i18n:** added a Vitest leaf-key parity test for `src/messages/{en,ru,ar}.json` and removed the unused Arabic-only `home.hero.openApp` key.
+- **Verification:** 1024 unit tests; lint/typecheck 0; build `6J5Q5rb787dHWWdOR4Vcr`; Playwright **36/36**; bundle 4304/4688 KiB; schema drift check reports no difference.
 
 ---
 
