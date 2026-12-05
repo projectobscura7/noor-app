@@ -59,6 +59,9 @@ export function createDbMock() {
   const lastRead = createModelMock();
   const prayerLog = createModelMock();
   const dhikrSession = createModelMock();
+  const dhikrCollection = createModelMock();
+  const dhikrFavorite = createModelMock();
+  const dhikrProgress = createModelMock();
   const db = {
     $connect: vi.fn(async () => undefined),
     $queryRaw: vi.fn(async () => [{ '1': 1 }]),
@@ -76,6 +79,9 @@ export function createDbMock() {
             lastRead,
             prayerLog,
             dhikrSession,
+            dhikrCollection,
+            dhikrFavorite,
+            dhikrProgress,
           })),
     user,
     userSession: createModelMock(),
@@ -86,6 +92,9 @@ export function createDbMock() {
     prayerLog,
     dhikrSession,
     dhikrContent: createModelMock(),
+    dhikrCollection,
+    dhikrFavorite,
+    dhikrProgress,
     ebook: createModelMock(),
     mediaFile: createModelMock(),
     siteContent: createModelMock(),

@@ -808,6 +808,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **UX:** app Dhikr screen rebuilt with global search, language chips, Audio/Video/Read tabs, one-at-a-time audio plus a now-playing bar, video dialog and structured reading dialog; all five shell locales updated.
 - **Verification:** 980 unit tests; lint/typecheck 0; build `I-Qr_-YiA54w1c41NH5I5`; Playwright **33/33**.
 
+### 2026-12-05 — Dhikr collections, favorites, resume and player
+
+- **Collections and curation:** added `DhikrCollection` with implicit many-to-many memberships, `DhikrContent.featured`/`featuredOrder`, and admin collection CRUD. The public library now returns collection chips/counts and a featured rail; the admin Dhikr screen gained Content/Collections tabs, collection filters, badges and a JSON featured toggle (`PATCH /api/admin/dhikr/:id`).
+- **Favorites and continue listening:** new owner-scoped `DhikrFavorite` and `DhikrProgress` tables plus `/api/dhikr/favorites` and `/api/dhikr/progress`. Anonymous use stays in a local zustand store (`noor-dhikr-user`); signed-in users reconcile local state with the account using pending-delete tombstones and last-write-wins progress. `/api/claim` moves anonymous rows on sign-in.
+- **Player:** extracted `use-dhikr-player`, added queue/next/previous, repeat off/one/all, autoplay next, playback rate, seek/scrub, start over, sleep timer (minutes or end of track), resume positions, video resume and Media Session lock-screen metadata/actions.
+- **UI:** Dhikr cards now expose favorite hearts, collection/featured badges and resume hints; the screen adds collection chips, a favorites filter, Featured/Continue/Favorites rails and a full player bar. All five shell locales gained the new keys.
+- **Verification:** 1023 unit tests; lint/typecheck 0; build `gb55WOTf9-7IJ57Ub1xzv`; Playwright **36/36**; coverage statements 82.7%, branches 77.51%, functions 80.26%, lines 85.11%; bundle 4304/4688 KiB; 5 required indexes present.
+
 ---
 
 ## 11. Metrics and review cadence

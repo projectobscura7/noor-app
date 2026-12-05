@@ -34,7 +34,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { storeDhikrMedia, deleteDhikrMedia } from '@/lib/dhikr-media';
 import { validateAdminPassword } from '@/lib/admin-auth';
 import { GET, POST } from '@/app/api/admin/dhikr/route';
-import { PUT, DELETE } from '@/app/api/admin/dhikr/[id]/route';
+import { PUT, PATCH, DELETE } from '@/app/api/admin/dhikr/[id]/route';
 
 const token = validateAdminPassword('test-admin-password') as string;
 const model = db.dhikrContent as any;
@@ -148,6 +148,108 @@ describe('admin dhikr', () => {
     const body = (await response.json()) as { mediaUrl: string; type: string };
     expect(body.type).toBe('audio');
     expect(body.mediaUrl).toBe('/api/dhikr/media/new-id');
+  });
+
+  it('assigns collections and featured fields on create', async () => {
+    (db.dhikrCollection as any).findMany.mockResolvedValue([{ id: 'c1' }]);
+    model.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: 'new-id',
+      seedKey: null,
+      mediaUrl: null,
+      mediaKey: null,
+      mimeType: null,
+      mediaSize: null,
+      createdAt: new Date('2026-12-03T00:00:00Z'),
+      updatedAt: new Date('2026-12-03T00:00:00Z'),
+      ...data,
+      collections: [{ id: 'c1', name: 'Morning' }],
+    }));
+
+    const form = textForm({ featured: 'true', featuredOrder: '5' });
+    form.append('collectionIds', 'c1');
+    const response = await POST(postForm(form));
+    expect(response.status).toBe(201);
+    expect(model.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          featured: true,
+          featuredOrder: 5,
+          collections: { connect: [{ id: 'c1' }] },
+        }),
+      })
+    );
+    const body = (await response.json()) as {
+      featured: boolean;
+      collections: Array<{ id: string }>;
+    };
+    expect(body.featured).toBe(true);
+    expect(body.collections).toEqual([{ id: 'c1', name: 'Morning' }]);
+  });
+
+  it('rejects an unknown collection', async () => {
+    (db.dhikrCollection as any).findMany.mockResolvedValue([]);
+    const form = textForm();
+    form.append('collectionIds', 'missing');
+    expect((await POST(postForm(form))).status).toBe(400);
+    expect(model.create).not.toHaveBeenCalled();
+  });
+
+  it('patches only the featured state', async () => {
+    model.findUnique.mockResolvedValue({
+      id: 'content-1',
+      type: 'text',
+      featured: false,
+      featuredOrder: null,
+    });
+    model.update.mockResolvedValue({
+      id: 'content-1',
+      seedKey: null,
+      type: 'text',
+      title: 'A reading',
+      description: null,
+      language: 'en',
+      arabic: null,
+      transliteration: null,
+      translation: 'Translation',
+      source: null,
+      body: null,
+      mediaUrl: null,
+      mediaKey: null,
+      mimeType: null,
+      mediaSize: null,
+      featured: true,
+      featuredOrder: null,
+      published: true,
+      sortOrder: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      collections: [],
+    });
+
+    const response = await PATCH(
+      request('/api/admin/dhikr/content-1', {
+        method: 'PATCH',
+        body: JSON.stringify({ featured: true }),
+        headers: { 'content-type': 'application/json' },
+      }),
+      { params: Promise.resolve({ id: 'content-1' }) }
+    );
+    expect(response.status).toBe(200);
+    expect(model.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { featured: true, featuredOrder: null },
+      })
+    );
+
+    const rejected = await PATCH(
+      request('/api/admin/dhikr/content-1', {
+        method: 'PATCH',
+        body: JSON.stringify({ title: 'nope' }),
+        headers: { 'content-type': 'application/json' },
+      }),
+      { params: Promise.resolve({ id: 'content-1' }) }
+    );
+    expect(rejected.status).toBe(400);
   });
 
   it('filters admin search through normalized searchText', async () => {

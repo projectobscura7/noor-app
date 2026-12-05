@@ -91,9 +91,18 @@ try {
     db.lastRead.deleteMany({ where: { userId: user.id } }),
     db.prayerLog.deleteMany({ where: { userId: user.id } }),
     db.dhikrSession.deleteMany({ where: { userId: user.id } }),
+    db.dhikrFavorite.deleteMany({ where: { userId: user.id } }),
+    db.dhikrProgress.deleteMany({ where: { userId: user.id } }),
     // Admin-created Dhikr content is not user-scoped; clear it while preserving
     // the seven seedKey rows inserted by the migration.
     db.dhikrContent.deleteMany({ where: { seedKey: null } }),
+    // Reset curation on the seed rows; E2E admin tests may feature/assign them.
+    db.dhikrContent.updateMany({
+      where: { seedKey: { not: null } },
+      data: { featured: false, featuredOrder: null },
+    }),
+    // E2E-created collections are also global; the migration seeds none.
+    db.dhikrCollection.deleteMany({}),
     db.userSession.deleteMany({ where: { userId: user.id } }),
     db.emailVerificationToken.deleteMany({ where: { userId: user.id } }),
     db.passwordResetToken.deleteMany({ where: { userId: user.id } }),

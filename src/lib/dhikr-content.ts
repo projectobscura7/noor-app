@@ -5,6 +5,11 @@ import {
 } from '@/lib/dhikr-config';
 import { buildDhikrSearchText, normalizeDhikrSearch } from '@/lib/dhikr-search';
 
+export interface DhikrCollectionRef {
+  id: string;
+  name: string;
+}
+
 /** Shape returned by the public library API and rendered by the app. */
 export interface DhikrLibraryItem {
   id: string;
@@ -18,18 +23,28 @@ export interface DhikrLibraryItem {
   source: string | null;
   body: string | null;
   mediaUrl: string | null;
+  featured: boolean;
+  collections: DhikrCollectionRef[];
+}
+
+export interface DhikrCollectionSummary {
+  id: string;
+  name: string;
+  itemCount: number;
 }
 
 export interface DhikrLibraryResponse {
   audio: DhikrLibraryItem[];
   video: DhikrLibraryItem[];
   text: DhikrLibraryItem[];
+  featured: DhikrLibraryItem[];
+  collections: DhikrCollectionSummary[];
   source: 'database' | 'fallback';
 }
 
-export interface SeedDhikrItem extends DhikrLibraryItem {
+export type SeedDhikrItem = Omit<DhikrLibraryItem, 'featured' | 'collections'> & {
   seedKey: string;
-}
+};
 
 /** Strip storage-only fields before a row leaves the public API. */
 export function toPublicDhikrItem(item: DhikrLibraryItem): DhikrLibraryItem {
@@ -45,6 +60,8 @@ export function toPublicDhikrItem(item: DhikrLibraryItem): DhikrLibraryItem {
     source: item.source,
     body: item.body,
     mediaUrl: item.mediaUrl,
+    featured: item.featured,
+    collections: item.collections,
   };
 }
 
@@ -155,7 +172,10 @@ export const SEED_DHIKR_ITEMS: readonly SeedDhikrItem[] = [
   },
 ];
 
-function matchesQuery(item: DhikrLibraryItem, query: string): boolean {
+function matchesQuery(
+  item: Parameters<typeof buildDhikrSearchText>[0],
+  query: string
+): boolean {
   if (!query) return true;
   const haystack = buildDhikrSearchText(item);
   return haystack.includes(normalizeDhikrSearch(query));
@@ -164,17 +184,32 @@ function matchesQuery(item: DhikrLibraryItem, query: string): boolean {
 /**
  * Audio-only fallback used when the database is unreachable. It deliberately
  * never returns admin-created text/video because those only exist in the DB.
+ * Seed rows have no collection or featured metadata, so those filters return
+ * empty groups rather than unrelated audio.
  */
 export function seedDhikrFallback(
   query = '',
-  language: DhikrLanguage | 'all' = 'all'
+  language: DhikrLanguage | 'all' = 'all',
+  options: { collection?: string | null; featuredOnly?: boolean } = {}
 ): DhikrLibraryResponse {
-  const audio = SEED_DHIKR_ITEMS.filter(
-    (item) =>
-      (language === 'all' || item.language === language) && matchesQuery(item, query)
-  ).map(toPublicDhikrItem);
+  const filteredByMetadata = Boolean(options.collection || options.featuredOnly);
+  const audio = filteredByMetadata
+    ? []
+    : SEED_DHIKR_ITEMS.filter(
+        (item) =>
+          (language === 'all' || item.language === language) && matchesQuery(item, query)
+      ).map((item) =>
+        toPublicDhikrItem({ ...item, featured: false, collections: [] })
+      );
 
-  return { audio, video: [], text: [], source: 'fallback' };
+  return {
+    audio,
+    video: [],
+    text: [],
+    featured: [],
+    collections: [],
+    source: 'fallback',
+  };
 }
 
 export function isDhikrLanguageOrAll(value: string): value is DhikrLanguage | 'all' {

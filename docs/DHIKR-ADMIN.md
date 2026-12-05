@@ -10,6 +10,30 @@ The **Admin → Dhikr** section manages the content shown on `/dhikr`:
 
 Entries are drafts until **Published** is enabled. Users only see published entries. Content types are fixed (`audio`, `video`, `text`), while every list, card and section on the public screen is rendered from the API response.
 
+## Collections and featured content
+
+The **Collections** tab manages admin-curated groups. An entry can belong to any number of collections, so the same audio can appear under both “Morning” and “Short Adhkar”. Collection names are normalized case-insensitively for uniqueness; names are content data and are not auto-translated.
+
+The content editor can assign collections, mark an entry **Featured**, and set a featured order (lower first). The public screen shows collection chips with counts and a featured rail when content exists. Deleting a collection removes only its memberships; content and uploaded media are untouched.
+
+Admin filters support type, language, status, featured state and collection. The star button in the content list toggles the featured flag without opening the editor. It uses a separate JSON `PATCH /api/admin/dhikr/:id` limited to `featured` / `featuredOrder`; full edits and media replacement stay on the multipart `PUT`.
+
+## Favorites and listening progress
+
+Favorites and resume positions are local-first:
+
+- Anonymous visitors are stored only in the browser (`noor-dhikr-user` localStorage) and never call the user-data APIs.
+- Signed-in users sync through `GET/POST/DELETE /api/dhikr/favorites` and `/api/dhikr/progress`. Rows are owner-scoped by the signed-in `userId` or the signed `noor_anon` cookie, never by a client-supplied id.
+- Deleting a content row cascades its favorites and progress. Deleting a collection never touches user data.
+- Progress is last-write-wins by `updatedAt`, saved at most every five seconds while playing plus on pause/seek/ended/unmount. The resume position is ignored near the start/end of a track.
+- `/api/claim` moves any anonymous Dhikr favorites/progress onto the account on sign-in, merging duplicates and keeping the newer progress.
+
+The service worker keeps these endpoints network-only. The public library response never contains favorites, progress or any other per-user field, so it remains safe to cache independently.
+
+## Audio player
+
+The public player supports queue playback, repeat off/one/all, autoplay next, playback speed, seek/scrub, a sleep timer (including “end of track”), start over and Media Session lock-screen controls. Playback preferences persist per device; transient playback state and the sleep timer do not survive a reload.
+
 ## Storage
 
 Uploaded files are limited to **50 MB per file**. The file type is derived from its extension, never from the browser-supplied MIME type.

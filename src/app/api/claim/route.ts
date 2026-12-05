@@ -19,6 +19,8 @@ interface ClaimCounts {
   progress: number;
   prayerLogs: number;
   dhikrSessions: number;
+  dhikrFavorites: number;
+  dhikrProgress: number;
   lastRead: number;
 }
 
@@ -29,6 +31,8 @@ function emptyCounts(): ClaimCounts {
     progress: 0,
     prayerLogs: 0,
     dhikrSessions: 0,
+    dhikrFavorites: 0,
+    dhikrProgress: 0,
     lastRead: 0,
   };
 }
@@ -251,7 +255,65 @@ export async function POST() {
           }
         }
 
-        // 6. Resume position: move the row only when the account has none, or
+        // 6. Dhikr favorites: union by content; an account duplicate wins.
+        const [anonFavorites, userFavorites] = await Promise.all([
+          tx.dhikrFavorite.findMany({ where: { anonymousId } }),
+          tx.dhikrFavorite.findMany({ where: { userId } }),
+        ]);
+        const userFavoriteContentIds = new Set(
+          userFavorites.map((favorite) => favorite.contentId)
+        );
+
+        for (const favorite of anonFavorites) {
+          if (userFavoriteContentIds.has(favorite.contentId)) {
+            await tx.dhikrFavorite.delete({ where: { id: favorite.id } });
+          } else {
+            await tx.dhikrFavorite.update({
+              where: { id: favorite.id },
+              data: { userId, anonymousId: null },
+            });
+            userFavoriteContentIds.add(favorite.contentId);
+            claimed.dhikrFavorites++;
+          }
+        }
+
+        // 7. Dhikr progress: the newer position wins per content.
+        const [anonDhikrProgress, userDhikrProgress] = await Promise.all([
+          tx.dhikrProgress.findMany({ where: { anonymousId } }),
+          tx.dhikrProgress.findMany({ where: { userId } }),
+        ]);
+        const userProgressByContent = new Map(
+          userDhikrProgress.map((row) => [row.contentId, row])
+        );
+
+        for (const row of anonDhikrProgress) {
+          const existing = userProgressByContent.get(row.contentId);
+          if (existing) {
+            if (row.updatedAt > existing.updatedAt) {
+              await tx.dhikrProgress.update({
+                where: { id: existing.id },
+                data: {
+                  positionSec: row.positionSec,
+                  durationSec: row.durationSec,
+                },
+              });
+            }
+            await tx.dhikrProgress.delete({ where: { id: row.id } });
+          } else {
+            await tx.dhikrProgress.update({
+              where: { id: row.id },
+              data: { userId, anonymousId: null },
+            });
+            userProgressByContent.set(row.contentId, {
+              ...row,
+              userId,
+              anonymousId: null,
+            });
+            claimed.dhikrProgress++;
+          }
+        }
+
+        // 8. Resume position: move the row only when the account has none, or
         //    overwrite when the device copy is newer.
         const anonLastRead = await tx.lastRead.findFirst({ where: { anonymousId } });
         if (anonLastRead) {
