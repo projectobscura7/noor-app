@@ -1,4 +1,5 @@
 import {
+  DHIKR_COLLECTION_LIMITS,
   DHIKR_LIMITS,
   isDhikrLanguage,
   type DhikrLanguage,
@@ -15,14 +16,20 @@ export interface DhikrFormValues {
   source: string | null;
   body: string | null;
   published: boolean;
+  featured: boolean;
+  featuredOrder: number | null;
   sortOrder: number;
 }
 
 export interface ParsedDhikrForm {
   values?: DhikrFormValues;
   file: File | null;
+  /** undefined = field absent (legacy PUT preserves memberships). */
+  collectionIds?: string[];
   error?: string;
 }
+
+const COLLECTION_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 function limited(
   formData: FormData,
@@ -97,8 +104,40 @@ export function parseDhikrForm(
       ? Math.min(sortRaw, DHIKR_LIMITS.sortOrder)
       : 0;
 
+  const featured = formData.get('featured') === 'true';
+  const featuredOrderRaw = parseInt(
+    (formData.get('featuredOrder') as string) || '',
+    10
+  );
+  const featuredOrder =
+    featured && Number.isFinite(featuredOrderRaw) && featuredOrderRaw >= 0
+      ? Math.min(featuredOrderRaw, DHIKR_LIMITS.sortOrder)
+      : null;
+
+  let collectionIds: string[] | undefined;
+  if (formData.has('collectionIds')) {
+    collectionIds = [
+      ...new Set(
+        formData
+          .getAll('collectionIds')
+          .map((value) => (typeof value === 'string' ? value.trim() : ''))
+          .filter(Boolean)
+      ),
+    ];
+    if (collectionIds.length > DHIKR_COLLECTION_LIMITS.perContent) {
+      return {
+        file: null,
+        error: `At most ${DHIKR_COLLECTION_LIMITS.perContent} collections can be assigned`,
+      };
+    }
+    if (collectionIds.some((id) => !COLLECTION_ID_RE.test(id))) {
+      return { file: null, error: 'Invalid collection' };
+    }
+  }
+
   return {
     file,
+    collectionIds,
     values: {
       title: titleRaw,
       description: description.value,
@@ -109,6 +148,8 @@ export function parseDhikrForm(
       source: source.value,
       body: body.value,
       published: formData.get('published') !== 'false',
+      featured,
+      featuredOrder,
       sortOrder,
     },
   };

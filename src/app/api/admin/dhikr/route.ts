@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/api-helpers';
 import { NO_STORE } from '@/lib/cache-headers';
 import { db, isDbAvailable } from '@/lib/db';
 import { toAdminDhikrItem } from '@/lib/dhikr-admin';
+import { dhikrCollectionsExist } from '@/lib/dhikr-collection-server';
 import {
   isDhikrLanguage,
   isDhikrType,
@@ -36,6 +37,11 @@ export async function GET(request: NextRequest) {
 
   const q = (params.get('q') ?? '').trim().slice(0, 100);
   const publishedRaw = params.get('published');
+  const featuredRaw = params.get('featured');
+  const collectionRaw = (params.get('collection') ?? '').trim();
+  if (collectionRaw && !/^[A-Za-z0-9_-]{1,64}$/.test(collectionRaw)) {
+    return apiError('Invalid collection', 400);
+  }
   const { limit, offset } = parsePagination(params);
 
   const where = {
@@ -46,6 +52,14 @@ export async function GET(request: NextRequest) {
       : publishedRaw === 'false'
         ? { published: false }
         : {}),
+    ...(featuredRaw === 'true'
+      ? { featured: true }
+      : featuredRaw === 'false'
+        ? { featured: false }
+        : {}),
+    ...(collectionRaw
+      ? { collections: { some: { id: collectionRaw } } }
+      : {}),
     ...(q ? { searchText: { contains: normalizeDhikrSearch(q) } } : {}),
   };
 
@@ -53,6 +67,12 @@ export async function GET(request: NextRequest) {
     const [rows, total] = await Promise.all([
       db.dhikrContent.findMany({
         where,
+        include: {
+          collections: {
+            select: { id: true, name: true },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+          },
+        },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
         take: limit,
         skip: offset,
@@ -87,6 +107,9 @@ export async function POST(request: NextRequest) {
 
     const parsed = parseDhikrForm(formData, typeRaw, true);
     if (parsed.error || !parsed.values) return apiError(parsed.error ?? 'Invalid content', 400);
+    if (!(await dhikrCollectionsExist(parsed.collectionIds))) {
+      return apiError('Invalid collection', 400);
+    }
 
     let stored: Awaited<ReturnType<typeof storeDhikrMedia>> | null = null;
     if (typeRaw !== 'text' && parsed.file) {
@@ -121,6 +144,19 @@ export async function POST(request: NextRequest) {
                 mediaSize: stored.mediaSize,
               }
             : {}),
+          ...(parsed.collectionIds?.length
+            ? {
+                collections: {
+                  connect: parsed.collectionIds.map((id) => ({ id })),
+                },
+              }
+            : {}),
+        },
+        include: {
+          collections: {
+            select: { id: true, name: true },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+          },
         },
       });
 

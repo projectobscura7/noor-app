@@ -52,6 +52,8 @@ model User {
   lastRead              LastRead[]
   prayerLogs            PrayerLog[]
   dhikrSessions         DhikrSession[]
+  dhikrFavorites         DhikrFavorite[]
+  dhikrProgress          DhikrProgress[]
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
   sessions                UserSession[]
@@ -205,13 +207,74 @@ model DhikrContent {
   // Normalized lowercase haystack for Arabic-diacritic-insensitive search.
   searchText      String            @default("")
   published       Boolean           @default(true)
+  featured        Boolean           @default(false)
+  // Lower values sort first in the featured rail; null = unranked.
+  featuredOrder   Int?
   sortOrder       Int               @default(0)
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
+  collections DhikrCollection[] @relation("DhikrCollectionItems")
+  favorites   DhikrFavorite[]
+  progress    DhikrProgress[]
+
   @@index([type, published, sortOrder])
   @@index([language])
   @@index([published, createdAt])
+  @@index([published, featured, featuredOrder])
+}
+
+model DhikrCollection {
+  id             String   @id @default(cuid())
+  name           String
+  // Normalized name (trim/collapse whitespace/lowercase) backed by a unique
+  // index so "Morning" and "morning" cannot become two chips.
+  normalizedName String   @unique
+  description    String?
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  items DhikrContent[] @relation("DhikrCollectionItems")
+
+  @@index([sortOrder])
+}
+
+model DhikrFavorite {
+  id          String   @id @default(cuid())
+  userId      String?
+  anonymousId String?
+  contentId   String
+  createdAt   DateTime @default(now())
+
+  user    User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content DhikrContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  // Same owner pattern as ReadingProgress: signed-in rows are constrained by
+  // (contentId, userId), anonymous rows by (contentId, anonymousId).
+  @@unique([contentId, userId])
+  @@unique([contentId, anonymousId])
+  @@index([userId, createdAt])
+  @@index([anonymousId, createdAt])
+}
+
+model DhikrProgress {
+  id          String   @id @default(cuid())
+  userId      String?
+  anonymousId String?
+  contentId   String
+  positionSec Int      @default(0)
+  durationSec Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user    User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content DhikrContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@unique([contentId, userId])
+  @@unique([contentId, anonymousId])
+  @@index([userId, updatedAt])
+  @@index([anonymousId, updatedAt])
 }
 
 model SiteContent {

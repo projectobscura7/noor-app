@@ -30,8 +30,25 @@ describe('Dhikr seed/fallback catalogue', () => {
     expect(response.audio).toHaveLength(7);
     expect(response.video).toEqual([]);
     expect(response.text).toEqual([]);
+    expect(response.featured).toEqual([]);
+    expect(response.collections).toEqual([]);
     expect(response.audio[0]).not.toHaveProperty('seedKey');
-    expect(toPublicDhikrItem(SEED_DHIKR_ITEMS[0])).not.toHaveProperty('seedKey');
+    expect(
+      toPublicDhikrItem({
+        ...SEED_DHIKR_ITEMS[0],
+        featured: false,
+        collections: [],
+      })
+    ).not.toHaveProperty('seedKey');
+  });
+
+  it('returns empty groups when a collection or featured filter is active', () => {
+    const collection = seedDhikrFallback('', 'all', { collection: 'abc' });
+    expect(collection.audio).toEqual([]);
+    expect(collection.source).toBe('fallback');
+
+    const featured = seedDhikrFallback('', 'all', { featuredOnly: true });
+    expect(featured.audio).toEqual([]);
   });
 
   it('searches Arabic without harakat and filters by language', () => {

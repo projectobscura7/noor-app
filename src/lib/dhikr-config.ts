@@ -63,6 +63,40 @@ export const DHIKR_LIMITS = {
   sortOrder: 100_000,
 } as const;
 
+export const DHIKR_COLLECTION_LIMITS = {
+  name: 80,
+  description: 1_000,
+  perContent: 20,
+  listMax: 200,
+} as const;
+
+export const DHIKR_PROGRESS_LIMITS = {
+  maxPositionSec: 86_400,
+  maxDurationSec: 86_400,
+} as const;
+
+export const DHIKR_LIBRARY_LIMITS = {
+  group: 200,
+  featured: 12,
+  collections: 100,
+} as const;
+
+export const DHIKR_PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 2] as const;
+export type DhikrPlaybackRate = (typeof DHIKR_PLAYBACK_RATES)[number];
+
+export const DHIKR_REPEAT_MODES = ['off', 'one', 'all'] as const;
+export type DhikrRepeatMode = (typeof DHIKR_REPEAT_MODES)[number];
+
+export const DHIKR_SLEEP_TIMER_MINUTES = [5, 10, 15, 30, 45, 60] as const;
+export const DHIKR_PROGRESS_SAVE_INTERVAL_MS = 5_000;
+export const DHIKR_RESUME_MIN_SECONDS = 3;
+export const DHIKR_RESUME_END_MARGIN_SECONDS = 3;
+
+/** Stable key used to reject duplicate collection names case-insensitively. */
+export function normalizeDhikrCollectionName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 /** Fields concatenated into the normalized searchText column. */
 export const DHIKR_SEARCH_FIELDS = [
   'title',

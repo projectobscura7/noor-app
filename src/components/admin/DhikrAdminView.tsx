@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Star,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -37,9 +39,12 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { AdminApiError, adminFetch, adminJson } from '@/lib/admin-client';
 import type { AdminDhikrItem } from '@/lib/dhikr-admin';
+import type { AdminDhikrCollection } from '@/lib/dhikr-collection';
+import DhikrCollectionsManager from '@/components/admin/DhikrCollectionsManager';
 import {
   DHIKR_LANGUAGES,
   DHIKR_MAX_FILE_BYTES,
@@ -68,6 +73,9 @@ interface FormState {
   source: string;
   body: string;
   published: boolean;
+  featured: boolean;
+  featuredOrder: number;
+  collectionIds: string[];
   sortOrder: number;
   file: File | null;
 }
@@ -84,6 +92,9 @@ function blankForm(type: DhikrType = 'audio'): FormState {
     source: '',
     body: '',
     published: true,
+    featured: false,
+    featuredOrder: 0,
+    collectionIds: [],
     sortOrder: 0,
     file: null,
   };
@@ -101,6 +112,9 @@ function formFromItem(item: AdminDhikrItem): FormState {
     source: item.source ?? '',
     body: item.body ?? '',
     published: item.published,
+    featured: item.featured,
+    featuredOrder: item.featuredOrder ?? 0,
+    collectionIds: item.collections.map((collection) => collection.id),
     sortOrder: item.sortOrder,
     file: null,
   };
@@ -125,11 +139,14 @@ function readableSize(bytes: number | null): string {
 
 export default function DhikrAdminView() {
   const queryClient = useQueryClient();
+  const [adminTab, setAdminTab] = useState<'content' | 'collections'>('content');
   const [searchInput, setSearchInput] = useState('');
   const [q, setQ] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [languageFilter, setLanguageFilter] = useState('all');
   const [publishedFilter, setPublishedFilter] = useState('all');
+  const [featuredFilter, setFeaturedFilter] = useState('all');
+  const [collectionFilter, setCollectionFilter] = useState('all');
   const [offset, setOffset] = useState(0);
 
   const [editorOpen, setEditorOpen] = useState(false);
@@ -146,11 +163,35 @@ export default function DhikrAdminView() {
 
   useEffect(() => {
     setOffset(0);
-  }, [q, typeFilter, languageFilter, publishedFilter]);
+  }, [q, typeFilter, languageFilter, publishedFilter, featuredFilter, collectionFilter]);
+
+  const collectionsQuery = useQuery({
+    queryKey: ['admin-dhikr-collections'],
+    queryFn: () =>
+      adminJson<{ items: AdminDhikrCollection[] }>('/api/admin/dhikr/collections'),
+  });
+  const collections = collectionsQuery.data?.items ?? [];
 
   const queryKey = useMemo(
-    () => ['admin-dhikr', q, typeFilter, languageFilter, publishedFilter, offset],
-    [q, typeFilter, languageFilter, publishedFilter, offset]
+    () => [
+      'admin-dhikr',
+      q,
+      typeFilter,
+      languageFilter,
+      publishedFilter,
+      featuredFilter,
+      collectionFilter,
+      offset,
+    ],
+    [
+      q,
+      typeFilter,
+      languageFilter,
+      publishedFilter,
+      featuredFilter,
+      collectionFilter,
+      offset,
+    ]
   );
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -164,6 +205,8 @@ export default function DhikrAdminView() {
       if (typeFilter !== 'all') params.set('type', typeFilter);
       if (languageFilter !== 'all') params.set('language', languageFilter);
       if (publishedFilter !== 'all') params.set('published', publishedFilter);
+      if (featuredFilter !== 'all') params.set('featured', featuredFilter);
+      if (collectionFilter !== 'all') params.set('collection', collectionFilter);
       return adminJson<{ items: AdminDhikrItem[]; total: number }>(
         `/api/admin/dhikr?${params.toString()}`
       );
@@ -218,7 +261,16 @@ export default function DhikrAdminView() {
     body.set('source', form.source);
     body.set('body', form.body);
     body.set('published', String(form.published));
+    body.set('featured', String(form.featured));
+    body.set('featuredOrder', String(form.featuredOrder));
     body.set('sortOrder', String(form.sortOrder));
+    if (form.collectionIds.length === 0) {
+      body.set('collectionIds', '');
+    } else {
+      for (const collectionId of form.collectionIds) {
+        body.append('collectionIds', collectionId);
+      }
+    }
     if (form.file) body.set('file', form.file);
 
     setSaving(true);
@@ -260,6 +312,23 @@ export default function DhikrAdminView() {
     }
   };
 
+  const toggleFeatured = async (item: AdminDhikrItem) => {
+    try {
+      await adminJson(`/api/admin/dhikr/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ featured: !item.featured }),
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin-dhikr'] });
+    } catch (featureError) {
+      toast.error(
+        featureError instanceof AdminApiError
+          ? featureError.message
+          : 'Could not update featured state'
+      );
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -274,9 +343,16 @@ export default function DhikrAdminView() {
         </Button>
       </div>
 
+      <Tabs value={adminTab} onValueChange={(value) => setAdminTab(value as 'content' | 'collections')}>
+        <TabsList className="grid w-full max-w-xs grid-cols-2">
+          <TabsTrigger value="content">Content</TabsTrigger>
+          <TabsTrigger value="collections">Collections</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="content" className="mt-3">
       <Card className="border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
         <CardContent className="space-y-3 p-3">
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             <div className="relative">
               <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
               <Input
@@ -320,6 +396,29 @@ export default function DhikrAdminView() {
                 <SelectItem value="all">All statuses</SelectItem>
                 <SelectItem value="true">Published</SelectItem>
                 <SelectItem value="false">Drafts</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={featuredFilter} onValueChange={setFeaturedFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="All featured states" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All featured states</SelectItem>
+                <SelectItem value="true">Featured</SelectItem>
+                <SelectItem value="false">Not featured</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={collectionFilter} onValueChange={setCollectionFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="All collections" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All collections</SelectItem>
+                {collections.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -367,6 +466,17 @@ export default function DhikrAdminView() {
                           Draft
                         </Badge>
                       )}
+                      {item.featured && (
+                        <Badge variant="outline" className="gap-1 text-[10px]">
+                          <Star className="h-2.5 w-2.5 fill-current" />
+                          Featured
+                        </Badge>
+                      )}
+                      {item.collections.map((collection) => (
+                        <Badge key={collection.id} variant="outline" className="text-[10px]">
+                          {collection.name}
+                        </Badge>
+                      ))}
                     </div>
                     <p className="mt-0.5 truncate text-[11px] text-stone-500 dark:text-stone-400">
                       {[item.source, item.translation, readableSize(item.mediaSize)]
@@ -382,6 +492,15 @@ export default function DhikrAdminView() {
                         </a>
                       </Button>
                     )}
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`${item.featured ? 'Unfeature' : 'Feature'} ${item.title}`}
+                      aria-pressed={item.featured}
+                      onClick={() => void toggleFeatured(item)}
+                    >
+                      <Star className={item.featured ? 'h-4 w-4 fill-current text-amber-500' : 'h-4 w-4'} />
+                    </Button>
                     <Button
                       size="icon"
                       variant="ghost"
@@ -432,6 +551,12 @@ export default function DhikrAdminView() {
           )}
         </CardContent>
       </Card>
+        </TabsContent>
+
+        <TabsContent value="collections" className="mt-3">
+          <DhikrCollectionsManager />
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={editorOpen} onOpenChange={(open) => !open && closeEditor()}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
@@ -603,15 +728,86 @@ export default function DhikrAdminView() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Switch
-                id="dhikr-published"
-                checked={form.published}
-                onCheckedChange={(checked) =>
-                  setForm((previous) => ({ ...previous, published: checked }))
-                }
-              />
-              <Label htmlFor="dhikr-published">Published</Label>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="dhikr-published"
+                  checked={form.published}
+                  onCheckedChange={(checked) =>
+                    setForm((previous) => ({ ...previous, published: checked }))
+                  }
+                />
+                <Label htmlFor="dhikr-published">Published</Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="dhikr-featured"
+                  checked={form.featured}
+                  onCheckedChange={(checked) =>
+                    setForm((previous) => ({ ...previous, featured: checked }))
+                  }
+                />
+                <Label htmlFor="dhikr-featured">Featured</Label>
+              </div>
+              {form.featured && (
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="dhikr-featured-order" className="text-xs">
+                    Featured order
+                  </Label>
+                  <Input
+                    id="dhikr-featured-order"
+                    type="number"
+                    min={0}
+                    max={100000}
+                    className="h-8 w-24"
+                    value={form.featuredOrder}
+                    onChange={(event) =>
+                      setForm((previous) => ({
+                        ...previous,
+                        featuredOrder: Number(event.target.value) || 0,
+                      }))
+                    }
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-stone-200 p-3 dark:border-stone-800">
+              <Label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-stone-500">
+                Collections
+              </Label>
+              {collections.length === 0 ? (
+                <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                  Create a collection from the Collections tab first.
+                </p>
+              ) : (
+                <div className="grid max-h-40 gap-2 overflow-y-auto sm:grid-cols-2">
+                  {collections.map((item) => {
+                    const checkboxId = `dhikr-collection-${item.id}`;
+                    const checked = form.collectionIds.includes(item.id);
+                    return (
+                      <div key={item.id} className="flex items-center gap-2">
+                        <Checkbox
+                          id={checkboxId}
+                          checked={checked}
+                          onCheckedChange={(value) =>
+                            setForm((previous) => ({
+                              ...previous,
+                              collectionIds:
+                                value === true
+                                  ? [...previous.collectionIds, item.id]
+                                  : previous.collectionIds.filter((id) => id !== item.id),
+                            }))
+                          }
+                        />
+                        <Label htmlFor={checkboxId} className="truncate text-xs font-normal">
+                          {item.name}
+                        </Label>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 

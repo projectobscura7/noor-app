@@ -1377,6 +1377,8 @@ describe('POST /api/claim', () => {
         progress: 0,
         prayerLogs: 0,
         dhikrSessions: 0,
+        dhikrFavorites: 0,
+        dhikrProgress: 0,
         lastRead: 0,
       },
     });
@@ -1470,6 +1472,8 @@ describe('POST /api/claim', () => {
         progress: 1,
         prayerLogs: 1,
         dhikrSessions: 1,
+        dhikrFavorites: 0,
+        dhikrProgress: 0,
         lastRead: 1,
       },
     });
@@ -1622,6 +1626,8 @@ describe('POST /api/claim', () => {
         progress: 0,
         prayerLogs: 0,
         dhikrSessions: 0,
+        dhikrFavorites: 0,
+        dhikrProgress: 0,
         lastRead: 1,
       },
     });

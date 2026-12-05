@@ -16,15 +16,28 @@ export function useDebouncedValue<T>(value: T, delay = 300): T {
   return debounced;
 }
 
-export function useDhikrLibrary(query: string, language: DhikrLanguage | 'all') {
+export interface DhikrLibraryOptions {
+  collection?: string | null;
+  featured?: boolean;
+}
+
+export function useDhikrLibrary(
+  query: string,
+  language: DhikrLanguage | 'all',
+  options: DhikrLibraryOptions = {}
+) {
   const debouncedQuery = useDebouncedValue(query.trim(), 300);
+  const collection = options.collection ?? null;
+  const featured = Boolean(options.featured);
 
   return useQuery({
-    queryKey: ['dhikr-library', debouncedQuery, language],
+    queryKey: ['dhikr-library', debouncedQuery, language, collection ?? 'all', featured],
     queryFn: async (): Promise<DhikrLibraryResponse> => {
       const params = new URLSearchParams();
       if (debouncedQuery) params.set('q', debouncedQuery);
       params.set('language', language);
+      if (collection) params.set('collection', collection);
+      if (featured) params.set('featured', '1');
 
       const response = await fetch(`/api/dhikr/library?${params.toString()}`, {
         cache: 'no-store',
