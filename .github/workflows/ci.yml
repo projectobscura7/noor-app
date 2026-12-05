@@ -113,6 +113,9 @@ jobs:
       - name: Assert hand-written indexes survived the migration
         run: npm run db:check-indexes
 
+      - name: Assert migrations and schema are in sync
+        run: npm run db:check-schema
+
       - name: Run tests with coverage
         run: npm run test:coverage
 

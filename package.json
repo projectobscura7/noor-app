@@ -18,6 +18,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
+    "db:check-schema": "prisma migrate diff --from-config-datasource --to-schema=prisma/schema.prisma --exit-code",
     "db:migrate:status": "prisma migrate status",
     "db:seed": "tsx src/lib/postgres-migration.ts",
     "db:check-indexes": "node scripts/check-indexes.mjs",
