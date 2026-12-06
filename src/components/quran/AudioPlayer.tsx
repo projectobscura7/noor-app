@@ -828,13 +828,13 @@ export default function AudioPlayer() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 40 }}
               transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border/50 rounded-t-2xl shadow-2xl max-h-[75vh] overflow-hidden"
+              className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border/50 rounded-t-2xl shadow-2xl max-h-[75dvh] overflow-hidden pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
             >
               <div className="flex justify-center pt-2 pb-1">
                 <div className="w-8 h-1 rounded-full bg-muted-foreground/20" />
               </div>
 
-              <div className="overflow-y-auto overscroll-contain px-4 pb-6 space-y-4 max-h-[calc(75vh-20px)]">
+              <div className="overflow-y-auto overscroll-contain px-4 pb-6 space-y-4 max-h-[calc(75dvh-20px)]">
                 {/* Header */}
                 <div className="flex items-center justify-between">
                   <div>

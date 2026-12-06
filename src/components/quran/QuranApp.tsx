@@ -288,7 +288,7 @@ export default function QuranApp() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 20, scale: 0.95 }}
                 transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                className="fixed bottom-16 start-2 end-2 sm:start-auto sm:end-4 sm:w-80 z-50 bg-card rounded-2xl shadow-2xl border border-border/50 overflow-hidden lg:hidden"
+                className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4rem)] start-2 end-2 sm:start-auto sm:end-4 sm:w-80 z-50 bg-card rounded-2xl shadow-2xl border border-border/50 overflow-hidden lg:hidden"
               >
                 <div className="p-3">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-2">More Options</p>

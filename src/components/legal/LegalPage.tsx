@@ -16,7 +16,7 @@ export function LegalPage({ locale, document, pathname }: LegalPageProps) {
   const paths = routing.pathnames[pathname] as Record<string, string>;
 
   return (
-    <div className="min-h-screen bg-[#030208] text-white">
+    <div className="min-h-screen safe-area-page bg-[#030208] text-white">
       <div className="relative overflow-hidden">
         <div className="pointer-events-none absolute -top-32 left-1/2 h-96 w-[700px] -translate-x-1/2 rounded-full bg-emerald-600/[0.06] blur-[120px]" />
         <div className="relative mx-auto max-w-3xl px-6 py-14 sm:py-20">

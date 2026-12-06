@@ -102,7 +102,7 @@ export function InstallPrompt() {
   return (
     <>
       {showPrompt && !dismissed && (
-        <div className="fixed bottom-20 md:bottom-6 left-4 right-4 z-[60] flex items-center justify-center">
+        <div className="install-banner fixed z-[60] flex items-center justify-center">
           <div className="bg-card border border-border shadow-2xl rounded-2xl px-4 py-3 flex items-center gap-3 max-w-md w-full animate-in slide-in-from-bottom duration-300">
             <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shrink-0">
               <Download className="w-5 h-5 text-primary-foreground" />

@@ -45,6 +45,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Allow pinch-zoom: the Quran reader and the 10px UI text need it.
   maximumScale: 5,
+  // Draw edge-to-edge on notched devices; shells consume the safe-area insets.
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {

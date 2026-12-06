@@ -559,7 +559,7 @@ export default function DhikrAdminView() {
       </Tabs>
 
       <Dialog open={editorOpen} onOpenChange={(open) => !open && closeEditor()}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit Dhikr content' : 'Add Dhikr content'}</DialogTitle>
             <DialogDescription>

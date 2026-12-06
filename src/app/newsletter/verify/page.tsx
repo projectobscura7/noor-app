@@ -24,7 +24,8 @@ export default async function NewsletterVerifyPage({ searchParams }: NewsletterV
   const email = params.email;
 
   return (
-    <div className="min-h-screen bg-[#0C0A09] flex items-center justify-center px-4 sm:px-6 lg:px-8 py-16">
+    <div className="min-h-screen safe-area-page bg-[#0C0A09] flex items-center justify-center">
+      <div className="w-full px-4 sm:px-6 lg:px-8 py-16 flex justify-center">
       <Card className="max-w-md w-full bg-white/5 border-white/10">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 w-16 h-16 rounded-full flex items-center justify-center" 
@@ -88,6 +89,7 @@ export default async function NewsletterVerifyPage({ searchParams }: NewsletterV
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

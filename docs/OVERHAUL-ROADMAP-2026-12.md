@@ -918,6 +918,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Added manifest unit assertions, installed-mode unit tests and `e2e/pwa.spec.ts` (manifest locale/rotation/window fields plus a portrait-to-landscape reflow check).
 - **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `DednQbPXoW4w3KHR-RQd3`; Playwright **40/40**.
 
+### 2026-12-06 — Safe-area and landscape pass
+
+- Enabled `viewportFit: 'cover'` and added safe-area utilities. The Noor shell and Quran shell inset the top/left/right edges, bottom navs consume the bottom inset, document pages inset all four sides, and the account/admin/auth/legal/landing/content shells use the shared classes.
+- Fixed floating UI offsets for the install banner, offline pill, Quran mini-player, audio player, reader action, dev-tools menu, feedback widget, and landing scroll-to-top so they clear the home indicator and landscape notches.
+- Reworked the Quran Download Center from a fixed inner scroll pane to a whole-panel scroll with a sticky tab bar. The old `100vh - 340px`/300px-minimum pane left zero usable height in phone landscape.
+- Replaced `h-screen`/remaining dialog `vh` limits with `dvh`-aware sizing, including the admin shell and video/read/download dialogs.
+- Added a landscape Download Center E2E check and a `viewport-fit=cover` assertion to the PWA spec.
+- **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `8ympl2VpREGR9zi4WhT4R`; Playwright **41/41**.
+
 ---
 
 ## 11. Metrics and review cadence

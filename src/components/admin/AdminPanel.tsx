@@ -86,7 +86,7 @@ export default function AdminPanel({ onBack }: AdminPanelProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
-    <div className="h-screen flex bg-stone-50 dark:bg-stone-950 overflow-hidden">
+    <div className="h-[100dvh] safe-area-page flex bg-stone-50 dark:bg-stone-950 overflow-hidden">
       {/* Desktop Sidebar */}
       <AdminSidebar
         onBack={onBack}

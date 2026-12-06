@@ -74,7 +74,7 @@ export function PwaRegister() {
   return (
     <div
       id="noor-online-indicator"
-      className={`fixed bottom-24 end-4 z-50 transition-all duration-300 px-3 py-1.5 rounded-full text-xs font-medium shadow-lg ${
+      className={`offline-pill fixed z-50 transition-all duration-300 px-3 py-1.5 rounded-full text-xs font-medium shadow-lg ${
         isOnline
           ? 'bg-emerald-600 text-white opacity-0 pointer-events-none'
           : 'bg-amber-600 text-white opacity-100 pointer-events-auto'
