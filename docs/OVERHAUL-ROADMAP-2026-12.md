@@ -987,7 +987,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Language and Category refetch `/api/dhikr/library`; Type, Favorites and Featured filter the already-fetched groups client-side through `src/lib/dhikr-filters.ts`. Results render as grouped type sections, and rails, counts and empty states respect the active filters.
 - Collections are surfaced publicly as “Categories”; no schema or API change was needed. Added the `dhikr.*` filter keys to all five app locales with parity preserved.
 - Added a text/English `Test Dua` E2E fixture so type and language filters are observable, added `e2e/dhikr-filters.spec.ts`, and rewrote the smoke, keyboard, sync and admin-collection expectations for the filter bar (including dropdown arrow/Escape/focus-return coverage).
-- **Verification:** 1029 unit tests; coverage 83.01/77.60/80.96/85.48 (floors 78/73/73/80); lint/typecheck 0; build `tSOF_pSg2P_AxSspg077z`; Playwright **50/50**.
+- **Verification:** 1029 unit tests; coverage 83.01/77.60/80.96/85.48 (floors 78/73/73/80); lint/typecheck 0; build `vW658fI__H_USZURKnMZi`; Playwright **50/50**.
 
 ---
 
