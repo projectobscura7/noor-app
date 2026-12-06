@@ -30,6 +30,7 @@ Setup, env vars, scripts: `README.md`.
 ## Known quirks
 
 - `typescript.ignoreBuildErrors` is `false` — the build fails on type errors. Good; keep it that way.
+- **Windows dev/build lock:** `next dev` holds Prisma files under `.next/dev`; deleting `.next` while it runs fails with EPERM. Use `npm run build:clean` — it refuses while port 3000 is occupied, clears `.next`, then builds.
 - **Next 16:** middleware is now `src/proxy.ts` (Node.js runtime by default). Next 16 re-runs the proxy on the internal target of a rewrite — `src/proxy.ts` marks requests with `x-noor-internal-rewrite` and no-ops the second pass, otherwise localized URLs (`/ru/блог`) loop with 307. Keep that marker when changing proxy/rewrite logic.
 - **Standalone staging:** `next build` does not copy `.next/static` into `.next/standalone`. `scripts/deploy-hostinger.sh` stages `public/` and `.next/static` before restarting; running the standalone server locally without that copy 404s JS/CSS. The GitHub VPS workflow runs only after CI succeeds for a push to `main` and deploys the exact commit SHA; releases are archived under `$APP_DIR/releases` and `scripts/rollback-hostinger.sh` restores one.
 - `src/app/[locale]/` has Windows-artifact dirs (`[slug`, `[slug\]`) that are empty. Ignore them; don't move files into them.
