@@ -11,6 +11,7 @@ import {
   isEmailConfigured,
 } from '@/lib/email-shared';
 import { createLogger } from '@/lib/logger';
+import { padAuthResponse } from '@/lib/auth-timing';
 
 const log = createLogger('auth/forgot-password');
 export const maxDuration = 30;
@@ -20,6 +21,13 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const startedAt = Date.now();
+  const response = await handleForgotPassword(req);
+  await padAuthResponse(startedAt);
+  return response;
+}
+
+async function handleForgotPassword(req: NextRequest) {
   try {
     const ip = getClientIp(req);
     if (!(await checkRateLimit(`reset:send:${ip}`, { limit: 3, windowMs: 3600_000 }))) {

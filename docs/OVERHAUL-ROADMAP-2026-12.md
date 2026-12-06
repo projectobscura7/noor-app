@@ -303,7 +303,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | SEC-10 | Medium | In-memory limiter cleanup applied the current request's window to every bucket, purging 3/h and 24h limits | `rate-limit.ts:22-30` | **Fixed** — per-bucket windows + mixed-window test |
 | SEC-11 | Low | Missing `TRUSTED_PROXY_COUNT` fails open to one global bucket (login lockout) | `rate-limit.ts:84-93`, `env.ts:153-159` | **Fixed** — production startup now requires `TRUSTED_PROXY_COUNT` outside Vercel; `.env.example`, CI and the E2E harness set it |
 | SEC-12 | Low | CSP allows `unsafe-inline` scripts (no nonce); defense-in-depth only today | `csp.ts:18-28` | **Deferred** — see ADR-0001: nonces require dynamic rendering and would reverse the static-render performance slice |
-| SEC-13 | Low | Account enumeration/timing differences in register/send-verification/forgot-password | auth routes | **Partially fixed** (register no longer echoes id/name); timing follow-up |
+| SEC-13 | Low | Account enumeration/timing differences in register/send-verification/forgot-password | auth routes | **Mitigated** — identical content already; forgot-password and verification-resend now share a 400–600 ms jittered response floor (`src/lib/auth-timing.ts`). Residual provider latency remains; registration still returns an explicit “already exists” conflict by design |
 | SEC-14 | Low | 12 dependency advisories (1 critical, 4 high) — all dev/build tooling, none runtime-reachable | `npm audit` | **Fixed** — in-range updates plus an `effect@3.22.1` override for Prisma's build tooling; `npm audit --omit=dev` now reports 0 vulnerabilities |
 | SEC-15 | Low | Sentry replay configured unmasked (currently inert because the DSN is not exposed to the client) | `instrumentation-client.ts` | **Fixed** — replay now uses Sentry's privacy defaults (mask text/media); session replay still defaults to 0 and the DSN remains inert until explicitly enabled |
 
@@ -873,6 +873,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Updated the README scripts table with `build:clean`, `check:assets` and `db:check-schema`.
 - Corrected stale roadmap statements about sync, Lighthouse and the historical top-actions snapshot.
 - **Verification:** 1034 unit tests; lint/typecheck 0; clean build `C5wC4SedeZ0fQcwoXRrUS`; Playwright **37/37**.
+
+### 2026-12-06 — Auth timing padding
+
+- Added `src/lib/auth-timing.ts`: forgot-password and verification-resend responses share a 400–600 ms jittered floor, narrowing the unknown-email vs token/email timing gap.
+- Added unit tests for the delay floor/jitter and documented the residual provider-latency limitation. Registration still returns an explicit conflict for an existing verified account by design.
+- **Verification:** 1037 unit tests; lint/typecheck 0; build `e_yUJiJdNJCPt4jr61ihP`; Playwright **37/37**.
 
 ---
 
