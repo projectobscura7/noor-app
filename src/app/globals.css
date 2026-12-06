@@ -463,6 +463,22 @@
 [dir='rtl'] .offline-pill {
   inset-inline-end: calc(env(safe-area-inset-left, 0px) + 1rem);
 }
+/* Short landscape: keep 44px touch targets but reclaim the label row. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .noor-bottom-nav .bottom-nav-label,
+  .quran-bottom-nav .bottom-nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}
 
 /* Reader verse highlighting */
 .verse-highlight {

@@ -321,7 +321,7 @@ export default function NoorShell() {
         </main>
 
         {/* ═══════════ MOBILE BOTTOM NAV ═══════════ */}
-        <nav className="sticky bottom-0 z-30 bg-card/95 backdrop-blur-md border-t border-border/50 safe-area-bottom lg:hidden">
+        <nav className="noor-bottom-nav sticky bottom-0 z-30 bg-card/95 backdrop-blur-md border-t border-border/50 safe-area-bottom lg:hidden">
           <div className="max-w-3xl mx-auto">
             <div className="flex items-center px-1 py-1">
               {mainNavItems.map((item) => {
@@ -333,6 +333,7 @@ export default function NoorShell() {
                     key={item.id}
                     variant="ghost"
                     aria-current={isActive ? 'page' : undefined}
+                    aria-label={item.label}
                     className={`flex-1 min-w-0 shrink flex-col gap-0.5 h-auto py-2 px-1 rounded-xl relative transition-all duration-200 ${
                       isActive
                         ? 'text-amber-700 dark:text-amber-400'
@@ -349,7 +350,7 @@ export default function NoorShell() {
                     <div className="relative">
                       <Icon className="h-5 w-5" strokeWidth={isActive ? 2.2 : 1.8} />
                     </div>
-                    <span className="w-full min-w-0 truncate text-[10px] font-medium">{item.label}</span>
+                    <span className="bottom-nav-label w-full min-w-0 truncate text-[10px] font-medium">{item.label}</span>
                   </Button>
                 );
               })}
