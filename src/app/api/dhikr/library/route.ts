@@ -77,8 +77,10 @@ export async function GET(request: NextRequest) {
           })
         )
       ),
+      // Include empty collections too: the public Category filter shows every
+      // admin category (0 counts included) so users can discover them before
+      // content is assigned. Counts still reflect language/search filters.
       db.dhikrCollection.findMany({
-        where: { items: { some: collectionCountWhere } },
         select: {
           id: true,
           name: true,

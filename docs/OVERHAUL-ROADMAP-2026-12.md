@@ -989,6 +989,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Added a text/English `Test Dua` E2E fixture so type and language filters are observable, added `e2e/dhikr-filters.spec.ts`, and rewrote the smoke, keyboard, sync and admin-collection expectations for the filter bar (including dropdown arrow/Escape/focus-return coverage).
 - **Verification:** 1029 unit tests; coverage 83.01/77.60/80.96/85.48 (floors 78/73/73/80); lint/typecheck 0; build `vW658fI__H_USZURKnMZi`; Playwright **50/50**.
 
+### 2026-12-06 — Default Dhikr categories
+
+- Migration `20261206200000_seed_dhikr_categories` installs 13 admin-editable categories (General, Quran Studies, Hadith, Aqeedah, Fiqh, Tafsir, Seerah, Islamic History, Dua & Dhikr, Marriage & Family, Children, Spirituality, Arabic Language) as `DhikrCollection` rows with stable `seed-cat-*` ids and sort order. Existing collections with the same normalized name are left untouched.
+- The public library response now includes empty collections with count 0, so the Category filter lists every category; selecting an empty one shows the existing collection empty state.
+- E2E preserves the seeded categories (`prepare-db` clears only non-seed collections) and covers the full category list, selection and reset in `dhikr-filters.spec.ts`.
+- **Verification:** 1029 unit tests; coverage 83.01/77.60/80.96/85.48 (floors 78/73/73/80); lint/typecheck 0; build `mWZHHntegXsVXfNWxepde`; Playwright **51/51**.
+
 ---
 
 ## 11. Metrics and review cadence

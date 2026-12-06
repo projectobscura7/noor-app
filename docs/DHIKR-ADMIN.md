@@ -14,6 +14,8 @@ Entries are drafts until **Published** is enabled. Users only see published entr
 
 The **Collections** tab manages admin-curated groups. An entry can belong to any number of collections, so the same audio can appear under both “Morning” and “Short Adhkar”. Collection names are normalized case-insensitively for uniqueness; names are content data and are not auto-translated.
 
+Migration `20261206200000_seed_dhikr_categories` installs the default category set as ordinary collections: General, Quran Studies, Hadith, Aqeedah, Fiqh, Tafsir, Seerah, Islamic History, Dua & Dhikr, Marriage & Family, Children, Spirituality and Arabic Language. They are fully editable — rename, reorder or delete them in the Collections tab. Public categories are returned even when empty (count 0) so the Category filter remains discoverable; selecting an empty category shows the existing empty-collection state.
+
 The content editor can assign collections, mark an entry **Featured**, and set a featured order (lower first). The public screen exposes collections through the Category filter panel (with counts) and shows a featured rail when content exists. Deleting a collection removes only its memberships; content and uploaded media are untouched.
 
 Admin filters support type, language, status, featured state and collection. The star button in the content list toggles the featured flag without opening the editor. It uses a separate JSON `PATCH /api/admin/dhikr/:id` limited to `featured` / `featuredOrder`; full edits and media replacement stay on the multipart `PUT`.
