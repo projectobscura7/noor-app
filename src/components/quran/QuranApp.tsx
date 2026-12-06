@@ -321,7 +321,7 @@ export default function QuranApp() {
         </AnimatePresence>
 
         {/* ═══════════ MOBILE BOTTOM NAV ═══════════ */}
-        <nav className="sticky bottom-0 z-30 bg-card/95 backdrop-blur-md border-t border-border/50 safe-area-bottom lg:hidden">
+        <nav className="quran-bottom-nav sticky bottom-0 z-30 bg-card/95 backdrop-blur-md border-t border-border/50 safe-area-bottom lg:hidden">
           <div className="max-w-3xl mx-auto">
             <div className="flex items-center px-1 py-1">
               {mainNavItems.map((item) => {
@@ -333,6 +333,7 @@ export default function QuranApp() {
                   <Button
                     key={item.id}
                     variant="ghost"
+                    aria-label={item.label}
                     className={`flex-1 flex-col gap-0.5 h-auto py-2 px-1 rounded-xl relative transition-all duration-200 ${
                       isActive
                         ? 'text-emerald-600 dark:text-emerald-400'
@@ -362,7 +363,7 @@ export default function QuranApp() {
                         </span>
                       )}
                     </div>
-                    <span className="text-[10px] font-medium">{item.label}</span>
+                    <span className="bottom-nav-label text-[10px] font-medium">{item.label}</span>
                   </Button>
                 );
               })}

@@ -69,6 +69,30 @@ test('the app shell reflows from portrait to phone landscape', async ({ page }) 
   expect(box.y + box.height).toBeLessThanOrEqual(391);
 });
 
+test('the bottom navigations compact in phone landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/en/prayer-times', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
+
+  const noorNav = page.locator('.noor-bottom-nav');
+  await expect(noorNav).toBeVisible();
+  const noorBox = await noorNav.boundingBox();
+  expect(noorBox).not.toBeNull();
+  if (!noorBox) throw new Error('Noor bottom navigation is not rendered');
+  expect(noorBox.height).toBeLessThan(50);
+  await expect(noorNav.getByRole('button', { name: 'Settings' })).toBeVisible();
+
+  await page.goto('/en/quran', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
+  const quranNav = page.locator('.quran-bottom-nav');
+  await expect(quranNav).toBeVisible();
+  const quranBox = await quranNav.boundingBox();
+  expect(quranBox).not.toBeNull();
+  if (!quranBox) throw new Error('Quran bottom navigation is not rendered');
+  expect(quranBox.height).toBeLessThan(50);
+  await expect(quranNav.getByRole('button', { name: 'More' })).toBeVisible();
+});
+
 test('the Quran download center keeps a scrollable pane in landscape', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/en/quran', { waitUntil: 'domcontentloaded' });

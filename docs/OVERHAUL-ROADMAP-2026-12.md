@@ -927,6 +927,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Added a landscape Download Center E2E check and a `viewport-fit=cover` assertion to the PWA spec.
 - **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `8ympl2VpREGR9zi4WhT4R`; Playwright **41/41**.
 
+### 2026-12-06 — Landscape bottom-nav compaction
+
+- In short landscape viewports (`orientation: landscape` and `max-height: 520px`) both the Noor and Quran bottom navs hide their labels visually, reclaiming the label row while keeping the icon targets at 44px.
+- Added explicit `aria-label` names to both navs so icon-only buttons remain announced correctly; the labels stay in the DOM using a clipped screen-reader-only style.
+- Added an E2E check that both navs stay under 50px tall in phone landscape while `Settings` and `More` remain accessible.
+- **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `tdKoDt9ZI3PB9Tf2Hn8kI`; Playwright **42/42**.
+
 ---
 
 ## 11. Metrics and review cadence
