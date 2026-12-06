@@ -441,7 +441,13 @@ export function BooksSection() {
                     </div>
                   </div>
                   {book.fileUrl && (
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); handleDownload(book); }}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 touch-target"
+                      aria-label={`Download ${book.title}`}
+                      onClick={(e) => { e.stopPropagation(); handleDownload(book); }}
+                    >
                       <Download className="w-4 h-4" />
                     </Button>
                   )}
@@ -634,7 +640,8 @@ export function BooksSection() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive"
+                            className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive touch-target"
+                            aria-label="Delete note"
                             onClick={() => handleDeleteNote(note.id)}
                           >
                             <Trash2 className="w-3 h-3" />

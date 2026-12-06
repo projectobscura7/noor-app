@@ -283,10 +283,10 @@ export default function PrayerHome() {
                     )}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <Button size="sm" variant="outline" className="h-7 px-2.5 text-[11px]" onClick={() => void detectLocation()}>
+                    <Button size="sm" variant="outline" className="h-7 px-2.5 text-[11px] touch-target" onClick={() => void detectLocation()}>
                       <RefreshCw className="h-3 w-3 me-1" /> {t('common.retry')}
                     </Button>
-                    <Button size="sm" className="h-7 px-2.5 text-[11px]" onClick={() => setLocationOpen(true)}>
+                    <Button size="sm" className="h-7 px-2.5 text-[11px] touch-target" onClick={() => setLocationOpen(true)}>
                       <MapPin className="h-3 w-3 me-1" /> {t('settings.changeLocation')}
                     </Button>
                   </div>
@@ -299,7 +299,7 @@ export default function PrayerHome() {
                 <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200/70 bg-amber-50/60 px-4 py-2.5 text-[11px] text-amber-900 dark:border-amber-800/40 dark:bg-amber-950/20 dark:text-amber-200">
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                   <span className="min-w-0 flex-1">{t('location.updateFailed', { city: locationName })}</span>
-                  <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px]" onClick={() => void detectLocation()}>
+                  <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px] touch-target" onClick={() => void detectLocation()}>
                     {t('common.retry')}
                   </Button>
                 </div>
@@ -399,7 +399,7 @@ export default function PrayerHome() {
                         </span>
                       )}
                     </div>
-                    <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground" onClick={refresh}>
+                    <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground touch-target" onClick={refresh}>
                       <RefreshCw className="h-3 w-3 me-1" /> {t('common.refresh')}
                     </Button>
                   </div>

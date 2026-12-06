@@ -157,7 +157,7 @@ export default function NoorShell() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground touch-target"
             onClick={handleBackToNoor}
             aria-label={t('common.back')}
           >
@@ -176,7 +176,7 @@ export default function NoorShell() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground touch-target"
             onClick={() => setTheme(isDark ? 'light' : 'dark')}
             aria-label={t('settings.theme')}
             aria-pressed={isDark}
@@ -245,7 +245,7 @@ export default function NoorShell() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/60"
+            className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/60 touch-target"
             onClick={() => setDesktopSidebarOpen(!desktopSidebarOpen)}
             aria-label={
               desktopSidebarOpen ? t('a11y.collapseSidebar') : t('a11y.expandSidebar')

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 /**
  * Installed-PWA regression guards.
@@ -91,6 +91,31 @@ test('the bottom navigations compact in phone landscape', async ({ page }) => {
   if (!quranBox) throw new Error('Quran bottom navigation is not rendered');
   expect(quranBox.height).toBeLessThan(50);
   await expect(quranNav.getByRole('button', { name: 'More' })).toBeVisible();
+});
+
+test('compact mobile controls meet 44px touch targets', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const assertTouchTarget = async (button: Locator) => {
+    await expect(button).toBeVisible();
+    const box = await button.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) throw new Error('Touch target is not rendered');
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+  };
+
+  await page.goto('/en/prayer-times', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
+  await assertTouchTarget(page.getByRole('button', { name: 'Refresh', exact: true }).first());
+
+  await page.goto('/en/calendar', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
+  await assertTouchTarget(page.getByRole('button', { name: 'Previous', exact: true }).first());
+
+  await page.goto('/en/dhikr', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
+  await assertTouchTarget(page.getByRole('button', { name: 'Add to favorites' }).first());
 });
 
 test('the Qibla compass sits beside its readouts in phone landscape', async ({ page }) => {
