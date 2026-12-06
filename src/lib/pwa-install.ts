@@ -52,10 +52,28 @@ export function hasInstallPrompt(): boolean {
   return getDeferredPrompt() !== null;
 }
 
-/** True when running as an installed (standalone) app. */
+/**
+ * Display modes that mean the page is running as an installed app. `fullscreen`
+ * is deliberately excluded: a normal browser in F11 can match it, which would
+ * incorrectly bounce the landing page into the app. The manifest requests
+ * `standalone` only.
+ */
+const INSTALLED_DISPLAY_MODES = [
+  'standalone',
+  'window-controls-overlay',
+  'minimal-ui',
+] as const;
+
+/** True when running as an installed app. */
 export function isStandalone(): boolean {
   if (typeof window === 'undefined') return false;
-  if (window.matchMedia('(display-mode: standalone)').matches) return true;
+  if (
+    INSTALLED_DISPLAY_MODES.some(
+      (mode) => window.matchMedia(`(display-mode: ${mode})`).matches
+    )
+  ) {
+    return true;
+  }
   // iOS Safari exposes navigator.standalone instead of display-mode
   return (window.navigator as { standalone?: boolean }).standalone === true;
 }

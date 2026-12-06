@@ -9,6 +9,15 @@ describe('PWA manifest', () => {
     expect(localeFromAcceptLanguage(null)).toBe('en');
   });
 
+  it('leaves rotation and desktop window chrome to the OS', () => {
+    for (const locale of ['en', 'ru', 'ar']) {
+      const manifest = buildManifest(locale);
+      expect(manifest.display).toBe('standalone');
+      expect('orientation' in manifest).toBe(false);
+      expect('display_override' in manifest).toBe(false);
+    }
+  });
+
   it('launches the localized app in the right direction', () => {
     const ar = buildManifest('ar');
     expect(ar.lang).toBe('ar');

@@ -53,7 +53,7 @@
 		# ── Manifest: short cache, never immutable ──
 		@manifest path /manifest.json
 		handle @manifest {
-			header Cache-Control "public, max-age=3600"
+			header Cache-Control "no-cache"
 			reverse_proxy 127.0.0.1:3000
 		}
 

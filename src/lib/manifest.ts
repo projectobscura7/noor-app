@@ -62,10 +62,12 @@ export function buildManifest(locale: string): Record<string, unknown> {
     scope: '/',
     start_url: url('/prayer-times'),
     display: 'standalone',
-    display_override: ['window-controls-overlay', 'standalone'],
+    // No display_override: window-controls-overlay hides the native Windows
+    // title bar and leaves no drag region unless the app implements one.
+    // No orientation: omitting it lets the installed app follow the device's
+    // system rotation setting instead of being locked to portrait.
     background_color: '#0c0a09',
     theme_color: '#059669',
-    orientation: 'portrait-primary',
     launch_handler: { client_mode: 'focus-existing' },
     lang: l,
     dir: l === 'ar' ? 'rtl' : 'ltr',

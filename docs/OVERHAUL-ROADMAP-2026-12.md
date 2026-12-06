@@ -909,6 +909,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Deleted the 28 merged local feature branches; only `main` remains locally. Remote merged branches were left in place.
 - Documentation/housekeeping only; no runtime impact.
 
+### 2026-12-06 — PWA rotation and native window frame
+
+- Removed `orientation: 'portrait-primary'` from the generated manifest, so installed PWAs follow the device rotation setting instead of being locked to portrait.
+- Removed `display_override: ['window-controls-overlay', 'standalone']`: WCO had hidden the native Windows title bar and the app defined no `app-region` drag area, leaving the installed window impossible to move. `display: standalone` now restores a native, draggable frame.
+- Bumped the service worker to `noor-v1.6.2`; `/manifest.json` is network-first with a precached offline fallback, and the route/Vercel/Caddy cache policy changed from one hour to `no-cache`.
+- `isStandalone()` now recognises `standalone`, `window-controls-overlay` and `minimal-ui` (not browser F11 fullscreen), so existing WCO installs and future modes are treated as installed apps.
+- Added manifest unit assertions, installed-mode unit tests and `e2e/pwa.spec.ts` (manifest locale/rotation/window fields plus a portrait-to-landscape reflow check).
+- **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `DednQbPXoW4w3KHR-RQd3`; Playwright **40/40**.
+
 ---
 
 ## 11. Metrics and review cadence

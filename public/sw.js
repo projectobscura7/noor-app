@@ -15,7 +15,7 @@
  *                        survives version bumps)
  */
 
-const SW_VERSION = "noor-v1.6.1";
+const SW_VERSION = "noor-v1.6.2";
 const APP_SHELL_CACHE = `${SW_VERSION}-app-shell`;
 const QURAN_TEXT_CACHE = `${SW_VERSION}-quran-text`;
 const QURAN_AUDIO_CACHE = `${SW_VERSION}-quran-audio`;
@@ -132,6 +132,10 @@ self.addEventListener("fetch", (event) => {
   }
   if (isSameOrigin && url.pathname.startsWith("/api/")) {
     event.respondWith(handleApi(request));
+    return;
+  }
+  if (isSameOrigin && url.pathname === "/manifest.json") {
+    event.respondWith(handleManifest(request));
     return;
   }
   if (request.mode === "navigate") {
@@ -374,6 +378,33 @@ async function handleAudio(request) {
     return networkResponse;
   } catch (err) {
     return cached || new Response("", { status: 504 });
+  }
+}
+
+/**
+ * The manifest URL stays stable across releases, so a stale cached copy can pin
+ * an old orientation/display mode. Revalidate it first; fall back to the
+ * install-time precache when offline.
+ */
+async function handleManifest(request) {
+  const cache = await caches.open(APP_SHELL_CACHE);
+  try {
+    const networkResponse = await fetch(request, { cache: "no-cache" });
+    if (networkResponse && networkResponse.ok) {
+      try {
+        await cache.put("/manifest.json", networkResponse.clone());
+      } catch {
+        /* quota */
+      }
+    }
+    return networkResponse;
+  } catch {
+    const cached = await cache.match("/manifest.json", { ignoreVary: true });
+    if (cached) return cached;
+    return new Response(JSON.stringify({ error: "offline" }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    });
   }
 }
 
