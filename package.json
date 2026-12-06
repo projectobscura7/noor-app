@@ -27,6 +27,7 @@
     "lint:baseline": "node scripts/lint-baseline.mjs",
     "typecheck:baseline": "node scripts/typecheck-baseline.mjs",
     "check:bundle": "node scripts/check-bundle-size.mjs",
+    "check:assets": "node scripts/check-asset-size.mjs",
     "audit:runtime": "node scripts/check-runtime-audit.mjs",
     "test:coverage": "node ./node_modules/vitest/vitest.mjs run --coverage",
     "e2e": "playwright test",

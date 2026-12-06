@@ -68,6 +68,9 @@ jobs:
       - name: Run TypeScript type check
         run: npm run typecheck
 
+      - name: Check large-asset budgets
+        run: npm run check:assets
+
   test:
     name: Tests
     runs-on: ubuntu-latest

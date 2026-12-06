@@ -858,6 +858,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - The website and app-shell locale sets remain intentionally different; each system now has one enforced manifest so neither can drift silently.
 - **Verification:** 1034 unit tests; lint/typecheck 0; build `QsYrRQAbLsbOjZCm3ceQs`; Playwright **37/37**; bundle budget OK.
 
+### 2026-12-06 — Large-asset caching and budgets
+
+- Added Next/Vercel cache policies: books/icons immutable for a year, audio/galaxy/screenshots with a one-week max-age plus stale-while-revalidate, PDF worker for 30 days, `offline.html` for 5 minutes, and `sw.js` explicitly no-store with `Service-Worker-Allowed: /`.
+- Added `npm run check:assets` with budgets for books (48 MiB), ZIP (40 MiB), audio (10 MiB), galaxy/screenshots (5 MiB), icons/PDF worker (2 MiB); wired into the CI lint job.
+- Documented the rationale and future object-storage path in `docs/ASSET-STRATEGY.md`.
+- **Verification:** 1034 unit tests; lint/typecheck 0; build `GR-QAF8FycRDpz2WYgdNQ`; Playwright **37/37**; asset budgets pass; production headers verified for audio, PDF, icon and service worker.
+
 ---
 
 ## 11. Metrics and review cadence
