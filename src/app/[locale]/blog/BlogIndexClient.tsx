@@ -82,7 +82,7 @@ export default function BlogIndexClient({
 
   if (posts.length === 0) {
     return (
-      <div className="min-h-screen bg-[#0C0A09]">
+      <div className="min-h-screen safe-area-page bg-[#0C0A09]">
         <section className="relative py-20 sm:py-28 px-4 sm:px-6 lg:px-8">
           <div className="max-w-4xl mx-auto text-center">
             <span className="inline-block px-3 py-1 text-sm font-medium text-emerald-400 bg-emerald-500/10 rounded-full mb-6">
@@ -123,7 +123,7 @@ export default function BlogIndexClient({
   }
 
   return (
-    <div className="min-h-screen bg-[#0C0A09]">
+    <div className="min-h-screen safe-area-page bg-[#0C0A09]">
       <section className="relative py-20 sm:py-28 px-4 sm:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto text-center">
           <span className="inline-block px-3 py-1 text-sm font-medium text-emerald-400 bg-emerald-500/10 rounded-full mb-6">

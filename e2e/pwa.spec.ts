@@ -13,6 +13,8 @@ test('the manifest keeps apps rotatable and the desktop window native', async ({
     'href',
     '/manifest.json'
   );
+  const viewport = await page.locator('meta[name="viewport"]').getAttribute('content');
+  expect(viewport).toContain('viewport-fit=cover');
 
   const response = await request.get('/manifest.json', {
     headers: { 'Accept-Language': 'en-US,en;q=0.9' },
@@ -65,4 +67,38 @@ test('the app shell reflows from portrait to phone landscape', async ({ page }) 
   if (!box) throw new Error('Bottom navigation is not rendered');
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(391);
+});
+
+test('the Quran download center keeps a scrollable pane in landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/en/quran', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
+
+  await page.getByRole('button', { name: 'Download Center' }).click();
+  await expect(page.getByRole('heading', { name: 'Download Center' })).toBeVisible();
+
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
+
+  const panel = page.locator('[data-download-center]');
+  await expect(panel).toBeVisible();
+  const box = await panel.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) throw new Error('Download center is not rendered');
+  expect(box.height).toBeGreaterThan(100);
+  expect(box.y + box.height).toBeLessThanOrEqual(391);
+
+  const scroll = await panel.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      overflowY: style.overflowY,
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+    };
+  });
+  expect(scroll.overflowY).toBe('auto');
+  expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
 });

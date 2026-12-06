@@ -45,9 +45,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const showGalaxy = mounted && resolvedTheme !== 'light';
 
   return (
-    <div className="min-h-screen bg-background text-foreground relative overflow-hidden">
+    <div className="min-h-screen safe-area-page bg-background text-foreground relative overflow-hidden">
       {showGalaxy && <GalaxyBackgroundClient />}
-      <header className="relative z-20 border-b border-border bg-background/70 backdrop-blur-2xl sticky top-0">
+      <header className="relative z-20 border-b border-border bg-background/70 backdrop-blur-2xl sticky top-[env(safe-area-inset-top,0px)]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link href={{ pathname: '/account' }} className="flex items-center gap-2.5" aria-label="Noor home">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center">

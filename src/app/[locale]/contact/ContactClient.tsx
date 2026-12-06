@@ -69,7 +69,7 @@ export default function ContactClient({ locale }: ContactClientProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#0C0A09]">
+    <div className="min-h-screen safe-area-page bg-[#0C0A09]">
       <section className="relative py-20 sm:py-28 px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mx-auto text-center">
           <Link 

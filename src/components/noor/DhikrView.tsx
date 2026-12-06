@@ -571,7 +571,7 @@ export default function DhikrView() {
                 controls
                 autoPlay
                 playsInline
-                className="max-h-[70vh] w-full bg-black"
+                className="max-h-[70dvh] w-full bg-black"
                 onLoadedMetadata={() => {
                   const video = videoRef.current;
                   if (!video) return;
@@ -605,7 +605,7 @@ export default function DhikrView() {
       </Dialog>
 
       <Dialog open={Boolean(readItem)} onOpenChange={(open) => !open && setReadItem(null)}>
-        <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[88dvh] max-w-2xl overflow-y-auto">
           {readItem && (
             <>
               <DialogHeader>

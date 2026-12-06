@@ -116,7 +116,7 @@ export default function VerifyEmailForm() {
   }, [resendCooldown]);
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen safe-area-page safe-area-page-pad-4 w-full flex items-center justify-center">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}

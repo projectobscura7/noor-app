@@ -538,7 +538,7 @@ export default function DevToolsMenu() {
             exit={{ scale: 0, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 400, damping: 25 }}
             onClick={toggle}
-            className="fixed bottom-[5.5rem] lg:bottom-6 end-4 z-[60] w-12 h-12 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-lg shadow-emerald-500/25 flex items-center justify-center hover:from-emerald-400 hover:to-emerald-600 transition-all duration-200 hover:scale-105 active:scale-95"
+            className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+5.5rem)] lg:bottom-6 end-4 z-[60] w-12 h-12 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-lg shadow-emerald-500/25 flex items-center justify-center hover:from-emerald-400 hover:to-emerald-600 transition-all duration-200 hover:scale-105 active:scale-95"
             aria-label="Open settings"
           >
             <SlidersHorizontal className="h-5 w-5" />
@@ -568,7 +568,7 @@ export default function DevToolsMenu() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 12, scale: 0.95 }}
               transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-              className="fixed z-[60] w-[calc(100vw-2rem)] max-w-[360px] max-h-[70vh] bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden flex flex-col
+              className="fixed z-[60] w-[calc(100vw-2rem)] max-w-[360px] max-h-[70dvh] bg-card border border-border/50 rounded-2xl shadow-2xl overflow-hidden flex flex-col
                 bottom-[5.5rem] left-4 right-4 mx-auto
                 lg:bottom-6 lg:right-6 lg:left-auto lg:mx-0"
             >

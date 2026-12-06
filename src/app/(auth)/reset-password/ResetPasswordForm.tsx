@@ -105,7 +105,7 @@ export default function ResetPasswordForm() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="min-h-screen bg-[#030208] text-white relative overflow-hidden flex items-center justify-center px-4"
+        className="min-h-screen safe-area-page safe-area-page-pad-4 bg-[#030208] text-white relative overflow-hidden flex items-center justify-center"
       >
         <div className="relative z-10 text-center">
           <div className="w-16 h-16 rounded-full border-4 border-emerald-500 border-t-transparent animate-spin mx-auto mb-4" />
@@ -121,7 +121,7 @@ export default function ResetPasswordForm() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="min-h-screen bg-[#030208] text-white relative overflow-hidden flex items-center justify-center px-4"
+        className="min-h-screen safe-area-page safe-area-page-pad-4 bg-[#030208] text-white relative overflow-hidden flex items-center justify-center"
       >
         <div className="relative z-10 max-w-md text-center">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-red-500 to-red-700 mb-6">
@@ -143,7 +143,7 @@ export default function ResetPasswordForm() {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="min-h-screen bg-[#030208] text-white relative overflow-hidden flex items-center justify-center px-4"
+      className="min-h-screen safe-area-page safe-area-page-pad-4 bg-[#030208] text-white relative overflow-hidden flex items-center justify-center"
     >
       <div className="relative z-10 w-full max-w-md space-y-6">
         <div className="text-center mb-8">

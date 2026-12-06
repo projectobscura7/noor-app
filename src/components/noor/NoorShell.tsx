@@ -149,7 +149,7 @@ export default function NoorShell() {
   if (currentView === 'quran') {
     return (
       <div
-        className="h-[100dvh] flex flex-col bg-background text-foreground overflow-hidden"
+        className="h-[100dvh] safe-area-shell flex flex-col bg-background text-foreground overflow-hidden"
         data-noor-ready={themeMounted ? 'true' : undefined}
       >
         {/* Quran Back Bar */}
@@ -214,7 +214,7 @@ export default function NoorShell() {
 
   return (
     <div
-      className="h-[100dvh] flex flex-col lg:flex-row bg-background text-foreground overflow-hidden"
+      className="h-[100dvh] safe-area-shell flex flex-col lg:flex-row bg-background text-foreground overflow-hidden"
       data-noor-ready={themeMounted ? 'true' : undefined}
     >
 

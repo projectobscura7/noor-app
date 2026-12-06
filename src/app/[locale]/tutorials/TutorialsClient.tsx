@@ -81,7 +81,7 @@ export default function TutorialsClient({
   };
 
   return (
-    <div className="min-h-screen bg-[#0C0A09]">
+    <div className="min-h-screen safe-area-page bg-[#0C0A09]">
       {/* Hero */}
       <section className="relative py-20 sm:py-28 px-4 sm:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto text-center">

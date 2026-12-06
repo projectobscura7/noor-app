@@ -29,7 +29,7 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-stone-100 via-white to-emerald-50 p-4">
+    <div className="min-h-screen safe-area-page safe-area-page-pad-4 flex items-center justify-center bg-gradient-to-br from-stone-100 via-white to-emerald-50">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}

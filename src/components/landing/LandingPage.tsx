@@ -87,7 +87,7 @@ export default function LandingPage({ onOpenApp, locale }: LandingPageProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#030208] text-white" style={{ scrollBehavior: 'smooth' }}>
+    <div className="min-h-screen safe-area-page bg-[#030208] text-white" style={{ scrollBehavior: 'smooth' }}>
       {/* JSON-LD lives in the server root layout. Rendering a <script> inside
           this client component triggered React's "script tag while rendering"
           warning and a hydration mismatch. */}
@@ -127,7 +127,7 @@ export default function LandingPage({ onOpenApp, locale }: LandingPageProps) {
       {showScrollTop && (
         <button
           onClick={scrollToTop}
-          className="fixed bottom-8 end-8 z-50 w-12 h-12 rounded-full bg-emerald-600 bg-opacity-80 hover:bg-emerald-600 text-white shadow-lg shadow-emerald-600/25 transition-all duration-300 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:ring-offset-2 focus:ring-offset-[#030208]"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+2rem)] end-8 z-50 w-12 h-12 rounded-full bg-emerald-600 bg-opacity-80 hover:bg-emerald-600 text-white shadow-lg shadow-emerald-600/25 transition-all duration-300 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:ring-offset-2 focus:ring-offset-[#030208]"
           aria-label={tCommon('scrollToTop') || 'Scroll to top'}
         >
           <ChevronUp className="w-6 h-6" />
@@ -143,7 +143,7 @@ function ScrollProgressBar() {
   return (
     <motion.div
       aria-hidden="true"
-      style={{ scaleX }}
+      style={{ scaleX, top: 'env(safe-area-inset-top, 0px)' }}
       className="fixed top-0 inset-x-0 h-[2px] z-[60] origin-left rtl:origin-right pointer-events-none bg-gradient-to-r from-emerald-500 via-teal-400 to-[#D4A574]"
     />
   );
@@ -199,7 +199,7 @@ function LandingNav({ scrolled, t, tCommon, locale }: { scrolled: boolean; t: an
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
+      className={`fixed top-0 left-0 right-0 z-50 safe-area-top safe-area-x transition-all duration-500 ${
         scrolled
           ? 'bg-[#030208]/75 backdrop-blur-xl border-b border-white/[0.05] shadow-[0_8px_30px_rgba(0,0,0,0.35)]'
           : 'bg-transparent border-b border-transparent'

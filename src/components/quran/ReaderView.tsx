@@ -1023,7 +1023,7 @@ export default function ReaderView() {
         {showScrollTop && (
           <Button
             size="icon"
-            className="fixed bottom-20 end-4 h-10 w-10 rounded-full shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white z-40"
+            className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] end-4 h-10 w-10 rounded-full shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white z-40"
             onClick={scrollToTop}
             aria-label={t('a11y.scrollToTop')}
           >

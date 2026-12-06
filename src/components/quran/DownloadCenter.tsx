@@ -13,7 +13,6 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
@@ -588,7 +587,7 @@ export default function DownloadCenter() {
   // ══════════════════════════════════════════════════════════════════
 
   return (
-    <div className="h-full flex flex-col overflow-hidden">
+    <div className="h-full overflow-y-auto" data-download-center>
       {/* ─── Header ──────────────────────────────────────────────── */}
       <div className="flex-shrink-0 px-4 pt-4 pb-2 sm:px-6">
         <div className="flex items-center gap-3 mb-1">
@@ -648,9 +647,12 @@ export default function DownloadCenter() {
       </div>
 
       {/* ─── Tabs ────────────────────────────────────────────────── */}
-      <div className="flex-shrink-0 px-4 sm:px-6">
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'translations' | 'arabic' | 'audio')}>
-          <TabsList className="w-full rounded-xl bg-muted/50 h-11 p-1">
+      <div className="px-4 sm:px-6">
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as 'translations' | 'arabic' | 'audio')}
+        >
+          <TabsList className="w-full sticky top-0 z-10 rounded-xl bg-muted/90 backdrop-blur-md h-11 p-1">
             <TabsTrigger
               value="translations"
               className="flex-1 gap-2 rounded-lg text-sm font-medium data-[state=active]:bg-card data-[state=active]:shadow-sm transition-all"
@@ -681,7 +683,7 @@ export default function DownloadCenter() {
           {/* TAB 1: TRANSLATIONS                                     */}
           {/* ════════════════════════════════════════════════════════ */}
           <TabsContent value="translations" className="mt-3">
-            <ScrollArea className="h-[calc(100vh-340px)] min-h-[300px] pe-1">
+            <div className="pe-1">
               <div className="space-y-4 pb-8">
                 {/* ── Active Translations ─────────────────────────── */}
                 {activeTranslations.length > 0 && (
@@ -952,14 +954,14 @@ export default function DownloadCenter() {
                   </div>
                 )}
               </div>
-            </ScrollArea>
+            </div>
           </TabsContent>
 
           {/* ════════════════════════════════════════════════════════ */}
           {/* TAB 2: ARABIC TEXT                                      */}
           {/* ════════════════════════════════════════════════════════ */}
           <TabsContent value="arabic" className="mt-3">
-            <ScrollArea className="h-[calc(100vh-340px)] min-h-[300px] pe-1">
+            <div className="pe-1">
               <div className="space-y-4 pb-8">
                 {/* ── Arabic Uthmani Text Card ──────────────────────── */}
                 {arabicCached && !arabicProgress?.isDownloading && (
@@ -1121,14 +1123,14 @@ export default function DownloadCenter() {
                   </p>
                 </div>
               </div>
-            </ScrollArea>
+            </div>
           </TabsContent>
 
           {/* ════════════════════════════════════════════════════════ */}
           {/* TAB 3: AUDIO RECITATIONS                                */}
           {/* ════════════════════════════════════════════════════════ */}
           <TabsContent value="audio" className="mt-3">
-            <ScrollArea className="h-[calc(100vh-340px)] min-h-[300px] pe-1">
+            <div className="pe-1">
               <div className="space-y-4 pb-8">
                 {/* ── Reciter Selector ────────────────────────────── */}
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
@@ -1366,14 +1368,14 @@ export default function DownloadCenter() {
                   </div>
                 )}
               </div>
-            </ScrollArea>
+            </div>
           </TabsContent>
         </Tabs>
       </div>
 
       {/* ─── Preview Dialog ──────────────────────────────────────── */}
       <Dialog open={!!previewTranslation} onOpenChange={(open) => { if (!open) setPreviewTranslation(null); }}>
-        <DialogContent className="max-w-md max-h-[70vh] overflow-y-auto rounded-2xl">
+        <DialogContent className="max-w-md max-h-[70dvh] overflow-y-auto rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-emerald-500" />

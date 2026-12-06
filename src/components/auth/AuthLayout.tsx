@@ -14,7 +14,7 @@ interface AuthLayoutProps {
 
 export default function AuthLayout({ children, title, subtitle, variant = 'login' }: AuthLayoutProps) {
   return (
-    <div className="relative min-h-screen w-full flex items-center justify-center overflow-hidden bg-[#030208] p-4">
+    <div className="relative min-h-screen safe-area-page safe-area-page-pad-4 w-full flex items-center justify-center overflow-hidden bg-[#030208]">
       {/* Dynamic Background Elements */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         {/* Ambient Glows */}
