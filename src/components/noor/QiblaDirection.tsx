@@ -109,12 +109,12 @@ export default function QiblaDirection() {
     <div className="flex h-full flex-col">
       <div className="reader-scroll flex-1 overflow-y-auto">
         <div className="px-4 pb-8 sm:px-6">
-          <div className="mx-auto max-w-lg">
+          <div className="qibla-layout mx-auto max-w-lg">
             {/* Header */}
             <motion.div
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="pb-6 pt-6"
+              className="qibla-header pb-6 pt-6"
             >
               <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 {t('qibla.title')}
@@ -124,7 +124,8 @@ export default function QiblaDirection() {
 
             {/* Compass */}
             <div
-              className="relative mx-auto mb-5 flex h-64 w-64 items-center justify-center sm:h-72 sm:w-72 [--compass-label:6.5rem] [--compass-marker:4.6rem] [--compass-tick:7.2rem] sm:[--compass-label:7.35rem] sm:[--compass-marker:5.35rem] sm:[--compass-tick:8.15rem]"
+              data-qibla-compass
+              className="qibla-compass relative mx-auto mb-5 flex h-64 w-64 items-center justify-center sm:h-72 sm:w-72 [--compass-label:6.5rem] [--compass-marker:4.6rem] [--compass-tick:7.2rem] sm:[--compass-label:7.35rem] sm:[--compass-marker:5.35rem] sm:[--compass-tick:8.15rem]"
               role="img"
               aria-label={t('qibla.bearingLine', {
                 angle: Math.round(qiblaAngle),
@@ -232,6 +233,7 @@ export default function QiblaDirection() {
               </div>
             </div>
 
+            <div className="qibla-details" data-qibla-details>
             {/* Compass status */}
             <div className="mb-5 flex flex-col items-center gap-2 text-center">
               {/* Announce only the alignment milestone, not every live degree. */}
@@ -367,6 +369,7 @@ export default function QiblaDirection() {
                 </div>
               </div>
             </Card>
+            </div>
           </div>
         </div>
       </div>

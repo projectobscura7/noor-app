@@ -93,6 +93,33 @@ test('the bottom navigations compact in phone landscape', async ({ page }) => {
   await expect(quranNav.getByRole('button', { name: 'More' })).toBeVisible();
 });
 
+test('the Qibla compass sits beside its readouts in phone landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/en/qibla', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
+
+  const compass = page.locator('[data-qibla-compass]');
+  const details = page.locator('[data-qibla-details]');
+  await expect(compass).toBeVisible();
+  await expect(details).toBeVisible();
+
+  const compassBox = await compass.boundingBox();
+  const detailsBox = await details.boundingBox();
+  expect(compassBox).not.toBeNull();
+  expect(detailsBox).not.toBeNull();
+  if (!compassBox || !detailsBox) throw new Error('Qibla layout is not rendered');
+
+  expect(compassBox.width).toBeLessThanOrEqual(240);
+  expect(compassBox.x + compassBox.width).toBeLessThanOrEqual(detailsBox.x + 1);
+  expect(compassBox.y + compassBox.height).toBeLessThanOrEqual(391);
+
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
+});
+
 test('the Quran download center keeps a scrollable pane in landscape', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto('/en/quran', { waitUntil: 'domcontentloaded' });
