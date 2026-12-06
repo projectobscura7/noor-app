@@ -934,6 +934,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Added an E2E check that both navs stay under 50px tall in phone landscape while `Settings` and `More` remain accessible.
 - **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `tdKoDt9ZI3PB9Tf2Hn8kI`; Playwright **42/42**.
 
+### 2026-12-06 — Qibla landscape layout
+
+- On short landscape viewports the Qibla view now uses a two-column layout: a 14rem compass on the left, status/readouts on the right, and a full-width header above them.
+- Scaled the compass label/marker/tick radii with its smaller landscape size; portrait and desktop layouts are unchanged.
+- Added a landscape E2E check that the compass is at most 240px wide, sits beside the details column, and does not overflow the viewport.
+- **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `3O9wnh58a_TxGZt033lGb`; Playwright **43/43**.
+
 ---
 
 ## 11. Metrics and review cadence
