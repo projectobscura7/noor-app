@@ -267,7 +267,7 @@ These use `getSessionUserId()` and `resolveDataOwner()`: signed-in rows use `use
 | `/api/ebooks` | GET, POST | POST zod id <=64 | Catalog GET `s-maxage=300`; download counter 30/min/IP |
 | `/api/ebooks/[id]/stream` | GET, OPTIONS | id <=64; path containment; SSRF allowlist per hop | 60/min/IP; RFC 7233 Range/206/416; CORS `*`; `public, max-age=3600`; `runtime=nodejs`, `force-dynamic` |
 | `/api/ebooks/[id]/download` | GET, OPTIONS | id <=64; SSRF allowlist; path containment | 30/min/IP; `Cache-Control: private, no-cache` |
-| `/api/dhikr/library` | GET | q <=100, language ar/en/az, collection id, featured flag; published-only grouped response | 120/min; `NO_STORE`; audio-only seed fallback if DB unavailable |
+| `/api/dhikr/library` | GET | q <=100, language ar/en/az, collection id, featured flag; published-only grouped response | 120/min; `NO_STORE`; 503 if DB unavailable (no static fallback) |
 | `/api/dhikr/media/[id]` | GET, HEAD, OPTIONS | content id; local `mediaKey` only; published or admin preview | 600/min; RFC 7233 Range/206/416; `NO_STORE`; `nosniff`; `runtime=nodejs`, `force-dynamic` |
 | `/api/newsletter/subscribe`, `/api/newsletter/verify` | POST; GET | zod email/source; token/email length caps | 5/min subscribe, 10/min verify; hashed one-time token; one generic invalid-link redirect |
 | `/api/contact` | POST | zod name/email/subject/message 10-5000 + honeypot | 3/min/IP; DB best-effort + email send |

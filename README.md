@@ -26,7 +26,7 @@ and [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md) (API-by-API security/perf a
 | State      | Zustand stores (`src/stores/`), TanStack Query |
 | Email      | Resend |
 | Observability | Sentry (`src/instrumentation*.ts`) |
-| Tests      | Vitest (1,000+ unit/integration tests; 1022 current, no real DB/network) + Playwright E2E/a11y |
+| Tests      | Vitest (1,000+ unit/integration tests; 1025 current, no real DB/network) + Playwright E2E/a11y |
 | CI         | GitHub Actions (`.github/workflows/ci.yml`) — gitleaks, audits, lint, typecheck, tests+coverage, build, Lighthouse, E2E |
 
 ## Quick start (local)

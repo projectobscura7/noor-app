@@ -203,7 +203,6 @@ const tr: TranslationDict = {
     languageFilter: 'Dile göre filtrele',
     searchPlaceholder: 'Ses, video ve okuma içeriğinde ara',
     searchResults: 'Arama sonuçları',
-    fallbackNotice: 'Sunucuya ulaşılamadığında yerleşik Zikir kütüphanesi gösteriliyor.',
     nowPlaying: 'Şimdi oynuyor',
     watch: 'İzle',
     emptyAudio: 'Henüz ses içeriği yok.',

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { apiError, apiRateLimited } from '@/lib/api-response';
+import { apiDatabaseUnavailable, apiError, apiRateLimited } from '@/lib/api-response';
 import { NO_STORE } from '@/lib/cache-headers';
 import { db, isDbAvailable } from '@/lib/db';
 import {
@@ -10,11 +10,7 @@ import {
   type DhikrLanguage,
   type DhikrType,
 } from '@/lib/dhikr-config';
-import {
-  seedDhikrFallback,
-  type DhikrLibraryItem,
-  type DhikrLibraryResponse,
-} from '@/lib/dhikr-content';
+import type { DhikrLibraryItem, DhikrLibraryResponse } from '@/lib/dhikr-content';
 import { mapDhikrContentRow } from '@/lib/dhikr-dto';
 import { normalizeDhikrSearch } from '@/lib/dhikr-search';
 import { createLogger } from '@/lib/logger';
@@ -49,10 +45,7 @@ export async function GET(request: NextRequest) {
   const language = languageRaw as DhikrLanguage | 'all';
 
   if (!(await isDbAvailable())) {
-    return NextResponse.json(
-      seedDhikrFallback(query, language, { collection, featuredOnly }),
-      { headers: NO_STORE }
-    );
+    return apiDatabaseUnavailable();
   }
 
   try {
@@ -141,12 +134,7 @@ export async function GET(request: NextRequest) {
       { headers: NO_STORE }
     );
   } catch (error) {
-    // A missing table (migration not applied yet) should not take the public
-    // Dhikr screen down; the bundled audio seed is still useful.
-    log.error('library query failed; using seed fallback', { error });
-    return NextResponse.json(
-      seedDhikrFallback(query, language, { collection, featuredOnly }),
-      { headers: NO_STORE }
-    );
+    log.error('library query failed', { error });
+    return apiDatabaseUnavailable();
   }
 }
