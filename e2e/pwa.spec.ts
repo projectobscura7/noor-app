@@ -138,7 +138,14 @@ test('compact mobile controls meet 44px touch targets', async ({ page }) => {
 
   await page.goto('/en/dhikr', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
+  await assertTouchTarget(page.getByRole('button', { name: /^Filter by language:/ }));
+  await assertTouchTarget(page.getByRole('button', { name: /^Filter by type:/ }));
   await assertTouchTarget(page.getByRole('button', { name: 'Add to favorites' }).first());
+  // The filter row scrolls internally instead of widening the document.
+  const filterOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  );
+  expect(filterOverflow).toBeLessThanOrEqual(0);
 });
 
 test('the Qibla compass sits beside its readouts in phone landscape', async ({ page }) => {

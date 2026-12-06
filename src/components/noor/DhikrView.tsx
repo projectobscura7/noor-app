@@ -23,14 +23,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DhikrCard } from '@/components/noor/dhikr-card';
+import { DhikrFilterBar } from '@/components/noor/dhikr-filter-bar';
 import { DhikrPlayer } from '@/components/noor/dhikr-player';
 import { useDhikrLibrary } from '@/hooks/use-dhikr-library';
 import { useDhikrPlayer } from '@/hooks/use-dhikr-player';
 import { useDhikrUserSync } from '@/hooks/use-dhikr-user-sync';
 import {
-  DHIKR_LANGUAGES,
   DHIKR_LANGUAGE_LABEL_KEYS,
   DHIKR_RESUME_END_MARGIN_SECONDS,
   DHIKR_RESUME_MIN_SECONDS,
@@ -40,9 +39,17 @@ import {
   type DhikrType,
 } from '@/lib/dhikr-config';
 import type { DhikrLibraryItem } from '@/lib/dhikr-content';
+import {
+  applyDhikrClientFilters,
+  countDhikrItems,
+  countDhikrTypes,
+  hasActiveDhikrFilters,
+  selectDhikrTypes,
+  type DhikrGroups,
+  type DhikrTypeFilter,
+} from '@/lib/dhikr-filters';
 import { resumePosition } from '@/lib/dhikr-playback';
 import { useT } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
 import { useDhikrStore } from '@/stores/useDhikrStore';
 import { toast } from 'sonner';
 
@@ -70,9 +77,10 @@ export default function DhikrView() {
   const t = useT();
   const [search, setSearch] = useState('');
   const [language, setLanguage] = useState<DhikrLanguage | 'all'>('all');
-  const [collection, setCollection] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState<DhikrTypeFilter>('all');
+  const [category, setCategory] = useState<{ id: string; name: string } | null>(null);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [activeTab, setActiveTab] = useState<DhikrType>('audio');
+  const [featuredOnly, setFeaturedOnly] = useState(false);
   const [videoItem, setVideoItem] = useState<DhikrLibraryItem | null>(null);
   const [readItem, setReadItem] = useState<DhikrLibraryItem | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -102,13 +110,36 @@ export default function DhikrView() {
   const { data, isLoading, isError, error, refetch, isFetching } = useDhikrLibrary(
     effectiveQuery,
     language,
-    { collection }
+    { collection: category?.id ?? null }
   );
 
-  const allItems = useMemo(() => {
-    if (!data) return [];
-    return DHIKR_TYPES.flatMap((type) => data[type]);
+  const rawGroups = useMemo<DhikrGroups>(() => {
+    if (!data) return EMPTY_GROUPS;
+    return {
+      audio: data.audio,
+      video: data.video,
+      text: data.text,
+    };
   }, [data]);
+
+  const baseGroups = useMemo(
+    () =>
+      applyDhikrClientFilters(rawGroups, {
+        favoritesOnly,
+        featuredOnly,
+        favorites,
+      }),
+    [rawGroups, favorites, favoritesOnly, featuredOnly]
+  );
+
+  const typeCounts = useMemo(() => countDhikrTypes(baseGroups), [baseGroups]);
+
+  const groups = useMemo(
+    () => selectDhikrTypes(baseGroups, typeFilter),
+    [baseGroups, typeFilter]
+  );
+
+  const allItems = useMemo(() => DHIKR_TYPES.flatMap((type) => groups[type]), [groups]);
 
   const itemById = useMemo(() => {
     const map = new Map<string, DhikrLibraryItem>();
@@ -116,21 +147,18 @@ export default function DhikrView() {
     return map;
   }, [allItems]);
 
-  const groups = useMemo(() => {
-    if (!data) return EMPTY_GROUPS;
-    if (!favoritesOnly) {
-      return {
-        audio: data.audio,
-        video: data.video,
-        text: data.text,
-      };
-    }
-    return {
-      audio: data.audio.filter((item) => favorites[item.id]),
-      video: data.video.filter((item) => favorites[item.id]),
-      text: data.text.filter((item) => favorites[item.id]),
-    };
-  }, [data, favorites, favoritesOnly]);
+  const baseItems = useMemo(
+    () => DHIKR_TYPES.flatMap((type) => baseGroups[type]),
+    [baseGroups]
+  );
+  const favoritesCount = useMemo(
+    () => baseItems.filter((item) => Boolean(favorites[item.id])).length,
+    [baseItems, favorites]
+  );
+  const featuredCount = useMemo(
+    () => baseItems.filter((item) => item.featured).length,
+    [baseItems]
+  );
 
   const favoriteItems = useMemo(() => {
     return Object.entries(favorites)
@@ -165,9 +193,35 @@ export default function DhikrView() {
       .slice(0, 6);
   }, [progress, itemById]);
 
-  const featuredItems = data?.featured ?? [];
+  const featuredItems = useMemo(
+    () =>
+      (data?.featured ?? []).filter(
+        (item) =>
+          (typeFilter === 'all' || item.type === typeFilter) &&
+          (!favoritesOnly || Boolean(favorites[item.id])) &&
+          (!featuredOnly || item.featured)
+      ),
+    [data, typeFilter, favoritesOnly, featuredOnly, favorites]
+  );
   const collections = data?.collections ?? [];
   const hasAnyGroup = DHIKR_TYPES.some((type) => groups[type].length > 0);
+  const visibleTypes = typeFilter === 'all' ? DHIKR_TYPES : [typeFilter];
+  const totalItems = countDhikrItems(groups);
+  const hasActiveFilters = hasActiveDhikrFilters({
+    language,
+    type: typeFilter,
+    categoryId: category?.id ?? null,
+    favoritesOnly,
+    featuredOnly,
+  });
+
+  const clearFilters = useCallback(() => {
+    setLanguage('all');
+    setTypeFilter('all');
+    setCategory(null);
+    setFavoritesOnly(false);
+    setFeaturedOnly(false);
+  }, []);
 
   const playAudio = useCallback(
     (item: DhikrLibraryItem, source: DhikrLibraryItem[]) => {
@@ -237,25 +291,52 @@ export default function DhikrView() {
     />
   );
 
-  const renderGroup = (type: DhikrType) => {
+  const renderTypeSection = (type: DhikrType) => {
     const items = groups[type];
-    if (items.length === 0) {
-      const emptyKey = favoritesOnly
-        ? 'dhikr.emptyFavorites'
-        : type === 'audio'
-          ? 'dhikr.emptyAudio'
-          : type === 'video'
-            ? 'dhikr.emptyVideo'
-            : 'dhikr.emptyText';
-      return (
-        <div className="rounded-2xl border border-dashed border-border/70 bg-card/40 px-4 py-10 text-center">
-          <p className="text-sm text-muted-foreground">{t(emptyKey)}</p>
-        </div>
-      );
-    }
+    if (items.length === 0) return null;
+    const Icon = TYPE_ICONS[type];
     return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {items.map((item) => renderCard(item))}
+      <section key={type}>
+        <h2 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <Icon className="h-3.5 w-3.5" />
+          {typeLabel(t, type)}
+          <Badge variant="secondary" className="text-[9px]">
+            {items.length}
+          </Badge>
+        </h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {items.map((item) => renderCard(item))}
+        </div>
+      </section>
+    );
+  };
+
+  const emptyTypeKey = (type: DhikrType) =>
+    type === 'audio'
+      ? 'dhikr.emptyAudio'
+      : type === 'video'
+        ? 'dhikr.emptyVideo'
+        : 'dhikr.emptyText';
+
+  const renderEmptyState = () => {
+    const messageKey = favoritesOnly
+      ? 'dhikr.emptyFavorites'
+      : category
+        ? 'dhikr.emptyCollection'
+        : typeFilter !== 'all'
+          ? emptyTypeKey(typeFilter)
+          : hasActiveFilters
+            ? 'dhikr.emptyFiltered'
+            : 'dhikr.emptyLibrary';
+
+    return (
+      <div className="rounded-2xl border border-dashed border-border/70 bg-card/40 px-4 py-10 text-center">
+        <p className="text-sm text-muted-foreground">{t(messageKey)}</p>
+        {hasActiveFilters && (
+          <Button variant="outline" size="sm" className="mt-3" onClick={clearFilters}>
+            {t('dhikr.clearFilters')}
+          </Button>
+        )}
       </div>
     );
   };
@@ -272,7 +353,7 @@ export default function DhikrView() {
           {icon}
           {title}
         </h2>
-        <div className="grid auto-cols-[minmax(250px,280px)] grid-flow-col gap-3 overflow-x-auto pb-1 no-scrollbar">
+        <div className="grid auto-cols-[minmax(250px,280px)] grid-flow-col gap-3 overflow-x-auto pb-1 scrollbar-none">
           {items.map((item) => renderCard(item, items))}
         </div>
       </section>
@@ -340,93 +421,29 @@ export default function DhikrView() {
               )}
             </div>
 
-            <div
-              className="mb-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar"
-              role="group"
-              aria-label={t('dhikr.languageFilter')}
-            >
-              <Button
-                type="button"
-                size="sm"
-                variant={language === 'all' ? 'default' : 'outline'}
-                className="h-7 shrink-0 rounded-full px-3 text-[11px] touch-target"
-                aria-pressed={language === 'all'}
-                onClick={() => setLanguage('all')}
-              >
-                {t('dhikr.allLanguages')}
-              </Button>
-              {DHIKR_LANGUAGES.map((code) => (
-                <Button
-                  key={code}
-                  type="button"
-                  size="sm"
-                  variant={language === code ? 'default' : 'outline'}
-                  className="h-7 shrink-0 rounded-full px-3 text-[11px] touch-target"
-                  aria-pressed={language === code}
-                  onClick={() => setLanguage(code)}
-                >
-                  {languageLabel(t, code)}
-                </Button>
-              ))}
-            </div>
+            <DhikrFilterBar
+              language={language}
+              type={typeFilter}
+              category={category}
+              collections={collections}
+              typeCounts={typeCounts}
+              favoritesCount={favoritesCount}
+              featuredCount={featuredCount}
+              favoritesOnly={favoritesOnly}
+              featuredOnly={featuredOnly}
+              active={hasActiveFilters}
+              onLanguageChange={setLanguage}
+              onTypeChange={setTypeFilter}
+              onCategoryChange={setCategory}
+              onFavoritesOnlyChange={setFavoritesOnly}
+              onFeaturedOnlyChange={setFeaturedOnly}
+              onClear={clearFilters}
+            />
 
-            {(collections.length > 0 ||
-              Object.keys(favorites).length > 0 ||
-              favoritesOnly) && (
-              <div
-                className="mb-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar"
-                role="group"
-                aria-label={t('dhikr.collectionFilter')}
-              >
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={collection === null && !favoritesOnly ? 'default' : 'outline'}
-                  className="h-7 shrink-0 rounded-full px-3 text-[11px] touch-target"
-                  aria-pressed={collection === null && !favoritesOnly}
-                  onClick={() => {
-                    setCollection(null);
-                    setFavoritesOnly(false);
-                  }}
-                >
-                  {t('dhikr.allCollections')}
-                </Button>
-                {collections.map((entry) => (
-                  <Button
-                    key={entry.id}
-                    type="button"
-                    size="sm"
-                    variant={collection === entry.id && !favoritesOnly ? 'default' : 'outline'}
-                    className="h-7 shrink-0 rounded-full px-3 text-[11px] touch-target"
-                    aria-pressed={collection === entry.id && !favoritesOnly}
-                    onClick={() => {
-                      setCollection(entry.id);
-                      setFavoritesOnly(false);
-                    }}
-                  >
-                    {entry.name}
-                    <span className="ms-1.5 text-[9px] opacity-70">{entry.itemCount}</span>
-                  </Button>
-                ))}
-                {Object.keys(favorites).length > 0 && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={favoritesOnly ? 'default' : 'outline'}
-                    className="h-7 shrink-0 gap-1 rounded-full px-3 text-[11px] touch-target"
-                    aria-pressed={favoritesOnly}
-                    onClick={() => {
-                      setFavoritesOnly((value) => !value);
-                      setCollection(null);
-                      setLanguage('all');
-                    }}
-                  >
-                    <Heart className={cn('h-3 w-3', favoritesOnly && 'fill-current')} />
-                    {t('dhikr.favorites')}
-                  </Button>
-                )}
-              </div>
-            )}
+            <p className="mb-3 text-[11px] text-muted-foreground" aria-live="polite">
+              {isFetching && <Loader2 className="me-1.5 inline h-3 w-3 animate-spin" />}
+              {t('dhikr.resultsCount', { count: totalItems })}
+            </p>
 
             {player.current && (
               <DhikrPlayer
@@ -468,24 +485,12 @@ export default function DhikrView() {
                 <h2 className="text-sm font-semibold text-foreground">
                   {t('dhikr.searchResults')}
                 </h2>
-                {DHIKR_TYPES.every((type) => groups[type].length === 0) ? (
+                {hasAnyGroup ? (
+                  visibleTypes.map((type) => renderTypeSection(type))
+                ) : (
                   <div className="rounded-2xl border border-dashed border-border/70 px-4 py-10 text-center text-sm text-muted-foreground">
                     {t('common.noResults')}
                   </div>
-                ) : (
-                  DHIKR_TYPES.map((type) =>
-                    groups[type].length > 0 ? (
-                      <div key={type}>
-                        <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          {typeLabel(t, type)}
-                          <Badge variant="secondary" className="text-[9px]">
-                            {groups[type].length}
-                          </Badge>
-                        </h3>
-                        {renderGroup(type)}
-                      </div>
-                    ) : null
-                  )
                 )}
               </section>
             ) : (
@@ -510,35 +515,12 @@ export default function DhikrView() {
                   </>
                 )}
 
-                {collection && !hasAnyGroup ? (
-                  <div className="rounded-2xl border border-dashed border-border/70 px-4 py-10 text-center text-sm text-muted-foreground">
-                    {t('dhikr.emptyCollection')}
+                {hasAnyGroup ? (
+                  <div className="space-y-6">
+                    {visibleTypes.map((type) => renderTypeSection(type))}
                   </div>
                 ) : (
-                  <Tabs
-                    value={activeTab}
-                    onValueChange={(value) => setActiveTab(value as DhikrType)}
-                  >
-                    <TabsList className="grid h-10 w-full grid-cols-3">
-                      {DHIKR_TYPES.map((type) => {
-                        const Icon = TYPE_ICONS[type];
-                        return (
-                          <TabsTrigger key={type} value={type} className="gap-1.5">
-                            <Icon className="h-3.5 w-3.5" />
-                            {typeLabel(t, type)}
-                            <span className="text-[10px] text-muted-foreground">
-                              {groups[type].length}
-                            </span>
-                          </TabsTrigger>
-                        );
-                      })}
-                    </TabsList>
-                    {DHIKR_TYPES.map((type) => (
-                      <TabsContent key={type} value={type} className="mt-3">
-                        {renderGroup(type)}
-                      </TabsContent>
-                    ))}
-                  </Tabs>
+                  renderEmptyState()
                 )}
               </>
             )}

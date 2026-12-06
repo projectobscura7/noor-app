@@ -14,9 +14,21 @@ Entries are drafts until **Published** is enabled. Users only see published entr
 
 The **Collections** tab manages admin-curated groups. An entry can belong to any number of collections, so the same audio can appear under both “Morning” and “Short Adhkar”. Collection names are normalized case-insensitively for uniqueness; names are content data and are not auto-translated.
 
-The content editor can assign collections, mark an entry **Featured**, and set a featured order (lower first). The public screen shows collection chips with counts and a featured rail when content exists. Deleting a collection removes only its memberships; content and uploaded media are untouched.
+The content editor can assign collections, mark an entry **Featured**, and set a featured order (lower first). The public screen exposes collections through the Category filter panel (with counts) and shows a featured rail when content exists. Deleting a collection removes only its memberships; content and uploaded media are untouched.
 
 Admin filters support type, language, status, featured state and collection. The star button in the content list toggles the featured flag without opening the editor. It uses a separate JSON `PATCH /api/admin/dhikr/:id` limited to `featured` / `featuredOrder`; full edits and media replacement stay on the multipart `PUT`.
+
+## Public filters
+
+`/dhikr` has one horizontal filter row with three single-select dropdown panels and two quick toggles:
+
+- **Language** — All languages, Arabic, English or Azerbaijani; refetches the library server-side.
+- **Type** — All types, Audio, Video or Read; filters the returned groups instantly and shows per-type counts.
+- **Category** — All categories or an admin collection; refetches with the existing `collection` query parameter.
+- **Favorites / Featured** — instant toggles, shown when the current library has matching rows or the toggle is active.
+- **Clear filters** — resets language, type, category, favorites and featured; the search box has its own clear control.
+
+Category counts come from the server's collection summaries; type counts reflect the current language/category/search result. Results render as grouped Audio/Video/Read sections (the old tabs are gone), and the rails plus the result count respect the active filters.
 
 ## Favorites and listening progress
 

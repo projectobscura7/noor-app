@@ -9,15 +9,17 @@ test('favorites persist locally and the player exposes its controls', async ({ p
   await page.evaluate(() => localStorage.removeItem('noor-dhikr-user'));
   await page.reload({ waitUntil: 'domcontentloaded' });
 
-  await expect(page.getByRole('tab', { name: /Audio/ })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Filters' })).toBeVisible();
   const card = page.locator('article').filter({ hasText: 'SubhanAllah' }).first();
   await card.getByRole('button', { name: 'Add to favorites' }).click();
   await expect(
     card.getByRole('button', { name: 'Remove from favorites' })
   ).toBeVisible();
 
-  await page.getByRole('button', { name: 'Favorites', exact: true }).click();
-  await expect(page.getByRole('tab', { name: /Audio/ })).toBeVisible();
+  const favoritesToggle = page.getByRole('button', { name: /^Favorites/ });
+  await favoritesToggle.click();
+  await expect(favoritesToggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(card).toBeVisible();
 
   await card.getByRole('button', { name: 'Listen', exact: true }).click();
   await expect(page.locator('[data-playing]')).not.toHaveAttribute(

@@ -21,7 +21,7 @@
 
 ## 1. What Noor is
 
-Noor is a Next.js 16 App Router Islamic super-app: a marketing landing page at `/`, a localized public website (English, Russian, Arabic), an installable PWA with prayer times, a Quran reader, an admin-managed Dhikr library (audio/video/read, collections, favorites, offline downloads), qibla, an ebook library and a Hijri calendar, plus a password-gated admin panel and a 68-route API. PostgreSQL behind Prisma is the system of record; NextAuth JWT sessions are revocable per device through a database `UserSession` row; Quran text and audio are proxied through server routes with CDN failover; Upstash Redis fronts a two-layer cache; the app deploys either to Vercel or to a Hostinger VPS as a standalone Node server behind Caddy.
+Noor is a Next.js 16 App Router Islamic super-app: a marketing landing page at `/`, a localized public website (English, Russian, Arabic), an installable PWA with prayer times, a Quran reader, an admin-managed Dhikr library (audio/video/read with Language/Type/Category filter panels, favorites, offline downloads), qibla, an ebook library and a Hijri calendar, plus a password-gated admin panel and a 68-route API. PostgreSQL behind Prisma is the system of record; NextAuth JWT sessions are revocable per device through a database `UserSession` row; Quran text and audio are proxied through server routes with CDN failover; Upstash Redis fronts a two-layer cache; the app deploys either to Vercel or to a Hostinger VPS as a standalone Node server behind Caddy.
 
 ## 2. Tech stack
 
@@ -139,6 +139,7 @@ Enums: `PostStatus` (DRAFT/PUBLISHED/ARCHIVED), `FeedbackType` (BUG/FEATURE/RATI
 - `SiteContent.value` is **JSON**, not a string, so arrays from `default-content.json` round-trip; indexed by section and `updatedAt`. `Feedback.userId` is a real FK with `onDelete: SetNull`, always derived from the session. `Bookmark.userId` is nullable (deleting the user cascades the bookmark); the `onDelete: SetNull` relation is `Bookmark.collection` on `collectionId`, so deleting a collection only nulls `collectionId`.
 - Anonymous ownership is device-scoped through the signed `noor_anon` cookie (`resolveDataOwner`), never a shared `userId = NULL` bucket. User-scoped rows use nullable `userId` plus `anonymousId`; compound uniques with the non-null owner id prevent duplicates while the nullable signed-in key follows the established `ReadingProgress` pattern. `DhikrFavorite` and `DhikrProgress` add the same owner keys and cascade from both `User` and `DhikrContent`.
 - `DhikrContent` belongs to zero or more admin-curated `DhikrCollection` rows via an implicit many-to-many relation; `featured`/`featuredOrder` drive the public featured rail without a hardcoded catalogue.
+- The public Dhikr screen uses three single-select dropdown panels: **Language** and **Category** (admin collections; the UI calls them categories) refetch `/api/dhikr/library`, while **Type** (audio/video/read), **Favorites** and **Featured** filter the already-fetched groups client-side. Results render as grouped type sections instead of tabs; Rails and the result count respect the active filters.
 - `KnowledgeArticle`, `Testimonial`, and `Job` were removed; background-job state lives in KV/Redis (`src/lib/job-queue.ts`), not Postgres.
 
 ### 5.3 Migration workflow
