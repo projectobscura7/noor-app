@@ -21,7 +21,7 @@
 
 ## 1. What Noor is
 
-Noor is a Next.js 16 App Router Islamic super-app: a marketing landing page at `/`, a localized public website (English, Russian, Arabic), an installable PWA with prayer times, a Quran reader, dhikr, qibla, an ebook library and a Hijri calendar, plus a password-gated admin panel and a 56-route API. PostgreSQL behind Prisma is the system of record; NextAuth JWT sessions are revocable per device through a database `UserSession` row; Quran text and audio are proxied through server routes with CDN failover; Upstash Redis fronts a two-layer cache; the app deploys either to Vercel or to a Hostinger VPS as a standalone Node server behind Caddy.
+Noor is a Next.js 16 App Router Islamic super-app: a marketing landing page at `/`, a localized public website (English, Russian, Arabic), an installable PWA with prayer times, a Quran reader, an admin-managed Dhikr library (audio/video/read, collections, favorites, offline downloads), qibla, an ebook library and a Hijri calendar, plus a password-gated admin panel and a 68-route API. PostgreSQL behind Prisma is the system of record; NextAuth JWT sessions are revocable per device through a database `UserSession` row; Quran text and audio are proxied through server routes with CDN failover; Upstash Redis fronts a two-layer cache; the app deploys either to Vercel or to a Hostinger VPS as a standalone Node server behind Caddy.
 
 ## 2. Tech stack
 
@@ -63,7 +63,7 @@ noor-app/
 │   ├── messages/                 # en, ru, ar, az, tr, ka next-intl catalogs
 │   ├── proxy.ts                  # Next 16 proxy (was middleware): init + request id + next-intl
 │   └── instrumentation.ts
-├── prisma/                       # schema.prisma (PostgreSQL, 23 live models) + migrations/
+├── prisma/                       # schema.prisma (PostgreSQL, 27 live models) + migrations/
 ├── public/                       # sw.js, offline.html, icons, noor-app.zip
 ├── messages/                     # Legacy next-intl copy (ar, bn, en, fr, id, ms, tr, ur)
 ├── scripts/                      # lint/typecheck baselines, deploy-hostinger.sh, create-zip.py
@@ -122,22 +122,23 @@ Three locale sources exist and they do not agree:
 - `src/lib/db.ts` exports a lazy Prisma singleton cached on `globalThis` outside production, plus a legacy `db` Proxy that binds methods.
 - `isDbAvailable()` probes with `SELECT 1`, caches healthy for 30s and unhealthy for 5s, and collapses concurrent probes into one promise. Routes use it (or catch Prisma errors) to fall back to static data instead of failing.
 
-### 5.2 Models by purpose (23 live models)
+### 5.2 Models by purpose (27 live models)
 
 | Purpose | Models |
 |---|---|
 | Identity and access | `User`, `UserSession`, `EmailVerificationToken`, `PasswordResetToken` |
 | Quran and reading | `Bookmark`, `BookmarkCollection`, `ReadingProgress`, `LastRead`, `Edition`, `Reciter`, `TajweedRule`, `VerseOfTheDay` |
-| Worship and calendar | `PrayerLog`, `PrayerMethod`, `DhikrSession`, `IslamicEvent` |
+| Worship and Dhikr | `PrayerLog`, `PrayerMethod`, `DhikrSession`, `DhikrContent`, `DhikrCollection`, `DhikrFavorite`, `DhikrProgress`, `IslamicEvent` |
 | Content and catalog | `SiteContent`, `MediaFile`, `Ebook`, `BlogPost`, `AppConfig` |
 | Audience and feedback | `NewsletterSubscriber`, `Feedback` |
 
-Enums: `PostStatus` (DRAFT/PUBLISHED/ARCHIVED), `FeedbackType` (BUG/FEATURE/RATING/GENERAL/CONTACT), `FeedbackStatus` (OPEN/IN_PROGRESS/RESOLVED/CLOSED).
+Enums: `PostStatus` (DRAFT/PUBLISHED/ARCHIVED), `FeedbackType` (BUG/FEATURE/RATING/GENERAL/CONTACT), `FeedbackStatus` (OPEN/IN_PROGRESS/RESOLVED/CLOSED), `DhikrContentType` (audio/video/text).
 
 - `User` holds an optional scrypt `passwordHash`, OAuth `provider`/`providerAccountId`, preferences JSON, 2FA fields, `rememberMe`, and `lastLoginAt`; it is the relation root for all user-owned data.
 - `UserSession` is the revocation record: unique random token, IP/user agent/device/location, `lastActive`, `expiresAt`, `revokedAt`; indexed on userId, token, expiresAt, and lastActive.
 - `SiteContent.value` is **JSON**, not a string, so arrays from `default-content.json` round-trip; indexed by section and `updatedAt`. `Feedback.userId` is a real FK with `onDelete: SetNull`, always derived from the session. `Bookmark.userId` is nullable (deleting the user cascades the bookmark); the `onDelete: SetNull` relation is `Bookmark.collection` on `collectionId`, so deleting a collection only nulls `collectionId`.
-- Known gap: `ReadingProgress` and `PrayerLog` composite uniques include a nullable `userId`, but Postgres treats NULLs as distinct, so they do not prevent duplicate anonymous rows. Partial unique indexes plus anonymous device-id scoping are deferred to one coherent migration.
+- Anonymous ownership is device-scoped through the signed `noor_anon` cookie (`resolveDataOwner`), never a shared `userId = NULL` bucket. User-scoped rows use nullable `userId` plus `anonymousId`; compound uniques with the non-null owner id prevent duplicates while the nullable signed-in key follows the established `ReadingProgress` pattern. `DhikrFavorite` and `DhikrProgress` add the same owner keys and cascade from both `User` and `DhikrContent`.
+- `DhikrContent` belongs to zero or more admin-curated `DhikrCollection` rows via an implicit many-to-many relation; `featured`/`featuredOrder` drive the public featured rail without a hardcoded catalogue.
 - `KnowledgeArticle`, `Testimonial`, and `Job` were removed; background-job state lives in KV/Redis (`src/lib/job-queue.ts`), not Postgres.
 
 ### 5.3 Migration workflow
@@ -206,9 +207,9 @@ There are 56 `route.ts` handlers. There is no `src/app/api` middleware; each han
 | `/api/auth/sessions`, `/api/auth/sessions/[id]` | GET, DELETE; DELETE | Session required (401); ownership (403) | 30/min GET, 5/hour DELETE-all, 20/min single delete; id <=64; GET `NO_STORE` |
 | `/api/auth/user` | GET, PATCH, DELETE | Session required (401) | zod; preferences <=32KB; 20/min PATCH, 2/hour DELETE; GET `NO_STORE` |
 
-### 7.2 User data (6) — optional auth
+### 7.2 User data (8) — optional auth
 
-These use `getSessionUserId()` and fall back to a shared legacy `userId = null` bucket instead of returning 401. Anonymous device scoping is the deferred fix.
+These use `getSessionUserId()` and `resolveDataOwner()`: signed-in rows use `userId`, anonymous rows use the signed `noor_anon` device id. No shared `userId = NULL` bucket and no auth-gate 401.
 
 | Route | Methods | Validation | Limits and caching |
 |---|---|---|---|
@@ -217,6 +218,8 @@ These use `getSessionUserId()` and fall back to a shared legacy `userId = null` 
 | `/api/progress` | GET, POST | zod surah/ayah | 60/min POST; GET `NO_STORE` |
 | `/api/prayer-log` | GET, POST | Strict zod `YYYY-MM-DD` + booleans; regex from/to | 30/min POST; both methods `NO_STORE` |
 | `/api/dhikr` | GET, POST | Manual type allowlist; count 1-10000; date regex | 60/min POST; types GET CDN 24h, sessions GET `NO_STORE` |
+| `/api/dhikr/favorites` | GET, POST, DELETE | zod content id; published-content check; idempotent owner-scoped upsert/delete | 60/min writes; all responses `NO_STORE` |
+| `/api/dhikr/progress` | GET, POST, DELETE | zod content id + bounded seconds; published-content check; clamped owner upsert | 60/min writes; all responses `NO_STORE` |
 | `/api/feedback` | POST | zod enums, title <=200, content <=10000, rating 1-5, honeypot | 10/min/IP; `userId` from session |
 
 ### 7.3 Quran (8) — public proxy and cache
@@ -233,7 +236,7 @@ These use `getSessionUserId()` and fall back to a shared legacy `userId = null` 
 | `/api/quran/audio/bundle/[reciter]/[surah]` | GET | known reciter, surah 1-114, optional `only` (≤4096 chars), quality allowlist | Streams `NBR1` per-ayah frames for a whole surah (one browser request); server-side 40-way upstream fetch; resolves the archive storage node once per surah; `no-store` |
 | `/api/quran/search` | GET | q trimmed and <=200, lang ar or en, size 1-50 | 5-min KV + `s-maxage=300`; upstream error 502 |
 
-### 7.4 Admin (16) — HMAC bearer required
+### 7.4 Admin (20) — HMAC bearer required
 
 | Route | Methods | Validation | Limits and caching |
 |---|---|---|---|
@@ -247,9 +250,13 @@ These use `getSessionUserId()` and fall back to a shared legacy `userId = null` 
 | `/api/admin/editions` | GET, POST, DELETE | Manual regex (id/kind/language, meta <=16KB) | 60/min mutations; GET `NO_STORE` |
 | `/api/admin/ebooks` | GET, POST | Multipart, extension allowlist, 200MB, `sanitizeRichHtml` | 20/min; GET `NO_STORE`; `maxDuration` 60 |
 | `/api/admin/ebooks/[id]` | PUT, DELETE | zod update whitelist + `sanitizeRichHtml` | 60/min PUT, 30/min DELETE; `maxDuration` 60 |
+| `/api/admin/dhikr` | GET, POST | Multipart; type/title/language/limits; 50MB media; collection FK validation | 20/min POST; GET filters + pagination; `NO_STORE`; `maxDuration` 60 |
+| `/api/admin/dhikr/[id]` | PUT, PATCH, DELETE | PUT multipart (optional media replace, collection `set`); PATCH strict `featured`/`featuredOrder` only | 20/min PUT, 30/min PATCH/DELETE; `NO_STORE`; `maxDuration` 60 |
+| `/api/admin/dhikr/collections` | GET, POST | zod name <=80, description <=1000, normalized unique name, sortOrder | 20/min POST; GET includes item counts; `NO_STORE` |
+| `/api/admin/dhikr/collections/[id]` | PUT, DELETE | Same zod schema; 404 unknown; duplicate name 409; delete removes memberships only | 20/min writes; `NO_STORE` |
 | `/api/admin/content` | GET, POST, PUT | zod single-item and bulk (<=200 items) | 60/min POST, 30/min PUT; GET `NO_STORE` |
 
-### 7.5 Public content (13)
+### 7.5 Public content (15)
 
 | Route | Methods | Validation | Caching |
 |---|---|---|---|
@@ -260,6 +267,8 @@ These use `getSessionUserId()` and fall back to a shared legacy `userId = null` 
 | `/api/ebooks` | GET, POST | POST zod id <=64 | Catalog GET `s-maxage=300`; download counter 30/min/IP |
 | `/api/ebooks/[id]/stream` | GET, OPTIONS | id <=64; path containment; SSRF allowlist per hop | 60/min/IP; RFC 7233 Range/206/416; CORS `*`; `public, max-age=3600`; `runtime=nodejs`, `force-dynamic` |
 | `/api/ebooks/[id]/download` | GET, OPTIONS | id <=64; SSRF allowlist; path containment | 30/min/IP; `Cache-Control: private, no-cache` |
+| `/api/dhikr/library` | GET | q <=100, language ar/en/az, collection id, featured flag; published-only grouped response | 120/min; `NO_STORE`; audio-only seed fallback if DB unavailable |
+| `/api/dhikr/media/[id]` | GET, HEAD, OPTIONS | content id; local `mediaKey` only; published or admin preview | 600/min; RFC 7233 Range/206/416; `NO_STORE`; `nosniff`; `runtime=nodejs`, `force-dynamic` |
 | `/api/newsletter/subscribe`, `/api/newsletter/verify` | POST; GET | zod email/source; token/email length caps | 5/min subscribe, 10/min verify; hashed one-time token; one generic invalid-link redirect |
 | `/api/contact` | POST | zod name/email/subject/message 10-5000 + honeypot | 3/min/IP; DB best-effort + email send |
 
@@ -280,7 +289,7 @@ These use `getSessionUserId()` and fall back to a shared legacy `userId = null` 
 - `src/app/layout.tsx` is the only document shell. It reads `x-noor-locale` (set by `src/proxy.ts`) to emit `<html lang={locale} dir={dir} suppressHydrationWarning>` and `<body>`, loads Geist, Geist Mono, Amiri and Amiri Quran (the Amiri fonts are not preloaded outside the Quran reader), sets `metadataBase` from `getAppUrl()` (`NEXT_PUBLIC_SITE_URL`, then `NEXTAUTH_URL`), links the localized manifest route, emits a JSON-LD `SoftwareApplication` block, and mounts `ThemeProvider`, `SessionProviderWrapper`, `AnalyticsProvider`, `PwaRegister`, `InstallPrompt`, `HtmlDirSync`, `Toaster` and Vercel Analytics.
 - `(app)` is a client auth gate: `useSession` plus redirect to `/login?callbackUrl=/account`, a spinner while loading, and `null` when unauthenticated. Its header links `/account` and `/account?tab=profile|preferences|security`, with a `UserMenu`; children render in a `max-w-6xl` `<main>` with a framer-motion fade/slide.
 - `(auth)` is an always-dark surface (`bg-[#030208] text-white`) with `GalaxyBackgroundClient` and a centered `max-w-md` main. `(main)` exists but contains no files.
-- In-app views under `[locale]` (`prayer-times`, `quran`, `dhikr`, `qibla`, `ebooks`, `calendar`) render `NoorAppWrapper initialView=...`, which maps routes to `NoorViewType` (`prayer-times` to `home`, `quran` to `quran`, `dhikr` to `tasbeeh`, `qibla` to `qibla`, `calendar` to `calendar`), mounts the TanStack `QueryClientProvider` and `SettingsProvider` (`src/lib/app-settings.tsx`), and renders `NoorShell`. `NoorShell` renders `PrayerHome` / `QuranApp` / `TasbeehCounter` / `QiblaDirection` / `CalendarView`, and lazy-loads `SettingsSection` for the `more` (Settings) view, reachable from the home tile, both sidebars, mobile bottom nav, and a `noorNavigateSettings` window event. `SettingsProvider` (`noor-app-settings`) is the single source of truth for location, calculation method and appearance; the home and Qibla read it via `useAppSettings`, and location auto-detects once, persists, and always has a manual `LocationPicker` fallback plus an env-configured default city (`NEXT_PUBLIC_DEFAULT_*`). The calendar (`src/components/noor/calendar-view.tsx`) shows a Gregorian + Hijri month grid — Fridays green, Sundays red, today marked, Islamic events dotted — plus a selected-day card (Jumu'ah note, event details, prayer times). It opens from the home `MiniCalendar` preview, the Calendar nav item, the `/calendar` route, and a Settings shortcut; its Hijri day is calibrated to the `/api/prayer-times` date. Non-localized marketing duplicates also exist at the app root (`page.tsx`, `blog`, `blog/[slug]`, `contact`, `faq`, `guides`, `knowledge-hub`, `tutorials`, `newsletter/verify`); the root page renders `LandingPageClient` with a hardcoded `locale="en"`.
+- In-app views under `[locale]` (`prayer-times`, `quran`, `dhikr`, `qibla`, `ebooks`, `calendar`) render `NoorAppWrapper initialView=...`, which maps routes to `NoorViewType` (`prayer-times` to `home`, `quran` to `quran`, `dhikr` to `dhikr`, `qibla` to `qibla`, `calendar` to `calendar`), mounts the TanStack `QueryClientProvider` and `SettingsProvider` (`src/lib/app-settings.tsx`), and renders `NoorShell`. `NoorShell` renders `PrayerHome` / `QuranApp` / `DhikrView` / `QiblaDirection` / `CalendarView`, and lazy-loads `SettingsSection` for the `more` (Settings) view, reachable from the home tile, both sidebars, mobile bottom nav, and a `noorNavigateSettings` window event. `DhikrView` renders the public Audio/Video/Read library from `/api/dhikr/library`, with collection/language chips, featured/continue/favorites rails, one queue-based audio player (repeat/speed/autoplay/sleep/Media Session), favorite hearts, offline media downloads and video/read dialogs; `use-dhikr-library`, `use-dhikr-player` and `use-dhikr-user-sync` own fetching, playback and signed-in reconciliation. `SettingsProvider` (`noor-app-settings`) is the single source of truth for location, calculation method and appearance; the home and Qibla read it via `useAppSettings`, and location auto-detects once, persists, and always has a manual `LocationPicker` fallback plus an env-configured default city (`NEXT_PUBLIC_DEFAULT_*`). The calendar (`src/components/noor/calendar-view.tsx`) shows a Gregorian + Hijri month grid — Fridays green, Sundays red, today marked, Islamic events dotted — plus a selected-day card (Jumu'ah note, event details, prayer times). It opens from the home `MiniCalendar` preview, the Calendar nav item, the `/calendar` route, and a Settings shortcut; its Hijri day is calibrated to the `/api/prayer-times` date. Non-localized marketing duplicates also exist at the app root (`page.tsx`, `blog`, `blog/[slug]`, `contact`, `faq`, `guides`, `knowledge-hub`, `tutorials`, `newsletter/verify`); the root page renders `LandingPageClient` with a hardcoded `locale="en"`.
 
 ### 8.2 Theme
 
@@ -306,21 +315,22 @@ These use `getSessionUserId()` and fall back to a shared legacy `userId = null` 
 | Store | Persist key | Holds |
 |---|---|---|
 | `useAdminStore` | `noor-admin-auth` | auth, sidebar, active section |
-| `useNoorStore` | `noor-app-storage` | current/previous view, `settingsScrollTarget`, tasbeeh, userId (legacy location/method fields are no longer read by the live screens) |
+| `useNoorStore` | `noor-app-storage` | current/previous view, `settingsScrollTarget`, userId (legacy location/method fields are no longer read by the live screens) |
 | `SettingsProvider` (React context) | `noor-app-settings` | latitude/longitude/timezone/locationName/locationDetected, calculation method, Asr method, Hijri and 24h flags — the live prayer/location source |
 | `useQuranStore` | `quran-app-storage` | reader, audio, bookmarks, collections, progress, settings, goals, tafsir, translations; v0 to 1 and v1 to 2 migrations |
 | `useBookNotesStore` | `noor-book-notes` | ebook notes and marks |
 | `useDevToolsStore` | not persisted | UI toggle |
 | `useI18nStore` (in `src/lib/i18n`) | `noor-i18n-locale` | app-shell locale |
 
-TanStack Query is scoped to two islands: the admin panel (per-mount `QueryClient`) and the Noor app shell (`QueryClientProvider` in `NoorAppWrapper` with `staleTime` 60 s and `gcTime` 5 min). `src/hooks/` holds the live app hooks (`use-prayer-times`, `use-local-prayer-log`, `use-local-dhikr`, `use-verse-of-the-day`, `use-online-status`, `use-quran-sync`) plus catalog fetch wrappers with static fallbacks (`useReciters`, `useTajweedRules`, `useIslamicEvents`). `src/hooks/use-prayer-times.ts` is the live prayer-times hook: it reads `SettingsProvider`, keys its cache by day + coordinates + method, and falls back API → cache → local calculation.
+TanStack Query is scoped to two islands: the admin panel (per-mount `QueryClient`) and the Noor app shell (`QueryClientProvider` in `NoorAppWrapper` with `staleTime` 60 s and `gcTime` 5 min). `src/hooks/` holds the live app hooks (`use-prayer-times`, `use-local-prayer-log`, `use-verse-of-the-day`, `use-online-status`, `use-quran-sync`, `use-dhikr-library`, `use-dhikr-player`, `use-dhikr-user-sync`) plus catalog fetch wrappers with static fallbacks (`useReciters`, `useTajweedRules`, `useIslamicEvents`). `src/hooks/use-prayer-times.ts` is the live prayer-times hook: it reads `SettingsProvider`, keys its cache by day + coordinates + method, and falls back API → cache → local calculation.
 
 ## 9. PWA and offline
 
-- `public/sw.js` is version `noor-v1.4.0` and owns five caches: `app-shell`, `quran-text`, `quran-audio`, `api`, `static`; the streamed-audio cache is capped at 500 entries. User-downloaded recitations live in separate `quran-audio-<reciter>` caches that version bumps preserve. The precache allowlist is exactly six URLs: `/`, `/manifest.json`, `/icons/icon-192.png`, `/icons/icon-512.png`, `/icons/apple-touch-icon.png`, `/offline.html`. Install tolerates individual failures (`Promise.allSettled`) and calls `skipWaiting()`; activate preserves `*-quran-audio`/`*-quran-text` across version bumps, prunes audio, deletes other stale caches, and calls `clients.claim()`.
+- `public/sw.js` is version `noor-v1.6.1` and owns seven caches: `app-shell`, `quran-text`, `quran-audio`, `api`, `static`, plus the unversioned `dhikr-library-v1` and `dhikr-media-v1`. The streamed-audio cache is capped at 500 entries. User-downloaded recitations live in separate `quran-audio-<reciter>` caches; user-downloaded Dhikr media lives in `dhikr-media-v1`; version bumps preserve both. The precache allowlist is exactly six URLs: `/`, `/manifest.json`, `/icons/icon-192.png`, `/icons/icon-512.png`, `/icons/apple-touch-icon.png`, `/offline.html`. Install tolerates individual failures (`Promise.allSettled`) and calls `skipWaiting()`; activate preserves `quran-audio-*`, `dhikr-library-v1` and `dhikr-media-v1` across version bumps, prunes audio, deletes other stale caches, and calls `clients.claim()`.
 - Fetch handling is GET-only: same-origin plus exactly four Quran origins (`api.alquran.cloud`, `cdn.islamic.network`, `api.quran.com`, `everyayah.com`). `/_next/webpack-hmr` and requests carrying `RSC: 1` are bypassed.
-- Strategies: navigation is network-first and honest about failure (it rethrows a real network error when `navigator.onLine` is true; offline falls back to a cached page, then `/offline.html`, then an inline 503). Quran audio is cache-first keyed by URL with the Range header stripped; Quran text and same-origin `/api/` are network-first; static assets are cache-first with background revalidation; remaining GETs are stale-while-revalidate.
-- **PII boundary**: the API cache allowlist is nine regexes: `^/api/prayer-times$`, `^/api/quran/`, `^/api/editions$`, `^/api/verse-of-the-day$`, `^/api/reciters$`, `^/api/islamic-events$`, `^/api/tajweed-rules$`, `^/api/prayer-methods$`, and `^/api/ebooks$` (catalog only). Everything else (auth, admin, bookmarks, collections, progress, prayer-log, dhikr, newsletter, contact, feedback, health) is network-only and returns `503 {"error":"offline"}` on failure. Responses are cached only when `ok`, not 204, and `Cache-Control` lacks `no-store` or `private`.
+- Strategies: navigation is network-first and honest about failure (it rethrows a real network error when `navigator.onLine` is true; offline falls back to a cached page, then `/offline.html`, then an inline 503). The public Dhikr page is the one deliberate `no-store` navigation exception so downloaded content stays usable offline. Quran audio is cache-first keyed by URL with the Range header stripped; Quran text and same-origin `/api/` are network-first; static assets are cache-first with background revalidation; remaining GETs are stale-while-revalidate.
+- **Dhikr offline:** `/api/dhikr/library` is snapshotted in `dhikr-library-v1` (network-first, cache fallback) despite its public `NO_STORE` header. `/api/dhikr/media/:id` is cache-first when the user downloaded that file into `dhikr-media-v1`; otherwise it is network-only. Downloads are initiated from the card control and can be removed from the same control.
+- **PII boundary**: the generic API cache allowlist is twelve regexes: `^/api/prayer-times$`, `^/api/quran/…` (multiple bounded paths), `^/api/editions$`, `^/api/verse-of-the-day$`, `^/api/reciters$`, `^/api/islamic-events$`, `^/api/tajweed-rules$`, `^/api/prayer-methods$`, and `^/api/ebooks$` (catalog only). `/api/dhikr/library` has its own public snapshot cache. Everything else (auth, admin, favorites, progress, bookmarks, collections, prayer-log, newsletter, contact, feedback, health) is network-only and returns `503 {"error":"offline"}` on failure. Responses are cached only when `ok`, not 204, and `Cache-Control` lacks `no-store` or `private` (except the explicit public Dhikr snapshot/page exceptions).
 - Registration (`src/components/pwa-register.tsx`): `/sw.js` with scope `/` and `updateViaCache: 'none'`, `reg.update()` every 30 minutes, hourly `sync-prayer-times` when supported, and one reload on `controllerchange`. Manifest: `start_url` `/en/prayer-times?utm_source=pwa`, `display: standalone`, window-controls-overlay first in `display_override`, theme `#059669`, background `#0c0a09`, 192/512 any plus maskable icons, and three shortcuts (prayer-times, quran, dhikr).
 
 ## 10. Deployment

@@ -891,6 +891,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `npm audit --omit=dev` and the runtime audit report **0 vulnerabilities**. Only ADR-gated majors remain outdated: `@types/node`, `framer-motion`, `prisma` (8 RC) and `typescript` (7 unsupported by typescript-eslint).
 - **Verification:** 1040 unit tests; lint/typecheck 0; Prisma generate and schema check clean; build `XFIvE_-kNPnnt3v2NLDMz`; Playwright **37/37**; bundle and asset budgets pass.
 
+### 2026-12-06 — Architecture documentation refresh
+
+- Updated `public/ARCHITECTURE.md` for the current system: 68 API routes, 27 Prisma models, the Dhikr content/collection/favorite/progress models, admin/public Dhikr endpoints, `DhikrView` and the Dhikr hooks, owner-scoped anonymous storage, and the `noor-v1.6.1` service worker with `dhikr-library-v1`/`dhikr-media-v1` offline caches.
+- Removed stale tasbeeh-counter and pre-library references.
+- Documentation-only change; no runtime or build impact.
+
 ---
 
 ## 11. Metrics and review cadence
