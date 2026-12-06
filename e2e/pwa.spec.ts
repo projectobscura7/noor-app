@@ -93,6 +93,29 @@ test('the bottom navigations compact in phone landscape', async ({ page }) => {
   await expect(quranNav.getByRole('button', { name: 'More' })).toBeVisible();
 });
 
+test('the install prompt follows the active locale', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __noorInstallPrompt: unknown }).__noorInstallPrompt = {
+      prompt: () => Promise.resolve(),
+      userChoice: Promise.resolve({ outcome: 'dismissed' }),
+    };
+  });
+
+  await page.goto('/ru', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('Установить Noor', { exact: true }).first()).toBeVisible({
+    timeout: 8_000,
+  });
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('noor:show-install-instructions'));
+  });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('Установить Noor', { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/Браузер может установить Noor как приложение/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Понятно' })).toBeVisible();
+});
+
 test('compact mobile controls meet 44px touch targets', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
 

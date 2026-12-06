@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Download, X, Share, ArrowUpRightFromSquare, Plus } from 'lucide-react';
+import { Download, X, Share, Plus } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from '@/components/ui/dialog';
@@ -16,6 +17,7 @@ import {
 } from '@/lib/pwa-install';
 
 export function InstallPrompt() {
+  const t = useTranslations('pwa');
   const [showPrompt, setShowPrompt] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [showInstallDialog, setShowInstallDialog] = useState(false);
@@ -108,23 +110,21 @@ export function InstallPrompt() {
               <Download className="w-5 h-5 text-primary-foreground" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold">Install Noor App</p>
+              <p className="text-sm font-semibold">{t('installPrompt')}</p>
               <p className="text-xs text-muted-foreground">
-                {onIOS
-                  ? 'Tap Install for step-by-step instructions'
-                  : 'Get quick access on your device'}
+                {onIOS ? t('installIosHint') : t('installDescription')}
               </p>
             </div>
             <button
               onClick={handleInstall}
               className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:bg-primary/90 transition-colors shrink-0"
             >
-              Install
+              {t('install')}
             </button>
             <button
               onClick={handleDismiss}
               className="p-1 text-muted-foreground hover:text-foreground shrink-0"
-              aria-label="Dismiss"
+              aria-label={t('dismiss')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -139,12 +139,10 @@ export function InstallPrompt() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Download className="w-4 h-4 text-emerald-500" />
-              {onIOS ? 'Install on iPhone / iPad' : 'Install Noor App'}
+              {onIOS ? t('iosTitle') : t('installPrompt')}
             </DialogTitle>
             <DialogDescription>
-              {onIOS
-                ? 'Follow these steps to add Noor to your Home Screen'
-                : 'Your browser can install Noor as an app. If the automatic prompt did not appear, use your browser menu:'}
+              {onIOS ? t('iosDescription') : t('desktopDescription')}
             </DialogDescription>
           </DialogHeader>
 
@@ -157,10 +155,10 @@ export function InstallPrompt() {
                 </div>
                 <div className="flex-1">
                   <p className="text-sm font-medium text-foreground">
-                    Tap the <span className="inline-flex items-center gap-1 align-middle">Share <ArrowUpRightFromSquare className="w-3.5 h-3.5" /></span> button
+                    {t('iosStep1Title')} <Share className="inline-block w-3.5 h-3.5 align-middle" />
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    It&apos;s at the bottom of Safari (the square with an arrow pointing up)
+                    {t('iosStep1Body')}
                   </p>
                 </div>
               </div>
@@ -172,10 +170,10 @@ export function InstallPrompt() {
                 </div>
                 <div className="flex-1">
                   <p className="text-sm font-medium text-foreground">
-                    Scroll down and tap <span className="inline-flex items-center gap-1 align-middle">&quot;Add to Home Screen&quot; <Plus className="w-3.5 h-3.5" /></span>
+                    {t('iosStep2Title')} <Plus className="inline-block w-3.5 h-3.5 align-middle" />
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    You may need to scroll the share sheet to find this option
+                    {t('iosStep2Body')}
                   </p>
                 </div>
               </div>
@@ -187,10 +185,10 @@ export function InstallPrompt() {
                 </div>
                 <div className="flex-1">
                   <p className="text-sm font-medium text-foreground">
-                    Tap &quot;Add&quot; to confirm
+                    {t('iosStep3Title')}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    The Noor app icon will appear on your Home Screen
+                    {t('iosStep3Body')}
                   </p>
                 </div>
               </div>
@@ -202,9 +200,9 @@ export function InstallPrompt() {
                   <span className="text-sm font-bold text-emerald-700 dark:text-emerald-300">1</span>
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-foreground">Chrome / Edge (desktop)</p>
+                  <p className="text-sm font-medium text-foreground">{t('desktopStep1Title')}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Click the install icon in the address bar, or open the ⋮ menu → &quot;Install Noor&quot; / &quot;Apps → Install this site as an app&quot;.
+                    {t('desktopStep1Body')}
                   </p>
                 </div>
               </div>
@@ -213,9 +211,9 @@ export function InstallPrompt() {
                   <span className="text-sm font-bold text-emerald-700 dark:text-emerald-300">2</span>
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-foreground">Android (Chrome)</p>
+                  <p className="text-sm font-medium text-foreground">{t('desktopStep2Title')}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Open the ⋮ menu → &quot;Add to Home screen&quot; → &quot;Install&quot;.
+                    {t('desktopStep2Body')}
                   </p>
                 </div>
               </div>
@@ -224,9 +222,9 @@ export function InstallPrompt() {
                   <span className="text-sm font-bold text-amber-700 dark:text-amber-300">!</span>
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-foreground">Nothing in the menu?</p>
+                  <p className="text-sm font-medium text-foreground">{t('desktopStep3Title')}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Installation requires HTTPS or localhost, and Firefox/Safari desktop do not offer it. Try Chrome or Edge, or open the site on your phone.
+                    {t('desktopStep3Body')}
                   </p>
                 </div>
               </div>
@@ -241,7 +239,7 @@ export function InstallPrompt() {
                 handleDismiss();
               }}
             >
-              Got it
+              {t('gotIt')}
             </Button>
           </div>
         </DialogContent>
