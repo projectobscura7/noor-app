@@ -115,10 +115,7 @@ export default function NoorShell() {
     icon: NAV_ICONS[item.id],
   }));
 
-  // Dhikr is reached from Settings rather than a tab, so keep the Settings
-  // item highlighted while it is open.
-  const isViewActive = (id: NoorViewType) =>
-    currentView === id || (id === 'more' && currentView === 'dhikr');
+  const isViewActive = (id: NoorViewType) => currentView === id;
 
   const handleNav = (view: NoorViewType) => {
     if (view === 'more') {

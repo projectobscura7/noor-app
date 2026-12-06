@@ -51,9 +51,10 @@ test('bottom navigation opens the selected section', async ({ page }) => {
   await expect(page).toHaveURL(/\/en\/qibla$/);
   await expect(page.getByText('Qibla Direction')).toBeVisible();
 
-  // Dhikr left the bottom nav for the Library; Settings keeps it reachable.
+  // Settings keeps its Dhikr shortcut, and Dhikr is also a first-class tab.
   await bottomNav.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: /^Dhikr/ }).click();
+  await expect(page.locator('main').getByRole('button', { name: /^Dhikr/ })).toBeVisible();
+  await bottomNav.getByRole('button', { name: 'Dhikr', exact: true }).click();
   await expect(page).toHaveURL(/\/en\/dhikr$/);
   await expect(page.getByRole('tab', { name: /Audio/ })).toBeVisible();
   await expect(page.getByText('SubhanAllah').first()).toBeVisible();

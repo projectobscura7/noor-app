@@ -7,11 +7,12 @@ import {
 } from '@/lib/app-navigation';
 
 describe('app navigation config', () => {
-  it('puts the Library in the bottom nav and keeps Dhikr as a deep link', () => {
+  it('keeps Dhikr and the Library in the bottom nav', () => {
     expect(APP_NAV_ITEMS.map((item) => item.id)).toEqual([
       'home',
       'quran',
       'ebooks',
+      'dhikr',
       'qibla',
       'calendar',
       'more',
