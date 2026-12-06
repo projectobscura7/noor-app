@@ -902,6 +902,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Removed the unused `useLocalDhikr` hook, `src/lib/dhikr-sync.ts` and their 18 tests (678 lines total). The legacy `/api/dhikr` session route and `DhikrSession` model remain for compatibility; nothing in the app imports the removed code.
 - **Verification:** 1022 unit tests; lint/typecheck 0; build `0fkY3gZKSCpY6LDuzAKMX`; Playwright **37/37**; coverage statements 82.87%, branches 77.48%, functions 80.66%, lines 85.34%.
 
+### 2026-12-06 — README/AGENTS refresh and branch cleanup
+
+- README now describes the Dhikr library (not the removed counter), splits website/app-shell locales correctly, refreshes the test count and CI gates, and fixes the TypeScript/“tajweed” copy.
+- AGENTS documents `npm run build:clean` as the Windows-safe dev/build path.
+- Deleted the 28 merged local feature branches; only `main` remains locally. Remote merged branches were left in place.
+- Documentation/housekeeping only; no runtime impact.
+
 ---
 
 ## 11. Metrics and review cadence

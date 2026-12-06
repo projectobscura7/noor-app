@@ -1,9 +1,10 @@
 # Noor — Your Complete Islamic Companion
 
 A production-grade Islamic web app + marketing **landing page** in one Next.js project:
-prayer times, Quran reader (audio, tajheed, tafsir, word-by-word), dhikr counter,
-Qibla compass, Hijri calendar, Islamic ebook library, blog/knowledge hub, user
-accounts, and a full admin panel. Installable as a PWA.
+prayer times, Quran reader (audio, tajweed, tafsir, word-by-word), an admin-managed
+dhikr library (audio, video, reading, collections, offline downloads), Qibla compass,
+Hijri calendar, Islamic ebook library, blog/knowledge hub, user accounts, and a full
+admin panel. Installable as a PWA.
 
 - **Landing page** — `/` (`src/components/landing/*`, rendered by `src/app/LandingPageClient.tsx`)
 - **Main app (PWA)** — `src/app/(app)/*` + locale routes `src/app/[locale]/*`
@@ -17,16 +18,16 @@ and [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md) (API-by-API security/perf a
 
 | Layer      | Tech |
 |------------|------|
-| Framework  | Next.js 16 (App Router, Turbopack, `output: "standalone"`), React 19, TypeScript 5.8 |
+| Framework  | Next.js 16 (App Router, Turbopack, `output: "standalone"`), React 19, TypeScript 5.9 |
 | Styling    | Tailwind CSS v4 + Radix UI + shadcn-style components, framer-motion |
 | Data       | PostgreSQL + Prisma 7 (`prisma/schema.prisma`), optional Upstash Redis (L2 cache/rate limit) |
 | Auth       | next-auth v4 + @auth/prisma-adapter |
-| i18n       | Custom zustand i18n (`src/lib/i18n`) + next-intl for `[locale]` routes — locales: `en, az, tr, ka, ar, ru` |
+| i18n       | Website: `en, ru, ar`; in-app shell: `en, az, tr, ka, ru` (custom zustand i18n + next-intl for website routes) |
 | State      | Zustand stores (`src/stores/`), TanStack Query |
 | Email      | Resend |
 | Observability | Sentry (`src/instrumentation*.ts`) |
-| Tests      | Vitest (720 unit/integration tests, pure backend logic, no real DB/network) |
-| CI         | GitHub Actions (`.github/workflows/ci.yml`) — lint, typecheck, test, build, Vercel deploy |
+| Tests      | Vitest (1,000+ unit/integration tests; 1022 current, no real DB/network) + Playwright E2E/a11y |
+| CI         | GitHub Actions (`.github/workflows/ci.yml`) — gitleaks, audits, lint, typecheck, tests+coverage, build, Lighthouse, E2E |
 
 ## Quick start (local)
 
