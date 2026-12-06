@@ -10,11 +10,19 @@ import {
 } from '@/lib/email-shared';
 import { createLogger } from '@/lib/logger';
 import { readJsonBody } from '@/lib/read-json';
+import { padAuthResponse } from '@/lib/auth-timing';
 
 const log = createLogger('auth/send-verification');
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
+  const startedAt = Date.now();
+  const response = await handleSendVerification(req);
+  await padAuthResponse(startedAt);
+  return response;
+}
+
+async function handleSendVerification(req: NextRequest) {
   try {
     const ip = getClientIp(req);
     if (!(await checkRateLimit(`verify:send:${ip}`, { limit: 3, windowMs: 60_000 }))) {
