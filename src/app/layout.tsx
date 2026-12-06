@@ -3,7 +3,6 @@ import { Geist, Geist_Mono, Amiri, Amiri_Quran } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { SessionProviderWrapper } from "@/components/auth/SessionProviderWrapper";
 import { PwaRegister } from "@/components/pwa-register";
-import { InstallPrompt } from "@/components/install-prompt";
 import Script from "next/script";
 import { HtmlDirSync } from "@/components/html-dir-sync";
 import { AnalyticsProvider } from "@/components/analytics-provider";
@@ -164,7 +163,6 @@ export default function RootLayout({
           <SessionProviderWrapper>
             <AnalyticsProvider>
               <PwaRegister />
-              <InstallPrompt />
               <HtmlDirSync />
               {children}
               <Toaster />

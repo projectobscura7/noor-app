@@ -956,6 +956,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Added an E2E check that representative mobile controls measure at least 44×44px.
 - **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `96jfC-j9qibIwk-QiR7ZI`; Playwright **45/45**.
 
+### 2026-12-06 — Install prompt localization
+
+- Moved `InstallPrompt` out of the unlocalized root layout and into `[locale]/layout`, inside `NextIntlClientProvider`.
+- Replaced every hardcoded banner/dialog string with `pwa.*` catalog keys: install/dismiss labels, iOS and desktop instructions, step titles/bodies, and confirmation.
+- Expanded the pwa catalogs in English, Russian, and Arabic; Russian previously had an untranslated pwa namespace.
+- Added an E2E test that loads `/ru`, adopts a captured install prompt, and asserts the Russian banner and manual-instructions dialog.
+- **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `kUWMcnWZKXWmsrkw_xEkI`; Playwright **46/46**.
+
 ---
 
 ## 11. Metrics and review cadence
