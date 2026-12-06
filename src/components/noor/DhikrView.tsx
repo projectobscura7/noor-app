@@ -428,12 +428,6 @@ export default function DhikrView() {
               </div>
             )}
 
-            {data?.source === 'fallback' && (
-              <div className="mb-4 rounded-xl border border-amber-200/70 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200">
-                {t('dhikr.fallbackNotice')}
-              </div>
-            )}
-
             {player.current && (
               <DhikrPlayer
                 current={player.current}

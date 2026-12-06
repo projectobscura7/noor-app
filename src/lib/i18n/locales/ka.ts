@@ -203,7 +203,6 @@ const ka: TranslationDict = {
     languageFilter: 'ენის ფილტრი',
     searchPlaceholder: 'მოძებნეთ აუდიოში, ვიდეოში და კითხვაში',
     searchResults: 'ძიების შედეგები',
-    fallbackNotice: 'სერვერის მიუწვდომლობისას ნაჩვენებია ჩაშენებული ზიქრის ბიბლიოთეკა.',
     nowPlaying: 'ახლა უკრავს',
     watch: 'ყურება',
     emptyAudio: 'აუდიო შინაარსი ჯერ არ არის.',

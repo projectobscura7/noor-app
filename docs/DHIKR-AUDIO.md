@@ -1,14 +1,14 @@
 # Dhikr audio
 
-The seven bundled adhkar recordings live in `public/audio/dhikr/` and are
-seeded as the initial Audio entries in the database migration. They also form
-the audio-only fallback used when the database is unavailable. Admin-uploaded
+The seven bundled adhkar recordings live in `public/audio/dhikr/` as reusable
+audio assets. They are no longer inserted as Dhikr content rows or used as a
+database fallback: the public library is entirely admin-managed. They remain
+available for admin-created entries and the E2E fixture. Admin-uploaded
 audio/video is stored separately under `DHIKR_MEDIA_DIR` (see
-`docs/DHIKR-ADMIN.md`); deleting a seeded row never deletes these bundled
-files.
+`docs/DHIKR-ADMIN.md`).
 
-Keeping the seed clips local means playback works without a third-party
-request and the CSP does not need another media host for them.
+Keeping the clips local means playback works without a third-party request and
+the CSP does not need another media host for them.
 
 ## Source
 
@@ -26,4 +26,4 @@ Upstream dataset: <https://github.com/rn0x/Adhkar-json> (read-only since 2023),
 derived from *Hisn al-Muslim*. Its README states that the files are free to use
 and carries no further stated licence; this source note is kept so the
 provenance is auditable. If the recordings are replaced with another reciter,
-update this table and the `src/lib/dhikr-content.ts` file names together.
+update this table and the E2E fixture media URL together.

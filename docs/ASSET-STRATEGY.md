@@ -22,7 +22,7 @@ Exceeding a budget fails CI. Raise a budget only with a deliberate reason and up
 
 - **`public/noor-app.zip`** powers the landing “Download ZIP” button and `/api/download-zip`. It is built from the git index by `scripts/create-zip.py`; CI verifies it is fresh. It must remain a tracked artifact until the download flow is replaced.
 - **`public/books/`** holds the bundled library PDFs served by the public Books screen. Their timestamped filenames let them be cached indefinitely.
-- **`public/audio/`** holds the seven seed adhkar MP3s used by the Dhikr fallback and seed rows.
+- **`public/audio/`** holds the seven bundled adhkar MP3s available to admin-created Dhikr entries and the E2E fixture; they are no longer auto-seeded into the library.
 - **`public/galaxy/`, `public/screenshots/`, `public/icons/`** are static visual assets.
 
 Admin-uploaded Dhikr media does **not** live here; it is stored through `DHIKR_MEDIA_DIR` (or Blob) and served by `/api/dhikr/media/:id`.

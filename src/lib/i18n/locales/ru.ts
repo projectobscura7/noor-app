@@ -203,7 +203,6 @@ const ru: TranslationDict = {
     languageFilter: 'Фильтр по языку',
     searchPlaceholder: 'Поиск по аудио, видео и текстам',
     searchResults: 'Результаты поиска',
-    fallbackNotice: 'Сервер недоступен — показана встроенная библиотека зикра.',
     nowPlaying: 'Сейчас играет',
     watch: 'Смотреть',
     emptyAudio: 'Аудио пока нет.',

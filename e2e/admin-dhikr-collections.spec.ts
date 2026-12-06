@@ -3,10 +3,10 @@ import { expect, test } from '@playwright/test';
 const PASSWORD = process.env.ADMIN_PASSWORD ?? 'e2e-admin-password-123';
 
 /**
- * Assigns a collection and the featured flag to the stable SubhanAllah seed,
- * verifies the public chips/rail, and restores the seed before finishing.
- * Editing an existing seed avoids adding a transient card that other
- * parallel Dhikr tests could pick as their "first" item.
+ * Assigns a collection and the featured flag to the stable E2E SubhanAllah
+ * fixture, verifies the public chips/rail, and restores it before finishing.
+ * Editing the fixture avoids adding a transient card that other parallel Dhikr
+ * tests could pick as their "first" item.
  */
 test('admin creates a collection, features content, and the public screen shows it', async ({
   page,

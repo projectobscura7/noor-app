@@ -93,13 +93,25 @@ try {
     db.dhikrSession.deleteMany({ where: { userId: user.id } }),
     db.dhikrFavorite.deleteMany({ where: { userId: user.id } }),
     db.dhikrProgress.deleteMany({ where: { userId: user.id } }),
-    // Admin-created Dhikr content is not user-scoped; clear it while preserving
-    // the seven seedKey rows inserted by the migration.
+    // Dhikr is admin-managed now; clear admin-created rows and install the
+    // single fixture the public/admin specs edit. This is E2E-only data.
     db.dhikrContent.deleteMany({ where: { seedKey: null } }),
-    // Reset curation on the seed rows; E2E admin tests may feature/assign them.
-    db.dhikrContent.updateMany({
-      where: { seedKey: { not: null } },
-      data: { featured: false, featuredOrder: null },
+    db.dhikrContent.create({
+      data: {
+        id: 'e2e-dhikr-subhanallah',
+        type: 'audio',
+        title: 'SubhanAllah',
+        language: 'ar',
+        arabic: 'سُبْحَانَ اللَّهِ',
+        transliteration: 'SubhanAllah',
+        translation: 'Glory be to Allah',
+        source: 'E2E fixture',
+        mediaUrl: '/audio/dhikr/subhanallah.mp3',
+        mimeType: 'audio/mpeg',
+        searchText: 'subhanallah سبحان الله glory be to allah e2e fixture',
+        published: true,
+        sortOrder: 0,
+      },
     }),
     // E2E-created collections are also global; the migration seeds none.
     db.dhikrCollection.deleteMany({}),

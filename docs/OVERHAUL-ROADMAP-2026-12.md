@@ -972,6 +972,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Updated the navigation unit test and smoke test to cover the direct Dhikr tab and the retained Settings shortcut.
 - **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `y5DNf21xSAIAU5HYi2Nod`; Playwright **46/46**.
 
+### 2026-12-06 — Remove static Dhikr content
+
+- Deleted the bundled `SEED_DHIKR_ITEMS` catalogue, the audio-only fallback, and the fallback notice. The public library now renders only admin-managed database rows.
+- `/api/dhikr/library` now returns `503` when the database is unavailable or the query fails, instead of serving static audio; the UI shows its normal error/empty state.
+- Added migration `20261206180000_remove_dhikr_seed_content` to delete the original seven `seedKey` rows from existing databases. The bundled `/audio/dhikr/*.mp3` files remain as reusable assets.
+- The E2E database now creates a single `SubhanAllah` fixture after migrations, so the admin/public specs no longer depend on production seed data.
+- Removed the duplicate seed/fallback unit tests and added API coverage for the 503 paths; refreshed Dhikr admin/audio/asset docs.
+- **Verification:** 1025 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `wnZi5kUmwyJNhNk9rgspZ`; Playwright **46/46**.
+
 ---
 
 ## 11. Metrics and review cadence

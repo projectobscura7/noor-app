@@ -58,11 +58,11 @@ Admin-uploaded audio/video cards expose a download button. Files are stored by t
 
 Downloads are user-initiated, request `navigator.storage.persist()` when available, and surface quota/network failures as a toast. Browser storage may still evict data under pressure. The cache survives service-worker version bumps and is not purged on sign-out, matching the Quran audio-download policy.
 
-## Seed data
+## Content ownership
 
-The migration seeds the seven existing adhkar recordings as audio entries with `seedKey` values and their bundled `/audio/dhikr/*.mp3` files. Those bundled files remain in the app and are never deleted by the admin delete action. The Read and Video sections start empty until an admin adds content.
+Dhikr is entirely admin-managed. The original seven seed rows were removed by migration `20261206180000_remove_dhikr_seed_content`; the bundled `/audio/dhikr/*.mp3` files remain as reusable assets for admin-created entries and the E2E fixture. The Audio, Video, and Read sections start empty until an admin adds content.
 
-When the database is unavailable, the public API returns the audio-only seed catalogue as a fallback so the existing recordings keep working. Admin-created content is never available without the database.
+When the database is unavailable, `/api/dhikr/library` returns `503` and the public screen shows its normal error/empty state. There is no bundled fallback catalogue, so the page never displays content that is not in the database.
 
 ## Search
 

@@ -203,7 +203,6 @@ const en: TranslationDict = {
     languageFilter: 'Filter by language',
     searchPlaceholder: 'Search audio, video and reading',
     searchResults: 'Search results',
-    fallbackNotice: 'Showing the built-in Dhikr library while the server is unavailable.',
     nowPlaying: 'Now playing',
     watch: 'Watch',
     emptyAudio: 'No audio content yet.',

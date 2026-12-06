@@ -203,7 +203,6 @@ const az: TranslationDict = {
     languageFilter: 'Dilə görə filter',
     searchPlaceholder: 'Audio, video və oxu məzmununda axtar',
     searchResults: 'Axtarış nəticələri',
-    fallbackNotice: 'Server əlçatan olmadıqda daxili Zikr kitabxanası göstərilir.',
     nowPlaying: 'İndi oxunur',
     watch: 'İzlə',
     emptyAudio: 'Hələ audio məzmun yoxdur.',

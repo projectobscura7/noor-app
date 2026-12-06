@@ -99,19 +99,19 @@ describe('public dhikr library', () => {
     expect(response.status).toBe(400);
   });
 
-  it('falls back to the seven bundled audio entries when the DB is unavailable', async () => {
+  it('returns 503 when the DB is unavailable instead of serving static content', async () => {
     vi.mocked(isDbAvailable).mockResolvedValue(false);
     const response = await GET(new NextRequest('http://localhost:3000/api/dhikr/library'));
-    const body = (await response.json()) as {
-      audio: unknown[];
-      video: unknown[];
-      text: unknown[];
-      source: string;
-    };
-    expect(body.source).toBe('fallback');
-    expect(body.audio).toHaveLength(7);
-    expect(body.video).toEqual([]);
-    expect(body.text).toEqual([]);
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({
+      error: 'Database not available',
+    });
+  });
+
+  it('returns 503 when the library query fails', async () => {
+    model.findMany.mockRejectedValueOnce(new Error('query failed'));
+    const response = await GET(new NextRequest('http://localhost:3000/api/dhikr/library'));
+    expect(response.status).toBe(503);
   });
 
   it('returns featured entries and collection summaries', async () => {
@@ -160,14 +160,12 @@ describe('public dhikr library', () => {
     expect(response.status).toBe(400);
   });
 
-  it('falls back to empty groups when a collection filter is active and the DB is down', async () => {
+  it('returns 503 for filtered reads when the DB is down', async () => {
     vi.mocked(isDbAvailable).mockResolvedValue(false);
     const response = await GET(
       new NextRequest('http://localhost:3000/api/dhikr/library?collection=c1')
     );
-    const body = (await response.json()) as { audio: unknown[]; source: string };
-    expect(body.source).toBe('fallback');
-    expect(body.audio).toEqual([]);
+    expect(response.status).toBe(503);
   });
 
   it('rate limits public reads', async () => {
