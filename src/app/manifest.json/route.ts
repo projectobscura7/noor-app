@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   const locale = localeFromAcceptLanguage(request.headers.get('accept-language'));
   return NextResponse.json(buildManifest(locale), {
     headers: {
-      'Cache-Control': 'public, max-age=3600',
+      'Cache-Control': 'no-cache',
       Vary: 'Accept-Language',
     },
   });
