@@ -34,7 +34,8 @@
   },
   "overrides": {
     "tinypool": "2.1.2",
-    "postcss": "8.5.32"
+    "postcss": "8.5.32",
+    "effect": "3.22.1"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
