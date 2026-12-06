@@ -941,6 +941,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Added a landscape E2E check that the compass is at most 240px wide, sits beside the details column, and does not overflow the viewport.
 - **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `3O9wnh58a_TxGZt033lGb`; Playwright **43/43**.
 
+### 2026-12-06 — Admin mobile drawer cleanup
+
+- Removed the mobile overlay/aside and `mobileOpen` prop from `AdminSidebar`; the component now renders either the desktop aside or, with `inline`, only its navigation content.
+- The admin `Sheet` now renders exactly one navigation surface inside its own overlay/focus trap. Selecting a section or Back closes the drawer; the Sheet's native close button handles dismissal.
+- Added a phone-width E2E test that the drawer contains one navigation, shows a Close control, and closes after selecting Media.
+- **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `AM4yN7Zmx2wx41rs6DWn_`; Playwright **44/44**.
+
 ---
 
 ## 11. Metrics and review cadence

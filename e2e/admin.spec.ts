@@ -32,6 +32,24 @@ test.describe('admin panel', () => {
     await expect(page.getByText(title)).toHaveCount(0);
   });
 
+  test('renders one mobile drawer navigation and closes after navigation', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/en/admin');
+    await page.locator('#password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(page.getByText('Content Items')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Menu' }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('navigation')).toHaveCount(1);
+    await expect(drawer.getByRole('button', { name: 'Close' })).toBeVisible();
+
+    await drawer.getByRole('button', { name: 'Media', exact: true }).click();
+    await expect(drawer).toBeHidden();
+    await expect(page.getByText('Drop files here or click to upload')).toBeVisible();
+  });
+
   test('signs in with the admin password, loads the dashboard and logs out', async ({ page }) => {
     await page.goto('/en/admin');
 

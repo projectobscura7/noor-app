@@ -88,24 +88,21 @@ export default function AdminPanel({ onBack }: AdminPanelProps) {
     <QueryClientProvider client={queryClient}>
     <div className="h-[100dvh] safe-area-page flex bg-stone-50 dark:bg-stone-950 overflow-hidden">
       {/* Desktop Sidebar */}
-      <AdminSidebar
-        onBack={onBack}
-        collapsed={!sidebarOpen}
-        mobileOpen={false}
-      />
+      <AdminSidebar onBack={onBack} collapsed={!sidebarOpen} />
 
       {/* Mobile Sidebar Sheet */}
       <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
         <SheetContent side="left" className="p-0 w-60 bg-stone-900 border-stone-700">
           <SheetTitle className="sr-only">Admin Navigation</SheetTitle>
-          <div onClick={() => setMobileMenuOpen(false)}>
-            <AdminSidebar
-              onBack={onBack}
-              collapsed={false}
-              mobileOpen={mobileMenuOpen}
-              onMobileClose={() => setMobileMenuOpen(false)}
-            />
-          </div>
+          <AdminSidebar
+            onBack={() => {
+              setMobileMenuOpen(false);
+              onBack();
+            }}
+            collapsed={false}
+            inline
+            onMobileClose={() => setMobileMenuOpen(false)}
+          />
         </SheetContent>
       </Sheet>
 
