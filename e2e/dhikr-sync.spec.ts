@@ -34,7 +34,7 @@ test('signed-in favorites and listening progress sync to the account', async ({ 
   await clearServerDhikrData(page);
   await page.evaluate(() => localStorage.removeItem('noor-dhikr-user'));
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('tab', { name: /Audio/ })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Filters' })).toBeVisible();
   const card = page.locator('article').filter({ hasText: 'SubhanAllah' }).first();
 
   try {

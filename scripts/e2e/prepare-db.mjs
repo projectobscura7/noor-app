@@ -93,8 +93,9 @@ try {
     db.dhikrSession.deleteMany({ where: { userId: user.id } }),
     db.dhikrFavorite.deleteMany({ where: { userId: user.id } }),
     db.dhikrProgress.deleteMany({ where: { userId: user.id } }),
-    // Dhikr is admin-managed now; clear admin-created rows and install the
-    // single fixture the public/admin specs edit. This is E2E-only data.
+    // Dhikr is admin-managed now; clear admin-created rows and install the two
+    // fixtures the public/admin specs edit (one audio/ar, one text/en, so the
+    // type and language filters are observable). This is E2E-only data.
     db.dhikrContent.deleteMany({ where: { seedKey: null } }),
     db.dhikrContent.create({
       data: {
@@ -111,6 +112,24 @@ try {
         searchText: 'subhanallah سبحان الله glory be to allah e2e fixture',
         published: true,
         sortOrder: 0,
+      },
+    }),
+    db.dhikrContent.create({
+      data: {
+        id: 'e2e-dhikr-test-dua',
+        type: 'text',
+        title: 'Test Dua',
+        language: 'en',
+        arabic: 'دُعَاء',
+        transliteration: 'Dua',
+        translation: 'Test supplication',
+        source: 'E2E fixture',
+        body: 'This is a test dua used by the end-to-end filter specs.',
+        searchText: 'test dua دعاء supplication e2e fixture',
+        featured: true,
+        featuredOrder: 0,
+        published: true,
+        sortOrder: 1,
       },
     }),
     // E2E-created collections are also global; the migration seeds none.

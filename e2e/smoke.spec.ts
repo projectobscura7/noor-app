@@ -56,7 +56,7 @@ test('bottom navigation opens the selected section', async ({ page }) => {
   await expect(page.locator('main').getByRole('button', { name: /^Dhikr/ })).toBeVisible();
   await bottomNav.getByRole('button', { name: 'Dhikr', exact: true }).click();
   await expect(page).toHaveURL(/\/en\/dhikr$/);
-  await expect(page.getByRole('tab', { name: /Audio/ })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Filters' })).toBeVisible();
   await expect(page.getByText('SubhanAllah').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Listen', exact: true }).first().click();
@@ -65,10 +65,16 @@ test('bottom navigation opens the selected section', async ({ page }) => {
     .poll(() => page.locator('audio').evaluate((element) => (element as HTMLAudioElement).src))
     .toContain('/audio/dhikr/');
 
-  await page.getByRole('tab', { name: /Read/ }).click();
-  await expect(page.getByText('No reading content yet.')).toBeVisible();
-  await page.getByRole('tab', { name: /Video/ }).click();
+  // The media-type filter replaces the old Audio/Video/Read tabs.
+  const typeFilter = page.getByRole('button', { name: /^Filter by type:/ });
+  await typeFilter.click();
+  await page.getByRole('menuitemradio', { name: /^Video/ }).click();
   await expect(page.getByText('No video content yet.')).toBeVisible();
+  await typeFilter.click();
+  await page.getByRole('menuitemradio', { name: /^Read/ }).click();
+  await expect(page.getByText('Test Dua').first()).toBeVisible();
+  await typeFilter.click();
+  await page.getByRole('menuitemradio', { name: /^All types/ }).click();
 
   await page.getByPlaceholder('Search audio, video and reading').fill('SubhanAllah');
   await expect(page.getByText('Search results')).toBeVisible();
@@ -98,7 +104,7 @@ test('restores the persisted in-app locale without a hydration mismatch', async 
   await expect(page.getByText('Bugünkü Namaz Vakitleri', { exact: true }).first()).toBeVisible();
 
   await page.goto('/en/dhikr');
-  await expect(page.getByRole('tab', { name: /Ses/ }).first()).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Filtreler' })).toBeVisible();
   await expect(
     page.getByPlaceholder('Ses, video ve okuma içeriğinde ara')
   ).toBeVisible();

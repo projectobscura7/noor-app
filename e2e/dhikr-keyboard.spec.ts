@@ -9,26 +9,37 @@ import { expect, test } from '@playwright/test';
 test('Dhikr filters and player are keyboard operable', async ({ page }) => {
   await page.goto('/en/dhikr', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
-  await expect(page.getByRole('tab', { name: /Audio/ })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Filters' })).toBeVisible();
 
-  const audioTab = page.getByRole('tab', { name: /Audio/ });
-  const videoTab = page.getByRole('tab', { name: /Video/ });
-  await audioTab.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(videoTab).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('ArrowLeft');
-  await expect(audioTab).toHaveAttribute('aria-selected', 'true');
-  console.log('PASS tabs respond to arrow keys');
-
-  const arabic = page.getByRole('button', { name: 'Arabic', exact: true });
-  const allLanguages = page.getByRole('button', { name: 'All languages', exact: true });
-  await arabic.focus();
-  await page.keyboard.press('Space');
-  await expect(arabic).toHaveAttribute('aria-pressed', 'true');
-  await allLanguages.focus();
+  const languageTrigger = page.getByRole('button', { name: /^Filter by language:/ });
+  await languageTrigger.focus();
   await page.keyboard.press('Enter');
-  await expect(allLanguages).toHaveAttribute('aria-pressed', 'true');
-  console.log('PASS language chips are keyboard operable');
+  const allLanguages = page.getByRole('menuitemradio', { name: 'All languages' });
+  const arabic = page.getByRole('menuitemradio', { name: 'Arabic' });
+  await expect(allLanguages).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(arabic).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(languageTrigger).toBeFocused();
+  await expect(languageTrigger).toHaveAccessibleName(/Arabic/);
+  console.log('PASS language menu is keyboard operable and restores focus');
+
+  await page.keyboard.press('Enter');
+  await expect(allLanguages).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(languageTrigger).toHaveAccessibleName(/All languages/);
+
+  const typeTrigger = page.getByRole('button', { name: /^Filter by type:/ });
+  await typeTrigger.focus();
+  await page.keyboard.press('Enter');
+  const allTypes = page.getByRole('menuitemradio', { name: /^All types/ });
+  const audioOption = page.getByRole('menuitemradio', { name: /^Audio/ });
+  await expect(allTypes).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(audioOption).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(typeTrigger).toBeFocused();
+  console.log('PASS type menu closes with Escape and restores focus');
 
   const card = page.locator('article').filter({ hasText: 'SubhanAllah' }).first();
   const addFavorite = card.getByRole('button', { name: 'Add to favorites' });

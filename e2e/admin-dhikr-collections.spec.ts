@@ -53,10 +53,24 @@ test('admin creates a collection, features content, and the public screen shows 
 
     await page.goto('/en/dhikr', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('Featured', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText(collectionName, { exact: true }).first()).toBeVisible();
     await expect(
       page.locator('article').filter({ hasText: 'SubhanAllah' }).first()
     ).toBeVisible();
+
+    // Collections are surfaced publicly as the Category filter.
+    const categoryTrigger = page.getByRole('button', { name: /^Filter by category:/ });
+    await expect(categoryTrigger).toBeVisible();
+    await categoryTrigger.click();
+    const categoryOption = page.getByRole('menuitemradio', {
+      name: new RegExp(`^${collectionName}`),
+    });
+    await expect(categoryOption).toBeVisible();
+    await categoryOption.click();
+    await expect(categoryTrigger).toHaveAccessibleName(new RegExp(collectionName));
+    await expect(
+      page.locator('article').filter({ hasText: 'SubhanAllah' }).first()
+    ).toBeVisible();
+    await expect(page.locator('article').filter({ hasText: 'Test Dua' })).toHaveCount(0);
   } finally {
     await page.goto('/en/admin');
     await page.getByRole('button', { name: 'Dhikr', exact: true }).click();
