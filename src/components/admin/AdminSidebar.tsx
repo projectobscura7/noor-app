@@ -9,7 +9,6 @@ import {
   Eye,
   ArrowLeft,
   MoonStar,
-  X,
   Users,
   Activity,
   Hand,
@@ -32,11 +31,17 @@ const NAV_ITEMS = [
 interface AdminSidebarProps {
   onBack: () => void;
   collapsed?: boolean;
-  mobileOpen?: boolean;
+  /** Render only the navigation content (for the mobile Sheet). */
+  inline?: boolean;
   onMobileClose?: () => void;
 }
 
-export default function AdminSidebar({ onBack, collapsed, mobileOpen, onMobileClose }: AdminSidebarProps) {
+export default function AdminSidebar({
+  onBack,
+  collapsed,
+  inline = false,
+  onMobileClose,
+}: AdminSidebarProps) {
   const activeSection = useAdminStore((s) => s.activeSection);
   const setActiveSection = useAdminStore((s) => s.setActiveSection);
 
@@ -63,16 +68,6 @@ export default function AdminSidebar({ onBack, collapsed, mobileOpen, onMobileCl
           >
             Noor Admin
           </motion.span>
-        )}
-        {mobileOpen && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="ml-auto h-8 w-8 text-stone-400 hover:text-white hover:bg-stone-700/50"
-            onClick={onMobileClose}
-          >
-            <X className="w-4 h-4" />
-          </Button>
         )}
       </div>
 
@@ -126,33 +121,21 @@ export default function AdminSidebar({ onBack, collapsed, mobileOpen, onMobileCl
     </div>
   );
 
-  return (
-    <>
-      {/* Desktop sidebar */}
-      <aside
-        className={cn(
-          'hidden lg:flex flex-col bg-stone-900 shrink-0 transition-all duration-300',
-          collapsed ? 'w-[68px]' : 'w-60'
-        )}
-      >
-        {sidebarContent}
-      </aside>
+  // The mobile drawer supplies its own Sheet overlay/focus trap; rendering
+  // this content inline avoids a second fixed overlay and nav surface nested
+  // inside the transformed Sheet.
+  if (inline) {
+    return <>{sidebarContent}</>;
+  }
 
-      {/* Mobile overlay */}
-      {mobileOpen && (
-        <>
-          <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={onMobileClose} />
-          <motion.aside
-            initial={{ x: -280 }}
-            animate={{ x: 0 }}
-            exit={{ x: -280 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed left-0 top-0 bottom-0 z-50 w-60 bg-stone-900 lg:hidden"
-          >
-            {sidebarContent}
-          </motion.aside>
-        </>
+  return (
+    <aside
+      className={cn(
+        'hidden lg:flex flex-col bg-stone-900 shrink-0 transition-all duration-300',
+        collapsed ? 'w-[68px]' : 'w-60'
       )}
-    </>
+    >
+      {sidebarContent}
+    </aside>
   );
 }
