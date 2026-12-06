@@ -836,6 +836,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - The test waits for media metadata before keyboard seeking, avoiding a production-build race where seeking was ignored before duration was known.
 - **Verification:** 1028 unit tests; lint/typecheck 0; build `y7InOEF2Y-TlIABPsJAa_`; Playwright **37/37**; bundle budget OK.
 
+### 2026-12-06 — API route contract coverage completed
+
+- Added direct contract tests for the three remaining route files:
+  - admin logout clears the HttpOnly `noor_admin_session` cookie;
+  - `analytics-enabled` returns the opt-in state with a short public CDN cache and fails closed;
+  - the NextAuth catch-all exports the same handler for GET and POST.
+- An inventory check now shows **68/68 API route files** imported by at least one test.
+- **Verification:** 1032 unit tests; lint/typecheck 0; build `QfiNR5h7SD1WQrYLf-GxG`; Playwright **37/37**; bundle budget OK.
+
 ---
 
 ## 11. Metrics and review cadence
