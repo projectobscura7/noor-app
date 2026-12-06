@@ -885,6 +885,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Extended the Vitest include to `.test.tsx` and added React Testing Library coverage for `DhikrDownloadButton`: download, remove, failure toast/idle recovery and the null render for bundled seed media.
 - **Verification:** 1040 unit tests; lint/typecheck 0; build `xGZX1Jc-wlfNhzwdbA9dk`; Playwright **37/37**.
 
+### 2026-12-06 — Patch-level dependency refresh
+
+- Ran `npm update`: 15 added, 18 removed and 75 changed packages within existing semver ranges; the `effect@3.22.1` override remains in force.
+- `npm audit --omit=dev` and the runtime audit report **0 vulnerabilities**. Only ADR-gated majors remain outdated: `@types/node`, `framer-motion`, `prisma` (8 RC) and `typescript` (7 unsupported by typescript-eslint).
+- **Verification:** 1040 unit tests; lint/typecheck 0; Prisma generate and schema check clean; build `XFIvE_-kNPnnt3v2NLDMz`; Playwright **37/37**; bundle and asset budgets pass.
+
 ---
 
 ## 11. Metrics and review cadence
