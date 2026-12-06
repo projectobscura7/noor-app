@@ -73,6 +73,7 @@ OAuth (`GOOGLE_*`/`GITHUB_*`), `UPSTASH_REDIS_REST_URL/TOKEN` (caching + rate li
 |---------|--------------|
 | `npm run dev` | Dev server on :3000 |
 | `npm run build` | Production build (standalone output) |
+| `npm run build:clean` | Stop the dev server, clear `.next`, then build (Windows-safe) |
 | `npm run start` | Run the standalone production server |
 | `npm run lint` / `lint:fix` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` (has a baseline: `scripts/typecheck-baseline.json` — reduce, never increase) |
@@ -82,9 +83,11 @@ OAuth (`GOOGLE_*`/`GITHUB_*`), `UPSTASH_REDIS_REST_URL/TOKEN` (caching + rate li
 | `npm run lint:baseline` / `typecheck:baseline` | Regression gates against the recorded baselines (both at 0) |
 | `npm run verify:live` | Live route sweep against a running server (default `http://localhost:3000`) |
 | `npm run check:bundle` | JS bundle budget gate — run after `npm run build` |
+| `npm run check:assets` | Large-asset budget gate (books, ZIP, audio, images) |
 | `npm run audit:runtime` | Fail if a high/critical advisory affects a package imported by runtime source |
 | `npm run db:migrate` | Create/apply dev migrations |
 | `npm run db:migrate:deploy` | Apply migrations in production/CI |
+| `npm run db:check-schema` | Fail if migrations and `schema.prisma` drift |
 | `npm run db:push` | Push schema without migration files |
 | `npm run db:seed` | Seed content (`src/lib/postgres-migration.ts`) |
 | `npm run db:reset` | Reset DB (destroys data) |

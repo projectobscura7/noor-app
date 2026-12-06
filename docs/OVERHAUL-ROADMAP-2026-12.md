@@ -50,7 +50,7 @@ This roadmap therefore upgrades the brief into a **staged hardening and polish p
 | Coverage | `npm run test:coverage` | ✅ statements 83.29 / branches 78.26 / functions 78.89 / lines 85.56; floors 78/73/73/80 |
 | Build | `npm run build` | ✅ passes after clearing the stale `.next` junctions (BUILD_ID `kzdCK618QEkg7L1vOVkyE`) |
 | Bundle budget | `npm run check:bundle` | ✅ 4,013 KiB / 4,688 KiB (99 chunks) |
-| Lighthouse | CI (`npx @lhci/cli@0.16.1 autorun`) | Warn-level categories + LCP/CLS/TBT thresholds; first CI run pending |
+| Lighthouse | CI (`npx @lhci/cli@0.16.1 autorun`) | Warn-level categories + LCP/CLS/TBT thresholds; runs in the CI build job |
 | Secret scan | CI (`gitleaks detect --no-git`) | ✅ clean locally with `.gitleaks.toml` (generated artefacts/test fixtures allowlisted) |
 | E2E smoke + a11y | `npm run e2e` (Playwright + axe) | ✅ 29/29 pass (9 route/locale + 7 axe + 4 authenticated + 9 RTL) against the standalone build |
 | Live sweep | `npm run verify:live` (needs a server) | Run after Phase 1 |
@@ -92,7 +92,7 @@ Findings are merged into the register in §8. A finding is only accepted with a 
 ### 3.1 Genuine strengths (protect these)
 
 - **Security architecture:** `next-auth` sessions with async scrypt hashing, timing-equalized login, HMAC admin tokens, rate limiting (L1 in-process → L2 Upstash), URL allowlists for SSRF, storage containment, CSP/security headers, startup env validation.
-- **Data layer:** PostgreSQL + Prisma 7 driver adapter, per-user scoping, offline-first local persistence with authenticated Quran sync (prayer/dhikr sync pending, COR-05), DB-first content with static fallback.
+- **Data layer:** PostgreSQL + Prisma 7 driver adapter, per-user scoping, offline-first local persistence with authenticated sync for Quran, prayer logs, dhikr sessions, read history, favorites and Dhikr progress, DB-first content with static fallback.
 - **Performance foundations:** LRU + Redis cache with stampede collapsing, streaming proxies, `maxDuration` on routes, CDN cache headers.
 - **Quality infrastructure:** strict TypeScript with zero-error baselines, 720 tests, CI (lint → typecheck → tests with coverage → build → Lighthouse → E2E), structured JSON logging with request IDs.
 - **Design foundations:** OKLCH token system with light/dark variants, Geist + Amiri fonts, Radix primitives, PWA shell, responsive landing.
@@ -197,7 +197,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | COR-01/02/03/04/15 | Fix verified correctness defects (timezone countdown, bookmark duplication, method codes, newsletter 404, blog ISR) | per finding | One regression test per fix | ✅ Done |
 | DATA-03 | Lazy-seed catalogs with static fallback; never cache an empty list | four catalog routes | Empty DB serves static data; tests updated | ✅ Done |
 | OPS-02 | Add secret scan (gitleaks) + runtime audit + coverage + Lighthouse/bundle budgets + E2E | `.github/workflows/ci.yml` | Secret scan, runtime audit, coverage floors, bundle budget, Lighthouse and Playwright smoke all gate CI | ✅ Done |
-| OPS-01 | Document the Windows Prisma build lock and add a clean-build script | scripts, README | `npm run build:clean` works from PowerShell | Planned |
+| OPS-01 | Document the Windows Prisma build lock and add a clean-build script | scripts, README | `npm run build:clean` works from PowerShell | ✅ Done |
 
 **Session result:** the verified P0/P1 set is fixed or mitigated; 653 tests pass; lint/typecheck 0. The remaining Phase 1 items require approval (history rewrite) or a dependency/CI window.
 
@@ -393,13 +393,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 
 | ID | Sev | Finding | Evidence | Status / next |
 |---|---|---|---|---|
-| OPS-01 | Medium | Windows Prisma DLL lock blocks local production builds while the dev server runs | AGENTS.md, observed EPERM | **Mitigated** — documented; clean-build script pending |
+| OPS-01 | Medium | Windows Prisma DLL lock blocks local production builds while the dev server runs | AGENTS.md, observed EPERM | **Fixed** — `npm run build:clean` refuses while port 3000 is occupied, clears `.next`, then builds |
 | OPS-02 | Medium | No coverage threshold, E2E, Lighthouse, secret-scan or runtime-audit gates | CI | **Fixed** — committed-secret/database guard, index assertion, bundle budget, Lighthouse, gitleaks, coverage floors, runtime audit and Playwright smoke are wired into CI |
 | OPS-03 | Low | `start` script used POSIX-only `NODE_ENV=...` (fails in PowerShell) | `package.json` | **Fixed** |
 | OPS-04 | Low | README/AGENTS drift (Prisma 6, 523 tests, `master`, Node 22+) | docs | **Fixed** |
 | OPS-05 | Low | Live sweep expected a JSON admin token after auth moved to an HttpOnly cookie | `scripts/verify-phase-d.js` | **Fixed** — cookie round-trip; 35/37 checks pass (2 environment failures) |
 
 ### 8.8 Top 10 next actions
+
+> Historical snapshot from the start of the overhaul. The execution log in §10 is the current source of truth; several items below are now complete.
 
 1. **Approve and execute the git-history purge** (`prisma/prisma/dev.db`) and rotate every secret that lived in `.env`; gitleaks and the runtime audit now gate CI.
 2. ~~Per-user sync~~ — shipped: Quran bookmarks/collections/lastRead, prayer logs, dhikr sessions, bulk read history, the anonymous→account claim and cross-device deletion/conflict timestamps.
@@ -864,6 +866,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Added `npm run check:assets` with budgets for books (48 MiB), ZIP (40 MiB), audio (10 MiB), galaxy/screenshots (5 MiB), icons/PDF worker (2 MiB); wired into the CI lint job.
 - Documented the rationale and future object-storage path in `docs/ASSET-STRATEGY.md`.
 - **Verification:** 1034 unit tests; lint/typecheck 0; build `GR-QAF8FycRDpz2WYgdNQ`; Playwright **37/37**; asset budgets pass; production headers verified for audio, PDF, icon and service worker.
+
+### 2026-12-06 — Low-priority DX and documentation cleanup
+
+- Added `npm run build:clean`: refuses while port 3000 is occupied, clears `.next`, then runs the production build. Closes the remaining OPS-01 follow-up.
+- Updated the README scripts table with `build:clean`, `check:assets` and `db:check-schema`.
+- Corrected stale roadmap statements about sync, Lighthouse and the historical top-actions snapshot.
+- **Verification:** 1034 unit tests; lint/typecheck 0; clean build `C5wC4SedeZ0fQcwoXRrUS`; Playwright **37/37**.
 
 ---
 
