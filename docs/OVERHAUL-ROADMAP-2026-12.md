@@ -897,6 +897,11 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Removed stale tasbeeh-counter and pre-library references.
 - Documentation-only change; no runtime or build impact.
 
+### 2026-12-06 — Remove dead Dhikr-session sync code
+
+- Removed the unused `useLocalDhikr` hook, `src/lib/dhikr-sync.ts` and their 18 tests (678 lines total). The legacy `/api/dhikr` session route and `DhikrSession` model remain for compatibility; nothing in the app imports the removed code.
+- **Verification:** 1022 unit tests; lint/typecheck 0; build `0fkY3gZKSCpY6LDuzAKMX`; Playwright **37/37**; coverage statements 82.87%, branches 77.48%, functions 80.66%, lines 85.34%.
+
 ---
 
 ## 11. Metrics and review cadence
