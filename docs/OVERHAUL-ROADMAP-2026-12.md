@@ -187,7 +187,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | ID | Task | Files | Acceptance | Status |
 |---|---|---|---|---|
 | SEC-05 | Purge `prisma/prisma/dev.db` blobs from git history; rotate all secrets that ever lived in `.env` | git history, ops runbook | `git rev-list --objects --all` has no `*.db`; old credentials invalid | **Needs approval** |
-| SEC-14 | Safe dependency refresh: cross-spawn ≥ 7.1.2, glob/minimatch in-range fixes; evaluate `effect` override | `package.json`, lockfile | `npm audit` dev tree clean or documented exceptions; `prisma generate` + CI pass | Planned |
+| SEC-14 | Safe dependency refresh: cross-spawn ≥ 7.1.2, glob/minimatch in-range fixes; evaluate `effect` override | `package.json`, lockfile | `npm audit` dev tree clean or documented exceptions; `prisma generate` + CI pass | ✅ Done — `effect@3.22.1` override; audit clean |
 | SEC-01 | Validate every `callbackUrl`/redirect sink through one helper | auth forms | Unit tests cover absolute/protocol-relative/backslash payloads | ✅ Done |
 | SEC-02/03 | Close account pre-hijacking; fix OAuth session identity | register route, auth callbacks | Regression test proves the stored hash is replaced and `user.id` stays the DB id | ✅ Done |
 | SEC-04/09 | Rate-limit heavy public endpoints; reduce audio-bundle concurrency | audio, ZIP, prayer-times, search | 429 under load; peak memory bounded | ✅ Mitigated |
@@ -304,7 +304,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | SEC-11 | Low | Missing `TRUSTED_PROXY_COUNT` fails open to one global bucket (login lockout) | `rate-limit.ts:84-93`, `env.ts:153-159` | **Fixed** — production startup now requires `TRUSTED_PROXY_COUNT` outside Vercel; `.env.example`, CI and the E2E harness set it |
 | SEC-12 | Low | CSP allows `unsafe-inline` scripts (no nonce); defense-in-depth only today | `csp.ts:18-28` | **Deferred** — see ADR-0001: nonces require dynamic rendering and would reverse the static-render performance slice |
 | SEC-13 | Low | Account enumeration/timing differences in register/send-verification/forgot-password | auth routes | **Partially fixed** (register no longer echoes id/name); timing follow-up |
-| SEC-14 | Low | 12 dependency advisories (1 critical, 4 high) — all dev/build tooling, none runtime-reachable | `npm audit` | **Accepted** with monitoring; safe in-range updates planned |
+| SEC-14 | Low | 12 dependency advisories (1 critical, 4 high) — all dev/build tooling, none runtime-reachable | `npm audit` | **Fixed** — in-range updates plus an `effect@3.22.1` override for Prisma's build tooling; `npm audit --omit=dev` now reports 0 vulnerabilities |
 | SEC-15 | Low | Sentry replay configured unmasked (currently inert because the DSN is not exposed to the client) | `instrumentation-client.ts` | **Fixed** — replay now uses Sentry's privacy defaults (mask text/media); session replay still defaults to 0 and the DSN remains inert until explicitly enabled |
 
 ### 8.2 Correctness & data integrity
@@ -844,6 +844,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
   - the NextAuth catch-all exports the same handler for GET and POST.
 - An inventory check now shows **68/68 API route files** imported by at least one test.
 - **Verification:** 1032 unit tests; lint/typecheck 0; build `QfiNR5h7SD1WQrYLf-GxG`; Playwright **37/37**; bundle budget OK.
+
+### 2026-12-06 — Dependency advisory cleanup
+
+- Added a root `effect@3.22.1` override for Prisma's config tooling, clearing the three high-severity ReDoS advisories that remained in `npm audit --omit=dev`.
+- Verified `prisma generate`, `db:check-schema`, lint/typecheck/tests, production build and E2E with the override.
+- **Verification:** `npm audit --omit=dev` reports **0 vulnerabilities**; 1032 unit tests; build `Z85ZW57V8y40DDrDcc8p4`; Playwright **37/37**; bundle budget OK.
 
 ---
 
