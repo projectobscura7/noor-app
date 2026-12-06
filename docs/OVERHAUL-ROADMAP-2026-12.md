@@ -851,6 +851,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Verified `prisma generate`, `db:check-schema`, lint/typecheck/tests, production build and E2E with the override.
 - **Verification:** `npm audit --omit=dev` reports **0 vulnerabilities**; 1032 unit tests; build `Z85ZW57V8y40DDrDcc8p4`; Playwright **37/37**; bundle budget OK.
 
+### 2026-12-06 — Locale manifest alignment
+
+- Removed the unreachable website catalogs `src/messages/{az,ka,tr}.json` and the one-off `scripts/i18n-fill-missing.mjs`.
+- Added `locale-manifest.test.ts`: website message files must exactly match `routing.locales` (`en/ru/ar`), and app-shell dictionaries must exactly match `LOCALES` (`en/az/tr/ka/ru`).
+- The website and app-shell locale sets remain intentionally different; each system now has one enforced manifest so neither can drift silently.
+- **Verification:** 1034 unit tests; lint/typecheck 0; build `QsYrRQAbLsbOjZCm3ceQs`; Playwright **37/37**; bundle budget OK.
+
 ---
 
 ## 11. Metrics and review cadence
