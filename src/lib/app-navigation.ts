@@ -41,10 +41,9 @@ export const APP_ROUTES = [
   { view: 'home', path: '/prayer-times', labelKey: 'nav.home', inNav: true },
   { view: 'quran', path: '/quran', labelKey: 'nav.quran', inNav: true },
   { view: 'ebooks', path: '/ebooks', labelKey: 'nav.books', inNav: true },
+  { view: 'dhikr', path: '/dhikr', labelKey: 'nav.dhikr', inNav: true },
   { view: 'qibla', path: '/qibla', labelKey: 'nav.qibla', inNav: true },
   { view: 'calendar', path: '/calendar', labelKey: 'nav.calendar', inNav: true },
-  // Deep link only: the bottom nav gives its slot to the Library.
-  { view: 'dhikr', path: '/dhikr', labelKey: 'nav.dhikr', inNav: false },
 ] as const satisfies readonly AppRoute[];
 
 /** Bottom-nav order (plus the settings panel, which has no route). */

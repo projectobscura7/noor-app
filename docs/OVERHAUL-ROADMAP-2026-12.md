@@ -964,6 +964,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Added an E2E test that loads `/ru`, adopts a captured install prompt, and asserts the Russian banner and manual-instructions dialog.
 - **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `kUWMcnWZKXWmsrkw_xEkI`; Playwright **46/46**.
 
+### 2026-12-06 — Dhikr returns to the navigation
+
+- `APP_ROUTES` now marks Dhikr `inNav: true` and orders it after Library, so it appears in both the mobile bottom nav and desktop sidebar alongside Qibla and Calendar.
+- Removed the old active-state special case that highlighted Settings whenever Dhikr was open; the Dhikr tab now owns its active state.
+- The Settings Dhikr shortcut remains as a second entry point.
+- Updated the navigation unit test and smoke test to cover the direct Dhikr tab and the retained Settings shortcut.
+- **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `y5DNf21xSAIAU5HYi2Nod`; Playwright **46/46**.
+
 ---
 
 ## 11. Metrics and review cadence
