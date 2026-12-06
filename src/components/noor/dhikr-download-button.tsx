@@ -72,7 +72,7 @@ export function DhikrDownloadButton({
     <Button
       size="icon"
       variant="outline"
-      className="h-8 w-8"
+      className="h-8 w-8 touch-target"
       aria-label={label}
       title={label}
       disabled={busy}

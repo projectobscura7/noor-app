@@ -194,7 +194,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2 text-[10px] opacity-60 group-hover:opacity-100 transition-opacity"
+                  className="h-7 px-2 text-[10px] opacity-60 group-hover:opacity-100 transition-opacity touch-target"
                   onClick={() => handleDownloadTranslation(translOpt.id)}
                   disabled={!isOnline}
                 >
@@ -208,7 +208,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
       {translationCacheInfo.entries > 0 && (
         <button
           onClick={async () => { await clearCache(); await refreshTranslationCache(); toast.success('Cache cleared'); }}
-          className="w-full flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground hover:text-destructive py-1.5 transition-colors"
+          className="w-full flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground hover:text-destructive py-1.5 transition-colors touch-target"
         >
           <Trash2 className="w-3 h-3" /> {t('settings.clearAll')}
         </button>
@@ -249,7 +249,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
           <Button
             variant="outline"
             size="sm"
-            className="flex-1 h-8 text-xs gap-1.5"
+            className="flex-1 h-8 text-xs gap-1.5 touch-target"
             onClick={handleDownloadFullAudio}
             disabled={isDownloadingAudio || !isOnline}
           >
@@ -264,7 +264,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
             <Button
               variant="outline"
               size="sm"
-              className="h-8 text-xs gap-1.5 text-destructive hover:text-destructive"
+              className="h-8 text-xs gap-1.5 text-destructive hover:text-destructive touch-target"
               onClick={async () => { await deleteAllAudio(quranSettings.selectedReciter); await refreshAudioCache(); toast.success('Audio cache cleared'); }}
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -769,7 +769,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
                   <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t('settings.audioSettings')}</Label>
                 </div>
                 <Select value={quranSettings.selectedReciter} onValueChange={(v) => updateQuranSettings({ selectedReciter: v })}>
-                  <SelectTrigger className="h-8 text-xs">
+                  <SelectTrigger className="h-8 text-xs touch-target">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -860,7 +860,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
                       updateQuranSettings({ selectedTranslations: [...quranSettings.selectedTranslations, v] });
                     }
                   }}>
-                    <SelectTrigger className="w-full h-7 text-[11px] mt-1">
+                    <SelectTrigger className="w-full h-7 text-[11px] mt-1 touch-target">
                       <SelectValue placeholder={t('quran.addTranslation')} />
                     </SelectTrigger>
                     <SelectContent>

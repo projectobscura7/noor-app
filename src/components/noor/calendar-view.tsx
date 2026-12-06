@@ -216,7 +216,7 @@ export default function CalendarView() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 shrink-0"
+                className="h-8 w-8 shrink-0 touch-target"
                 onClick={() => goToMonth(-1)}
                 aria-label={t('common.previous')}
               >
@@ -227,13 +227,13 @@ export default function CalendarView() {
                 <p className="truncate text-[10px] font-medium text-primary sm:text-[11px]">{hijriSpan}</p>
               </div>
               <div className="flex shrink-0 items-center gap-0.5">
-                <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" onClick={goToToday}>
+                <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px] touch-target" onClick={goToToday}>
                   {t('calendar.today')}
                 </Button>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8"
+                  className="h-8 w-8 touch-target"
                   onClick={() => goToMonth(1)}
                   aria-label={t('common.next')}
                 >

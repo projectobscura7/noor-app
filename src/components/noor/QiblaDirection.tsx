@@ -242,7 +242,7 @@ export default function QiblaDirection() {
               </span>
 
               {status === 'idle' && (
-                <Button variant="outline" size="sm" onClick={() => void enable()}>
+                <Button variant="outline" size="sm" className="touch-target" onClick={() => void enable()}>
                   <Compass className="h-3.5 w-3.5 me-1.5" /> {t('qibla.useCompass')}
                 </Button>
               )}
@@ -361,7 +361,7 @@ export default function QiblaDirection() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-7 shrink-0 px-2 text-[10px]"
+                    className="h-7 shrink-0 px-2 text-[10px] touch-target"
                     onClick={() => openSettings('location')}
                   >
                     {t('settings.changeLocation')}

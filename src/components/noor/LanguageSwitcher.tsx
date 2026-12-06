@@ -29,7 +29,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
       <div className="relative" ref={ref}>
         <button
           onClick={() => setOpen(!open)}
-          className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+          className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors touch-target"
           title={t('settings.appLanguage')}
           aria-label={t('settings.appLanguage')}
           aria-expanded={open}
@@ -59,7 +59,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
                         setLocale(locale.code);
                         setOpen(false);
                       }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors text-start ${
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors text-start touch-target ${
                         isActive
                           ? 'bg-primary/10 text-primary font-medium'
                           : 'text-foreground hover:bg-muted/60'
@@ -126,7 +126,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
                         setLocale(locale.code);
                         setOpen(false);
                       }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors text-start ${
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors text-start touch-target ${
                         isActive
                           ? 'bg-primary/10 text-primary font-medium'
                           : 'text-foreground hover:bg-muted/60'

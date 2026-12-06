@@ -349,7 +349,7 @@ export default function DhikrView() {
                 type="button"
                 size="sm"
                 variant={language === 'all' ? 'default' : 'outline'}
-                className="h-7 shrink-0 rounded-full px-3 text-[11px]"
+                className="h-7 shrink-0 rounded-full px-3 text-[11px] touch-target"
                 aria-pressed={language === 'all'}
                 onClick={() => setLanguage('all')}
               >
@@ -361,7 +361,7 @@ export default function DhikrView() {
                   type="button"
                   size="sm"
                   variant={language === code ? 'default' : 'outline'}
-                  className="h-7 shrink-0 rounded-full px-3 text-[11px]"
+                  className="h-7 shrink-0 rounded-full px-3 text-[11px] touch-target"
                   aria-pressed={language === code}
                   onClick={() => setLanguage(code)}
                 >
@@ -382,7 +382,7 @@ export default function DhikrView() {
                   type="button"
                   size="sm"
                   variant={collection === null && !favoritesOnly ? 'default' : 'outline'}
-                  className="h-7 shrink-0 rounded-full px-3 text-[11px]"
+                  className="h-7 shrink-0 rounded-full px-3 text-[11px] touch-target"
                   aria-pressed={collection === null && !favoritesOnly}
                   onClick={() => {
                     setCollection(null);
@@ -397,7 +397,7 @@ export default function DhikrView() {
                     type="button"
                     size="sm"
                     variant={collection === entry.id && !favoritesOnly ? 'default' : 'outline'}
-                    className="h-7 shrink-0 rounded-full px-3 text-[11px]"
+                    className="h-7 shrink-0 rounded-full px-3 text-[11px] touch-target"
                     aria-pressed={collection === entry.id && !favoritesOnly}
                     onClick={() => {
                       setCollection(entry.id);
@@ -413,7 +413,7 @@ export default function DhikrView() {
                     type="button"
                     size="sm"
                     variant={favoritesOnly ? 'default' : 'outline'}
-                    className="h-7 shrink-0 gap-1 rounded-full px-3 text-[11px]"
+                    className="h-7 shrink-0 gap-1 rounded-full px-3 text-[11px] touch-target"
                     aria-pressed={favoritesOnly}
                     onClick={() => {
                       setFavoritesOnly((value) => !value);

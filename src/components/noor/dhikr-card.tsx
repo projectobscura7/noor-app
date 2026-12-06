@@ -108,7 +108,7 @@ export function DhikrCard({
         <Button
           size="icon"
           variant="ghost"
-          className="h-8 w-8 shrink-0"
+          className="h-8 w-8 shrink-0 touch-target"
           aria-label={isFavorite ? t('dhikr.removeFavorite') : t('dhikr.addFavorite')}
           aria-pressed={isFavorite}
           onClick={() => onToggleFavorite(item)}
@@ -139,7 +139,7 @@ export function DhikrCard({
           <Button
             size="sm"
             variant="outline"
-            className="h-8"
+            className="h-8 touch-target"
             disabled={!item.mediaUrl}
             onClick={() => onListen(item)}
             aria-pressed={isPlaying}
@@ -152,7 +152,7 @@ export function DhikrCard({
           <Button
             size="sm"
             variant="outline"
-            className="h-8"
+            className="h-8 touch-target"
             disabled={!item.mediaUrl}
             onClick={() => onWatch(item)}
           >
@@ -161,7 +161,7 @@ export function DhikrCard({
           </Button>
         )}
         {item.type === 'text' && (
-          <Button size="sm" variant="outline" className="h-8" onClick={() => onRead(item)}>
+          <Button size="sm" variant="outline" className="h-8 touch-target" onClick={() => onRead(item)}>
             <BookOpen className="h-3.5 w-3.5" />
             <span className="ms-1.5">{t('common.read')}</span>
           </Button>

@@ -446,6 +446,13 @@
 .safe-area-page-pad-4 {
   --safe-page-pad: 1rem;
 }
+/* Comfortable 44px touch targets for compact controls on mobile layouts. */
+@media (max-width: 1023px) {
+  .touch-target {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
 .install-banner {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 5rem);
   left: calc(env(safe-area-inset-left, 0px) + 1rem);

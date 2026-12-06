@@ -147,7 +147,7 @@ export function DhikrPlayer({
         <Button
           size="icon"
           variant="ghost"
-          className="h-8 w-8"
+          className="h-8 w-8 touch-target"
           aria-label={t('common.previous')}
           onClick={onPrevious}
         >
@@ -156,7 +156,7 @@ export function DhikrPlayer({
         <Button
           size="icon"
           variant="outline"
-          className="h-9 w-9"
+          className="h-9 w-9 touch-target"
           aria-label={isPlaying ? t('dhikr.pause') : t('dhikr.listen')}
           onClick={onToggle}
         >
@@ -165,7 +165,7 @@ export function DhikrPlayer({
         <Button
           size="icon"
           variant="ghost"
-          className="h-8 w-8"
+          className="h-8 w-8 touch-target"
           aria-label={t('common.next')}
           onClick={onNext}
         >
@@ -174,7 +174,7 @@ export function DhikrPlayer({
         <Button
           size="icon"
           variant="ghost"
-          className="h-8 w-8"
+          className="h-8 w-8 touch-target"
           aria-label={t('dhikr.startOver')}
           onClick={onStartOver}
         >
@@ -186,7 +186,7 @@ export function DhikrPlayer({
             <Button
               size="sm"
               variant="ghost"
-              className="h-8 gap-1.5 px-2 text-[11px]"
+              className="h-8 gap-1.5 px-2 text-[11px] touch-target"
               aria-label={t('dhikr.repeat')}
             >
               {settings.repeatMode === 'one' ? (
@@ -220,7 +220,7 @@ export function DhikrPlayer({
           onValueChange={(value) => onRateChange(Number(value))}
         >
           <SelectTrigger
-            className="h-8 w-[74px] text-[11px]"
+            className="h-8 w-[74px] text-[11px] touch-target"
             aria-label={t('dhikr.playbackSpeed')}
           >
             <SelectValue />
@@ -239,7 +239,7 @@ export function DhikrPlayer({
             <Button
               size="sm"
               variant="ghost"
-              className="h-8 gap-1.5 px-2 text-[11px]"
+              className="h-8 gap-1.5 px-2 text-[11px] touch-target"
               aria-label={sleepLabel}
             >
               <Timer className="h-3.5 w-3.5" />

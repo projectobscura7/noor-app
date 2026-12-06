@@ -948,6 +948,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Added a phone-width E2E test that the drawer contains one navigation, shows a Close control, and closes after selecting Media.
 - **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `AM4yN7Zmx2wx41rs6DWn_`; Playwright **44/44**.
 
+### 2026-12-06 — Mobile touch-target pass
+
+- Added a `touch-target` utility that enforces 44×44px minimum hit areas below the 1024px app breakpoint.
+- Applied it to compact prayer-time notices/refresh, Qibla location/compass actions, calendar month controls, Dhikr filters/cards/player/downloads, settings download/selects, Quran header controls, language switching, and ebook/note actions.
+- Added accessible names to previously icon-only ebook download and note-delete controls.
+- Added an E2E check that representative mobile controls measure at least 44×44px.
+- **Verification:** 1029 unit tests; coverage 82.95/77.55/80.79/85.42 (floors 78/73/73/80); lint/typecheck 0; build `96jfC-j9qibIwk-QiR7ZI`; Playwright **45/45**.
+
 ---
 
 ## 11. Metrics and review cadence
