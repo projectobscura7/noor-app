@@ -880,6 +880,11 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Added unit tests for the delay floor/jitter and documented the residual provider-latency limitation. Registration still returns an explicit conflict for an existing verified account by design.
 - **Verification:** 1037 unit tests; lint/typecheck 0; build `e_yUJiJdNJCPt4jr61ihP`; Playwright **37/37**.
 
+### 2026-12-06 — Component tests for Dhikr download control
+
+- Extended the Vitest include to `.test.tsx` and added React Testing Library coverage for `DhikrDownloadButton`: download, remove, failure toast/idle recovery and the null render for bundled seed media.
+- **Verification:** 1040 unit tests; lint/typecheck 0; build `xGZX1Jc-wlfNhzwdbA9dk`; Playwright **37/37**.
+
 ---
 
 ## 11. Metrics and review cadence
