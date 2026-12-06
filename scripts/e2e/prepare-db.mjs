@@ -132,8 +132,11 @@ try {
         sortOrder: 1,
       },
     }),
-    // E2E-created collections are also global; the migration seeds none.
-    db.dhikrCollection.deleteMany({}),
+    // E2E-created collections are global; keep the categories seeded by the
+    // migrations (stable `seed-cat-*` ids) and clear everything the specs made.
+    db.dhikrCollection.deleteMany({
+      where: { NOT: { id: { startsWith: 'seed-cat-' } } },
+    }),
     db.userSession.deleteMany({ where: { userId: user.id } }),
     db.emailVerificationToken.deleteMany({ where: { userId: user.id } }),
     db.passwordResetToken.deleteMany({ where: { userId: user.id } }),

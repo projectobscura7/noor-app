@@ -117,6 +117,48 @@ test('favorites, featured and type filters combine and clear', async ({ page }) 
   ).toBeVisible();
 });
 
+test('seeded categories populate the Category filter and filter the library', async ({ page }) => {
+  await page.goto('/en/dhikr', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
+
+  const categoryTrigger = page.getByRole('button', { name: /^Filter by category:/ });
+  await expect(categoryTrigger).toBeVisible();
+  await categoryTrigger.click();
+
+  const categories = [
+    'General',
+    'Quran Studies',
+    'Hadith',
+    'Aqeedah',
+    'Fiqh',
+    'Tafsir',
+    'Seerah',
+    'Islamic History',
+    'Dua & Dhikr',
+    'Marriage & Family',
+    'Children',
+    'Spirituality',
+    'Arabic Language',
+  ];
+  for (const name of categories) {
+    await expect(
+      page.getByRole('menuitemradio', { name: new RegExp(`^${name}`) })
+    ).toBeVisible();
+  }
+
+  // The fixtures are not assigned to any category, so the seeded category is
+  // selectable but empty until an admin adds content to it.
+  await page.getByRole('menuitemradio', { name: /^Hadith/ }).click();
+  await expect(categoryTrigger).toHaveAccessibleName(/Hadith/);
+  await expect(page.getByText('No content in this collection yet.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Clear filters' }).first().click();
+  await expect(categoryTrigger).toHaveAccessibleName(/All categories/);
+  await expect(
+    page.locator('article').filter({ hasText: 'SubhanAllah' }).first()
+  ).toBeVisible();
+});
+
 test('an empty server result shows the filtered empty state and clears', async ({ page }) => {
   await page.goto('/en/dhikr', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
