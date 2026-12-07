@@ -14,6 +14,30 @@ import {
   type AppRouteView,
 } from '@/lib/app-navigation';
 
+function makeQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 60_000,
+        gcTime: 5 * 60_000,
+        retry: 1,
+        refetchOnWindowFocus: false,
+      },
+    },
+  });
+}
+
+// One client per browser session, so leaving /quran and returning keeps the
+// surah/tafsir caches warm. The server must get a fresh client per render:
+// sharing one there would leak one request's data into another's.
+let browserQueryClient: QueryClient | undefined;
+
+function getQueryClient() {
+  if (typeof window === 'undefined') return makeQueryClient();
+  browserQueryClient ??= makeQueryClient();
+  return browserQueryClient;
+}
+
 export default function NoorAppWrapper({
   locale,
   initialView
@@ -35,19 +59,7 @@ export default function NoorAppWrapper({
   // The Quran views (ReaderView, SearchView, TafsirPanel, TranslationsLibrary)
   // use TanStack Query. Without this provider they crash at render with
   // "No QueryClient set, use QueryClientProvider to set one".
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 60_000,
-            gcTime: 5 * 60_000,
-            retry: 1,
-            refetchOnWindowFocus: false,
-          },
-        },
-      })
-  );
+  const [queryClient] = useState(() => getQueryClient());
 
   useEffect(() => {
     const view = initialView ? viewForPath(`/${initialView}`) : undefined;

@@ -132,16 +132,23 @@ describe('quran proxy routes', () => {
   });
 
   it('GET /api/quran/surah/[id] merges arabic + translation payloads', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string) =>
-        jsonResponse({
-          code: 200,
-          status: 'OK',
-          data: { number: 1, name: 'Al-Fatihah', ayahs: url.includes('en.sahih') ? [{ numberInSurah: 1 }] : [] },
-        })
-      )
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
+      jsonResponse({
+        code: 200,
+        status: 'OK',
+        data: {
+          number: 1,
+          name: 'Al-Fatihah',
+          ayahs: [
+            {
+              numberInSurah: 1,
+              text: String(url).includes('en.sahih') ? 'translation' : 'arabic',
+            },
+          ],
+        },
+      })
     );
+    vi.stubGlobal('fetch', fetchMock);
 
     const res = await surahDetailGet(req('/api/quran/surah/1?translations=en.sahih'), {
       params: Promise.resolve({ id: '1' }),
@@ -150,7 +157,83 @@ describe('quran proxy routes', () => {
     const body = await res.json();
     expect(body.data.number).toBe(1);
     expect(body.translations).toHaveLength(1);
-    expect(body.translation).toEqual({ number: 1, name: 'Al-Fatihah', ayahs: [{ numberInSurah: 1 }] });
+    expect(body.translation.ayahs[0].text).toBe('translation');
+    expect(res.headers.get('cache-control')).toContain('s-maxage');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(
+      fetchMock.mock.calls.every(
+        ([, init]) => (init as RequestInit | undefined)?.cache === 'no-store'
+      )
+    ).toBe(true);
+
+    // The complete payload is cached in-process, so a repeat costs no upstream.
+    const cached = await surahDetailGet(req('/api/quran/surah/1?translations=en.sahih'), {
+      params: Promise.resolve({ id: '1' }),
+    });
+    expect(cached.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('GET /api/quran/surah/[id] rejects upstream 200 error bodies without caching them', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ code: 404, status: 'Not Found', data: null })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const missing = await surahDetailGet(req('/api/quran/surah/2?translations=en.sahih'), {
+      params: Promise.resolve({ id: '2' }),
+    });
+    expect(missing.status).toBe(404);
+
+    fetchMock.mockImplementation(async () =>
+      jsonResponse({ code: 500, status: 'Error', data: null })
+    );
+    const failed = await surahDetailGet(req('/api/quran/surah/3?translations=en.sahih'), {
+      params: Promise.resolve({ id: '3' }),
+    });
+    expect(failed.status).toBe(502);
+
+    // Invalid payloads are never cached: the second request hits upstream again.
+    await surahDetailGet(req('/api/quran/surah/3?translations=en.sahih'), {
+      params: Promise.resolve({ id: '3' }),
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('GET /api/quran/surah/[id] returns partial translations uncached', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('en.yusufali')) {
+        return jsonResponse({ code: 500, status: 'Error', data: null });
+      }
+      return jsonResponse({
+        code: 200,
+        status: 'OK',
+        data: {
+          number: 4,
+          name: 'An-Nisa',
+          ayahs: [{ numberInSurah: 1, text: 'ayah' }],
+        },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await surahDetailGet(
+      req('/api/quran/surah/4?translations=en.sahih,en.yusufali'),
+      { params: Promise.resolve({ id: '4' }) }
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.translations.map((translation: { id: string }) => translation.id)).toEqual([
+      'en.sahih',
+    ]);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+
+    const second = await surahDetailGet(
+      req('/api/quran/surah/4?translations=en.sahih,en.yusufali'),
+      { params: Promise.resolve({ id: '4' }) }
+    );
+    expect(second.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
   });
 
   it('GET /api/quran/surah/[id] rejects ids outside 1–114', async () => {

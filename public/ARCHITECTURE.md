@@ -37,7 +37,7 @@ Noor is a Next.js 16 App Router Islamic super-app: a marketing landing page at `
 | State | Zustand (persist) for client; TanStack Query for admin and Quran islands | Six stores (section 8.5) |
 | Cache and limits | Upstash Redis REST L2 + in-process L1; Redis fixed-window or in-process sliding-window limits | `src/lib/kv.ts`, `src/lib/rate-limit.ts` |
 | Email | Resend | `RESEND_API_KEY`, `EMAIL_FROM` |
-| PWA | Custom service worker `noor-v1.6.2` + locale-aware manifest route | `public/sw.js`, `src/lib/manifest.ts`, `src/app/manifest.json/route.ts` |
+| PWA | Custom service worker `noor-v1.7.0` + locale-aware manifest route | `public/sw.js`, `src/lib/manifest.ts`, `src/app/manifest.json/route.ts` |
 | UI and motion | Radix primitives, lucide-react, Framer Motion | `src/components/ui/` |
 | Observability | Sentry | `withSentryConfig` in `next.config.ts` |
 | Deployment | Vercel or Hostinger VPS (standalone + Caddy + systemd) | Section 10 |

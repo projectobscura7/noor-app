@@ -996,6 +996,16 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - E2E preserves the seeded categories (`prepare-db` clears only non-seed collections) and covers the full category list, selection and reset in `dhikr-filters.spec.ts`.
 - **Verification:** 1029 unit tests; coverage 83.01/77.60/80.96/85.48 (floors 78/73/73/80); lint/typecheck 0; build `mWZHHntegXsVXfNWxepde`; Playwright **51/51**.
 
+### 2026-12-07 — Quran reader loading experience
+
+- Replaced the gold `bg-accent` ayah bars with a neutral, ayah-shaped skeleton (muted theme colors, no duplicate bismillah or ornament placeholders) that appears only after 150 ms, so cache-warm and fast loads never flash.
+- Extracted the surah loader into `src/hooks/use-surah-data.ts`: IndexedDB-first, shape-validates cached and network payloads, links the React Query abort signal to a 20 s timeout, retries only transient failures, uses `networkMode: 'always'` for the offline IndexedDB path, and keeps previous data only for translation changes on the same surah. Prefetches the target surah from the list, next/previous, swipe and jump actions.
+- Hoisted the browser QueryClient to a singleton so leaving the Quran section and returning keeps surahs cached; server renders still get a fresh client.
+- The reader now keeps loaded content when a background refresh fails (non-blocking notice), no longer gates content on tajweed loading, and resets scroll on surah change. Loading/error/refresh text is localized in all five app locales.
+- The surah-detail API validates upstream bodies (`code: 200` + non-empty ayahs), uses `cache: 'no-store'` with an 8 s timeout, never caches partial translations, ignores previously poisoned cached payloads, and maps failures to 404/502. The service worker is bumped to `noor-v1.7.0` so activation purges stale API caches.
+- Tests: new `use-surah-data` and load-state unit tests, extended API route tests, and `e2e/quran-reader.spec.ts` covering the loading state, surah switching/scroll reset and cross-route cache retention.
+- **Verification:** 1044 unit tests; coverage 82.99/77.53/81.18/85.48 (floors 78/73/73/80); lint/typecheck 0; build `63Hvm7l8e-120K_8IjIrp`; Playwright **54/54**.
+
 ---
 
 ## 11. Metrics and review cadence

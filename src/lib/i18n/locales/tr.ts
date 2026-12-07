@@ -398,6 +398,10 @@ const tr: TranslationDict = {
   },
 
   quran: {
+    loadingSurah: 'Sûre yükleniyor…',
+    surahLoadFailed: 'Bu sûre yüklenemedi',
+    surahLoadFailedDesc: 'Bağlantınızı kontrol edip tekrar deneyin.',
+    refreshFailedNotice: 'Yenilenemedi — kayıtlı kopya gösteriliyor.',
     surahList: 'Sure Listesi',
     juzList: 'Cüz Listesi',
     continueWhereYouLeft: 'Kaldığınız yerden devam edin',
