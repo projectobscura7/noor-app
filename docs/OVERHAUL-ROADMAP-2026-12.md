@@ -1006,6 +1006,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Tests: new `use-surah-data` and load-state unit tests, extended API route tests, and `e2e/quran-reader.spec.ts` covering the loading state, surah switching/scroll reset and cross-route cache retention.
 - **Verification:** 1044 unit tests; coverage 82.99/77.53/81.18/85.48 (floors 78/73/73/80); lint/typecheck 0; build `63Hvm7l8e-120K_8IjIrp`; Playwright **54/54**.
 
+### 2026-12-07 — Dynamic Library (ebooks)
+
+- Deleted the 18-book static catalogue, `ensureCuratedEbooks`, the persistent seed marker and every static fallback in the public catalog, stream and download routes. The 18 existing DB rows and the bundled PDFs remain.
+- `/api/ebooks` is DB-only: it validates `search`, `category`, `language`, `sort` and `limit`/`offset`, runs parallel count/list/facet/featured queries, returns category and language facets with counts plus `total`/`hasMore`, and returns 503 instead of static content when the DB is unavailable.
+- Rewrote the public Library around `useInfiniteQuery` (`use-ebook-library`): debounced server search, category/language chips from DB facets, Newest/Title/Most-downloaded sorting, clear filters, load more, a featured rail independent of pagination, real loading/error/empty states, cover URLs, localized dates, and downloads through `/api/ebooks/[id]/download`.
+- Admin: categories are free text with DB-derived suggestions; languages use the canonical `BOOK_LANGUAGES` list; admin GET returns `{ebooks,categories}`; uploads default to `en`.
+- Added `ebook-catalog` helpers/tests, rewrote the API/seed/stream tests, added 26 deterministic E2E fixtures and `e2e/ebooks-library.spec.ts`, and updated the architecture, audit, asset, deploy and seed docs.
+- **Verification:** 1049 unit tests; coverage 83.35/77.64/81.65/85.81 (floors 78/73/73/80); lint/typecheck 0; build `mMblWapCVUEyvzLwiRZRD`; Playwright **57/57**.
+
 ---
 
 ## 11. Metrics and review cadence

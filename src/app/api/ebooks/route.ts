@@ -1,163 +1,144 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { apiError, apiRateLimited } from '@/lib/api-response';
+import { apiError, apiDatabaseUnavailable, apiRateLimited } from '@/lib/api-response';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { db, isDbAvailable } from '@/lib/db';
-import { STATIC_EBOOKS } from '@/lib/ebooks-static';
-import { curatedEbooksSeeded, ensureCuratedEbooks } from '@/lib/seed-helpers';
+import { BOOK_LANGUAGES, normalizeLanguage } from '@/lib/book-languages';
+import {
+  EBOOK_MAX_PAGE_SIZE,
+  EBOOK_PAGE_SIZE,
+  EBOOK_PUBLIC_SELECT,
+  FEATURED_LIMIT,
+  buildEbookWhere,
+  ebookOrderBy,
+  mergeCategoryFacets,
+  mergeLanguageFacets,
+  serializeEbook,
+} from '@/lib/ebook-catalog';
+import { EBOOK_SORTS } from '@/lib/ebook-types';
+import { parsePagination } from '@/lib/pagination';
 import { cdnCacheHeaders } from '@/lib/cache-headers';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('ebooks');
 
-// D6: DB merge + seeding is fast; 30s is ample
+export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
 const downloadSchema = z.object({ id: z.string().trim().min(1).max(64) }).strict();
 
-// Shape matching the static Ebook interface for consistent frontend consumption
-interface NormalizedEbook {
-  id: string;
-  title: string;
-  author: string;
-  description: string;
-  content: string;
-  coverUrl: string;
-  fileUrl: string;
-  fileName: string;
-  fileSize: number;
-  category: string;
-  pages: number;
-  language: string;
-  isFeatured: boolean;
-  downloads: number;
-}
-
-// Shape of a Prisma Ebook record as stored in the DB
-interface DbEbook {
-  id: string;
-  title: string;
-  author?: string | null;
-  description?: string | null;
-  content?: string | null;
-  category?: string | null;
-  language?: string | null;
-  pages?: number | null;
-  fileName: string;
-  fileUrl: string;
-  fileSize: number;
-  mimeType?: string | null;
-  coverUrl?: string | null;
-  featured?: boolean | null;
-  downloads?: number | null;
-  /** Prisma returns Date; older payloads used ISO strings */
-  createdAt?: string | Date | null;
-  updatedAt?: string | Date | null;
-}
-
-function normalizeDbEbook(e: DbEbook): NormalizedEbook {
-  return {
-    id: e.id,
-    title: e.title,
-    author: e.author || '',
-    description: e.description || '',
-    content: e.content || '',
-    coverUrl: e.coverUrl || '',
-    fileUrl: e.fileUrl,
-    fileName: e.fileName,
-    fileSize: e.fileSize,
-    category: e.category || 'General',
-    pages: e.pages || 0,
-    language: e.language || 'English',
-    isFeatured: e.featured ?? false,
-    downloads: e.downloads ?? 0,
-  };
-}
-
-function computeCategories(ebooks: NormalizedEbook[]) {
-  const cats = new Map<string, number>();
-  for (const book of ebooks) {
-    cats.set(book.category, (cats.get(book.category) || 0) + 1);
-  }
-  return Array.from(cats.entries()).map(([name, count]) => ({ name, count }));
-}
-
-function filterEbooks(
-  ebooks: NormalizedEbook[],
-  search: string,
-  category: string,
-  featured: boolean
-): NormalizedEbook[] {
-  let filtered = ebooks;
-
-  if (search) {
-    const q = search.toLowerCase();
-    filtered = filtered.filter(
-      (e) =>
-        e.title.toLowerCase().includes(q) ||
-        e.author.toLowerCase().includes(q) ||
-        e.description.toLowerCase().includes(q)
-    );
-  }
-
-  if (category && category !== 'All') {
-    filtered = filtered.filter((e) => e.category === category);
-  }
-
-  if (featured) {
-    filtered = filtered.filter((e) => e.isFeatured);
-  }
-
-  return filtered;
-}
+const querySchema = z.object({
+  search: z.string().trim().max(100).default(''),
+  category: z.string().trim().max(100).default(''),
+  language: z.string().trim().max(30).default(''),
+  sort: z.enum(EBOOK_SORTS).default('newest'),
+  featured: z.string().optional(),
+});
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const search = searchParams.get('search') || '';
-  const category = searchParams.get('category') || '';
-  const featured = searchParams.get('featured') === 'true';
-
-  // Phase C1: seed the curated catalog into the DB once (idempotent, ≤1/process)
-  // so the DB is the source of truth; the static file stays as offline fallback.
-  await ensureCuratedEbooks();
-
-  const staticEbooks = STATIC_EBOOKS as unknown as NormalizedEbook[];
-  let ebooks: NormalizedEbook[] = staticEbooks;
-  let source: 'db' | 'static' | 'merged' = 'static';
-
-  // Source 1 (preferred): database — curated seeds + admin uploads
-  if (await isDbAvailable()) {
-    try {
-      const dbEbooks = await db.ebook.findMany({ orderBy: { createdAt: 'desc' } });
-      if (dbEbooks.length > 0) {
-        const normalized = dbEbooks.map(normalizeDbEbook);
-        const dbIds = new Set(normalized.map((e) => e.id));
-        // Safety net only while the catalog has not been seeded: after a
-        // successful seed the DB is authoritative, so an admin-deleted curated
-        // book must not reappear from the static file.
-        const missingStatic = curatedEbooksSeeded()
-          ? []
-          : staticEbooks.filter((e) => !dbIds.has(e.id));
-        ebooks = [...normalized, ...missingStatic];
-        source = missingStatic.length > 0 ? 'merged' : 'db';
-      }
-    } catch {}
+  const parsed = querySchema.safeParse({
+    search: searchParams.get('search') ?? '',
+    category: searchParams.get('category') ?? '',
+    language: searchParams.get('language') ?? '',
+    sort: searchParams.get('sort') ?? 'newest',
+    featured: searchParams.get('featured') ?? undefined,
+  });
+  if (!parsed.success) {
+    return apiError('Invalid search parameters', 400);
   }
 
-  // D3: the manifest.json mirror was removed — the DB is the source of truth for
-  // admin uploads (curated catalog is seeded), and the static file covers the
-  // no-database case. Nothing else reads or writes `public/books/manifest.json`.
+  const rawLanguage = parsed.data.language;
+  let language: string | null = null;
+  if (rawLanguage && rawLanguage.toLowerCase() !== 'all') {
+    const code = normalizeLanguage(rawLanguage);
+    if (code === 'other') {
+      if (rawLanguage.toLowerCase() !== 'other') {
+        return apiError('Invalid language', 400);
+      }
+      language = 'other';
+    } else if (!BOOK_LANGUAGES.some((entry) => entry.code === code)) {
+      return apiError('Invalid language', 400);
+    } else {
+      language = code;
+    }
+  }
 
-  // Apply filtering
-  const filtered = filterEbooks(ebooks, search, category, featured);
-  const categories = computeCategories(ebooks);
+  const category =
+    parsed.data.category && parsed.data.category.toLowerCase() !== 'all'
+      ? parsed.data.category
+      : null;
+  const featured =
+    parsed.data.featured === 'true' || parsed.data.featured === '1';
+  const { limit, offset } = parsePagination(searchParams, {
+    defaultLimit: EBOOK_PAGE_SIZE,
+    maxLimit: EBOOK_MAX_PAGE_SIZE,
+  });
 
-  // D6: URL-keyed public read — cache at the CDN for 5 minutes
-  return NextResponse.json(
-    { ebooks: filtered, categories, source },
-    { headers: cdnCacheHeaders(5 * 60) }
-  );
+  if (!(await isDbAvailable())) {
+    return apiDatabaseUnavailable();
+  }
+
+  try {
+    const filters = {
+      search: parsed.data.search,
+      category,
+      language,
+      featured,
+    };
+    const where = buildEbookWhere(filters);
+
+    // Facets ignore their own filter so the chips stay useful while narrowing.
+    const categoryWhere = buildEbookWhere({ ...filters, category: null });
+    const languageWhere = buildEbookWhere({ ...filters, language: null });
+
+    const [total, rows, categoryGroups, languageGroups, featuredRows] =
+      await Promise.all([
+        db.ebook.count({ where }),
+        db.ebook.findMany({
+          where,
+          orderBy: ebookOrderBy(parsed.data.sort),
+          skip: offset,
+          take: limit,
+          select: EBOOK_PUBLIC_SELECT,
+        }),
+        db.ebook.groupBy({
+          by: ['category'],
+          where: categoryWhere,
+          _count: { _all: true },
+        }),
+        db.ebook.groupBy({
+          by: ['language'],
+          where: languageWhere,
+          _count: { _all: true },
+        }),
+        db.ebook.findMany({
+          where: { featured: true },
+          orderBy: ebookOrderBy('newest'),
+          take: FEATURED_LIMIT,
+          select: EBOOK_PUBLIC_SELECT,
+        }),
+      ]);
+
+    const ebooks = rows.map(serializeEbook);
+    return NextResponse.json(
+      {
+        ebooks,
+        categories: mergeCategoryFacets(categoryGroups),
+        languages: mergeLanguageFacets(languageGroups),
+        featured: featuredRows.map(serializeEbook),
+        total,
+        limit,
+        offset,
+        hasMore: offset + ebooks.length < total,
+      },
+      { headers: cdnCacheHeaders(60) }
+    );
+  } catch (error) {
+    log.error('catalog query failed', { error });
+    return apiDatabaseUnavailable();
+  }
 }
 
 export async function POST(request: NextRequest) {

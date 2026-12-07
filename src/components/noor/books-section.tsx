@@ -1,34 +1,31 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, BookOpen, Download, X, FileText,
   Grid, List, BookMarked, Eye, Bookmark, CheckCircle,
-  Trash2, Send
+  Trash2, Send, Loader2, RotateCcw
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { toast } from 'sonner';
-import { STATIC_EBOOKS, type Ebook } from '@/lib/ebooks-static';
-import { normalizeLanguage, buildLanguageFilterList, getLanguageInfo } from '@/lib/book-languages';
+import type { Ebook, EbookSort } from '@/lib/ebook-types';
+import { getLanguageInfo, normalizeLanguage } from '@/lib/book-languages';
+import { useEbookLibrary } from '@/hooks/use-ebook-library';
 import { useT } from '@/lib/i18n';
 import { useBookNotesStore } from '@/stores/useBookNotesStore';
 import { PdfReader } from '@/components/noor/pdf-reader';
 import { ContentReader } from '@/components/noor/content-reader';
-
-interface Category {
-  name: string;
-  count: number;
-}
-
-const EBOOK_CATEGORIES = [
-  'General', 'Quran Studies', 'Hadith', 'Fiqh', 'Seerah',
-  'Aqeedah', 'Tafsir', 'Islamic History', 'Dua & Dhikr',
-  'Marriage & Family', 'Children', 'Spirituality', 'Arabic Language'
-];
 
 const COVER_COLORS = [
   'from-emerald-600 to-teal-700',
@@ -55,22 +52,85 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / 1048576).toFixed(1)} MB`;
 }
 
+/** Cover image when the DB row has one; otherwise the title-gradient icon. */
+function BookCoverArtwork({
+  book,
+  iconClassName = 'w-7 h-7 text-white/70',
+}: {
+  book: Ebook;
+  iconClassName?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (book.coverUrl && !failed) {
+    return (
+      <>
+        <img
+          src={book.coverUrl}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 h-full w-full object-cover"
+          onError={() => setFailed(true)}
+        />
+        <div className="absolute inset-0 bg-black/35" />
+      </>
+    );
+  }
+
+  return <BookOpen className={`${iconClassName} relative z-10`} />;
+}
+
 export function BooksSection() {
   const t = useT();
-  const [ebooks, setEbooks] = useState<Ebook[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const [activeLanguage, setActiveLanguage] = useState('All');
+  const [sort, setSort] = useState<EbookSort>('newest');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [readingBook, setReadingBook] = useState<Ebook | null>(null);
   const [pdfReaderBook, setPdfReaderBook] = useState<Ebook | null>(null);
   const [contentReaderBook, setContentReaderBook] = useState<Ebook | null>(null);
-  const [loading, setLoading] = useState(true);
   const [noteText, setNoteText] = useState('');
 
-  // Dynamic language list — built from actual data (static + uploaded books)
-  const languageList = buildLanguageFilterList([...STATIC_EBOOKS, ...ebooks]);
+  const {
+    ebooks,
+    featured,
+    categories,
+    languages,
+    total,
+    isPending,
+    isFetching,
+    isPlaceholderData,
+    isError,
+    isFetchNextPageError,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useEbookLibrary({
+    search,
+    category: activeCategory,
+    language: activeLanguage,
+    sort,
+  });
+
+  const hasActiveFilters =
+    search.trim().length > 0 ||
+    activeCategory !== 'All' ||
+    activeLanguage !== 'All' ||
+    sort !== 'newest';
+
+  const clearFilters = () => {
+    setSearch('');
+    setActiveCategory('All');
+    setActiveLanguage('All');
+    setSort('newest');
+  };
+
+  const categoryTotal = categories.reduce((sum, category) => sum + category.count, 0);
+  const languageTotal = languages.reduce((sum, language) => sum + language.count, 0);
+  const loading = isPending;
+  const initialError = isError && ebooks.length === 0;
 
   // Book notes store
   const {
@@ -83,76 +143,20 @@ export function BooksSection() {
     isFinished,
   } = useBookNotesStore();
 
-  const fetchEbooks = useCallback(async () => {
-    // Client-side filtering from static data (works offline)
-    function filterStatic(): Ebook[] {
-      let filtered = STATIC_EBOOKS;
-      if (search) {
-        const s = search.toLowerCase();
-        filtered = filtered.filter(b => b.title.toLowerCase().includes(s) || b.author.toLowerCase().includes(s));
-      }
-      if (activeCategory !== 'All') {
-        filtered = filtered.filter(b => b.category === activeCategory);
-      }
-      if (activeLanguage !== 'All') {
-        filtered = filtered.filter(b => normalizeLanguage(b.language) === activeLanguage);
-      }
-      return filtered;
-    }
-
-    try {
-      const params = new URLSearchParams();
-      if (search) params.set('search', search);
-      if (activeCategory !== 'All') params.set('category', activeCategory);
-
-      const res = await fetch(`/api/ebooks?${params}`);
-      const data = await res.json();
-      let allEbooks: Ebook[] = data.ebooks || [];
-      // Apply language filter client-side (normalized codes)
-      if (activeLanguage !== 'All') {
-        allEbooks = allEbooks.filter(b => normalizeLanguage(b.language) === activeLanguage);
-      }
-      setEbooks(allEbooks);
-      setCategories(data.categories || []);
-    } catch {
-      // Offline — use static data with client-side filtering
-      const filtered = filterStatic();
-      setEbooks(filtered);
-      setCategories(
-        EBOOK_CATEGORIES
-          .filter(cat => STATIC_EBOOKS.some(b => b.category === cat))
-          .map(cat => ({ name: cat, count: STATIC_EBOOKS.filter(b => b.category === cat).length }))
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [search, activeCategory, activeLanguage]);
-
-  useEffect(() => { fetchEbooks(); }, [fetchEbooks]);
-
-  const handleDownload = async (ebook: Ebook) => {
-    // Track download via POST
-    try {
-      await fetch('/api/ebooks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: ebook.id }),
-      });
-    } catch {
-      // Silently fail tracking
-    }
-
-    if (ebook.fileUrl) {
-      window.open(ebook.fileUrl, '_blank');
-      toast.success(t('books.bookOpened'));
-    } else {
+  const handleDownload = (ebook: Ebook) => {
+    if (!ebook.fileUrl) {
       toast.info(t('books.noFileAttached'));
+      return;
     }
+    // The download route handles tracking, local attachment streaming and the
+    // external-URL allowlist.
+    window.open(`/api/ebooks/${ebook.id}/download`, '_blank', 'noopener');
+    toast.success(t('books.bookOpened'));
   };
 
   const handleReadContent = (ebook: Ebook) => {
     if (!ebook.content || ebook.content.trim().length === 0) {
-      toast.info('No rich text content available for this book');
+      toast.info(t('books.noContent'));
       return;
     }
     setContentReaderBook(ebook);
@@ -203,12 +207,42 @@ export function BooksSection() {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">{t('books.title')}</h2>
-          <p className="text-xs text-muted-foreground">{ebooks.length} {t('books.booksAvailable')}</p>
+          <p
+            className="text-xs text-muted-foreground"
+            aria-live="polite"
+            aria-busy={isFetching}
+          >
+            {total} {t('books.booksAvailable')}
+            {isFetching && (
+              <Loader2 className="ms-1.5 inline h-3 w-3 animate-spin" aria-hidden="true" />
+            )}
+          </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={sort} onValueChange={(value) => setSort(value as EbookSort)}>
+            <SelectTrigger className="h-8 w-[160px] text-xs" aria-label={t('books.sortBy')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">{t('books.sortNewest')}</SelectItem>
+              <SelectItem value="title">{t('books.sortTitle')}</SelectItem>
+              <SelectItem value="downloads">{t('books.sortDownloads')}</SelectItem>
+            </SelectContent>
+          </Select>
+          {hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-1 px-2 text-xs"
+              onClick={clearFilters}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('books.clearFilters')}
+            </Button>
+          )}
           {/* View Toggle */}
           <div className="flex items-center bg-muted rounded-lg p-0.5">
             <button
@@ -246,66 +280,109 @@ export function BooksSection() {
 
       {/* Category Filter */}
       <div
-        className="flex gap-2 overflow-x-auto pb-1 no-scrollbar"
+        className="flex gap-2 overflow-x-auto pb-1 scrollbar-none"
         role="group"
         aria-label={t('books.categories')}
-        tabIndex={0}
       >
-        <Badge
+        <Button
+          type="button"
+          size="sm"
           variant={activeCategory === 'All' ? 'default' : 'secondary'}
-          className="cursor-pointer shrink-0"
+          className="h-8 shrink-0 rounded-full px-3 text-xs touch-target"
+          aria-label={`${t('common.all')}: ${t('books.categories')} (${categoryTotal})`}
+          aria-pressed={activeCategory === 'All'}
           onClick={() => setActiveCategory('All')}
         >
-          {t('common.all')} ({ebooks.length})
-        </Badge>
-        {categories.map(cat => (
-          <Badge
-            key={cat.name}
-            variant={activeCategory === cat.name ? 'default' : 'secondary'}
-            className="cursor-pointer shrink-0"
-            onClick={() => setActiveCategory(cat.name)}
+          {t('common.all')} ({categoryTotal})
+        </Button>
+        {categories.map((category) => (
+          <Button
+            key={category.name}
+            type="button"
+            size="sm"
+            variant={activeCategory === category.name ? 'default' : 'secondary'}
+            className="h-8 shrink-0 rounded-full px-3 text-xs touch-target"
+            aria-pressed={activeCategory === category.name}
+            onClick={() => setActiveCategory(category.name)}
           >
-            {cat.name} ({cat.count})
-          </Badge>
+            {category.name} ({category.count})
+          </Button>
         ))}
+        {activeCategory !== 'All' &&
+          !categories.some((category) => category.name === activeCategory) && (
+            <Button
+              type="button"
+              size="sm"
+              variant="default"
+              className="h-8 shrink-0 rounded-full px-3 text-xs touch-target"
+              aria-pressed
+              onClick={() => setActiveCategory('All')}
+            >
+              {activeCategory} (0)
+            </Button>
+          )}
       </div>
 
-      {/* Language Filter — dynamic, built from actual book data */}
+      {/* Language Filter — derived from the database catalog */}
       <div
-        className="flex gap-2 overflow-x-auto pb-1 no-scrollbar"
+        className="flex gap-2 overflow-x-auto pb-1 scrollbar-none"
         role="group"
         aria-label={t('books.languages')}
-        tabIndex={0}
       >
-        <Badge
+        <Button
+          type="button"
+          size="sm"
           variant={activeLanguage === 'All' ? 'default' : 'outline'}
-          className="cursor-pointer shrink-0 gap-1"
+          className="h-8 shrink-0 rounded-full px-3 text-xs touch-target"
+          aria-label={`${t('common.all')}: ${t('books.languages')} (${languageTotal})`}
+          aria-pressed={activeLanguage === 'All'}
           onClick={() => setActiveLanguage('All')}
         >
-          {t('common.all')} {t('books.title')}
-        </Badge>
-        {languageList.map(lang => (
-          <Badge
-            key={lang.code}
-            variant={activeLanguage === lang.code ? 'default' : 'outline'}
-            className="cursor-pointer shrink-0 gap-1"
-            onClick={() => setActiveLanguage(lang.code)}
+          {t('common.all')} ({languageTotal})
+        </Button>
+        {languages.map((language) => (
+          <Button
+            key={language.code}
+            type="button"
+            size="sm"
+            variant={activeLanguage === language.code ? 'default' : 'outline'}
+            className="h-8 shrink-0 rounded-full px-3 text-xs touch-target"
+            aria-pressed={activeLanguage === language.code}
+            onClick={() => setActiveLanguage(language.code)}
           >
-            <span className="text-[10px] opacity-70">{lang.flag}</span>
-            {lang.nativeName}
-          </Badge>
+            <span className="text-[10px] opacity-70" aria-hidden="true">
+              {language.flag}
+            </span>
+            {language.nativeName} ({language.count})
+          </Button>
         ))}
+        {activeLanguage !== 'All' &&
+          !languages.some((language) => language.code === activeLanguage) && (
+            <Button
+              type="button"
+              size="sm"
+              variant="default"
+              className="h-8 shrink-0 rounded-full px-3 text-xs touch-target"
+              aria-pressed
+              onClick={() => setActiveLanguage('All')}
+            >
+              <span className="text-[10px] opacity-70" aria-hidden="true">
+                {getLanguageInfo(activeLanguage).flag}
+              </span>
+              {getLanguageInfo(activeLanguage).nativeName} (0)
+            </Button>
+          )}
       </div>
 
       {/* Featured Section */}
-      {activeCategory === 'All' && activeLanguage === 'All' && !search && (
+      {activeCategory === 'All' && activeLanguage === 'All' && !search.trim() && featured.length > 0 && (
         <div>
           <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
             <BookMarked className="w-4 h-4 text-accent" />
             {t('books.featuredBooks')}
           </h3>
           <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
-            {ebooks.filter(e => e.isFeatured).map(book => (
+            {featured.map(book => (
               <motion.div
                 key={book.id}
                 initial={{ opacity: 0, scale: 0.95 }}
@@ -314,6 +391,7 @@ export function BooksSection() {
                 <button
                   onClick={() => setReadingBook(book)}
                   className="block w-32 shrink-0 text-start"
+                  data-testid="ebook-featured-card"
                 >
                   <div className={`w-32 h-44 rounded-xl bg-gradient-to-br ${getCoverColor(book.title)} flex flex-col items-center justify-center p-3 shadow-md book-card relative overflow-hidden`}>
                     <div className="absolute inset-0 bg-black/10" />
@@ -329,7 +407,7 @@ export function BooksSection() {
                         <CheckCircle className="w-4 h-4 text-emerald-300" />
                       </div>
                     )}
-                    <BookOpen className="w-6 h-6 text-white/80 mb-2 relative z-10" />
+                    <BookCoverArtwork book={book} iconClassName="w-6 h-6 text-white/80 mb-2" />
                     <p className="text-[11px] font-semibold text-white text-center leading-tight relative z-10 line-clamp-3">{book.title}</p>
                     <p className="text-[9px] text-white/70 mt-1 relative z-10">{book.author}</p>
                   </div>
@@ -341,9 +419,21 @@ export function BooksSection() {
       )}
 
       {/* Books Grid/List */}
-      {loading ? (
+      {initialError ? (
+        <div role="alert" className="text-center py-16">
+          <BookOpen className="w-12 h-12 mx-auto text-muted-foreground/40 mb-3" />
+          <p className="text-sm font-medium mb-1">{t('books.errorTitle')}</p>
+          <p className="text-xs text-muted-foreground/70 mb-3">
+            {t('books.errorDescription')}
+          </p>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void refetch()}>
+            <RotateCcw className="w-3.5 h-3.5" />
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : loading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-          {[...Array(4)].map((_, i) => (
+          {[...Array(6)].map((_, i) => (
             <Card key={i} className="overflow-hidden">
               <div className="h-48 bg-muted animate-pulse" />
               <div className="p-3 space-y-2">
@@ -353,14 +443,30 @@ export function BooksSection() {
             </Card>
           ))}
         </div>
-      ) : ebooks.length === 0 ? (
+      ) : total === 0 ? (
         <div className="text-center py-16">
           <BookOpen className="w-12 h-12 mx-auto text-muted-foreground/40 mb-3" />
-          <p className="text-sm text-muted-foreground mb-1">{t('books.noBooksFound')}</p>
-          <p className="text-xs text-muted-foreground/70">{t('books.uploadFirst')}</p>
+          <p className="text-sm font-medium mb-1">
+            {hasActiveFilters ? t('books.noResultsTitle') : t('books.noBooksAvailable')}
+          </p>
+          <p className="text-xs text-muted-foreground/70">
+            {hasActiveFilters
+              ? t('books.noResultsDescription')
+              : t('books.noBooksAvailableDescription')}
+          </p>
+          {hasActiveFilters && (
+            <Button variant="outline" size="sm" className="mt-3" onClick={clearFilters}>
+              {t('books.clearFilters')}
+            </Button>
+          )}
         </div>
       ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+        <div
+          className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 ${
+            isPlaceholderData ? 'opacity-60' : ''
+          }`}
+          aria-busy={isFetching}
+        >
           {ebooks.map((book, i) => (
             <motion.div
               key={book.id}
@@ -368,7 +474,11 @@ export function BooksSection() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: Math.min(i * 0.03, 0.3) }}
             >
-              <Card className="overflow-hidden book-card group cursor-pointer" onClick={() => setReadingBook(book)}>
+              <Card
+                className="overflow-hidden book-card group cursor-pointer"
+                onClick={() => setReadingBook(book)}
+                data-testid="ebook-card"
+              >
                 <div className={`h-40 sm:h-48 bg-gradient-to-br ${getCoverColor(book.title)} flex flex-col items-center justify-center p-3 relative overflow-hidden`}>
                   <div className="absolute inset-0 bg-black/5" />
                   {/* Bookmark indicator */}
@@ -383,12 +493,12 @@ export function BooksSection() {
                       <CheckCircle className="w-4 h-4 text-emerald-300" />
                     </div>
                   )}
-                  <BookOpen className="w-7 h-7 text-white/70 mb-2 relative z-10" />
+                  <BookCoverArtwork book={book} iconClassName="w-7 h-7 text-white/70 mb-2" />
                   <p className="text-[11px] sm:text-xs font-bold text-white text-center leading-tight relative z-10 line-clamp-3">{book.title}</p>
                   <p className="text-[9px] text-white/60 mt-1 relative z-10">{book.author}</p>
                   {book.isFeatured && (
                     <Badge className="absolute bottom-2 right-2 text-[8px] px-1.5 py-0 bg-accent text-accent-foreground border-0">
-                      Featured
+                      {t('books.featured')}
                     </Badge>
                   )}
                 </div>
@@ -397,7 +507,7 @@ export function BooksSection() {
                   <p className="text-[10px] text-muted-foreground">{book.author}</p>
                   <div className="flex items-center justify-between mt-2">
                     <Badge variant="secondary" className="text-[9px] px-1.5 py-0">{book.category}</Badge>
-                    {book.pages > 0 && <span className="text-[10px] text-muted-foreground">{book.pages}p</span>}
+                    {book.pages > 0 && <span className="text-[10px] text-muted-foreground">{book.pages} {t('books.pagesShort')}</span>}
                   </div>
                 </div>
               </Card>
@@ -405,7 +515,7 @@ export function BooksSection() {
           ))}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2" aria-busy={isFetching}>
           {ebooks.map((book, i) => (
             <motion.div
               key={book.id}
@@ -413,10 +523,14 @@ export function BooksSection() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: Math.min(i * 0.02, 0.2) }}
             >
-              <Card className="overflow-hidden cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => setReadingBook(book)}>
+              <Card
+                className="overflow-hidden cursor-pointer hover:bg-muted/50 transition-colors"
+                onClick={() => setReadingBook(book)}
+                data-testid="ebook-card"
+              >
                 <CardContent className="p-3 flex items-center gap-3">
-                  <div className={`w-12 h-16 rounded-lg bg-gradient-to-br ${getCoverColor(book.title)} flex items-center justify-center shrink-0 relative`}>
-                    <BookOpen className="w-5 h-5 text-white/80" />
+                  <div className={`w-12 h-16 rounded-lg bg-gradient-to-br ${getCoverColor(book.title)} flex items-center justify-center shrink-0 relative overflow-hidden`}>
+                    <BookCoverArtwork book={book} iconClassName="w-5 h-5 text-white/80" />
                     {/* Bookmark dot */}
                     {isBookmarked(book.id) && (
                       <div className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-500 border-2 border-background" />
@@ -445,7 +559,7 @@ export function BooksSection() {
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 touch-target"
-                      aria-label={`Download ${book.title}`}
+                      aria-label={`${t('books.downloadAria')} ${book.title}`}
                       onClick={(e) => { e.stopPropagation(); handleDownload(book); }}
                     >
                       <Download className="w-4 h-4" />
@@ -455,6 +569,41 @@ export function BooksSection() {
               </Card>
             </motion.div>
           ))}
+        </div>
+      )}
+
+      {isError && ebooks.length > 0 && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+        >
+          <span>{t('books.errorDescription')}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2 text-xs"
+            onClick={() => void (isFetchNextPageError ? fetchNextPage() : refetch())}
+          >
+            {t('common.retry')}
+          </Button>
+        </div>
+      )}
+
+      {hasNextPage && (
+        <div className="flex justify-center pt-1">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => void fetchNextPage()}
+            disabled={isFetchingNextPage}
+          >
+            {isFetchingNextPage && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
+            {isFetchingNextPage ? t('books.loadingMore') : t('books.loadMore')}
+            {!isFetchingNextPage && (
+              <span className="text-muted-foreground">({total - ebooks.length})</span>
+            )}
+          </Button>
         </div>
       )}
 
@@ -490,10 +639,10 @@ export function BooksSection() {
               <div className="flex-1 overflow-y-auto p-6 max-w-3xl mx-auto w-full">
                 {/* Cover */}
                 <div className="flex justify-center mb-8">
-                  <div className={`w-48 h-64 rounded-2xl bg-gradient-to-br ${getCoverColor(readingBook.title)} flex flex-col items-center justify-center p-5 shadow-2xl`}>
-                    <BookOpen className="w-10 h-10 text-white/80 mb-3" />
-                    <p className="text-sm font-bold text-white text-center">{readingBook.title}</p>
-                    <p className="text-xs text-white/70 mt-2">{readingBook.author}</p>
+                  <div className={`w-48 h-64 rounded-2xl bg-gradient-to-br ${getCoverColor(readingBook.title)} flex flex-col items-center justify-center p-5 shadow-2xl relative overflow-hidden`}>
+                    <BookCoverArtwork book={readingBook} iconClassName="w-10 h-10 text-white/80 mb-3" />
+                    <p className="text-sm font-bold text-white text-center relative z-10">{readingBook.title}</p>
+                    <p className="text-xs text-white/70 mt-2 relative z-10">{readingBook.author}</p>
                   </div>
                 </div>
 
@@ -506,7 +655,7 @@ export function BooksSection() {
 
                   <div className="flex flex-wrap gap-2">
                     <Badge variant="secondary">{readingBook.category}</Badge>
-                    <Badge variant="secondary">{getLanguageInfo(normalizeLanguage(readingBook.language)).nativeName}</Badge>
+                    <Badge variant="secondary">{getLanguageInfo(readingBook.languageCode || normalizeLanguage(readingBook.language)).nativeName}</Badge>
                     {readingBook.pages > 0 && <Badge variant="secondary">{readingBook.pages} {t('books.pages')}</Badge>}
                   </div>
 
@@ -525,7 +674,7 @@ export function BooksSection() {
                       className="gap-1.5 bg-primary hover:bg-primary/90"
                     >
                       <BookOpen className="w-4 h-4" />
-                      Read Content
+                      {t('books.readContent')}
                     </Button>
                   )}
                   {/* Read PDF — shown when file is available */}
@@ -541,7 +690,7 @@ export function BooksSection() {
                       }
                     >
                       <FileText className="w-4 h-4" />
-                      Read PDF
+                      {t('books.readPdf')}
                     </Button>
                   )}
                   <Button
@@ -641,7 +790,7 @@ export function BooksSection() {
                             variant="ghost"
                             size="icon"
                             className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive touch-target"
-                            aria-label="Delete note"
+                            aria-label={t('books.deleteNote')}
                             onClick={() => handleDeleteNote(note.id)}
                           >
                             <Trash2 className="w-3 h-3" />
@@ -687,11 +836,11 @@ export function BooksSection() {
                     </Card>
                     <Card className="p-3">
                       <p className="text-[10px] text-muted-foreground uppercase">{t('books.language')}</p>
-                      <p className="text-sm font-medium">{getLanguageInfo(normalizeLanguage(readingBook.language)).nativeName}</p>
+                      <p className="text-sm font-medium">{getLanguageInfo(readingBook.languageCode || normalizeLanguage(readingBook.language)).nativeName}</p>
                     </Card>
                     <Card className="p-3">
                       <p className="text-[10px] text-muted-foreground uppercase">{t('books.pages')}</p>
-                      <p className="text-sm font-medium">{readingBook.pages || 'N/A'}</p>
+                      <p className="text-sm font-medium">{readingBook.pages || t('books.notAvailable')}</p>
                     </Card>
                     <Card className="p-3">
                       <p className="text-[10px] text-muted-foreground uppercase">{t('books.added')}</p>

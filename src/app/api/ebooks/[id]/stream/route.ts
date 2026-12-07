@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { apiError, apiNotFound, apiRateLimited } from '@/lib/api-response';
+import {
+  apiDatabaseUnavailable,
+  apiError,
+  apiNotFound,
+  apiRateLimited,
+} from '@/lib/api-response';
 import { db, isDbAvailable } from '@/lib/db';
 import { createReadStream } from 'fs';
 import { stat } from 'fs/promises';
 import { Readable } from 'stream';
 import { join, resolve, sep } from 'path';
-import { STATIC_EBOOKS } from '@/lib/ebooks-static';
 import { isAllowedEbookUrl } from '@/lib/url-allowlist';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
@@ -53,15 +57,16 @@ export async function GET(
     return apiError('Invalid id', 400);
   }
 
-  let ebook: { id: string; title: string; fileName: string; fileUrl: string; mimeType: string } | null = null;
-
-  if (await isDbAvailable()) {
-    try { ebook = await db.ebook.findUnique({ where: { id } }) as any; }
-    catch (error) { log.error('db lookup failed', { id, error }); }
+  if (!(await isDbAvailable())) {
+    return apiDatabaseUnavailable();
   }
-  if (!ebook) {
-    const s = STATIC_EBOOKS.find(b => b.id === id);
-    if (s) ebook = { id: s.id, title: s.title, fileName: s.fileName, fileUrl: s.fileUrl, mimeType: 'application/pdf' };
+
+  let ebook: { id: string; title: string; fileName: string; fileUrl: string; mimeType: string } | null = null;
+  try {
+    ebook = await db.ebook.findUnique({ where: { id } }) as any;
+  } catch (error) {
+    log.error('db lookup failed', { id, error });
+    return apiDatabaseUnavailable();
   }
   if (!ebook || !ebook.fileUrl) return apiNotFound();
 

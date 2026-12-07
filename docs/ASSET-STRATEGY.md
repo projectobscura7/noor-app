@@ -21,7 +21,7 @@ Exceeding a budget fails CI. Raise a budget only with a deliberate reason and up
 ## Why these stay static
 
 - **`public/noor-app.zip`** powers the landing “Download ZIP” button and `/api/download-zip`. It is built from the git index by `scripts/create-zip.py`; CI verifies it is fresh. It must remain a tracked artifact until the download flow is replaced.
-- **`public/books/`** holds the bundled library PDFs served by the public Books screen. Their timestamped filenames let them be cached indefinitely.
+- **`public/books/`** holds bundled library PDFs available to admin-managed `Ebook` rows. They are **not** auto-seeded into the catalogue; the Library is DB-only, so a file is only served when a row references it. Their timestamped filenames let them be cached indefinitely.
 - **`public/audio/`** holds the seven bundled adhkar MP3s available to admin-created Dhikr entries and the E2E fixture; they are no longer auto-seeded into the library.
 - **`public/galaxy/`, `public/screenshots/`, `public/icons/`** are static visual assets.
 

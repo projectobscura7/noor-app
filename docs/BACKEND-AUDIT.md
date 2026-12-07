@@ -2,6 +2,8 @@
 
 > **Audit date:** 2026-09-21 · **Phases A–D completed:** 2026-09-23 (`master`) · **Stack:** Next.js 16 (App Router, Turbopack) · Prisma 6 + SQLite/Postgres · Zustand · TanStack Query · Vitest
 > **Verification:** Every API route was executed live against a running dev server (`next dev -p 3001`). Results are recorded in §5. Every claim is backed by source inspection (file:line references) or a live test.
+>
+> **Update 2026-12-07:** the ebook Library is now fully DB/admin-managed. `src/lib/ebooks-static.ts`, `ensureCuratedEbooks`, the static/merge fallbacks and the static stream/download fallbacks were removed; `/api/ebooks` is DB-only (503 when unavailable) with server-side search, category/language facets, sorting and pagination. Historical static-ebook items below describe the pre-migration state.
 
 ---
 

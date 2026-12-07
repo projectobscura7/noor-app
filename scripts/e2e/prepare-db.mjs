@@ -137,6 +137,39 @@ try {
     db.dhikrCollection.deleteMany({
       where: { NOT: { id: { startsWith: 'seed-cat-' } } },
     }),
+    // The library is DB-only now. Install 26 deterministic books so search,
+    // facets, sorting and pagination are all observable. E2E-only data.
+    db.ebook.deleteMany({}),
+    ...Array.from({ length: 26 }, (_, index) => {
+      const n = index + 1;
+      const title = `E2E Book ${String(n).padStart(2, '0')}`;
+      return db.ebook.create({
+        data: {
+          id: `e2e-book-${String(n).padStart(2, '0')}`,
+          title,
+          author: 'E2E Author',
+          description: `E2E library fixture ${n}`,
+          content: n === 2 ? null : `<p>E2E content for book ${n}.</p>`,
+          category: n <= 10 ? 'E2E Hadith' : n <= 18 ? 'E2E Seerah' : 'E2E Fiqh',
+          language: n <= 13 ? 'en' : n <= 21 ? 'Azeri' : 'ka',
+          pages: n * 10,
+          fileName:
+            n === 2
+              ? '1785496156383_tovhid_ve_eqide_mecmuesi.pdf'
+              : `e2e-book-${n}.html`,
+          fileUrl:
+            n === 2
+              ? '/books/1785496156383_tovhid_ve_eqide_mecmuesi.pdf'
+              : '',
+          fileSize: n === 2 ? 3197059 : 0,
+          mimeType: n === 2 ? 'application/pdf' : 'text/html',
+          featured: n === 1 || n === 5 || n === 9,
+          downloads: 27 - n,
+          source: 'user',
+          createdAt: new Date(Date.now() - (27 - n) * 86_400_000),
+        },
+      });
+    }),
     db.userSession.deleteMany({ where: { userId: user.id } }),
     db.emailVerificationToken.deleteMany({ where: { userId: user.id } }),
     db.passwordResetToken.deleteMany({ where: { userId: user.id } }),

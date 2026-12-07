@@ -110,26 +110,24 @@ describe('validation', () => {
 });
 
 describe('lookup', () => {
-  it('returns 404 for an unknown id when the DB is unavailable', async () => {
+  it('returns 503 when the DB is unavailable', async () => {
     h.isDbAvailable.mockResolvedValue(false);
     const res = await GET(req('missing'), params('missing'));
-    expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: 'Not found' });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'Database not available' });
   });
 
-  it('falls back to the static catalog when the DB query fails', async () => {
+  it('returns 503 when the DB query fails', async () => {
     h.findUnique.mockRejectedValue(new Error('db down'));
-    fetchMock.mockResolvedValueOnce(new Response(new Uint8Array([1]), { status: 200 }));
-    // A static external book from src/lib/ebooks-static.ts.
-    const res = await GET(req('seed-riyadh-as-saliheen'), params('seed-riyadh-as-saliheen'));
+    const res = await GET(req('book-1'), params('book-1'));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'Database not available' });
     expect(h.logError).toHaveBeenCalled();
-    expect(res.status).toBe(200);
-    expect(fetchMock.mock.calls[0][0]).toContain('archive.org/download/riyad-us-saliheen-pdf');
   });
 
-  it('returns 404 for a static row without a file URL', async () => {
-    h.isDbAvailable.mockResolvedValue(false);
-    const res = await GET(req('seed-az-islam-essentials'), params('seed-az-islam-essentials'));
+  it('returns 404 for a DB row without a file URL', async () => {
+    h.findUnique.mockResolvedValue({ ...localBook, fileUrl: '' });
+    const res = await GET(req('book-1'), params('book-1'));
     expect(res.status).toBe(404);
   });
 });

@@ -21,20 +21,19 @@ const db = new PrismaClient();
 
 (async () => {
   try {
-    const [editions, translationEditions, tafsirEditions, verses, curated, ebooks, users] =
+    const [editions, translationEditions, tafsirEditions, verses, ebooks, users] =
       await Promise.all([
         db.edition.count(),
         db.edition.count({ where: { kind: 'translation' } }),
         db.edition.count({ where: { kind: 'tafsir' } }),
         db.verseOfTheDay.count(),
-        db.ebook.count({ where: { source: 'curated' } }),
         db.ebook.count(),
         db.user.count(),
       ]);
 
     console.log(
       JSON.stringify(
-        { editions, translationEditions, tafsirEditions, verses, curated, ebooks, users },
+        { editions, translationEditions, tafsirEditions, verses, ebooks, users },
         null,
         2
       )

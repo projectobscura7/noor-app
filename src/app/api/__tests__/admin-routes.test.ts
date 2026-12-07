@@ -22,8 +22,6 @@ vi.mock('@/lib/auth', () => ({
 }));
 
 vi.mock('@/lib/seed-helpers', () => ({
-  ensureCuratedEbooks: vi.fn(async () => undefined),
-  curatedEbooksSeeded: () => false,
   ensureEditions: vi.fn(async () => undefined),
   ensureVersePool: vi.fn(async () => undefined),
 }));
@@ -144,7 +142,7 @@ describe('admin routes with a valid token', () => {
   it('GET/POST /api/admin/ebooks lists and validates uploads', async () => {
     const list = await ebooksGet(req('/api/admin/ebooks', {}, true));
     expect(list.status).toBe(200);
-    expect(await list.json()).toEqual([]);
+    expect(await list.json()).toEqual({ ebooks: [], categories: [] });
 
     // Title present but neither file nor content → 400
     const form = new FormData();

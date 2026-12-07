@@ -56,21 +56,33 @@ export function getLanguageInfo(code: string) {
   return BOOK_LANGUAGES.find(l => l.code === code) || BOOK_LANGUAGES[BOOK_LANGUAGES.length - 1];
 }
 
-/** Build a unique, sorted language list from raw book data */
-export function buildLanguageFilterList(books: { language: string }[]) {
-  const seen = new Set<string>();
-  const result: { code: string; name: string; nativeName: string; flag: string }[] = [];
-  for (const book of books) {
-    const code = normalizeLanguage(book.language);
-    if (!seen.has(code)) {
-      seen.add(code);
-      result.push(getLanguageInfo(code));
-    }
+/**
+ * Every stored value that normalizes to `code`: the code itself, its display
+ * names and its legacy aliases. Used by the server-side language filter.
+ */
+export function languageFilterValues(code: string): string[] {
+  if (code === 'other') return [];
+  const info = BOOK_LANGUAGES.find(l => l.code === code);
+  const values = new Set<string>([code]);
+  if (info) {
+    values.add(info.name);
+    values.add(info.nativeName);
   }
-  // Sort: English first, then alphabetical
-  return result.sort((a, b) => {
-    if (a.code === 'en') return -1;
-    if (b.code === 'en') return 1;
-    return a.name.localeCompare(b.name);
-  });
+  for (const [alias, target] of Object.entries(ALIASES)) {
+    if (target === code) values.add(alias);
+  }
+  return [...values];
+}
+
+/** All values that normalize to a known language (for the `other` filter). */
+export function knownLanguageValues(): string[] {
+  const values = new Set<string>();
+  for (const language of BOOK_LANGUAGES) {
+    if (language.code === 'other') continue;
+    values.add(language.code);
+    values.add(language.name);
+    values.add(language.nativeName);
+  }
+  for (const alias of Object.keys(ALIASES)) values.add(alias);
+  return [...values];
 }
