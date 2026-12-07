@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useMemo, useState, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Bookmark, BookmarkCheck, Play, ArrowUp, BookOpen, Copy, Check, Share2, Info, BookText, SlidersHorizontal, Palette, Download, RotateCcw, Languages } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Bookmark, BookmarkCheck, Play, ArrowUp, Copy, Check, Share2, Info, BookText, SlidersHorizontal, Palette, Download, Languages } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -18,8 +17,19 @@ import SurahInfoPanel from '@/components/quran/SurahInfoPanel';
 import TafsirPanel from '@/components/quran/TafsirPanel';
 import ShareSheet from '@/components/quran/ShareSheet';
 import TajweedLegend from '@/components/quran/TajweedLegend';
+import {
+  SurahLoadError,
+  SurahRefreshNotice,
+  SurahSkeleton,
+  useDelayedVisible,
+} from '@/components/quran/surah-load-state';
 import { parseTajweedHTML, getTajweedColor } from '@/lib/tajweed-renderer';
-import { getCachedTranslations, getCachedSurah, cacheSurah, type CachedSurah } from '@/lib/translation-cache';
+import {
+  linkAbortSignal,
+  prefetchSurahData,
+  resolveTranslationIds,
+  useSurahData,
+} from '@/hooks/use-surah-data';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useT } from '@/lib/i18n';
 
@@ -50,108 +60,22 @@ export default function ReaderView() {
 
   const surahInfo = getSurahByNumber(currentSurah);
 
-  const translationIds = Array.isArray(settings.selectedTranslations)
-    ? settings.selectedTranslations
-    : settings.selectedTranslations
-      ? [String(settings.selectedTranslations)]
-      : ['en.sahih'];
-  const translationIdsStr = translationIds.join(',');
+  const translationIds = useMemo(
+    () => resolveTranslationIds(settings.selectedTranslations),
+    [settings.selectedTranslations]
+  );
 
-  // Query that checks IndexedDB cache first for instant offline loading
   const queryClient = useQueryClient();
-
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['surah', currentSurah, translationIdsStr],
-    queryFn: async () => {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 45000);
-      try {
-        // 1. Try loading translations from IndexedDB cache (instant, works offline)
-        const cachedTranslations = await getCachedTranslations(currentSurah, translationIds);
-        const cachedIds = new Set(cachedTranslations.map(c => c.id));
-        const missingIds = translationIds.filter(id => !cachedIds.has(id));
-        const allCached = missingIds.length === 0;
-
-        // The Download Center stores the Arabic text under the edition id
-        // ('quran-uthmani'); older sessions wrote 'quran-uthmani-cache'.
-        const arabicCached =
-          (await getCachedSurah(currentSurah, 'quran-uthmani')) ??
-          (await getCachedSurah(currentSurah, 'quran-uthmani-cache'));
-
-        // 2. If ALL translations are cached, only fetch Arabic text (works offline after first load)
-        if (allCached) {
-          if (arabicCached) {
-            // Fully offline — no API call needed!
-            return {
-              data: arabicCached as unknown as SurahData,
-              translations: cachedTranslations.map(c => ({ id: c.id, data: c.data as unknown as SurahData })),
-              translation: cachedTranslations[0]?.data as unknown as SurahData || null,
-            };
-          }
-
-          // Only fetch Arabic text (no translations needed)
-          const res = await fetch(`/api/quran/surah/${currentSurah}?edition=quran-uthmani&translations=en.sahih`, { signal: controller.signal });
-          if (!res.ok) throw new Error('Failed to fetch');
-          const result = await res.json() as {
-            data: SurahData;
-            translations: { id: string; data: SurahData }[];
-          };
-
-          // Cache Arabic text for future offline use
-          cacheSurah(currentSurah, 'quran-uthmani', result.data as unknown as CachedSurah);
-
-          return {
-            data: result.data,
-            translations: cachedTranslations.map(c => ({ id: c.id, data: c.data as unknown as SurahData })),
-            translation: cachedTranslations[0]?.data as unknown as SurahData || null,
-          };
-        }
-
-        // 3. Some translations missing — fetch Arabic + missing translations from API
-        try {
-          const res = await fetch(
-            `/api/quran/surah/${currentSurah}?edition=quran-uthmani&translations=${missingIds.join(',')}`,
-            { signal: controller.signal }
-          );
-          if (!res.ok) throw new Error('Failed to fetch');
-          const result = await res.json() as {
-            data: SurahData;
-            translations: { id: string; data: SurahData }[];
-            translation: SurahData | null;
-          };
-
-          // Cache newly fetched translations + Arabic for future offline use
-          cacheSurah(currentSurah, 'quran-uthmani', result.data as unknown as CachedSurah);
-          for (const t of result.translations) {
-            cacheSurah(currentSurah, t.id, t.data as unknown as CachedSurah);
-          }
-
-          // Merge cached + fetched translations
-          const allTranslations = [
-            ...cachedTranslations.map(c => ({ id: c.id, data: c.data as unknown as SurahData })),
-            ...result.translations,
-          ];
-
-          return {
-            data: result.data,
-            translations: allTranslations,
-            translation: allTranslations[0]?.data || null,
-          };
-        } catch (error) {
-          // Offline / upstream failure: render the downloaded Arabic text with
-          // whatever translations are already cached instead of failing.
-          if (!arabicCached) throw error;
-          return {
-            data: arabicCached as unknown as SurahData,
-            translations: cachedTranslations.map(c => ({ id: c.id, data: c.data as unknown as SurahData })),
-            translation: cachedTranslations[0]?.data as unknown as SurahData || null,
-          };
-        }
-      } finally {
-        clearTimeout(timeout);
-      }
-    },
-  });
+  const {
+    data,
+    isPending,
+    isError,
+    isLoadingError,
+    isRefetchError,
+    isFetching,
+    refetch,
+  } = useSurahData(currentSurah, translationIds);
+  const showSkeleton = useDelayedVisible(isPending && !isError);
 
   // Build per-ayah multi-translation map
   const _translationsRaw = data?.translations;
@@ -180,8 +104,13 @@ export default function ReaderView() {
   useEffect(() => {
     if (currentSurah) setLastRead(currentSurah, 1);
     lastScrollTop.current = 0;
+    // Every surah starts at the top, including next/previous/swipe navigation.
+    if (containerRef.current) containerRef.current.scrollTop = 0;
     // Defer to avoid synchronous setState in effect (lint rule)
-    const id = requestAnimationFrame(() => setHeaderVisible(true));
+    const id = requestAnimationFrame(() => {
+      setHeaderVisible(true);
+      setShowScrollTop(false);
+    });
     return () => cancelAnimationFrame(id);
   }, [currentSurah, setLastRead]);
 
@@ -249,8 +178,17 @@ export default function ReaderView() {
   }, []);
 
   const scrollToTop = useCallback(() => containerRef.current?.scrollTo({ top: 0, behavior: 'smooth' }), []);
-  const goNext = useCallback(() => { if (currentSurah < 114) setCurrentSurah(currentSurah + 1); }, [currentSurah, setCurrentSurah]);
-  const goPrev = useCallback(() => { if (currentSurah > 1) setCurrentSurah(currentSurah - 1); }, [currentSurah, setCurrentSurah]);
+  const goToSurah = useCallback(
+    (surahNumber: number) => {
+      if (surahNumber < 1 || surahNumber > 114) return;
+      // Warm the next surah while the reader re-renders/switches.
+      prefetchSurahData(queryClient, surahNumber, translationIds);
+      setCurrentSurah(surahNumber);
+    },
+    [queryClient, translationIds, setCurrentSurah]
+  );
+  const goNext = useCallback(() => { if (currentSurah < 114) goToSurah(currentSurah + 1); }, [currentSurah, goToSurah]);
+  const goPrev = useCallback(() => { if (currentSurah > 1) goToSurah(currentSurah - 1); }, [currentSurah, goToSurah]);
 
   // Swipe navigation between surahs
   useEffect(() => {
@@ -375,16 +313,25 @@ export default function ReaderView() {
     return map;
   }, [wordByWordData]);
 
-  // Tajweed data query
-  const { data: tajweedRaw, isLoading: tajweedLoading } = useQuery({
+  // Tajweed is decorative: it must never hide Arabic that is already loaded.
+  const { data: tajweedRaw } = useQuery({
     queryKey: ['tajweed', currentSurah],
-    queryFn: async () => {
-      const res = await fetch(`/api/quran/tajweed/${currentSurah}`);
-      if (!res.ok) throw new Error('Failed to fetch tajweed data');
-      const json = await res.json();
-      return json.data as SurahData;
+    queryFn: async ({ signal }) => {
+      const request = linkAbortSignal(signal, 15_000);
+      try {
+        const res = await fetch(`/api/quran/tajweed/${currentSurah}`, {
+          signal: request.signal,
+        });
+        if (!res.ok) throw new Error('Failed to fetch tajweed data');
+        const json = await res.json();
+        return json.data as SurahData;
+      } finally {
+        request.cleanup();
+      }
     },
-    enabled: settings.showTajweed,
+    enabled: settings.showTajweed && settings.readingMode !== 'classic',
+    staleTime: 24 * 60 * 60_000,
+    retry: 0,
   });
 
   const tajweedAyahMap = useMemo(() => {
@@ -398,6 +345,7 @@ export default function ReaderView() {
   }, [tajweedRaw]);
 
   const arabicAyahs = data?.data?.ayahs || [];
+  const hasContent = arabicAyahs.length > 0;
   const currentJuz = surahInfo ? getJuzForVerse(surahInfo.number, 1) : null;
 
   const juzBoundaries = useMemo(() => {
@@ -587,24 +535,26 @@ export default function ReaderView() {
       </motion.div>
 
       {/* Verse Content */}
-      <div ref={containerRef} className="flex-1 min-h-0 overflow-y-auto relative pb-24">
+      <div
+        ref={containerRef}
+        data-reader-scroll
+        className="flex-1 min-h-0 overflow-y-auto relative pb-24"
+      >
+        {isRefetchError && hasContent && (
+          <div className="mx-auto max-w-3xl px-3 pt-3 sm:px-4">
+            <SurahRefreshNotice onRetry={() => void refetch()} isRetrying={isFetching} />
+          </div>
+        )}
         {/* ═══════════ CLASSIC MUSHAF MODE ═══════════ */}
         {settings.readingMode === 'classic' ? (
           <div className="max-w-full sm:max-w-2xl lg:max-w-3xl mx-auto px-0 sm:px-6 py-0 sm:py-8 classic-mobile-edge">
-            {isLoading ? (
-              <div className="space-y-8">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Skeleton key={i} className="h-10 w-full rounded" />
-                ))}
-              </div>
-            ) : error ? (
-              <div className="text-center py-16 text-muted-foreground">
-                <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-30" />
-                <p className="text-sm mb-1">Failed to load surah.</p>
-                <p className="text-xs text-muted-foreground/60 mb-3">Check your connection and try again</p>
-                <Button variant="outline" size="sm" onClick={() => refetch()}>
-                  <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Retry
-                </Button>
+            {!hasContent ? (
+              <div className="classic-mushaf-page rounded-none px-5 py-16 sm:rounded-2xl sm:px-10">
+                {isLoadingError ? (
+                  <SurahLoadError onRetry={() => void refetch()} isRetrying={isFetching} />
+                ) : showSkeleton ? (
+                  <SurahSkeleton />
+                ) : null}
               </div>
             ) : (
               <div
@@ -723,33 +673,12 @@ export default function ReaderView() {
             </div>
           )}
 
-          {isLoading || (settings.showTajweed && tajweedLoading) ? (
-            <div className="space-y-6">
-              {/* Bismillah skeleton */}
-              <div className="flex justify-center mb-8">
-                <Skeleton className="h-10 w-56 rounded-lg" />
-              </div>
-              {Array.from({ length: 7 }).map((_, i) => (
-                <div key={i} className="space-y-3">
-                  <Skeleton className="h-8 w-full max-w-[90%] mx-auto" />
-                  <Skeleton className="h-4 w-[85%]" />
-                  <Separator className="my-2" />
-                </div>
-              ))}
-              {/* End ornament skeleton */}
-              <div className="flex justify-center pt-4">
-                <Skeleton className="h-14 w-14 rounded-full" />
-              </div>
-            </div>
-          ) : error ? (
-            <div className="text-center py-16 text-muted-foreground">
-              <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-30" />
-              <p className="text-sm mb-1">Failed to load surah.</p>
-              <p className="text-xs text-muted-foreground/60 mb-3">Check your connection and try again</p>
-              <Button variant="outline" size="sm" onClick={() => refetch()}>
-                <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Retry
-              </Button>
-            </div>
+          {!hasContent ? (
+            isLoadingError ? (
+              <SurahLoadError onRetry={() => void refetch()} isRetrying={isFetching} />
+            ) : showSkeleton ? (
+              <SurahSkeleton />
+            ) : null
           ) : (
             <div className="space-y-0.5">
               {arabicAyahs.map((ayah, idx) => {
@@ -1126,7 +1055,7 @@ export default function ReaderView() {
                   onClick={() => {
                     setCurrentSurahData(null);
                     setTranslationData(null);
-                    setCurrentSurah(s.number);
+                    goToSurah(s.number);
                     setShowJumpDialog(false);
                   }}
                 >

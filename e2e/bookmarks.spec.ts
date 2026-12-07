@@ -49,6 +49,8 @@ test('bookmarks an ayah and syncs it to the signed-in account', async ({ page })
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
+        code: 200,
+        status: 'OK',
         data: SURAH,
         translations: [{ id: 'en.sahih', data: SURAH }],
         translation: SURAH,

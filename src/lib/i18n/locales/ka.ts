@@ -398,6 +398,10 @@ const ka: TranslationDict = {
   },
 
   quran: {
+    loadingSurah: 'სურა იტვირთება…',
+    surahLoadFailed: 'სურის ჩატვირთვა ვერ მოხერხდა',
+    surahLoadFailedDesc: 'შეამოწმეთ კავშირი და სცადეთ თავიდან.',
+    refreshFailedNotice: 'განახლება ვერ მოხერხდა — ნაჩვენებია შენახული ასლი.',
     surahList: 'სურების სია',
     juzList: 'ჯუზების სია',
     continueWhereYouLeft: 'გააგრძელეთ სადაც შეწყვეტეთ',

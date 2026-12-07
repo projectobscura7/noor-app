@@ -398,6 +398,10 @@ const ru: TranslationDict = {
   },
 
   quran: {
+    loadingSurah: 'Загрузка суры…',
+    surahLoadFailed: 'Не удалось загрузить эту суру',
+    surahLoadFailedDesc: 'Проверьте подключение и повторите попытку.',
+    refreshFailedNotice: 'Не удалось обновить — показана сохранённая копия.',
     surahList: 'Список сур',
     juzList: 'Список джузов',
     continueWhereYouLeft: 'Продолжить с того места, где остановились',

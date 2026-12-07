@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, BookOpen, ArrowRight, Clock, Sparkles, Info, Hash, Star, TrendingUp, ChevronRight, Settings, Download } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -13,6 +14,7 @@ import { getSurahRukus, getSurahWords } from '@/data/surah-info';
 import SurahInfoPanel from '@/components/quran/SurahInfoPanel';
 import { getTodayOccasion } from '@/lib/verse-of-the-day';
 import { useVerseOfTheDay } from '@/hooks/use-verse-of-the-day';
+import { prefetchSurahData, resolveTranslationIds } from '@/hooks/use-surah-data';
 import { useT, useLocale } from '@/lib/i18n';
 
 const FILTER_TAB_DATA = [
@@ -27,7 +29,12 @@ export default function SurahList() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'Meccan' | 'Medinan'>('all');
   const [infoSurah, setInfoSurah] = useState<number | null>(null);
-  const { setCurrentSurah, setCurrentView, lastReadSurah, lastReadAyah, setSidebarOpen, readVerses, setCurrentSurahData, setTranslationData } = useQuranStore();
+  const { setCurrentSurah, setCurrentView, lastReadSurah, lastReadAyah, setSidebarOpen, readVerses, setCurrentSurahData, setTranslationData, settings } = useQuranStore();
+  const queryClient = useQueryClient();
+  const translationIds = useMemo(
+    () => resolveTranslationIds(settings.selectedTranslations),
+    [settings.selectedTranslations]
+  );
 
   const filterTabs = useMemo(() => FILTER_TAB_DATA.map(tab => ({
     ...tab,
@@ -55,12 +62,13 @@ export default function SurahList() {
   }, [search, filter]);
 
   const handleSurahClick = useCallback((num: number) => {
+    prefetchSurahData(queryClient, num, translationIds);
     setCurrentSurah(num);
     setCurrentSurahData(null);
     setTranslationData(null);
     setCurrentView('reader');
     setSidebarOpen(false);
-  }, [setCurrentSurah, setCurrentSurahData, setTranslationData, setCurrentView, setSidebarOpen]);
+  }, [queryClient, translationIds, setCurrentSurah, setCurrentSurahData, setTranslationData, setCurrentView, setSidebarOpen]);
 
   // Calculate reading progress
   const totalAyahs = 6236;

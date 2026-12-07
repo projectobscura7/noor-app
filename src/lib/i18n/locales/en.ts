@@ -398,6 +398,10 @@ const en: TranslationDict = {
   },
 
   quran: {
+    loadingSurah: 'Loading surah…',
+    surahLoadFailed: 'Could not load this surah',
+    surahLoadFailedDesc: 'Check your connection and try again.',
+    refreshFailedNotice: 'Could not refresh — showing the saved copy.',
     surahList: 'Surah List',
     juzList: 'Juz List',
     continueWhereYouLeft: 'Continue where you left off',
