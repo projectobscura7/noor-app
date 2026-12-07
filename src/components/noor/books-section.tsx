@@ -204,7 +204,10 @@ export function BooksSection() {
   const readingBookIsFinished = readingBook ? isFinished(readingBook.id) : false;
 
   return (
-    <div className="space-y-4">
+    <div
+      data-library-scroll
+      className="h-full space-y-4 overflow-y-auto reader-scroll px-4 pb-10 pt-5 sm:px-6"
+    >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

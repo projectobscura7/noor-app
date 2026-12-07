@@ -63,6 +63,24 @@ test('paginates, searches and filters the dynamic catalog', async ({ page }) => 
   await expect(page.getByTestId('ebook-card')).toHaveCount(26);
 });
 
+test('keeps the Library title clear of the phone edge and scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openLibrary(page);
+
+  const title = page.getByRole('heading', { name: 'Islamic Library' });
+  const box = await title.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box?.x ?? 0).toBeGreaterThanOrEqual(16);
+
+  const metrics = await page.locator('[data-library-scroll]').evaluate((element) => ({
+    overflowY: getComputedStyle(element).overflowY,
+    scrollHeight: element.scrollHeight,
+    clientHeight: element.clientHeight,
+  }));
+  expect(metrics.overflowY).toBe('auto');
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+});
+
 test('sorts by newest, title and downloads', async ({ page }) => {
   await openLibrary(page);
 
