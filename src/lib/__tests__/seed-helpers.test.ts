@@ -20,7 +20,6 @@ const h = vi.hoisted(() => {
   }
   const db = {
     appConfig: model(),
-    ebook: model(),
     edition: model(),
     verseOfTheDay: model(),
     prayerMethod: model(),
@@ -40,7 +39,6 @@ vi.mock('@/lib/quran-editions', () => ({
   registerEdition: h.registerEdition,
 }));
 
-import { STATIC_EBOOKS } from '@/lib/ebooks-static';
 import { TRANSLATION_EDITIONS } from '@/data/translation-editions';
 import { TAFSIR_EDITIONS } from '@/data/tafsir-editions';
 import { PRAYER_METHODS } from '@/lib/prayer-times';
@@ -65,61 +63,6 @@ beforeEach(() => {
   h.isDbAvailable.mockReset().mockResolvedValue(true);
   h.registerEdition.mockReset();
   vi.spyOn(console, 'error').mockImplementation(() => {});
-});
-
-describe('ensureCuratedEbooks', () => {
-  it('inserts the catalog once, records the marker and flips the check', async () => {
-    const seed = await load();
-    expect(seed.curatedEbooksSeeded()).toBe(false);
-
-    await seed.ensureCuratedEbooks();
-    expect(h.db.ebook.createMany).toHaveBeenCalledTimes(1);
-    const args = h.db.ebook.createMany.mock.calls[0][0];
-    expect(args.data).toHaveLength(STATIC_EBOOKS.length);
-    expect(args.skipDuplicates).toBe(true);
-    expect(args.data[0]).toMatchObject({ source: 'curated', mimeType: 'application/pdf' });
-
-    expect(h.db.appConfig.upsert).toHaveBeenCalledWith({
-      where: { key: 'seed:curated-ebooks:v1' },
-      create: { key: 'seed:curated-ebooks:v1', value: true, type: 'seed-marker', section: 'system' },
-      update: { value: true },
-    });
-    expect(seed.curatedEbooksSeeded()).toBe(true);
-
-    await seed.ensureCuratedEbooks();
-    expect(h.db.ebook.createMany).toHaveBeenCalledTimes(1);
-  });
-
-  it('respects an existing persistent marker', async () => {
-    h.db.appConfig.findUnique.mockResolvedValue({ key: 'seed:curated-ebooks:v1' });
-    const seed = await load();
-
-    await seed.ensureCuratedEbooks();
-    expect(h.db.ebook.createMany).not.toHaveBeenCalled();
-    expect(seed.curatedEbooksSeeded()).toBe(true);
-  });
-
-  it('does nothing while the database is unavailable', async () => {
-    h.isDbAvailable.mockResolvedValue(false);
-    const seed = await load();
-
-    await seed.ensureCuratedEbooks();
-    expect(h.db.ebook.createMany).not.toHaveBeenCalled();
-    expect(seed.curatedEbooksSeeded()).toBe(false);
-  });
-
-  it('logs and retries after a failure', async () => {
-    h.db.ebook.createMany.mockRejectedValueOnce(new Error('relation does not exist'));
-    const seed = await load();
-
-    await seed.ensureCuratedEbooks();
-    expect(console.error).toHaveBeenCalled();
-    expect(seed.curatedEbooksSeeded()).toBe(false);
-
-    await seed.ensureCuratedEbooks();
-    expect(h.db.ebook.createMany).toHaveBeenCalledTimes(2);
-    expect(seed.curatedEbooksSeeded()).toBe(true);
-  });
 });
 
 describe('ensureEditions', () => {

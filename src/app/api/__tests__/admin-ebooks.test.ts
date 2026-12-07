@@ -32,8 +32,6 @@ vi.mock('@/lib/auth', () => ({
 }));
 
 vi.mock('@/lib/seed-helpers', () => ({
-  ensureCuratedEbooks: vi.fn(async () => undefined),
-  curatedEbooksSeeded: () => false,
   ensureEditions: vi.fn(async () => undefined),
   ensureVersePool: vi.fn(async () => undefined),
 }));
@@ -62,7 +60,6 @@ import { validateAdminPassword } from '@/lib/admin-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { putObject, deleteObject } from '@/lib/storage';
 import { stat } from 'fs/promises';
-import { STATIC_EBOOKS } from '@/lib/ebooks-static';
 import { GET as adminEbooksGet, POST as adminEbooksPost } from '@/app/api/admin/ebooks/route';
 import { PUT as adminEbookPut, DELETE as adminEbookDelete } from '@/app/api/admin/ebooks/[id]/route';
 import { GET as publicEbooksGet, POST as publicEbooksPost } from '@/app/api/ebooks/route';
@@ -77,6 +74,8 @@ const ebook = db.ebook as unknown as {
   create: Mock;
   update: Mock;
   delete: Mock;
+  count: Mock;
+  groupBy: Mock;
 };
 
 const isDbAvailableMock = vi.mocked(isDbAvailable);
@@ -169,26 +168,32 @@ describe('GET /api/admin/ebooks', () => {
 
     const res = await adminEbooksGet(req('/api/admin/ebooks', {}, true));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual([]);
+    expect(await res.json()).toEqual({ ebooks: [], categories: [] });
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(ebook.findMany).not.toHaveBeenCalled();
   });
 
-  it('returns the rows with no-store when the DB is healthy', async () => {
+  it('returns the rows and category suggestions with no-store when the DB is healthy', async () => {
     const rows = [
-      { id: 'book-1', title: 'One' },
-      { id: 'book-2', title: 'Two' },
+      { id: 'book-1', title: 'One', category: 'Hadith' },
+      { id: 'book-2', title: 'Two', category: 'Hadith' },
     ];
     ebook.findMany.mockResolvedValue(rows);
 
     const res = await adminEbooksGet(req('/api/admin/ebooks', {}, true));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual(rows);
+    expect(await res.json()).toEqual({ ebooks: rows, categories: ['Hadith'] });
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(ebook.findMany).toHaveBeenCalledWith({
       orderBy: { createdAt: 'desc' },
       take: 50,
       skip: 0,
+    });
+    expect(ebook.findMany).toHaveBeenCalledWith({
+      distinct: ['category'],
+      select: { category: true },
+      orderBy: { category: 'asc' },
+      take: 200,
     });
   });
 
@@ -288,7 +293,7 @@ describe('POST /api/admin/ebooks', () => {
     expect(data.fileSize).toBe(0);
     expect(data.mimeType).toBe('text/html');
     expect(data.category).toBe('General');
-    expect(data.language).toBe('English');
+    expect(data.language).toBe('en');
     expect(data.featured).toBe(false);
     expect(putObjectMock).not.toHaveBeenCalled();
   });
@@ -517,86 +522,157 @@ describe('DELETE /api/admin/ebooks/[id]', () => {
 // GET /api/ebooks (public catalog)
 // ─────────────────────────────────────────────────────────────────────────────
 describe('GET /api/ebooks', () => {
-  it('returns the catalog with categories, source and CDN cache headers', async () => {
-    const res = await publicEbooksGet(req('/api/ebooks'));
-    expect(res.status).toBe(200);
-
-    const body = await res.json();
-    expect(Array.isArray(body.ebooks)).toBe(true);
-    expect(body.ebooks.length).toBe(STATIC_EBOOKS.length);
-    expect(body.ebooks.length).toBeGreaterThan(0);
-    expect(Array.isArray(body.categories)).toBe(true);
-    expect(body.categories.length).toBeGreaterThan(0);
-    expect(body.source).toBe('static');
-    expect(res.headers.get('cache-control')).toContain('s-maxage=300');
-  });
-
-  it('merges DB-only rows and normalizes featured/downloads', async () => {
+  function mockCatalog() {
+    ebook.count.mockResolvedValue(1);
     ebook.findMany.mockResolvedValue([DB_ONLY_ROW]);
+    ebook.groupBy.mockImplementation(async (args: { by?: string[] } = {}) =>
+      args.by?.[0] === 'category'
+        ? [{ category: DB_ONLY_ROW.category, _count: { _all: 1 } }]
+        : [{ language: 'English', _count: { _all: 1 } }]
+    );
+  }
 
+  it('returns DB rows, facets and short CDN cache headers', async () => {
+    mockCatalog();
     const res = await publicEbooksGet(req('/api/ebooks'));
     expect(res.status).toBe(200);
 
     const body = await res.json();
-    expect(body.source).toBe('merged');
-    expect(body.ebooks.length).toBe(STATIC_EBOOKS.length + 1);
-
-    const custom = body.ebooks.find((e: { id: string }) => e.id === 'db-book-1');
-    expect(custom).toEqual({
+    expect(body.total).toBe(1);
+    expect(body.limit).toBe(24);
+    expect(body.offset).toBe(0);
+    expect(body.hasMore).toBe(false);
+    expect(body.ebooks).toHaveLength(1);
+    expect(body.ebooks[0]).toMatchObject({
       id: 'db-book-1',
       title: 'Custom Upload',
       author: '',
       description: '',
       content: '',
-      coverUrl: '',
-      fileUrl: '/books/custom.pdf',
-      fileName: 'custom.pdf',
-      fileSize: 5,
       category: 'Custom',
-      pages: 0,
-      language: 'English',
+      language: 'en',
+      languageCode: 'en',
       isFeatured: true,
       downloads: 0,
+      hasContent: false,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    expect(body.categories).toEqual([{ name: 'Custom', count: 1 }]);
+    expect(body.languages).toContainEqual(
+      expect.objectContaining({ code: 'en', count: 1 })
+    );
+    expect(body.featured).toHaveLength(1);
+    expect(body.source).toBeUndefined();
+    expect(res.headers.get('cache-control')).toContain('s-maxage=60');
+  });
+
+  it('returns an empty database as an empty catalog, not static content', async () => {
+    const res = await publicEbooksGet(req('/api/ebooks'));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toMatchObject({
+      ebooks: [],
+      categories: [],
+      languages: [],
+      featured: [],
+      total: 0,
+      hasMore: false,
     });
   });
 
-  it('applies category, search and featured filters', async () => {
-    ebook.findMany.mockResolvedValue([DB_ONLY_ROW]);
+  it('validates params and applies search, category, language, sort and pagination', async () => {
+    mockCatalog();
+    const res = await publicEbooksGet(
+      req(
+        '/api/ebooks?search=custom&category=Custom&language=English&sort=title&limit=5&offset=5&featured=true'
+      )
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.limit).toBe(5);
+    expect(body.offset).toBe(5);
 
-    const byCategory = await (await publicEbooksGet(req('/api/ebooks?category=Custom'))).json();
-    expect(byCategory.ebooks.map((e: { id: string }) => e.id)).toEqual(['db-book-1']);
+    const findManyCalls = ebook.findMany.mock.calls as Array<
+      [{ skip?: number; take?: number; orderBy?: unknown; where?: unknown }]
+    >;
+    const paginated = findManyCalls
+      .map(([args]) => args)
+      .find((args) => args?.skip === 5);
+    expect(paginated?.take).toBe(5);
+    expect(paginated?.orderBy).toEqual([{ title: 'asc' }, { id: 'asc' }]);
+    const where = JSON.stringify(paginated?.where);
+    expect(where).toContain('custom');
+    expect(where).toContain('Custom');
+    expect(where).toContain('English');
+    expect(where).toContain('featured');
 
-    const bySearch = await (await publicEbooksGet(req('/api/ebooks?search=custom%20upload'))).json();
-    expect(bySearch.ebooks.map((e: { id: string }) => e.id)).toEqual(['db-book-1']);
+    // Category facets ignore the category filter but keep search/language;
+    // language facets do the opposite.
+    const groupByCalls = ebook.groupBy.mock.calls as Array<
+      [{ by?: string[]; where?: unknown }]
+    >;
+    const categoryGroup = groupByCalls.find(
+      ([args]) => args?.by?.[0] === 'category'
+    )?.[0];
+    const categoryWhere = JSON.stringify(categoryGroup?.where);
+    expect(categoryWhere).not.toContain('Custom');
+    expect(categoryWhere).toContain('English');
 
-    const featured = await (await publicEbooksGet(req('/api/ebooks?featured=true'))).json();
-    expect(featured.ebooks.length).toBeGreaterThan(0);
-    expect(featured.ebooks.every((e: { isFeatured: boolean }) => e.isFeatured)).toBe(true);
-    expect(featured.ebooks.some((e: { id: string }) => e.id === 'db-book-1')).toBe(true);
+    const languageGroup = groupByCalls.find(
+      ([args]) => args?.by?.[0] === 'language'
+    )?.[0];
+    const languageWhere = JSON.stringify(languageGroup?.where);
+    expect(languageWhere).toContain('Custom');
+    expect(languageWhere).not.toContain('English');
 
-    // categories are computed over the unfiltered catalog
-    expect(featured.categories).toContainEqual({ name: 'Custom', count: 1 });
+    expect((await publicEbooksGet(req('/api/ebooks?sort=bogus'))).status).toBe(400);
+    expect((await publicEbooksGet(req('/api/ebooks?language=xx'))).status).toBe(400);
+    expect(
+      (await publicEbooksGet(req(`/api/ebooks?search=${'a'.repeat(101)}`))).status
+    ).toBe(400);
   });
 
-  it('falls back to the static catalog when the DB is unavailable or findMany throws', async () => {
+  it('clamps the page size and computes hasMore from the filtered total', async () => {
+    ebook.count.mockResolvedValue(30);
+    ebook.findMany.mockImplementation(async (args: { skip?: number } = {}) =>
+      args.skip === 24 ? [DB_ONLY_ROW] : []
+    );
+    ebook.groupBy.mockResolvedValue([]);
+
+    const body = await (
+      await publicEbooksGet(req('/api/ebooks?offset=24&limit=999'))
+    ).json();
+    expect(body.limit).toBe(60);
+    expect(body.hasMore).toBe(true);
+  });
+
+  it('fetches the featured rail separately from pagination', async () => {
+    mockCatalog();
+    await publicEbooksGet(req('/api/ebooks?offset=24&limit=5'));
+
+    const featuredCall = (
+      ebook.findMany.mock.calls as Array<
+        [{ where?: { featured?: boolean }; skip?: number }]
+      >
+    ).find(
+      ([args]) => args?.where?.featured === true && args?.skip === undefined
+    );
+    expect(featuredCall?.[0]).toMatchObject({
+      where: { featured: true },
+      take: 20,
+    });
+  });
+
+  it('returns 503 instead of static content when the DB is unavailable or fails', async () => {
     isDbAvailableMock.mockResolvedValue(false);
     const unavailable = await publicEbooksGet(req('/api/ebooks'));
-    expect(unavailable.status).toBe(200);
-    const unavailableBody = await unavailable.json();
-    expect(unavailableBody.source).toBe('static');
-    expect(unavailableBody.ebooks.length).toBe(STATIC_EBOOKS.length);
-    expect(unavailable.headers.get('cache-control')).toContain('s-maxage=300');
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.json()).toEqual({ error: 'Database not available' });
 
-    vi.resetAllMocks();
     isDbAvailableMock.mockResolvedValue(true);
-    ebook.findMany.mockRejectedValue(new Error('db exploded'));
-
+    ebook.count.mockRejectedValue(new Error('db exploded'));
     const failed = await publicEbooksGet(req('/api/ebooks'));
-    expect(failed.status).toBe(200);
-    const failedBody = await failed.json();
-    expect(failedBody.source).toBe('static');
-    expect(failedBody.ebooks.length).toBe(STATIC_EBOOKS.length);
-    expect(failed.headers.get('cache-control')).toContain('s-maxage=300');
+    expect(failed.status).toBe(503);
   });
 });
 

@@ -9,7 +9,7 @@ import {
   Download, AlertCircle, FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { type Ebook } from '@/lib/ebooks-static';
+import { type Ebook } from '@/lib/ebook-types';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 

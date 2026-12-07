@@ -1,20 +1,9 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
 import type { DhikrLanguage } from '@/lib/dhikr-config';
 import type { DhikrLibraryResponse } from '@/lib/dhikr-content';
-
-export function useDebouncedValue<T>(value: T, delay = 300): T {
-  const [debounced, setDebounced] = useState(value);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(value), delay);
-    return () => window.clearTimeout(timer);
-  }, [value, delay]);
-
-  return debounced;
-}
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 
 export interface DhikrLibraryOptions {
   collection?: string | null;

@@ -32,7 +32,6 @@ export default defineConfig({
         'src/**/__tests__/**',
         'src/**/*.test.ts',
         'src/lib/i18n/locales/**',
-        'src/lib/ebooks-static.ts',
         'src/lib/verse-of-the-day.ts',
         'src/lib/quran-types.ts',
         'src/lib/postgres-migration.ts',

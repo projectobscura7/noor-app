@@ -43,7 +43,7 @@ cp .env.example .env   # then edit values (see below)
 # 3. Database
 docker compose up -d postgres redis     # skip if using a managed DB
 npm run db:migrate                      # apply prisma/migrations
-npm run db:seed                         # optional: seed static content
+npm run db:seed                         # optional: seed reference data (editions, verses, methods, reciters, events)
 
 # 4. Run
 npm run dev            # http://localhost:3000
@@ -90,7 +90,7 @@ OAuth (`GOOGLE_*`/`GITHUB_*`), `UPSTASH_REDIS_REST_URL/TOKEN` (caching + rate li
 | `npm run db:migrate:deploy` | Apply migrations in production/CI |
 | `npm run db:check-schema` | Fail if migrations and `schema.prisma` drift |
 | `npm run db:push` | Push schema without migration files |
-| `npm run db:seed` | Seed content (`src/lib/postgres-migration.ts`) |
+| `npm run db:seed` | Seed reference content (`src/lib/postgres-migration.ts`); the ebook Library is admin-managed and is not seeded |
 | `npm run db:reset` | Reset DB (destroys data) |
 
 ## Deployment

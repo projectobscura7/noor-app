@@ -33,8 +33,6 @@ vi.mock('@/lib/anon-id', () => ({
 }));
 
 vi.mock('@/lib/seed-helpers', () => ({
-  ensureCuratedEbooks: vi.fn(async () => undefined),
-  curatedEbooksSeeded: () => false,
   ensureEditions: vi.fn(async () => undefined),
   ensureVersePool: vi.fn(async () => undefined),
 }));
@@ -416,14 +414,19 @@ describe('prayer-times + ebooks', () => {
     }
   });
 
-  it('GET /api/ebooks falls back to the static catalog and filters', async () => {
+  it('GET /api/ebooks returns the empty DB catalog with no static fallback', async () => {
     const res = await ebooksGet(req('/api/ebooks?category=All'));
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(Array.isArray(body.ebooks)).toBe(true);
-    expect(body.ebooks.length).toBeGreaterThan(0);
-    expect(body.categories.length).toBeGreaterThan(0);
-    expect(['static', 'db', 'merged']).toContain(body.source);
+    expect(body).toMatchObject({
+      ebooks: [],
+      categories: [],
+      languages: [],
+      featured: [],
+      total: 0,
+      hasMore: false,
+    });
+    expect(body.source).toBeUndefined();
 
     const search = await ebooksGet(req('/api/ebooks?search=zzz-no-such-book-zzz'));
     expect((await search.json()).ebooks).toEqual([]);

@@ -8,6 +8,7 @@ import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
 import { sanitizeRichHtml } from '@/lib/sanitize-html';
 import { parsePagination } from '@/lib/pagination';
+import { mergeCategoryFacets } from '@/lib/ebook-catalog';
 
 const log = createLogger('admin/ebooks');
 
@@ -31,17 +32,31 @@ export async function GET(request: NextRequest) {
 
   if (!(await isDbAvailable())) {
     // D3: no filesystem mirror any more — without a DB there is no catalog
-    return NextResponse.json([], { headers: NO_STORE });
+    return NextResponse.json({ ebooks: [], categories: [] }, { headers: NO_STORE });
   }
 
   try {
     const { limit, offset } = parsePagination(new URL(request.url).searchParams);
-    const ebooks = await db.ebook.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-      skip: offset,
-    });
-    return NextResponse.json(ebooks, { headers: NO_STORE });
+    const [ebooks, categoryRows] = await Promise.all([
+      db.ebook.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        skip: offset,
+      }),
+      db.ebook.findMany({
+        distinct: ['category'],
+        select: { category: true },
+        orderBy: { category: 'asc' },
+        take: 200,
+      }),
+    ]);
+    const categories = mergeCategoryFacets(
+      categoryRows.map((row) => ({
+        category: row.category,
+        _count: { _all: 1 },
+      }))
+    ).map((facet) => facet.name);
+    return NextResponse.json({ ebooks, categories }, { headers: NO_STORE });
   } catch (error) {
     log.error('ebook list failed', { error });
     return apiError('Failed to fetch ebooks', 500);
@@ -73,8 +88,8 @@ export async function POST(request: NextRequest) {
     // so the sanitizer never has to walk an unbounded string.
     const contentRaw = ((formData.get('content') as string) || '').slice(0, MAX_CONTENT);
     const content = contentRaw ? sanitizeRichHtml(contentRaw) : '';
-    const category = ((formData.get('category') as string) || 'General').trim().slice(0, MAX_CATEGORY);
-    const language = ((formData.get('language') as string) || 'English').trim().slice(0, MAX_LANGUAGE);
+    const category = (((formData.get('category') as string) || 'General').trim() || 'General').slice(0, MAX_CATEGORY);
+    const language = (((formData.get('language') as string) || 'en').trim() || 'en').slice(0, MAX_LANGUAGE);
     const pagesRaw = parseInt((formData.get('pages') as string) || '', 10);
     const pages = Number.isFinite(pagesRaw) && pagesRaw > 0 && pagesRaw <= 100_000 ? pagesRaw : null;
     const featured = formData.get('featured') === 'true';

@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Sun, Moon, BookOpen, Maximize2, Minimize2, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { type Ebook } from '@/lib/ebooks-static';
+import { type Ebook } from '@/lib/ebook-types';
 import { cn } from '@/lib/utils';
 
 type Theme = 'light' | 'dark' | 'sepia';

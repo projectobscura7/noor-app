@@ -18,7 +18,7 @@ import {
   AlertCircle,
   Download,
 } from 'lucide-react';
-import { normalizeLanguage } from '@/lib/book-languages';
+import { BOOK_LANGUAGES, normalizeLanguage } from '@/lib/book-languages';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -67,35 +67,6 @@ interface Ebook {
 }
 
 // --- Constants ---
-
-const CATEGORIES = [
-  'General',
-  'Quran Studies',
-  'Hadith',
-  'Fiqh',
-  'Seerah',
-  'Aqeedah',
-  'Tafsir',
-  'Islamic History',
-  'Dua & Dhikr',
-  'Marriage & Family',
-  'Children',
-  'Spirituality',
-  'Arabic Language',
-];
-
-const LANGUAGES = [
-  { value: 'en', label: 'English' },
-  { value: 'ar', label: 'Arabic' },
-  { value: 'az', label: 'Azerbaijani' },
-  { value: 'ur', label: 'Urdu' },
-  { value: 'ms', label: 'Malay' },
-  { value: 'tr', label: 'Turkish' },
-  { value: 'fr', label: 'French' },
-  { value: 'id', label: 'Indonesian' },
-  { value: 'bn', label: 'Bengali' },
-  { value: 'other', label: 'Other' },
-];
 
 const ACCEPTED_EXTENSIONS = '.pdf,.epub,.txt,.doc,.docx';
 
@@ -186,14 +157,24 @@ export default function BooksView() {
   const [togglingFeatured, setTogglingFeatured] = useState<string | null>(null);
 
   // Fetch books
-  const { data: books, isLoading, isError, refetch } = useQuery<Ebook[]>({
+  const { data, isLoading, isError, refetch } = useQuery<{
+    ebooks: Ebook[];
+    categories: string[];
+  }>({
     queryKey: ['admin-ebooks'],
     queryFn: async () => {
       const res = await adminFetch('/api/admin/ebooks');
-      const data = await res.json();
-      return Array.isArray(data) ? data : [];
+      const payload = await res.json();
+      if (Array.isArray(payload)) return { ebooks: payload, categories: [] };
+      return {
+        ebooks: payload?.ebooks ?? [],
+        categories: payload?.categories ?? [],
+      };
     },
   });
+
+  const books = data?.ebooks ?? [];
+  const categorySuggestions = data?.categories ?? [];
 
   // Filtered books
   const filteredBooks = (books ?? []).filter((book) => {
@@ -420,6 +401,11 @@ export default function BooksView() {
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-6">
+      <datalist id="admin-ebook-categories">
+        {categorySuggestions.map((category) => (
+          <option key={category} value={category} />
+        ))}
+      </datalist>
       {/* Stats Bar */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
@@ -592,19 +578,15 @@ export default function BooksView() {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="space-y-2">
-                  <Label>Category</Label>
-                  <Select value={uploadCategory} onValueChange={setUploadCategory}>
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-60 overflow-y-auto">
-                      {CATEGORIES.map((cat) => (
-                        <SelectItem key={cat} value={cat}>
-                          {cat}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="book-category">Category</Label>
+                  <Input
+                    id="book-category"
+                    list="admin-ebook-categories"
+                    value={uploadCategory}
+                    onChange={(e) => setUploadCategory(e.target.value)}
+                    maxLength={100}
+                    placeholder="e.g. Hadith"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label>Language</Label>
@@ -613,9 +595,9 @@ export default function BooksView() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {LANGUAGES.map((lang) => (
-                        <SelectItem key={lang.value} value={lang.value}>
-                          {lang.label}
+                      {BOOK_LANGUAGES.map((lang) => (
+                        <SelectItem key={lang.code} value={lang.code}>
+                          {lang.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -707,7 +689,11 @@ export default function BooksView() {
                   </SelectTrigger>
                   <SelectContent className="max-h-60 overflow-y-auto">
                     <SelectItem value="all">All Categories</SelectItem>
-                    {CATEGORIES.map((cat) => (
+                    {filterCategory !== 'all' &&
+                      !categorySuggestions.some((category) => category === filterCategory) && (
+                        <SelectItem value={filterCategory}>{filterCategory}</SelectItem>
+                      )}
+                    {categorySuggestions.map((cat) => (
                       <SelectItem key={cat} value={cat}>
                         {cat}
                       </SelectItem>
@@ -897,19 +883,14 @@ export default function BooksView() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Category</Label>
-                <Select value={editCategory} onValueChange={setEditCategory}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-60 overflow-y-auto">
-                    {CATEGORIES.map((cat) => (
-                      <SelectItem key={cat} value={cat}>
-                        {cat}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="edit-category">Category</Label>
+                <Input
+                  id="edit-category"
+                  list="admin-ebook-categories"
+                  value={editCategory}
+                  onChange={(e) => setEditCategory(e.target.value)}
+                  maxLength={100}
+                />
               </div>
               <div className="space-y-2">
                 <Label>Language</Label>
@@ -918,9 +899,9 @@ export default function BooksView() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {LANGUAGES.map((lang) => (
-                      <SelectItem key={lang.value} value={lang.value}>
-                        {lang.label}
+                    {BOOK_LANGUAGES.map((lang) => (
+                      <SelectItem key={lang.code} value={lang.code}>
+                        {lang.name}
                       </SelectItem>
                     ))}
                   </SelectContent>

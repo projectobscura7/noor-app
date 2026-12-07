@@ -12,7 +12,6 @@
  * an admin to delete deliberately.
  */
 import { getDb, isDbAvailable } from '@/lib/db';
-import { STATIC_EBOOKS } from '@/lib/ebooks-static';
 import { TRANSLATION_EDITIONS } from '@/data/translation-editions';
 import { TAFSIR_EDITIONS } from '@/data/tafsir-editions';
 import { VERSE_POOLS, type DailyVerse } from '@/lib/verse-of-the-day';
@@ -23,7 +22,6 @@ import { ISLAMIC_EVENTS, type IslamicEvent, getEventColor } from '@/lib/hijri-da
 import { registerEdition } from '@/lib/quran-editions';
 
 const seeded = {
-  ebooks: false,
   editions: false,
   verses: false,
   prayerMethods: false,
@@ -38,7 +36,6 @@ const seeded = {
  * Bump the version only for a deliberate re-seed (which may restore old rows).
  */
 const SEED_KEYS = {
-  ebooks: 'seed:curated-ebooks:v1',
   editions: 'seed:editions:v1',
   verses: 'seed:verse-pool:v1',
   prayerMethods: 'seed:prayer-methods:v1',
@@ -58,48 +55,6 @@ async function markSeedComplete(db: ReturnType<typeof getDb>, key: string): Prom
     create: { key, value: true, type: 'seed-marker', section: 'system' },
     update: { value: true },
   });
-}
-
-/** True once the curated ebook catalog is seeded — gates the static merge. */
-export function curatedEbooksSeeded(): boolean {
-  return seeded.ebooks;
-}
-
-/** C1: curated ebooks → Ebook rows (source='curated', id-preserving). */
-export async function ensureCuratedEbooks(): Promise<void> {
-  if (seeded.ebooks || !(await isDbAvailable())) return;
-  try {
-    const db = getDb();
-    if (await hasSeedMarker(db, SEED_KEYS.ebooks)) {
-      seeded.ebooks = true;
-      return;
-    }
-    await db.ebook.createMany({
-      data: STATIC_EBOOKS.map((book) => ({
-        id: book.id,
-        title: book.title,
-        author: book.author,
-        description: book.description,
-        content: book.content || null,
-        category: book.category,
-        language: book.language,
-        pages: book.pages,
-        fileName: book.fileName,
-        fileUrl: book.fileUrl,
-        fileSize: book.fileSize,
-        mimeType: 'application/pdf',
-        coverUrl: book.coverUrl || null,
-        featured: book.isFeatured,
-        source: 'curated',
-        downloads: book.downloads ?? 0,
-      })),
-      skipDuplicates: true,
-    });
-    await markSeedComplete(db, SEED_KEYS.ebooks);
-    seeded.ebooks = true;
-  } catch (error) {
-    console.error('[seed] curated ebooks failed (static fallback active):', String(error).slice(0, 200));
-  }
 }
 
 /** C3: translation + tafsir catalogs → Edition rows; registers ids in the proxy allowlist. */

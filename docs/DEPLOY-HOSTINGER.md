@@ -98,7 +98,7 @@ cd /var/www/noor
 sudo -u noor npm ci
 sudo -u noor npx prisma generate
 sudo -u noor npx prisma migrate deploy
-sudo -u noor npm run db:seed        # optional: curated ebooks/editions/verses
+sudo -u noor npm run db:seed        # optional: editions/verses/prayer methods/reciters/events (ebooks are admin-managed)
 sudo -u noor npm run build
 ```
 Then stage the bundle exactly like the deploy script does (§7), or simply run

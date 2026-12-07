@@ -23,6 +23,7 @@ type ModelMock = {
   delete: Mock;
   deleteMany: Mock;
   count: Mock;
+  groupBy: Mock;
 };
 
 export function createModelMock(): ModelMock {
@@ -44,6 +45,7 @@ export function createModelMock(): ModelMock {
     delete: vi.fn(async () => ({ id: 'mock-id' })),
     deleteMany: vi.fn(async () => ({ count: 0 })),
     count: vi.fn(async () => 0),
+    groupBy: vi.fn(async () => []),
   };
 }
 

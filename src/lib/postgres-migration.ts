@@ -86,13 +86,10 @@ export async function generateClient(): Promise<boolean> {
 export async function seedDatabase(): Promise<void> {
   try {
     // Import seed functions
-    const { ensureCuratedEbooks, ensureEditions, ensureVersePool, ensurePrayerMethods, ensureReciters, ensureTajweedRules, ensureIslamicEvents } = await import('./seed-helpers');
-    
+    const { ensureEditions, ensureVersePool, ensurePrayerMethods, ensureReciters, ensureTajweedRules, ensureIslamicEvents } = await import('./seed-helpers');
+
     console.log('[seed] Starting database seeding...');
-    
-    await ensureCuratedEbooks();
-    console.log('[seed] Curated ebooks seeded');
-    
+
     await ensureEditions();
     console.log('[seed] Editions seeded');
     
