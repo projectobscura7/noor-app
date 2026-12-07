@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import type { Ebook, EbookSort } from '@/lib/ebook-types';
 import { getLanguageInfo, normalizeLanguage } from '@/lib/book-languages';
 import { useEbookLibrary } from '@/hooks/use-ebook-library';
+import { LibraryFilterBar } from '@/components/noor/library-filter-bar';
 import { useT } from '@/lib/i18n';
 import { useBookNotesStore } from '@/stores/useBookNotesStore';
 import { PdfReader } from '@/components/noor/pdf-reader';
@@ -127,8 +128,6 @@ export function BooksSection() {
     setSort('newest');
   };
 
-  const categoryTotal = categories.reduce((sum, category) => sum + category.count, 0);
-  const languageTotal = languages.reduce((sum, language) => sum + language.count, 0);
   const loading = isPending;
   const initialError = isError && ebooks.length === 0;
 
@@ -278,101 +277,14 @@ export function BooksSection() {
         />
       </div>
 
-      {/* Category Filter */}
-      <div
-        className="flex gap-2 overflow-x-auto pb-1 scrollbar-none"
-        role="group"
-        aria-label={t('books.categories')}
-      >
-        <Button
-          type="button"
-          size="sm"
-          variant={activeCategory === 'All' ? 'default' : 'secondary'}
-          className="h-8 shrink-0 rounded-full px-3 text-xs touch-target"
-          aria-label={`${t('common.all')}: ${t('books.categories')} (${categoryTotal})`}
-          aria-pressed={activeCategory === 'All'}
-          onClick={() => setActiveCategory('All')}
-        >
-          {t('common.all')} ({categoryTotal})
-        </Button>
-        {categories.map((category) => (
-          <Button
-            key={category.name}
-            type="button"
-            size="sm"
-            variant={activeCategory === category.name ? 'default' : 'secondary'}
-            className="h-8 shrink-0 rounded-full px-3 text-xs touch-target"
-            aria-pressed={activeCategory === category.name}
-            onClick={() => setActiveCategory(category.name)}
-          >
-            {category.name} ({category.count})
-          </Button>
-        ))}
-        {activeCategory !== 'All' &&
-          !categories.some((category) => category.name === activeCategory) && (
-            <Button
-              type="button"
-              size="sm"
-              variant="default"
-              className="h-8 shrink-0 rounded-full px-3 text-xs touch-target"
-              aria-pressed
-              onClick={() => setActiveCategory('All')}
-            >
-              {activeCategory} (0)
-            </Button>
-          )}
-      </div>
-
-      {/* Language Filter — derived from the database catalog */}
-      <div
-        className="flex gap-2 overflow-x-auto pb-1 scrollbar-none"
-        role="group"
-        aria-label={t('books.languages')}
-      >
-        <Button
-          type="button"
-          size="sm"
-          variant={activeLanguage === 'All' ? 'default' : 'outline'}
-          className="h-8 shrink-0 rounded-full px-3 text-xs touch-target"
-          aria-label={`${t('common.all')}: ${t('books.languages')} (${languageTotal})`}
-          aria-pressed={activeLanguage === 'All'}
-          onClick={() => setActiveLanguage('All')}
-        >
-          {t('common.all')} ({languageTotal})
-        </Button>
-        {languages.map((language) => (
-          <Button
-            key={language.code}
-            type="button"
-            size="sm"
-            variant={activeLanguage === language.code ? 'default' : 'outline'}
-            className="h-8 shrink-0 rounded-full px-3 text-xs touch-target"
-            aria-pressed={activeLanguage === language.code}
-            onClick={() => setActiveLanguage(language.code)}
-          >
-            <span className="text-[10px] opacity-70" aria-hidden="true">
-              {language.flag}
-            </span>
-            {language.nativeName} ({language.count})
-          </Button>
-        ))}
-        {activeLanguage !== 'All' &&
-          !languages.some((language) => language.code === activeLanguage) && (
-            <Button
-              type="button"
-              size="sm"
-              variant="default"
-              className="h-8 shrink-0 rounded-full px-3 text-xs touch-target"
-              aria-pressed
-              onClick={() => setActiveLanguage('All')}
-            >
-              <span className="text-[10px] opacity-70" aria-hidden="true">
-                {getLanguageInfo(activeLanguage).flag}
-              </span>
-              {getLanguageInfo(activeLanguage).nativeName} (0)
-            </Button>
-          )}
-      </div>
+      <LibraryFilterBar
+        category={activeCategory}
+        language={activeLanguage}
+        categories={categories}
+        languages={languages}
+        onCategoryChange={setActiveCategory}
+        onLanguageChange={setActiveLanguage}
+      />
 
       {/* Featured Section */}
       {activeCategory === 'All' && activeLanguage === 'All' && !search.trim() && featured.length > 0 && (

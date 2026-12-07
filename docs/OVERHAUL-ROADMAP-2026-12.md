@@ -1015,6 +1015,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Added `ebook-catalog` helpers/tests, rewrote the API/seed/stream tests, added 26 deterministic E2E fixtures and `e2e/ebooks-library.spec.ts`, and updated the architecture, audit, asset, deploy and seed docs.
 - **Verification:** 1049 unit tests; coverage 83.35/77.64/81.65/85.81 (floors 78/73/73/80); lint/typecheck 0; build `mMblWapCVUEyvzLwiRZRD`; Playwright **57/57**.
 
+### 2026-12-07 — Library filter panels
+
+- Replaced the Library's category and language chip rows with the same foldable dropdown panels used on the Dhikr page. Extracted the shared `FilterMenu` into `src/components/noor/filter-menu.tsx` (both features use it) and added `LibraryFilterBar`.
+- Category and language options now show the selected trigger label, counts and language flags; a selected value stays visible with count 0 if it drops out of the facets. Search, sort, Clear filters and load-more behavior are unchanged.
+- Added `books.filters/categoryFilter/allCategories/languageFilter/allLanguages` to all five app locales and updated the Library E2E spec to drive the menus.
+- **Verification:** 1049 unit tests; coverage 83.35/77.64/81.65/85.81 (floors 78/73/73/80); lint/typecheck 0; build `kVoQp1ulpSRkB0I-cFf0g`; Playwright **57/57**.
+
 ---
 
 ## 11. Metrics and review cadence

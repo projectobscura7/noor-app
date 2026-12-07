@@ -34,16 +34,22 @@ test('paginates, searches and filters the dynamic catalog', async ({ page }) => 
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page.getByTestId('ebook-card')).toHaveCount(26);
 
-  // Category facet (counts are computed over the search/language subset).
-  await page.getByRole('button', { name: 'E2E Hadith (10)' }).click();
+  // Category panel (counts are computed over the search/language subset).
+  await expect(page.getByRole('group', { name: 'Filters' })).toBeVisible();
+  const categoryTrigger = page.getByRole('button', { name: /^Filter by category:/ });
+  await categoryTrigger.click();
+  await page.getByRole('menuitemradio', { name: /^E2E Hadith/ }).click();
   await expect(page.getByTestId('ebook-card')).toHaveCount(10);
   await expect(page.getByText(/10 books available/).first()).toBeVisible();
 
-  await page.getByRole('button', { name: /All: Book categories/ }).click();
+  await categoryTrigger.click();
+  await page.getByRole('menuitemradio', { name: /^All categories/ }).click();
   await expect(page.getByTestId('ebook-card')).toHaveCount(26);
 
-  // Language facet (legacy "Azeri" rows normalize to `az`).
-  await page.getByRole('button', { name: 'Azərbaycan (8)' }).click();
+  // Language panel (legacy "Azeri" rows normalize to `az`).
+  const languageTrigger = page.getByRole('button', { name: /^Filter by language:/ });
+  await languageTrigger.click();
+  await page.getByRole('menuitemradio', { name: /^Azərbaycan/ }).click();
   await expect(page.getByTestId('ebook-card')).toHaveCount(8);
   await expect(page.getByText(/8 books available/).first()).toBeVisible();
 
