@@ -16,6 +16,15 @@ test.describe('account session', () => {
     await expect(page.locator('#email')).toBeVisible();
   });
 
+  test('shows an actionable error after a denied OAuth sign-in', async ({ page }) => {
+    await page.goto('/en/login?error=AccessDenied');
+    await expect(
+      page.getByText(
+        'Sign-in was denied. Verify the email on your Google or GitHub account and try again.'
+      )
+    ).toBeVisible();
+  });
+
   test('signs in, edits the profile, survives a reload and signs out', async ({ page }) => {
     await page.goto('/en/login');
     await page.fill('#email', EMAIL);

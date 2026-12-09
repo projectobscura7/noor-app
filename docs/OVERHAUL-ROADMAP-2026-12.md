@@ -1081,6 +1081,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Raised the JWT ceiling to 30 days and kept the DB row authoritative: the `jwt` callback already returns `null` for a missing, revoked or expired row, so default sessions still end at 7 days while remember-me sessions now reach 30. Architecture session docs and the known-quirks entry were updated.
 - **Verification:** 1134 unit tests; coverage 84.42/78.95/82.40/86.80 (floors 78/73/73/80); lint/typecheck 0; build `OCI52OzjdS9R_6w_Aibjb`; Playwright **64/64**.
 
+### 2026-12-09 — OAuth email attestation
+
+- GitHub logins no longer trust the public profile email. `signIn` resolves `https://api.github.com/user/emails` with the OAuth token, accepts only `verified` entries (preferring the address NextAuth chose, then the primary verified one), and fails closed when none exists. The fabricated `<login>@github.local` fallback and the phantom `profile.verified` check (always false) are gone.
+- Google logins require `email_verified`; unverified provider emails are rejected before any DB lookup or account linking, closing the pre-hijacking path where an unverified provider address could claim an existing verified account. Emails are lowercased before the unique lookup.
+- OAuth users with an attested email are created/linked with `emailVerified`, so GitHub users no longer start unverified.
+- The login page maps `?error=AccessDenied` to a localized, actionable message (en/ru/ar).
+- Tests cover verified-email resolution (preferred/primary/first, unverified ignored, fail-closed), GitHub/Google sign-in rejection and linking, and the E2E AccessDenied message.
+- **Verification:** 1142 unit tests; coverage 84.46/79.00/82.51/86.83 (floors 78/73/73/80); lint/typecheck 0; build `ZS4vZPmvVXiWMOfODawx0`; Playwright **65/65**.
+
 ---
 
 ## 11. Metrics and review cadence

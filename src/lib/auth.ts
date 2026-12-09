@@ -2,7 +2,8 @@
  * NextAuth configuration (Phase B1 + Auth UI).
  *
  * - Credentials provider (email + password, scrypt-hashed, stored in Prisma `User`).
- * - Google & GitHub OAuth providers.
+ * - Google & GitHub OAuth providers (provider-attested email required; GitHub
+ *   verified addresses are resolved through /user/emails before linking).
  * - Email verification required before login (credentials + OAuth).
  * - Password reset flow.
  * - PrismaAdapter for session persistence (account linking).
@@ -27,6 +28,7 @@ import { getDb } from '@/lib/db';
 import { verifyPassword, getDummyPasswordHash } from '@/lib/password';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getClientInfo, createUserSession } from '@/lib/session-utils';
+import { resolveGithubVerifiedEmail } from '@/lib/oauth-email';
 
 /**
  * NOTE: PrismaAdapter was removed (docs/BACKEND-AUDIT-2026-11.md F262).
@@ -145,10 +147,13 @@ export const authOptions: NextAuthOptions = {
             profile(profile) {
               return {
                 id: String(profile.id),
-                email: profile.email ?? `${profile.login}@github.local`,
+                email: profile.email ?? '',
                 name: profile.name ?? profile.login,
                 image: profile.avatar_url,
-                emailVerified: profile.verified ? new Date() : null,
+                // GitHub's /user response has no verification flag. The
+                // signIn callback resolves the address through /user/emails
+                // and only accepts verified entries before linking/creating.
+                emailVerified: null,
                 provider: 'github',
                 providerAccountId: String(profile.id),
               };
@@ -158,12 +163,44 @@ export const authOptions: NextAuthOptions = {
       : []),
   ],
   callbacks: {
-    async signIn({ user, account, profile }) {
+    async signIn({ user, account }) {
       if (account?.provider === 'credentials') return true;
+
+      let email = user.email?.trim().toLowerCase() ?? null;
+      let emailVerified = (user as { emailVerified?: Date | null }).emailVerified ?? null;
+
+      if (account?.provider === 'github') {
+        // Never trust the provider's public profile email: GitHub can return
+        // an unverified address (or null for private emails). Resolve the
+        // verified list with the OAuth token and fail closed otherwise.
+        const resolved = await resolveGithubVerifiedEmail(account.access_token, email);
+        if (!resolved) {
+          console.warn('[auth] GitHub sign-in rejected: the account has no verified email.');
+          return false;
+        }
+        email = resolved.email;
+        emailVerified = new Date();
+      } else if (account?.provider === 'google') {
+        // Google's profile includes email_verified; require it before linking.
+        if (!email || !emailVerified) {
+          console.warn('[auth] Google sign-in rejected: the provider did not attest the email.');
+          return false;
+        }
+      }
+
+      if (!email) {
+        console.warn('[auth] OAuth sign-in rejected: the provider returned no email.');
+        return false;
+      }
+
+      // Credentials logins store lowercase emails; normalize OAuth addresses so
+      // the unique index cannot be bypassed by case differences.
+      user.email = email;
+      (user as { emailVerified?: Date | null }).emailVerified = emailVerified;
 
       const db = getDb();
       const existingUser = await db.user.findUnique({
-        where: { email: user.email! },
+        where: { email },
       });
 
       if (existingUser) {
@@ -182,7 +219,7 @@ export const authOptions: NextAuthOptions = {
             providerAccountId: account?.providerAccountId,
             image: user.image ?? existingUser.image,
             name: user.name ?? existingUser.name,
-            emailVerified: user.emailVerified ?? existingUser.emailVerified,
+            emailVerified: emailVerified ?? existingUser.emailVerified,
             lastLoginAt: new Date(),
             ...(clearPassword ? { passwordHash: null } : {}),
           },
@@ -203,12 +240,12 @@ export const authOptions: NextAuthOptions = {
 
       const newUser = await db.user.create({
         data: {
-          email: user.email!,
+          email,
           name: user.name,
           image: user.image,
-          // GitHub does not attest email ownership — only auto-verify when the
-          // provider actually attests it (F041).
-          emailVerified: user.emailVerified ?? null,
+          // Only set when the provider attested the address (GitHub via
+          // /user/emails, Google via email_verified).
+          emailVerified: emailVerified ?? null,
           provider: account?.provider,
           providerAccountId: account?.providerAccountId,
         },
