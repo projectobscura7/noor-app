@@ -33,7 +33,7 @@ import { GET as mediaGet, DELETE as mediaDelete } from '@/app/api/admin/media/ro
 import { GET as editionsGet, POST as editionsPost, DELETE as editionsDelete } from '@/app/api/admin/editions/route';
 import { GET as settingsGet, PUT as settingsPut } from '@/app/api/admin/settings/route';
 import { GET as statsGet } from '@/app/api/admin/stats/route';
-import { POST as adminAuthPost } from '@/app/api/admin/auth/route';
+import { GET as adminAuthGet, POST as adminAuthPost } from '@/app/api/admin/auth/route';
 import { GET as prayerMethodsGet, POST as prayerMethodsPost, DELETE as prayerMethodsDelete } from '@/app/api/admin/prayer-methods/route';
 import { GET as recitersGet, POST as recitersPost, DELETE as recitersDelete } from '@/app/api/admin/reciters/route';
 import { GET as tajweedRulesGet, POST as tajweedRulesPost, DELETE as tajweedRulesDelete } from '@/app/api/admin/tajweed-rules/route';
@@ -103,6 +103,17 @@ describe('admin routes reject unauthenticated requests', () => {
 });
 
 describe('admin login', () => {
+  it('reports the current session state without caching', async () => {
+    const anonymous = await adminAuthGet(req('/api/admin/auth'));
+    expect(anonymous.status).toBe(200);
+    expect(await anonymous.json()).toEqual({ authenticated: false });
+    expect(anonymous.headers.get('cache-control')).toBe('no-store');
+
+    const authed = await adminAuthGet(req('/api/admin/auth', {}, true));
+    expect(authed.status).toBe(200);
+    expect(await authed.json()).toEqual({ authenticated: true });
+  });
+
   it('rejects a missing or wrong password and sets an HttpOnly cookie for the right one', async () => {
     expect((await adminAuthPost(postJson('/api/admin/auth', {}))).status).toBe(400);
     expect((await adminAuthPost(postJson('/api/admin/auth', { password: 'wrong-password' }))).status).toBe(401);

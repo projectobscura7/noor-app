@@ -165,7 +165,7 @@ Enums: `PostStatus` (DRAFT/PUBLISHED/ARCHIVED), `FeedbackType` (BUG/FEATURE/RATI
 
 - Admin is separate from NextAuth. `src/lib/admin-auth.ts` reads `ADMIN_PASSWORD`/`ADMIN_SECRET` from env only; empty strings and template placeholders (`change-me…`, `noor2024`, …) are treated as unset, so admin login is disabled until real values are configured. There are no hardcoded development fallbacks. Production startup additionally aborts via `src/lib/env.ts` / `src/instrumentation.ts` if these (or `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `RESEND_API_KEY`, `EMAIL_FROM`) are missing or placeholder.
 - Browser admin sessions use an HttpOnly, SameSite=Strict cookie (`noor_admin_session`, 8h TTL); the signed token is never exposed to JavaScript. Tokens are HMAC-SHA256 in the format `noor.<expMs>.<hexSig>`, versioned by `ADMIN_TOKEN_VERSION` (rotate to revoke all sessions) and verified with `timingSafeEqual`. API clients may still send `Authorization: Bearer <token>`; login is limited to 5 attempts/min/IP.
-- Every `/api/admin/*` route except `POST /api/admin/auth` calls `checkAdminAuth()` and returns 401 otherwise.
+- Every `/api/admin/*` route except `GET`/`POST /api/admin/auth` calls `checkAdminAuth()` and returns 401 otherwise. `GET /api/admin/auth` is a no-store session probe returning `{ authenticated: boolean }`; the panel checks it on mount so a persisted client flag cannot outlive the cookie (8h TTL or `ADMIN_TOKEN_VERSION` rotation), and any 401 from an admin query/mutation also clears the flag and returns to the login screen.
 
 ### 6.3 Rate limiting and caching primitives
 

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError, apiRateLimited } from '@/lib/api-response';
+import { NO_STORE } from '@/lib/cache-headers';
 import {
   ADMIN_SESSION_COOKIE,
   ADMIN_TOKEN_TTL_MS,
+  checkAdminAuth,
   validateAdminPassword,
   checkAdminLoginRateLimit,
 } from '@/lib/admin-auth';
@@ -13,6 +15,19 @@ const log = createLogger('admin/auth');
 
 // D6: credential check + token signing is fast; 30s is ample
 export const maxDuration = 30;
+
+/**
+ * Lightweight session probe for the admin panel. The client persists its own
+ * "authenticated" flag, which can outlive the HttpOnly cookie (8h TTL or an
+ * ADMIN_TOKEN_VERSION rotation). Checking on mount avoids rendering the
+ * dashboard and then logging out on the first 401.
+ */
+export async function GET(request: NextRequest) {
+  return NextResponse.json(
+    { authenticated: checkAdminAuth(request) },
+    { headers: NO_STORE }
+  );
+}
 
 export async function POST(request: NextRequest) {
   // Rate limiting — 5 attempts / minute / IP

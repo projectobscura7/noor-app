@@ -1090,6 +1090,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Tests cover verified-email resolution (preferred/primary/first, unverified ignored, fail-closed), GitHub/Google sign-in rejection and linking, and the E2E AccessDenied message.
 - **Verification:** 1142 unit tests; coverage 84.46/79.00/82.51/86.83 (floors 78/73/73/80); lint/typecheck 0; build `ZS4vZPmvVXiWMOfODawx0`; Playwright **65/65**.
 
+### 2026-12-09 — Admin auth UX (session probe)
+
+- Added `GET /api/admin/auth`: a no-store `{authenticated}` probe using the same HMAC cookie/Bearer verification as every admin route.
+- `AdminPanel` verifies the persisted `noor-admin-auth` flag on mount (including late persistence hydration and fresh logins). A missing/expired cookie or rotated `ADMIN_TOKEN_VERSION` now returns the login screen instead of flashing the dashboard and only discovering the dead session on the first query 401. The existing QueryCache/MutationCache 401 fallback remains.
+- Tests cover the probe (anonymous, authenticated, `no-store`) and an E2E case that seeds a stale local flag with no cookie, asserting the flag clears and the login form renders.
+- **Verification:** 1143 unit tests; coverage 84.46/79.00/82.53/86.84 (floors 78/73/73/80); lint/typecheck 0; build `GAtEq6OLWcvRiOLVpPzHn`; Playwright **66/66**.
+
 ---
 
 ## 11. Metrics and review cadence
