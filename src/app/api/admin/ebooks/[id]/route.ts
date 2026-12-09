@@ -8,6 +8,7 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { deleteObject } from '@/lib/storage';
 import { createLogger } from '@/lib/logger';
 import { sanitizeRichHtml } from '@/lib/sanitize-html';
+import { ebookCoverUrlSchema } from '@/lib/ebook-cover';
 
 const log = createLogger('admin/ebooks/[id]');
 
@@ -24,6 +25,7 @@ const updateSchema = z.object({
   category: z.string().trim().max(100).optional(),
   language: z.string().trim().max(50).optional(),
   pages: z.coerce.number().int().min(1).max(10000).nullable().optional(),
+  coverUrl: ebookCoverUrlSchema.nullable().optional(),
   featured: z.boolean().optional(),
 });
 
@@ -69,6 +71,7 @@ export async function PUT(
     if (body.category !== undefined) updateData.category = body.category;
     if (body.language !== undefined) updateData.language = body.language;
     if (body.pages !== undefined) updateData.pages = body.pages;
+    if (body.coverUrl !== undefined) updateData.coverUrl = body.coverUrl || null;
     if (body.featured !== undefined) updateData.featured = body.featured;
 
     const ebook = await db.ebook.update({

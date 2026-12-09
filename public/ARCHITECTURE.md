@@ -250,8 +250,8 @@ These use `getSessionUserId()` and `resolveDataOwner()`: signed-in rows use `use
 | `/api/admin/settings`, `/api/admin/app-config` | GET, PUT; GET, POST, DELETE | zod map <=200 keys/values <=10KB; `.strict` upsert | 60/min writes, 30/min deletes; GET `NO_STORE` |
 | `/api/admin/prayer-methods`, `/api/admin/reciters`, `/api/admin/tajweed-rules`, `/api/admin/islamic-events` | GET, POST, DELETE | zod `.strict` per model | 60/min POST, 30/min DELETE; GET `NO_STORE`; mutations `kvDelete` the matching public key |
 | `/api/admin/editions` | GET, POST, DELETE | Manual regex (id/kind/language, meta <=16KB) | 60/min mutations; GET `NO_STORE` |
-| `/api/admin/ebooks` | GET, POST | Multipart, extension allowlist, 200MB, `sanitizeRichHtml`; GET returns `{ebooks, categories}` | 20/min; GET `NO_STORE`; `maxDuration` 60 |
-| `/api/admin/ebooks/[id]` | PUT, DELETE | zod update whitelist + `sanitizeRichHtml` | 60/min PUT, 30/min DELETE; `maxDuration` 60 |
+| `/api/admin/ebooks` | GET, POST | GET `search`/`category`/`language`/`limit`/`offset` → `{ebooks,categories,languages,total,hasMore,stats}`; POST multipart, extension allowlist, 200MB, `sanitizeRichHtml`, optional `coverUrl` | 20/min; GET `NO_STORE`; `maxDuration` 60 |
+| `/api/admin/ebooks/[id]` | PUT, DELETE | zod update whitelist (including `coverUrl`) + `sanitizeRichHtml` | 60/min PUT, 30/min DELETE; `maxDuration` 60 |
 | `/api/admin/dhikr` | GET, POST | Multipart; type/title/language/limits; 50MB media; collection FK validation | 20/min POST; GET filters + pagination; `NO_STORE`; `maxDuration` 60 |
 | `/api/admin/dhikr/[id]` | PUT, PATCH, DELETE | PUT multipart (optional media replace, collection `set`); PATCH strict `featured`/`featuredOrder` only | 20/min PUT, 30/min PATCH/DELETE; `NO_STORE`; `maxDuration` 60 |
 | `/api/admin/dhikr/collections` | GET, POST | zod name <=80, description <=1000, normalized unique name, sortOrder | 20/min POST; GET includes item counts; `NO_STORE` |

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { apiError, apiRateLimited } from '@/lib/api-response';
+import { z } from 'zod';
+import { apiDatabaseUnavailable, apiError, apiRateLimited } from '@/lib/api-response';
 import { requireAdmin } from '@/lib/api-helpers';
 import { db, isDbAvailable } from '@/lib/db';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -8,7 +9,9 @@ import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
 import { sanitizeRichHtml } from '@/lib/sanitize-html';
 import { parsePagination } from '@/lib/pagination';
-import { mergeCategoryFacets } from '@/lib/ebook-catalog';
+import { buildEbookWhere, mergeCategoryFacets, mergeLanguageFacets } from '@/lib/ebook-catalog';
+import { BOOK_LANGUAGES, normalizeLanguage } from '@/lib/book-languages';
+import { ebookCoverUrlSchema } from '@/lib/ebook-cover';
 
 const log = createLogger('admin/ebooks');
 
@@ -26,22 +29,78 @@ const MAX_CONTENT = 2 * 1024 * 1024; // 2 MB of rich HTML
 const MAX_CATEGORY = 100;
 const MAX_LANGUAGE = 50;
 
+const listQuerySchema = z.object({
+  search: z.string().trim().max(100).default(''),
+  category: z.string().trim().max(100).default(''),
+  language: z.string().trim().max(30).default(''),
+});
+
 export async function GET(request: NextRequest) {
   const denied = requireAdmin(request);
   if (denied) return denied;
 
   if (!(await isDbAvailable())) {
-    // D3: no filesystem mirror any more — without a DB there is no catalog
-    return NextResponse.json({ ebooks: [], categories: [] }, { headers: NO_STORE });
+    return apiDatabaseUnavailable();
   }
 
+  const { searchParams } = new URL(request.url);
+  const parsed = listQuerySchema.safeParse({
+    search: searchParams.get('search') ?? '',
+    category: searchParams.get('category') ?? '',
+    language: searchParams.get('language') ?? '',
+  });
+  if (!parsed.success) {
+    return apiError('Invalid search parameters', 400);
+  }
+
+  const rawLanguage = parsed.data.language;
+  let language: string | null = null;
+  if (rawLanguage && rawLanguage.toLowerCase() !== 'all') {
+    const code = normalizeLanguage(rawLanguage);
+    if (code === 'other') {
+      if (rawLanguage.toLowerCase() !== 'other') {
+        return apiError('Invalid language', 400);
+      }
+      language = 'other';
+    } else if (!BOOK_LANGUAGES.some((entry) => entry.code === code)) {
+      return apiError('Invalid language', 400);
+    } else {
+      language = code;
+    }
+  }
+
+  const category =
+    parsed.data.category && parsed.data.category.toLowerCase() !== 'all'
+      ? parsed.data.category
+      : null;
+  const { limit, offset } = parsePagination(searchParams, {
+    defaultLimit: 25,
+    maxLimit: 100,
+  });
+
   try {
-    const { limit, offset } = parsePagination(new URL(request.url).searchParams);
-    const [ebooks, categoryRows] = await Promise.all([
+    const where = buildEbookWhere({
+      search: parsed.data.search,
+      category,
+      language,
+      featured: false,
+    });
+
+    const [
+      total,
+      ebooks,
+      categoryRows,
+      languageRows,
+      catalogTotal,
+      featuredCount,
+      size,
+    ] = await Promise.all([
+      db.ebook.count({ where }),
       db.ebook.findMany({
+        where,
         orderBy: { createdAt: 'desc' },
-        take: limit,
         skip: offset,
+        take: limit,
       }),
       db.ebook.findMany({
         distinct: ['category'],
@@ -49,14 +108,37 @@ export async function GET(request: NextRequest) {
         orderBy: { category: 'asc' },
         take: 200,
       }),
+      db.ebook.groupBy({ by: ['language'], _count: { _all: true } }),
+      db.ebook.count(),
+      db.ebook.count({ where: { featured: true } }),
+      db.ebook.aggregate({ _sum: { fileSize: true } }),
     ]);
+
     const categories = mergeCategoryFacets(
       categoryRows.map((row) => ({
         category: row.category,
         _count: { _all: 1 },
       }))
     ).map((facet) => facet.name);
-    return NextResponse.json({ ebooks, categories }, { headers: NO_STORE });
+
+    return NextResponse.json(
+      {
+        ebooks,
+        categories,
+        languages: mergeLanguageFacets(languageRows),
+        total,
+        limit,
+        offset,
+        hasMore: offset + ebooks.length < total,
+        stats: {
+          totalBooks: catalogTotal,
+          totalSize: size._sum.fileSize ?? 0,
+          featuredCount,
+          categoryCount: categories.length,
+        },
+      },
+      { headers: NO_STORE }
+    );
   } catch (error) {
     log.error('ebook list failed', { error });
     return apiError('Failed to fetch ebooks', 500);
@@ -93,6 +175,15 @@ export async function POST(request: NextRequest) {
     const pagesRaw = parseInt((formData.get('pages') as string) || '', 10);
     const pages = Number.isFinite(pagesRaw) && pagesRaw > 0 && pagesRaw <= 100_000 ? pagesRaw : null;
     const featured = formData.get('featured') === 'true';
+    const coverParsed = ebookCoverUrlSchema.safeParse(
+      ((formData.get('coverUrl') as string) || '').trim()
+    );
+    if (!coverParsed.success) {
+      return apiError(
+        coverParsed.error.issues[0]?.message || 'Invalid cover URL',
+        400
+      );
+    }
 
     if (!title || title.length > MAX_TITLE) {
       return apiError(`Title is required (max ${MAX_TITLE} chars)`, 400);
@@ -163,6 +254,7 @@ export async function POST(request: NextRequest) {
         fileUrl,
         fileSize,
         mimeType,
+        coverUrl: coverParsed.data || null,
         featured,
       },
     });

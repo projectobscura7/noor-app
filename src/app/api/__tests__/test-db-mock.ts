@@ -24,6 +24,7 @@ type ModelMock = {
   deleteMany: Mock;
   count: Mock;
   groupBy: Mock;
+  aggregate: Mock;
 };
 
 export function createModelMock(): ModelMock {
@@ -46,6 +47,7 @@ export function createModelMock(): ModelMock {
     deleteMany: vi.fn(async () => ({ count: 0 })),
     count: vi.fn(async () => 0),
     groupBy: vi.fn(async () => []),
+    aggregate: vi.fn(async () => ({ _sum: { fileSize: 0 } })),
   };
 }
 

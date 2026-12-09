@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useCallback, useRef } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Upload,
@@ -17,8 +17,11 @@ import {
   FolderOpen,
   AlertCircle,
   Download,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { BOOK_LANGUAGES, normalizeLanguage } from '@/lib/book-languages';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -66,8 +69,25 @@ interface Ebook {
   updatedAt: string;
 }
 
+interface AdminEbookListResponse {
+  ebooks: Ebook[];
+  categories: string[];
+  languages: { code: string; name: string; nativeName: string; flag: string; count: number }[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+  stats: {
+    totalBooks: number;
+    totalSize: number;
+    featuredCount: number;
+    categoryCount: number;
+  };
+}
+
 // --- Constants ---
 
+const ADMIN_PAGE_SIZE = 25;
 const ACCEPTED_EXTENSIONS = '.pdf,.epub,.txt,.doc,.docx';
 
 // --- Helpers ---
@@ -129,6 +149,7 @@ export default function BooksView() {
   const [uploadCategory, setUploadCategory] = useState('General');
   const [uploadLanguage, setUploadLanguage] = useState('en');
   const [uploadPages, setUploadPages] = useState('');
+  const [uploadCoverUrl, setUploadCoverUrl] = useState('');
   const [uploadFeatured, setUploadFeatured] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -137,6 +158,9 @@ export default function BooksView() {
   // Search & filter
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
+  const [filterLanguage, setFilterLanguage] = useState('all');
+  const [page, setPage] = useState(0);
+  const debouncedSearchQuery = useDebouncedValue(searchQuery.trim(), 300);
 
   // Edit dialog
   const [editTarget, setEditTarget] = useState<Ebook | null>(null);
@@ -146,6 +170,7 @@ export default function BooksView() {
   const [editCategory, setEditCategory] = useState('');
   const [editLanguage, setEditLanguage] = useState('');
   const [editPages, setEditPages] = useState('');
+  const [editCoverUrl, setEditCoverUrl] = useState('');
   const [editFeatured, setEditFeatured] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -156,41 +181,47 @@ export default function BooksView() {
   // Featured toggle pending
   const [togglingFeatured, setTogglingFeatured] = useState<string | null>(null);
 
-  // Fetch books
-  const { data, isLoading, isError, refetch } = useQuery<{
-    ebooks: Ebook[];
-    categories: string[];
-  }>({
-    queryKey: ['admin-ebooks'],
-    queryFn: async () => {
-      const res = await adminFetch('/api/admin/ebooks');
-      const payload = await res.json();
-      if (Array.isArray(payload)) return { ebooks: payload, categories: [] };
-      return {
-        ebooks: payload?.ebooks ?? [],
-        categories: payload?.categories ?? [],
-      };
-    },
-  });
+  // Fetch a server-filtered, paginated page.
+  const { data, isLoading, isFetching, isError, refetch } =
+    useQuery<AdminEbookListResponse>({
+      queryKey: [
+        'admin-ebooks',
+        debouncedSearchQuery,
+        filterCategory,
+        filterLanguage,
+        page,
+      ],
+      queryFn: async () => {
+        const params = new URLSearchParams();
+        if (debouncedSearchQuery) params.set('search', debouncedSearchQuery);
+        if (filterCategory !== 'all') params.set('category', filterCategory);
+        if (filterLanguage !== 'all') params.set('language', filterLanguage);
+        params.set('limit', String(ADMIN_PAGE_SIZE));
+        params.set('offset', String(page * ADMIN_PAGE_SIZE));
+        const res = await adminFetch(`/api/admin/ebooks?${params.toString()}`);
+        return (await res.json()) as AdminEbookListResponse;
+      },
+      placeholderData: keepPreviousData,
+    });
 
   const books = data?.ebooks ?? [];
   const categorySuggestions = data?.categories ?? [];
-
-  // Filtered books
-  const filteredBooks = (books ?? []).filter((book) => {
-    const matchesSearch =
-      !searchQuery ||
-      book.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (book.author ?? '').toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = filterCategory === 'all' || book.category === filterCategory;
-    return matchesSearch && matchesCategory;
-  });
-
-  // Computed stats
-  const totalBooks = books?.length ?? 0;
-  const totalSize = (books ?? []).reduce((sum, b) => sum + b.fileSize, 0);
-  const featuredCount = (books ?? []).filter((b) => b.featured).length;
-  const categoryCount = new Set((books ?? []).map((b) => b.category)).size;
+  const languageSuggestions = data?.languages ?? [];
+  const total = data?.total ?? 0;
+  const offset = data?.offset ?? page * ADMIN_PAGE_SIZE;
+  const pageStats = data?.stats ?? {
+    totalBooks: 0,
+    totalSize: 0,
+    featuredCount: 0,
+    categoryCount: 0,
+  };
+  const { totalBooks, totalSize, featuredCount, categoryCount } = pageStats;
+  const hasFilters =
+    Boolean(debouncedSearchQuery) ||
+    filterCategory !== 'all' ||
+    filterLanguage !== 'all';
+  const showingFrom = total === 0 ? 0 : offset + 1;
+  const showingTo = Math.min(offset + books.length, total);
 
   // --- Upload handlers ---
 
@@ -201,6 +232,7 @@ export default function BooksView() {
     setUploadCategory('General');
     setUploadLanguage('en');
     setUploadPages('');
+    setUploadCoverUrl('');
     setUploadFeatured(false);
     setSelectedFile(null);
   }, []);
@@ -237,6 +269,7 @@ export default function BooksView() {
       formData.append('category', uploadCategory);
       formData.append('language', uploadLanguage);
       if (uploadPages) formData.append('pages', uploadPages);
+      if (uploadCoverUrl.trim()) formData.append('coverUrl', uploadCoverUrl.trim());
       formData.append('featured', String(uploadFeatured));
       formData.append('file', selectedFile);
 
@@ -257,7 +290,7 @@ export default function BooksView() {
     }
   }, [
     uploadTitle, uploadAuthor, uploadDescription, uploadCategory,
-    uploadLanguage, uploadPages, uploadFeatured, selectedFile,
+    uploadLanguage, uploadPages, uploadCoverUrl, uploadFeatured, selectedFile,
     resetUploadForm, queryClient,
   ]);
 
@@ -271,6 +304,7 @@ export default function BooksView() {
     setEditCategory(book.category);
     setEditLanguage(normalizeLanguage(book.language));
     setEditPages(book.pages?.toString() ?? '');
+    setEditCoverUrl(book.coverUrl ?? '');
     setEditFeatured(book.featured);
   }, []);
 
@@ -290,6 +324,7 @@ export default function BooksView() {
         category: editCategory,
         language: editLanguage,
         pages: editPages ? parseInt(editPages, 10) : null,
+        coverUrl: editCoverUrl.trim() || null,
         featured: editFeatured,
       };
 
@@ -309,7 +344,7 @@ export default function BooksView() {
     } finally {
       setIsSaving(false);
     }
-  }, [editTarget, editTitle, editAuthor, editDescription, editCategory, editLanguage, editPages, editFeatured, queryClient]);
+  }, [editTarget, editTitle, editAuthor, editDescription, editCategory, editLanguage, editPages, editCoverUrl, editFeatured, queryClient]);
 
   // --- Delete handler ---
 
@@ -411,24 +446,28 @@ export default function BooksView() {
         {[
           {
             title: 'Total Books',
+            testId: 'admin-stat-total-books',
             value: totalBooks,
             icon: BookOpen,
             color: 'text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-500/10',
           },
           {
             title: 'Total Size',
+            testId: 'admin-stat-total-size',
             value: formatSize(totalSize),
             icon: HardDrive,
             color: 'text-amber-600 bg-amber-50 dark:text-amber-400 dark:bg-amber-500/10',
           },
           {
             title: 'Featured',
+            testId: 'admin-stat-featured',
             value: featuredCount,
             icon: Star,
             color: 'text-rose-600 bg-rose-50 dark:text-rose-400 dark:bg-rose-500/10',
           },
           {
             title: 'Categories',
+            testId: 'admin-stat-categories',
             value: categoryCount,
             icon: FolderOpen,
             color: 'text-violet-600 bg-violet-50 dark:text-violet-400 dark:bg-violet-500/10',
@@ -443,7 +482,12 @@ export default function BooksView() {
                     <Icon className="w-5 h-5" />
                   </div>
                   <div className="mt-4">
-                    <p className="text-2xl font-bold text-stone-900 dark:text-white">{stat.value}</p>
+                    <p
+                      className="text-2xl font-bold text-stone-900 dark:text-white"
+                      data-testid={stat.testId}
+                    >
+                      {stat.value}
+                    </p>
                     <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">{stat.title}</p>
                   </div>
                 </CardContent>
@@ -576,6 +620,17 @@ export default function BooksView() {
                 />
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor="book-cover">Cover image URL</Label>
+                <Input
+                  id="book-cover"
+                  placeholder="https://example.com/cover.jpg or /books/cover.jpg"
+                  value={uploadCoverUrl}
+                  onChange={(e) => setUploadCoverUrl(e.target.value)}
+                  maxLength={500}
+                />
+              </div>
+
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="book-category">Category</Label>
@@ -662,29 +717,43 @@ export default function BooksView() {
                 <BookOpen className="w-4 h-4 text-emerald-600" />
                 All Books
                 <Badge variant="secondary" className="ml-1 text-xs">
-                  {filteredBooks.length}
+                  {total}
                 </Badge>
+                {isFetching && <Loader2 className="w-3.5 h-3.5 animate-spin text-stone-400" />}
               </CardTitle>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <div className="relative flex-1 sm:flex-none sm:w-60">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                   <Input
                     placeholder="Search books..."
                     className="pl-9 h-9"
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setPage(0);
+                    }}
                   />
                   {searchQuery && (
                     <button
                       className="absolute right-2.5 top-1/2 -translate-y-1/2"
-                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear search"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setPage(0);
+                      }}
                     >
                       <X className="w-3.5 h-3.5 text-stone-400 hover:text-stone-600" />
                     </button>
                   )}
                 </div>
-                <Select value={filterCategory} onValueChange={setFilterCategory}>
-                  <SelectTrigger className="w-[140px] h-9">
+                <Select
+                  value={filterCategory}
+                  onValueChange={(value) => {
+                    setFilterCategory(value);
+                    setPage(0);
+                  }}
+                >
+                  <SelectTrigger className="w-[150px] h-9" aria-label="Filter by category">
                     <SelectValue placeholder="Category" />
                   </SelectTrigger>
                   <SelectContent className="max-h-60 overflow-y-auto">
@@ -700,24 +769,47 @@ export default function BooksView() {
                     ))}
                   </SelectContent>
                 </Select>
+                <Select
+                  value={filterLanguage}
+                  onValueChange={(value) => {
+                    setFilterLanguage(value);
+                    setPage(0);
+                  }}
+                >
+                  <SelectTrigger className="w-[150px] h-9" aria-label="Filter by language">
+                    <SelectValue placeholder="Language" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-60 overflow-y-auto">
+                    <SelectItem value="all">All Languages</SelectItem>
+                    {filterLanguage !== 'all' &&
+                      !languageSuggestions.some((entry) => entry.code === filterLanguage) && (
+                        <SelectItem value={filterLanguage}>{filterLanguage}</SelectItem>
+                      )}
+                    {languageSuggestions.map((entry) => (
+                      <SelectItem key={entry.code} value={entry.code}>
+                        {entry.name} ({entry.count})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           </CardHeader>
           <CardContent>
-            {filteredBooks.length === 0 ? (
+            {books.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-stone-400">
                 <div className="w-16 h-16 rounded-2xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center mb-4">
                   <BookOpen className="w-8 h-8 opacity-30" />
                 </div>
                 <p className="text-sm font-medium">
-                  {books && books.length > 0 ? 'No matching books found' : 'No books uploaded yet'}
+                  {hasFilters ? 'No matching books found' : 'No books uploaded yet'}
                 </p>
                 <p className="text-xs mt-1 mb-4">
-                  {books && books.length > 0
+                  {hasFilters
                     ? 'Try adjusting your search or filter'
                     : 'Upload your first ebook to get started'}
                 </p>
-                {(!books || books.length === 0) && (
+                {!hasFilters && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -732,12 +824,13 @@ export default function BooksView() {
             ) : (
               <div className="max-h-[500px] overflow-y-auto space-y-2 pr-1">
                 <AnimatePresence>
-                  {filteredBooks.map((book) => (
+                  {books.map((book) => (
                     <motion.div
                       key={book.id}
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -6 }}
+                      data-testid="admin-ebook-row"
                       className="group flex items-center gap-3 p-3 rounded-xl bg-stone-50 dark:bg-stone-800/50 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
                     >
                       {/* Cover/Icon */}
@@ -802,6 +895,9 @@ export default function BooksView() {
                           <button
                             className="p-1.5 rounded-md hover:bg-stone-200 dark:hover:bg-stone-700 transition-colors"
                             disabled={togglingFeatured === book.id}
+                            aria-label={
+                              book.featured ? 'Remove from featured' : 'Add to featured'
+                            }
                             onClick={() => handleFeaturedToggle(book)}
                           >
                             {togglingFeatured === book.id ? (
@@ -821,6 +917,7 @@ export default function BooksView() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200"
+                          aria-label={`Edit ${book.title}`}
                           onClick={() => openEditDialog(book)}
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -829,6 +926,7 @@ export default function BooksView() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 text-stone-400 hover:text-red-600 dark:hover:text-red-400"
+                          aria-label={`Delete ${book.title}`}
                           onClick={() => setDeleteTarget(book)}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -837,6 +935,36 @@ export default function BooksView() {
                     </motion.div>
                   ))}
                 </AnimatePresence>
+              </div>
+            )}
+
+            {total > 0 && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/70 pt-3 text-xs text-stone-500 dark:border-stone-700/60 dark:text-stone-400">
+                <span>
+                  Showing {showingFrom}–{showingTo} of {total}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1"
+                    disabled={page === 0 || isFetching}
+                    onClick={() => setPage((current) => Math.max(0, current - 1))}
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    Previous
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1"
+                    disabled={!data?.hasMore || isFetching}
+                    onClick={() => setPage((current) => current + 1)}
+                  >
+                    Next
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>
@@ -879,6 +1007,16 @@ export default function BooksView() {
                 value={editDescription}
                 onChange={(e) => setEditDescription(e.target.value)}
                 className="min-h-[80px]"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-cover">Cover image URL</Label>
+              <Input
+                id="edit-cover"
+                placeholder="https://example.com/cover.jpg or /books/cover.jpg"
+                value={editCoverUrl}
+                onChange={(e) => setEditCoverUrl(e.target.value)}
+                maxLength={500}
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
