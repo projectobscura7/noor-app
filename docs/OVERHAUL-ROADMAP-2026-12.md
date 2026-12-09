@@ -1050,6 +1050,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Tests: word mapping/language/fallback units, template and redirect validation, word-by-word and surah-audio route suites (pagination, Range, 400/404/429/499/502), admin/public catalog template validation, audio-cache non-downloadable cases, store migration and an E2E word-by-word fallback render. The architecture API table documents the new upstream and route.
 - **Verification:** 1105 unit tests; coverage 84.16/78.49/82.22/86.56 (floors 78/73/73/80); lint/typecheck 0; build `j2T2EPVtIsX75Dzo57Crv`; Playwright **64/64**.
 
+### 2026-12-09 — Auto-merge deploy pipeline
+
+- Root cause: the merge gate merges with `GITHUB_TOKEN`, which emits no push event, while `deploy-hostinger.yml` only reacted to push-triggered CI `workflow_run`s. Every auto-merged PR since 2026-12-03 was therefore undeployed. A second, larger issue: no `VPS_*` secrets exist, so all past deploy runs skipped the SSH step and still reported success.
+- `merge-gate.yml` now carries `actions: write`, resolves the merge-commit SHA after merging, and dispatches `deploy-hostinger.yml` at that exact SHA (`workflow_dispatch` is exempt from GitHub's no-cascade rule).
+- `deploy-hostinger.yml` accepts an optional 40-character `sha` dispatch input, validates that it is contained in `main` through the compare API, and uses it for `DEPLOY_SHA`. Missing `VPS_HOST`/`VPS_APP_DIR` now fails the job with an actionable error instead of silently skipping the deploy.
+- Added a workflow tripwire test that fails if the dispatch wiring, SHA validation or fail-loud guard is removed; updated the deploy runbook and architecture notes.
+- **Blocker:** the repository and `production` environment currently have no `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` or `VPS_APP_DIR` secrets. The first deployment after this change will fail (correctly) until those are added; the backfill dispatch is pending them.
+- **Verification:** 1109 unit tests; coverage 84.16/78.49/82.22/86.56 (floors 78/73/73/80); lint/typecheck 0; both workflow files parse; CI validates them on the PR.
+
 ---
 
 ## 11. Metrics and review cadence

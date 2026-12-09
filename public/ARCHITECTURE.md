@@ -70,7 +70,7 @@ noor-app/
 ├── deploy/noor.service           # systemd unit for the VPS
 ├── Caddyfile                     # VPS reverse proxy, TLS, cache and security headers
 ├── docs/                         # BACKEND-AUDIT*.md, DEPLOY-HOSTINGER.md
-├── .github/workflows/            # ci.yml, deploy-hostinger.yml
+├── .github/workflows/            # ci.yml, merge-gate.yml, deploy-hostinger.yml
 ├── next.config.ts                # next-intl plugin, Sentry, SWC shim, security headers + CSP
 ├── vercel.json                   # Cache headers for Vercel (CSP comes from next.config.ts)
 └── package.json
@@ -357,7 +357,7 @@ TanStack Query is scoped to two islands: the admin panel (per-mount `QueryClient
 
 `.github/workflows/ci.yml` runs on push and PR to `main`, `develop`, and `master`: **lint-and-typecheck** (npm with `package-lock.json`, `prisma generate`, eslint, tsc); **test** (`postgres:16-alpine` service database `noor_test`, `prisma migrate deploy`, Vitest); **build** (needs both; `prisma generate`, `next build`, one-day `.next` + `public` artifact); **deploy-preview** for PRs; **deploy-production** for pushes to `main`, in the `production` environment. npm is the single package manager for CI and the VPS; `bun.lock` is no longer tracked.
 
-- `.github/workflows/deploy-hostinger.yml` triggers on `workflow_run` completion of **CI/CD Pipeline** for `main` and deploys `workflow_run.head_sha` only when that CI run was push-triggered and successful; `workflow_dispatch` deploys current `main`. The SSH step is skipped until `VPS_HOST`/`VPS_APP_DIR` exist (secrets are exposed through job-level `env` because GitHub does not allow `secrets` in `if:`). The job keeps a previous-release archive (rollback script) and uses a `concurrency` group so deploys never overlap.
+- `.github/workflows/deploy-hostinger.yml` triggers on `workflow_run` completion of **CI/CD Pipeline** for `main` and deploys `workflow_run.head_sha` only when that CI run was push-triggered and successful. Merges performed by `merge-gate.yml` use `GITHUB_TOKEN` and therefore emit no push event; the gate explicitly dispatches the deploy with the resulting merge-commit SHA (`workflow_dispatch` is exempt from GitHub's no-cascade rule). Manual dispatch deploys current `main` or a validated `sha` input contained in `main`. The job fails loudly when `VPS_HOST`/`VPS_APP_DIR` are missing instead of silently skipping the deploy (secrets are exposed through job-level `env` because GitHub does not allow `secrets` in `if:`). The job keeps a previous-release archive (rollback script) and uses a `concurrency` group so deploys never overlap.
 - **Branch note:** the repository default is `main` (local `master` was renamed); Vercel production and the VPS workflow both follow `main`. A push to `main` builds/tests and, when secrets are configured, deploys.
 
 ### 10.4 Environment

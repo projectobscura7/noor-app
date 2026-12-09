@@ -1,8 +1,10 @@
 name: Deploy to Hostinger VPS
 
 # Gated on a successful CI run for a push to main, and deploys that exact
-# commit SHA. Manual runs (workflow_dispatch) deploy the current main HEAD.
-# The SSH step is skipped until VPS_HOST and VPS_APP_DIR are configured.
+# commit SHA. Manual runs (workflow_dispatch) deploy main HEAD, or the `sha`
+# input when supplied (the merge gate uses this to deploy an auto-merged PR).
+# The job fails loudly when VPS_HOST/VPS_APP_DIR are not configured, so a
+# deployment can never silently report success.
 #
 # Required repository secrets: VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_APP_DIR.
 # The VPS checkout needs a deploy key/credential for this (private) repo.
@@ -13,6 +15,13 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      sha:
+        description: >-
+          Full 40-character commit SHA to deploy. Leave empty to deploy the
+          current main HEAD.
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -27,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     # Fork/PR CI runs must never reach production secrets. Only deploy a
     # push-triggered CI run that concluded successfully, or a manual dispatch
-    # of main.
+    # of main (optionally at an explicit SHA).
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
@@ -37,8 +46,46 @@ jobs:
     env:
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
-      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      DEPLOY_SHA: ${{ github.event.inputs.sha || github.event.workflow_run.head_sha || github.sha }}
     steps:
+      - name: Validate dispatched SHA
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.sha != '' }}
+        env:
+          INPUT_SHA: ${{ github.event.inputs.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$INPUT_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::sha input must be a full 40-character lowercase commit SHA"
+            exit 1
+          fi
+
+          # Only deploy commits that are already part of main. A merge gate
+          # dispatch targets the just-created merge commit (ancestor of main).
+          status=""
+          for _ in $(seq 1 5); do
+            status=$(gh api "repos/$REPO/compare/main...$INPUT_SHA" --jq .status 2>/dev/null || true)
+            case "$status" in
+              behind|identical) break ;;
+            esac
+            sleep 3
+          done
+          case "$status" in
+            behind|identical)
+              echo "SHA $INPUT_SHA is contained in main ($status)."
+              ;;
+            *)
+              echo "::error::sha $INPUT_SHA is not contained in main (status: ${status:-unavailable})"
+              exit 1
+              ;;
+          esac
+      - name: Require VPS deploy configuration
+        if: ${{ env.VPS_HOST == '' || env.VPS_APP_DIR == '' }}
+        run: |
+          echo "::error::Deployment was requested but VPS_HOST/VPS_APP_DIR are not configured."
+          echo "Add VPS_HOST, VPS_USER, VPS_SSH_KEY and VPS_APP_DIR as repository or 'production' environment secrets."
+          exit 1
       - name: Deploy via SSH
         if: ${{ env.VPS_HOST != '' && env.VPS_APP_DIR != '' }}
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1

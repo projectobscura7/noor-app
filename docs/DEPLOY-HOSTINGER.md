@@ -162,13 +162,18 @@ Rollback restores the previous standalone bundle only — Prisma migrations are
 forward-only and are not reversed. Keep migrations backward-compatible with the
 release that is currently serving.
 
-**GitHub Actions → VPS:** `.github/workflows/deploy-hostinger.yml` runs only
-after the **CI/CD Pipeline** workflow succeeds for a push to `main`, and deploys
-that exact `head_sha` (manual `workflow_dispatch` deploys current `main`). Set
-the repo secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_APP_DIR`; until
-`VPS_HOST`/`VPS_APP_DIR` exist the SSH step is skipped. The VPS checkout needs a
-deploy key or credential for this private repository. PR/fork CI runs can never
-trigger a production deploy.
+**GitHub Actions → VPS:** `.github/workflows/deploy-hostinger.yml` runs after
+the **CI/CD Pipeline** workflow succeeds for a push to `main` and deploys that
+exact `head_sha`. Auto-merged PRs are merged with `GITHUB_TOKEN`, which emits no
+push event, so the **Merge Gate** workflow explicitly dispatches the deploy with
+the resulting merge-commit SHA (`workflow_dispatch` is exempt from GitHub's
+no-cascade rule). A manual dispatch deploys current `main` HEAD, or an explicit
+`sha` input when provided; that SHA must be a full commit SHA already contained
+in `main`. Set the repo secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`,
+`VPS_APP_DIR`; until `VPS_HOST`/`VPS_APP_DIR` exist the deploy job fails loudly
+instead of reporting a successful no-op. The
+VPS checkout needs a deploy key or credential for this private repository.
+PR/fork CI runs can never trigger a production deploy.
 
 ## 8. Backups
 
