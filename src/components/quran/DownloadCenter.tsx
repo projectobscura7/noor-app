@@ -29,7 +29,7 @@ import {
 } from '@/lib/translation-cache';
 import {
   getCachedSurahs, getAudioCacheSizeMB,
-  downloadSurahAudio, downloadFullQuranAudio,
+  downloadSurahAudio, downloadFullSurahAudio, downloadFullQuranAudio,
   deleteSurahAudio, deleteAllAudio, estimateSurahSizeMB, estimateFullQuranSizeMB,
   getReciterBitrate, AudioStorageError, type AudioDownloadProgress,
 } from '@/lib/audio-cache';
@@ -511,11 +511,10 @@ export default function DownloadCenter() {
 
   const handleDownloadSingleSurah = useCallback(async (surahNumber: number) => {
     if (singleSurahProgress[surahNumber]?.isDownloading) return;
-    if (selectedReciter.surahUrl) {
-      toast.info(t('quran.downloadCenterView.streamingOnly'));
-      return;
-    }
-    if (!(await ensureStorageFor(estimateSurahSizeMB(surahNumber, selectedBitrate)))) {
+    const streamingReciter = !!selectedReciter.surahUrl;
+    // Full-surah reciters download one MP3 whose size is only known once the
+    // response headers arrive; the quota error handles exhaustion.
+    if (!streamingReciter && !(await ensureStorageFor(estimateSurahSizeMB(surahNumber, selectedBitrate)))) {
       return;
     }
     singleSurahAbortRef.current?.abort();
@@ -525,7 +524,7 @@ export default function DownloadCenter() {
       ...prev,
       [surahNumber]: {
         reciterId: selectedReciterLocal,
-        totalAyahs: getSurahByNumber(surahNumber)?.numberOfAyahs ?? 1,
+        totalAyahs: streamingReciter ? 1 : getSurahByNumber(surahNumber)?.numberOfAyahs ?? 1,
         completedAyahs: 0,
         failedAyahs: 0,
         currentSurah: surahNumber,
@@ -533,10 +532,12 @@ export default function DownloadCenter() {
         completedSurahs: 0,
         isDownloading: true,
         bytesDownloaded: 0,
+        percent: streamingReciter ? 0 : undefined,
       },
     }));
     try {
-      await downloadSurahAudio(surahNumber, selectedReciterLocal, (progress) => {
+      const download = streamingReciter ? downloadFullSurahAudio : downloadSurahAudio;
+      await download(surahNumber, selectedReciterLocal, (progress) => {
         setSingleSurahProgress(prev => ({ ...prev, [surahNumber]: progress }));
       }, controller.signal);
       toast.success(t('quran.downloadCenterView.surahDownloaded', { name: getSurahByNumber(surahNumber)?.englishName ?? '' }));
@@ -548,12 +549,16 @@ export default function DownloadCenter() {
         toast.info(t('quran.downloadCenterView.streamingOnly'));
       } else if (err instanceof DownloadIncompleteError) {
         await refreshAudioCache(selectedReciterLocal);
-        toast.error(
-          t('quran.downloadCenterView.audioSurahIncomplete', {
-            cached: err.completed,
-            total: err.total,
-          })
-        );
+        if (streamingReciter) {
+          toast.error(t('quran.downloadCenterView.downloadFailed'));
+        } else {
+          toast.error(
+            t('quran.downloadCenterView.audioSurahIncomplete', {
+              cached: err.completed,
+              total: err.total,
+            })
+          );
+        }
       } else if (err instanceof DOMException && err.name === 'AbortError') {
         toast.info(t('quran.downloadCenterView.downloadCancelled'));
       } else {
@@ -1201,14 +1206,30 @@ export default function DownloadCenter() {
 
                 {selectedReciter.surahUrl ? (
                   <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-                    <Card className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+                    <Card className="rounded-xl border border-border bg-card p-4">
                       <div className="flex items-start gap-2.5">
-                        <Headphones className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                        <div>
+                        <Headphones className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        <div className="min-w-0">
                           <p className="text-sm font-medium text-foreground">{selectedReciter.name}</p>
-                          <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
-                            {t('quran.downloadCenterView.streamingOnly')}
+                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                            {t('quran.downloadCenterView.fullSurahModeNote')}
                           </p>
+                          {cachedSurahs.length > 0 && (
+                            <div className="mt-3 flex items-center gap-3">
+                              <span className="text-[11px] text-muted-foreground">
+                                {t('quran.downloadCenterView.mbCached', { size: audioCacheMB })}
+                              </span>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 text-[11px] gap-1 rounded-lg text-red-500 border-red-200 dark:border-red-800 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                onClick={handleDeleteAllAudio}
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                {t('quran.downloadCenterView.deleteAll')}
+                              </Button>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </Card>
@@ -1322,6 +1343,8 @@ export default function DownloadCenter() {
                     )}
                   </Card>
                 </motion.div>
+                  </>
+                )}
 
                 {/* ── Downloaded Surahs List ───────────────────────── */}
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
@@ -1350,8 +1373,10 @@ export default function DownloadCenter() {
                           audioProgress?.isDownloading === true &&
                           audioProgress.reciterId === selectedReciterLocal &&
                           audioProgress.currentSurah === s.number;
-                        const surahProgressPct = surahProg && surahProg.totalAyahs > 0
-                          ? Math.round((surahProg.completedAyahs / surahProg.totalAyahs) * 100)
+                        const surahProgressPct = surahProg
+                          ? surahProg.percent ?? (surahProg.totalAyahs > 0
+                            ? Math.round((surahProg.completedAyahs / surahProg.totalAyahs) * 100)
+                            : 0)
                           : 0;
                         const estSize = estimateSurahSizeMB(s.number, selectedBitrate);
 
@@ -1383,8 +1408,12 @@ export default function DownloadCenter() {
                               </div>
                               <div className="flex items-center gap-2 text-[10px] text-muted-foreground mt-0.5">
                                 <span>{s.numberOfAyahs} {t('quran.downloadCenterView.ayahs')}</span>
-                                <span>·</span>
-                                <span>~{estSize} MB</span>
+                                {!selectedReciter.surahUrl && (
+                                  <>
+                                    <span>·</span>
+                                    <span>~{estSize} MB</span>
+                                  </>
+                                )}
                               </div>
                             </div>
 
@@ -1400,9 +1429,11 @@ export default function DownloadCenter() {
                               ) : isCached ? (
                                 <>
                                   <CircleCheck className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                                  <Badge variant="secondary" className="text-[9px] px-1 py-0 hidden sm:flex">
-                                    ~{estSize} MB
-                                  </Badge>
+                                  {!selectedReciter.surahUrl && (
+                                    <Badge variant="secondary" className="text-[9px] px-1 py-0 hidden sm:flex">
+                                      ~{estSize} MB
+                                    </Badge>
+                                  )}
                                   <Button
                                     variant="ghost"
                                     size="sm"
@@ -1438,8 +1469,6 @@ export default function DownloadCenter() {
                     <p className="text-sm text-muted-foreground">{t('quran.downloadCenterView.noAudioDownloaded')}</p>
                     <p className="text-xs text-muted-foreground/70 mt-1">{t('quran.downloadCenterView.downloadRecitationsDesc')}</p>
                   </div>
-                )}
-                  </>
                 )}
               </div>
             </div>

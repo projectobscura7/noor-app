@@ -217,6 +217,21 @@ function fetchUrl(reciterId: string, absoluteAyah: number): string {
 }
 
 /**
+ * Cache key for a full-surah reciter's single MP3: the same-origin streaming
+ * proxy URL. Downloading caches this URL's response; playback reads it back as
+ * a blob URL, so the same key serves both.
+ */
+export function fullSurahAudioUrl(reciterId: string, surahNumber: number): string {
+  return `/api/quran/audio/surah/${encodeURIComponent(reciterId)}/${surahNumber}`;
+}
+
+/** A reciter that streams one MP3 per surah instead of per-ayah files. */
+function fullSurahReciter(reciterId: string): Reciter | undefined {
+  const reciter = findCatalogReciter(reciterId);
+  return reciter?.surahUrl ? reciter : undefined;
+}
+
+/**
  * Parallel download workers (fallback path).
  *
  * Used when the surah bundle endpoint is unavailable, or for the ayahs a
@@ -452,6 +467,8 @@ export interface AudioDownloadProgress {
   completedSurahNumbers?: number[];
   isDownloading: boolean;
   bytesDownloaded: number;
+  /** 0-100 for single-file downloads that know their size (full-surah MP3). */
+  percent?: number;
 }
 
 type ProgressCallback = (progress: AudioDownloadProgress) => void;
@@ -473,11 +490,14 @@ export async function isAyahCached(reciterId: string, absoluteAyah: number): Pro
   }
 }
 
-/** Check if all ayahs of a surah are cached */
+/** Check if all ayahs of a surah are cached (or the full-surah MP3 is cached) */
 export async function isSurahCached(reciterId: string, surahNumber: number): Promise<boolean> {
   if (!isCacheAvailable()) return false;
   try {
     const cache = await caches.open(cacheName(reciterId));
+    if (fullSurahReciter(reciterId)) {
+      return (await cache.match(fullSurahAudioUrl(reciterId, surahNumber))) !== undefined;
+    }
     const ayahNumbers = getSurahAyahNumbers(surahNumber);
     const keys = await cache.keys();
     const cachedUrls = new Set(keys.map(k => k.url));
@@ -506,9 +526,16 @@ export async function getCachedSurahs(reciterId: string): Promise<number[]> {
     const cache = await caches.open(cacheName(reciterId));
     const keys = await cache.keys();
     const cachedUrls = new Set(keys.map(k => k.url));
+    const streaming = fullSurahReciter(reciterId);
 
     const result: number[] = [];
     for (const s of surahs) {
+      if (streaming) {
+        if (cachedUrls.has(fullSurahAudioUrl(reciterId, s.number))) {
+          result.push(s.number);
+        }
+        continue;
+      }
       const ayahNumbers = getSurahAyahNumbers(s.number);
       if (ayahNumbers.every(n => cachedUrls.has(audioUrl(reciterId, n)))) {
         result.push(s.number);
@@ -580,13 +607,34 @@ export async function getCachedAudioBlobUrl(reciterId: string, absoluteAyah: num
   }
 }
 
-/** Delete a single surah's audio from cache */
+/** Blob URL for a cached full-surah MP3, or null when offline audio is absent. */
+export async function getCachedFullSurahBlobUrl(
+  reciterId: string,
+  surahNumber: number
+): Promise<string | null> {
+  if (!isCacheAvailable()) return null;
+  try {
+    const cache = await caches.open(cacheName(reciterId));
+    const resp = await cache.match(fullSurahAudioUrl(reciterId, surahNumber));
+    if (!resp) return null;
+    const blob = await resp.blob();
+    return URL.createObjectURL(blob);
+  } catch {
+    return null;
+  }
+}
+
+/** Delete a single surah's audio from cache (per-ayah files or the full-surah MP3) */
 export async function deleteSurahAudio(reciterId: string, surahNumber: number): Promise<void> {
   if (!isCacheAvailable()) return;
   try {
     const cache = await caches.open(cacheName(reciterId));
     const ayahNumbers = getSurahAyahNumbers(surahNumber);
-    await Promise.all(ayahNumbers.map(n => cache.delete(audioUrl(reciterId, n))));
+    await Promise.all([
+      ...ayahNumbers.map(n => cache.delete(audioUrl(reciterId, n))),
+      // Harmless for per-ayah reciters; required for full-surah reciters.
+      cache.delete(fullSurahAudioUrl(reciterId, surahNumber)),
+    ]);
   } catch {
     // Silently fail
   }
@@ -671,6 +719,122 @@ export async function downloadSurahAudio(
   if (cachedCount < totalAyahs) {
     throw new DownloadIncompleteError('audio', cachedCount, totalAyahs - cachedCount, totalAyahs);
   }
+}
+
+/**
+ * Download one full-surah MP3 (for reciters that stream a single file per
+ * surah) into the same Cache API bucket as per-ayah audio.
+ *
+ * The response body is teed: one branch feeds `cache.put` while the other is
+ * counted for progress, so a 30-100 MB surah is never buffered in memory.
+ * Success is decided by re-reading the cache, not by the byte counters. A
+ * truncated body (declared Content-Length mismatch or a mid-stream read
+ * failure) removes the entry and reports an incomplete download.
+ */
+export async function downloadFullSurahAudio(
+  surahNumber: number,
+  reciterId: string,
+  onProgress?: ProgressCallback,
+  signal?: AbortSignal
+): Promise<void> {
+  if (!fullSurahReciter(reciterId)) {
+    throw new AudioNotDownloadableError();
+  }
+
+  const cache = await caches.open(cacheName(reciterId));
+  const cacheKey = fullSurahAudioUrl(reciterId, surahNumber);
+
+  let bytes = 0;
+  let declaredBytes: number | null = null;
+  let lastReportAt = 0;
+
+  const emit = (isDownloading: boolean, force = false) => {
+    const now = Date.now();
+    if (!force && now - lastReportAt < 250) return;
+    lastReportAt = now;
+    const percent =
+      declaredBytes && declaredBytes > 0
+        ? Math.min(99, Math.floor((bytes / declaredBytes) * 100))
+        : undefined;
+    onProgress?.({
+      reciterId,
+      totalAyahs: 1,
+      completedAyahs: isDownloading ? 0 : 1,
+      failedAyahs: 0,
+      currentSurah: surahNumber,
+      totalSurahs: 1,
+      completedSurahs: isDownloading ? 0 : 1,
+      isDownloading,
+      bytesDownloaded: bytes,
+      percent: isDownloading ? percent : 100,
+    });
+  };
+
+  emit(true, true);
+
+  const response = await fetch(cacheKey, {
+    signal,
+    headers: { Accept: 'audio/mpeg' },
+  });
+  if (!response.ok || !response.body) {
+    throw new DownloadIncompleteError('audio', 0, 1, 1);
+  }
+
+  const declared = Number(response.headers.get('content-length'));
+  declaredBytes = Number.isFinite(declared) && declared > 0 ? declared : null;
+
+  const [cacheBody, progressBody] = response.body.tee();
+
+  const put = cache
+    .put(cacheKey, new Response(cacheBody, { headers: new Headers(response.headers) }))
+    .catch((error: unknown) => {
+      if (isQuotaError(error)) throw new AudioStorageError();
+      throw error;
+    });
+  // The reader can fail first; surface the put failure when awaited below
+  // instead of letting it become an unhandled rejection.
+  put.catch(() => {});
+
+  const reader = progressBody.getReader();
+  try {
+    while (true) {
+      if (signal?.aborted) {
+        throw new DOMException('Download cancelled', 'AbortError');
+      }
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        bytes += value.byteLength;
+        emit(true);
+      }
+    }
+  } catch (error) {
+    // Let the cache write settle (it fails too when the body died) so quota
+    // errors still win over the generic read failure.
+    await put.catch(() => {});
+    if (signal?.aborted) throw new DOMException('Download cancelled', 'AbortError');
+    throw error;
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // Reader already released.
+    }
+  }
+
+  await put;
+
+  if (declaredBytes !== null && bytes !== declaredBytes) {
+    await cache.delete(cacheKey).catch(() => {});
+    throw new DownloadIncompleteError('audio', 0, 1, 1);
+  }
+
+  // Trust the cache: the entry must be readable before reporting success.
+  if (!(await cache.match(cacheKey))) {
+    throw new DownloadIncompleteError('audio', 0, 1, 1);
+  }
+
+  emit(false, true);
 }
 
 /**

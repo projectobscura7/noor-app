@@ -631,6 +631,7 @@ const en: TranslationDict = {
       translationIncomplete: 'Downloaded {{completed}}/{{total}} surahs. Some surahs could not be fetched — retry to continue.',
       audioSurahIncomplete: 'Saved {{cached}}/{{total}} ayahs. Some ayahs are unavailable from this reciter\'s audio source.',
       streamingOnly: 'This reciter streams full surahs; offline audio downloads are not available for it.',
+      fullSurahModeNote: 'This reciter provides one MP3 per surah. Download surahs individually below for offline listening.',
       allAudioCacheDeleted: 'All audio cache deleted',
       arabicDownloaded: 'Arabic Uthmani text downloaded successfully!',
       arabicCacheDeleted: 'Arabic text cache deleted',

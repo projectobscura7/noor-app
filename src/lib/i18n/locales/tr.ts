@@ -630,6 +630,7 @@ const tr: TranslationDict = {
       translationIncomplete: '{{completed}}/{{total}} sure indirildi. Bazı sureler alınamadı — devam etmek için yeniden deneyin.',
       audioSurahIncomplete: '{{cached}}/{{total}} ayet kaydedildi. Bu okuyucunun ses kaynağında bazı ayetler mevcut değil.',
       streamingOnly: 'Bu kâri sureleri akış olarak okur; çevrimdışı ses indirmesi bu kâri için kullanılamaz.',
+      fullSurahModeNote: 'Bu kâri her sure için tek bir MP3 sunar. Çevrimdışı dinlemek için sureleri aşağıdan tek tek indirin.',
       allAudioCacheDeleted: 'Tüm ses önbelleği silindi',
       arabicDownloaded: 'Arapça Osmanlı metni başarıyla indirildi!',
       arabicCacheDeleted: 'Arapça metin önbelleği silindi',

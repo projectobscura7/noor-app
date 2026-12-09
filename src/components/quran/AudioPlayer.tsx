@@ -29,10 +29,12 @@ import { getSurahByNumber } from '@/data/surahs';
 import { useReciters } from '@/hooks/useReciters';
 import {
   getCachedAudioBlobUrl,
+  getCachedFullSurahBlobUrl,
   isSurahCached as checkSurahCached,
   estimateSurahSizeMB,
   getReciterBitrate,
   downloadSurahAudio,
+  downloadFullSurahAudio,
   getSurahAndAyah,
   AudioStorageError,
   type AudioDownloadProgress,
@@ -161,7 +163,8 @@ export default function AudioPlayer() {
     }
     const ac = new AbortController();
     downloadAbortRef.current = ac;
-    downloadSurahAudio(currentSurah, settings.selectedReciter, setDownloadProgress, ac.signal)
+    const download = isFullSurah ? downloadFullSurahAudio : downloadSurahAudio;
+    download(currentSurah, settings.selectedReciter, setDownloadProgress, ac.signal)
       .then(() => {
         setSurahIsDownloaded(true);
         toast.success(
@@ -192,7 +195,7 @@ export default function AudioPlayer() {
       .finally(() => {
         if (downloadAbortRef.current === ac) downloadAbortRef.current = null;
       });
-  }, [currentSurah, settings.selectedReciter, downloadProgress?.isDownloading, t]);
+  }, [currentSurah, settings.selectedReciter, downloadProgress?.isDownloading, isFullSurah, t]);
 
   const surahSizeEstimate = estimateSurahSizeMB(currentSurah, getReciterBitrate(currentReciter));
 
@@ -281,7 +284,19 @@ export default function AudioPlayer() {
       setError(null);
       setCurrentPlayingAyah(1);
 
-      const url = buildAudioUrl(store.settings.selectedReciter, 1);
+      // Prefer the downloaded MP3 so playback works offline and instantly.
+      // The blob URL is revoked by destroyAudio/unmount cleanup.
+      const cachedUrl = await getCachedFullSurahBlobUrl(
+        store.settings.selectedReciter,
+        currentSurah
+      );
+      if (ac.signal.aborted) {
+        if (cachedUrl) URL.revokeObjectURL(cachedUrl);
+        return;
+      }
+      if (cachedUrl) blobUrlRef.current = cachedUrl;
+
+      const url = cachedUrl ?? buildAudioUrl(store.settings.selectedReciter, 1);
       try {
         const audio = new Audio();
         audioRef.current = audio;
@@ -1151,51 +1166,49 @@ export default function AudioPlayer() {
                     )}
                   </div>
 
-                  {isFullSurah ? (
-                    <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
-                      {t('quran.downloadCenterView.streamingOnly')}
-                    </p>
-                  ) : (
-                    <>
-                      <button
-                        onClick={handleDownloadSurah}
-                        className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-[11px] font-medium transition-all ${
-                          downloadProgress?.isDownloading
-                            ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20'
-                            : surahIsDownloaded
-                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
-                            : 'bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20'
-                        }`}
-                      >
-                        {downloadProgress?.isDownloading ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            {downloadProgress.completedAyahs}/{downloadProgress.totalAyahs} ayahs
-                            <span className="text-[10px] opacity-60">({Math.round((downloadProgress.completedAyahs / downloadProgress.totalAyahs) * 100)}%)</span>
-                          </>
-                        ) : surahIsDownloaded ? (
-                          <>
-                            <HardDrive className="h-3.5 w-3.5" />
-                            Downloaded · Tap to re-download
-                          </>
-                        ) : (
-                          <>
-                            <Download className="h-3.5 w-3.5" />
-                            Download this Surah
-                            <span className="text-[10px] opacity-60">(~{surahSizeEstimate} MB)</span>
-                          </>
+                  <button
+                    onClick={handleDownloadSurah}
+                    className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-[11px] font-medium transition-all ${
+                      downloadProgress?.isDownloading
+                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20'
+                        : surahIsDownloaded
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
+                        : 'bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20'
+                    }`}
+                  >
+                    {downloadProgress?.isDownloading ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        {isFullSurah
+                          ? `${downloadProgress.percent ?? 0}%`
+                          : `${downloadProgress.completedAyahs}/${downloadProgress.totalAyahs} ayahs`}
+                        {!isFullSurah && (
+                          <span className="text-[10px] opacity-60">({Math.round((downloadProgress.completedAyahs / downloadProgress.totalAyahs) * 100)}%)</span>
                         )}
-                      </button>
+                      </>
+                    ) : surahIsDownloaded ? (
+                      <>
+                        <HardDrive className="h-3.5 w-3.5" />
+                        Downloaded · Tap to re-download
+                      </>
+                    ) : (
+                      <>
+                        <Download className="h-3.5 w-3.5" />
+                        Download this Surah
+                        {!isFullSurah && (
+                          <span className="text-[10px] opacity-60">(~{surahSizeEstimate} MB)</span>
+                        )}
+                      </>
+                    )}
+                  </button>
 
-                      {downloadProgress?.isDownloading && (
-                        <div className="w-full h-1 bg-muted rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-sky-500 transition-all duration-200"
-                            style={{ width: `${(downloadProgress.completedAyahs / downloadProgress.totalAyahs) * 100}%` }}
-                          />
-                        </div>
-                      )}
-                    </>
+                  {downloadProgress?.isDownloading && (
+                    <div className="w-full h-1 bg-muted rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-sky-500 transition-all duration-200"
+                        style={{ width: `${isFullSurah ? downloadProgress.percent ?? 0 : (downloadProgress.completedAyahs / downloadProgress.totalAyahs) * 100}%` }}
+                      />
+                    </div>
                   )}
                 </div>
               </div>

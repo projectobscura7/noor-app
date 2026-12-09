@@ -630,6 +630,7 @@ const az: TranslationDict = {
       translationIncomplete: '{{completed}}/{{total}} surə endirildi. Bəzi surələri əldə etmək mümkün olmadı — davam etmək üçün yenidən cəhd edin.',
       audioSurahIncomplete: '{{cached}}/{{total}} ayə yadda saxlanıldı. Bu qarinin audio mənbəyində bəzi ayələr mövcud deyil.',
       streamingOnly: 'Bu qari surələri yayımla oxuyur; onun üçün oflayn səs yükləməsi mövcud deyil.',
+      fullSurahModeNote: 'Bu qari hər surə üçün bir MP3 təqdim edir. Oflayn dinləmək üçün surələri aşağıdan fərdi şəkildə endirin.',
       allAudioCacheDeleted: 'Bütün səs keşi silindi',
       arabicDownloaded: 'Ərəb Üsmani mətni uğurla endirildi!',
       arabicCacheDeleted: 'Ərəb mətni keşi silindi',
