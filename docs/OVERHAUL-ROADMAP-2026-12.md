@@ -1133,6 +1133,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Tests: success/progress/percent, cache queries and size, blob playback URL, truncation, upstream 502, cancellation, quota mapping, deletion, and the existing rejection by the per-ayah downloader.
 - **Verification:** 1165 unit tests (98 files); lint/typecheck 0; build `FZk4VpMHVRuP3mgyVJQwb`; bundle 4332 KiB / 4688 KiB; Playwright 66/66.
 
+### 2026-12-09 — Locale key-parity CI guard
+
+- The Phase 5 exit metric ("locale key parity 100%") had no automated check — the earlier `common.subscribe` regression on RU/AR blog pages was only found manually.
+- New `src/lib/__tests__/locale-parity.test.ts` flattens both catalog sets and requires every non-English catalogue to expose exactly the English key set: `src/messages/{ru,ar}.json` against `en.json`, and the four app-shell dictionaries (az/tr/ka/ru) against `en`. Both sets are already at exact parity, so this lands as a regression guard, not a data change.
+- Runs in `npm test`, so CI enforces it with no workflow changes.
+- **Verification:** 6 new assertions; lint/typecheck 0; 98 files / 1165 tests passed; CI runs the build/E2E gates (test-only change).
+
 ---
 
 ## 11. Metrics and review cadence
