@@ -1181,6 +1181,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - The Settings UI that creates subscriptions follows in the next slice.
 - **Verification:** 1239 unit tests (105 files); lint/typecheck 0; webpack build `N_9GoOvk4WeNBxBHIoaq2` (Turbopack hit the known Windows junction EPERM locally; CI validates the standard build); bundle 4435 KiB / 4688 KiB; Playwright 68/68; `db:check-schema`/`db:check-indexes` pass; runtime audit clean.
 
+### 2026-12-09 — Web Push reminders: Settings UI
+
+- The Settings screen gains a Notifications card: a switch enables/disables the browser subscription, status copy covers unsupported browsers, a server without VAPID keys, blocked permission, and on/off states, and two selectors set the quiet-hour window once subscribed.
+- `use-push-reminders` requests permission (inside the switch gesture), subscribes through the service worker with the server's VAPID key, POSTs the endpoint/keys plus location, method, timezone, quiet hours and language, and re-sends those preferences (debounced) when any of them changes. Disabling removes the server row and unsubscribes the browser.
+- `src/lib/push-client.ts` isolates the URL-safe base64 ↔ bytes conversion and the exact subscription payload; quiet hours persist locally so the UI and the server stay in step across reloads.
+- Fourteen new keys in all five app locales; the app-shell locale is sent to the server for notification copy.
+- **Verification:** 1244 unit tests (106 files); lint/typecheck 0; webpack build `qQmRuvEWY9sUHxP81VBF2` (CI validates the Turbopack build on Linux); bundle 4446 KiB / 4688 KiB; Playwright 68/68.
+
 ---
 
 ## 11. Metrics and review cadence
