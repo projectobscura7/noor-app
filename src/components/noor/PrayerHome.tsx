@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import {
   Sun, Clock, MapPin, RefreshCw,
   BookOpen, Sparkles, ChevronRight, AlertCircle, Loader2,
+  Flag, Play, Check, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -25,6 +26,13 @@ import { PRAYER_VISUALS } from '@/lib/prayer-visuals';
 import { normalizeTimeZone, zonedClock } from '@/lib/timezone';
 import { getHijriDayOffset, fromLocalDateKey } from '@/lib/calendar';
 import { LOCATION_ERROR_KEYS } from '@/lib/geolocation';
+import {
+  READING_PLANS,
+  nextPlanDay,
+  portionForDay,
+  type ActiveReadingPlan,
+  type ReadingPortion,
+} from '@/data/reading-plans';
 import { LocationPickerDialog } from '@/components/noor/location-picker-dialog';
 import { MiniCalendar } from '@/components/noor/mini-calendar';
 import { cn } from '@/lib/utils';
@@ -78,7 +86,7 @@ export default function PrayerHome() {
   const t = useT();
   const locale = useLocale();
   const setCurrentView = useNoorStore((s) => s.setCurrentView);
-  const { setCurrentSurah, setCurrentView: setQuranView, lastReadSurah, lastReadAyah, getDailyGoalProgress, getReadingStreak } = useQuranStore();
+  const { setCurrentSurah, setCurrentView: setQuranView, setPendingScrollAyah, lastReadSurah, lastReadAyah, getDailyGoalProgress, getReadingStreak, startReadingPlan, completeReadingPlanDay, endReadingPlan } = useQuranStore();
   const { settings, hydrated, detecting, locationError, detectLocation } = useAppSettings();
   const { timings, hijri, hijriDate, loading, source, refresh } = usePrayerTimes();
 
@@ -99,6 +107,8 @@ export default function PrayerHome() {
   // after mount instead.
   const [streak, setStreak] = useState(0);
   const [dailyGoal, setDailyGoal] = useState({ read: 0, goal: 10, percent: 0 });
+  // Same hydration rule: the persisted plan is read after mount.
+  const [readingPlan, setReadingPlan] = useState<ActiveReadingPlan | null>(null);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const locationName = settings.locationName;
@@ -190,7 +200,35 @@ export default function PrayerHome() {
   useEffect(() => {
     setStreak(getReadingStreak());
     setDailyGoal(getDailyGoalProgress());
+    setReadingPlan(useQuranStore.getState().readingPlan);
   }, [getReadingStreak, getDailyGoalProgress]);
+
+  const handleStartPlan = (planDays: number) => {
+    startReadingPlan(planDays);
+    setReadingPlan(useQuranStore.getState().readingPlan);
+  };
+  const handleCompletePlanDay = (day: number) => {
+    completeReadingPlanDay(day);
+    setReadingPlan(useQuranStore.getState().readingPlan);
+  };
+  const handleEndPlan = () => {
+    endReadingPlan();
+    setReadingPlan(null);
+  };
+  const openPlanPortion = (portion: ReadingPortion) => {
+    // setCurrentSurah clears pendingScrollAyah, so set the target after it.
+    setCurrentSurah(portion.startSurah);
+    setPendingScrollAyah({ surah: portion.startSurah, ayah: portion.startAyah });
+    setQuranView('reader');
+    setCurrentView('quran');
+  };
+
+  const planDay = readingPlan ? nextPlanDay(readingPlan) : null;
+  const planPortion = readingPlan && planDay ? portionForDay(readingPlan.planDays, planDay) : null;
+  const planPortionSurah = planPortion ? getSurahByNumber(planPortion.startSurah) : undefined;
+  const planPercent = readingPlan
+    ? Math.round((readingPlan.completedDays.length / readingPlan.planDays) * 100)
+    : 0;
 
   if (!hydrated) return <PrayerHomeSkeleton />;
 
@@ -561,6 +599,92 @@ export default function PrayerHome() {
                 </div>
               </motion.section>
             </div>
+
+            {/* ── Reading plan ── */}
+            <motion.section variants={fadeUp} initial="hidden" animate="show">
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+                <div className="mb-3 flex items-center gap-2">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-sm">
+                    <Flag className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-foreground">{t('home.readingPlan')}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {readingPlan
+                        ? t('home.planDay', { day: planDay ?? readingPlan.planDays, total: readingPlan.planDays })
+                        : t('home.planIntro')}
+                    </p>
+                  </div>
+                  {readingPlan && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 shrink-0 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground"
+                      onClick={handleEndPlan}
+                    >
+                      <X className="h-3 w-3" />
+                      {t('home.planEnd')}
+                    </Button>
+                  )}
+                </div>
+
+                {!readingPlan ? (
+                  <div className="flex flex-wrap gap-2">
+                    {READING_PLANS.map((plan) => (
+                      <Button
+                        key={plan.id}
+                        variant="outline"
+                        size="sm"
+                        className="h-9 rounded-xl text-xs"
+                        onClick={() => handleStartPlan(plan.days)}
+                      >
+                        {t(`home.plan${plan.id}`)}
+                      </Button>
+                    ))}
+                  </div>
+                ) : planDay === null ? (
+                  <p className="text-xs text-muted-foreground">{t('home.planDone')}</p>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-3 text-xs">
+                      <span className="text-muted-foreground">{t('home.planNext')}</span>
+                      <span className="min-w-0 truncate text-end font-medium text-foreground">
+                        {planPortionSurah ? `${planPortionSurah.englishName} · ` : ''}
+                        {t('home.planAyahs', {
+                          start: planPortion?.startAyah ?? 1,
+                          count: planPortion?.ayahs ?? 0,
+                        })}
+                      </span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-emerald-100 dark:bg-emerald-950/50">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
+                        style={{ width: `${planPercent}%` }}
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        className="h-9 flex-1 gap-1.5 rounded-xl text-xs"
+                        onClick={() => planPortion && openPlanPortion(planPortion)}
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                        {t('home.planContinue')}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-9 gap-1.5 rounded-xl text-xs"
+                        onClick={() => handleCompletePlanDay(planDay)}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        {t('home.planMarkDone')}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </motion.section>
 
             {/* ── Calendar ── */}
             <motion.section variants={fadeUp} initial="hidden" animate="show">

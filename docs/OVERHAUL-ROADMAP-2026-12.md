@@ -1147,6 +1147,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Tests cover byte-only eviction while under the entry cap, partial-before-complete under byte pressure, and protection of the in-flight edition.
 - **Verification:** 1168 unit tests (98 files); lint/typecheck 0; build `0nXlQlVyDlLCvNAyIhOfs`; bundle 4332 KiB / 4688 KiB; Playwright 66/66.
 
+### 2026-12-09 — Reading plans (local-first)
+
+- Phase 7 engagement: `src/data/reading-plans.ts` defines 30/60/90-day plans whose days are contiguous ayah slices derived from the surah table, so every plan covers all 6,236 ayahs exactly once. `nextPlanDay` returns the first incomplete day, tolerating out-of-order completions.
+- The persisted Quran store now holds `readingPlan` (`planDays`, `startedAt`, `completedDays`) with `startReadingPlan` / `completeReadingPlanDay` / `endReadingPlan`; account resets clear it and the field is included in `partialize`.
+- The home renders a Reading Plan card (hydration-safe, like the streak/goal): plan picker, Day X of Y, next portion, progress bar, Continue (sets the pending scroll target and opens the reader at the portion start) and Mark done. Eleven new keys in all five app locales.
+- Verified in the running app: starting a 30-day plan persists and renders Day 1 (Al-Fatihah · Ayah 1 · 208 ayahs); Continue navigates to `/en/quran` at Al-Fatihah.
+- Tests cover plan coverage/contiguity/boundaries, invalid days, next-day selection, store actions, account reset and persistence.
+- **Verification:** 1181 unit tests (99 files); lint/typecheck 0; build `v_OjySWI0uKOo_QZSDxkX`; bundle 4339 KiB / 4688 KiB; Playwright 66/66.
+
 ---
 
 ## 11. Metrics and review cadence
