@@ -91,6 +91,26 @@ instead of creating an unverifiable account when email delivery is not configure
 Optional: `UPSTASH_REDIS_REST_URL/TOKEN` (shared cache/rate limits — on a single
 VPS the in-process fallback works without Redis), `SENTRY_*`, `LOG_LEVEL`.
 
+### Web Push reminders (optional)
+
+Generate a VAPID keypair once — `npx web-push generate-vapid-keys` — then set
+`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:` or
+`https:` contact). Add a random 32+ character `PUSH_DISPATCH_SECRET` for manual
+or external dispatch runs.
+
+On a long-lived standalone server the job queue runs a dispatch pass every five
+minutes when the VAPID keys are present, so no cron entry is required. If you
+prefer an external scheduler (or run serverless), call the endpoint instead:
+
+```bash
+*/5 * * * * curl -fsS -X POST -H "x-push-dispatch-secret: <secret>" https://your-domain.com/api/push/dispatch >/dev/null
+```
+
+Reminders respect each subscription's local timezone, calculation method, quiet
+hours and enabled prayers; a subscription the push service reports as gone is
+pruned automatically. The settings UI reports notifications as unavailable when
+the VAPID keys are missing.
+
 ## 4. First build
 
 ```bash

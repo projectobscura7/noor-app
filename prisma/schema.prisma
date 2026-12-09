@@ -55,6 +55,7 @@ model User {
   dhikrFavorites         DhikrFavorite[]
   dhikrProgress          DhikrProgress[]
   readingPlan            ReadingPlan?
+  pushSubscriptions      PushSubscription[]
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
   sessions                UserSession[]
@@ -113,6 +114,35 @@ model ReadingPlan {
   completedDays Int[]
   createdAt     DateTime @default(now())
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PushSubscription {
+  id            String   @id @default(cuid())
+  userId        String?
+  anonymousId   String?
+  endpoint      String   @unique
+  p256dh        String
+  auth          String
+  timezone      String
+  latitude      Float
+  longitude     Float
+  methodId      String   @default("mwl")
+  asrMethod     String   @default("Shafi'i")
+  // Skip notifications inside this local-hour range (wraps midnight).
+  quietStart    Int      @default(22)
+  quietEnd      Int      @default(6)
+  reminders     String[] @default(["fajr", "dhuhr", "asr", "maghrib", "isha"])
+  // Locale for the notification copy (app-shell locale).
+  locale        String   @default("en")
+  // Deduplication: prayer keys already sent/skipped for lastSentDate.
+  lastSentDate  String?
+  sentToday     String[] @default([])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([anonymousId])
 }
 
 model ReadingProgress {

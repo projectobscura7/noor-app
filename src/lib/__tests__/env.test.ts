@@ -73,6 +73,15 @@ describe('environment validation', () => {
     expect(dev.warnings.join(' ')).toMatch(/testing sender/i);
   });
 
+  it('warns when only one VAPID key is configured', () => {
+    const prod = validateEnv({ ...validProd, VAPID_PUBLIC_KEY: 'pub' });
+    expect(prod.ok).toBe(true);
+    expect(prod.warnings.join(' ')).toMatch(/VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY/);
+
+    const dev = validateEnv({ NODE_ENV: 'development', VAPID_PRIVATE_KEY: 'priv' });
+    expect(dev.warnings.join(' ')).toMatch(/VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY/);
+  });
+
   it('falls back to NEXTAUTH_URL when NEXT_PUBLIC_SITE_URL is omitted', () => {
     const withoutSiteUrl: Env = { ...validProd };
     delete withoutSiteUrl.NEXT_PUBLIC_SITE_URL;

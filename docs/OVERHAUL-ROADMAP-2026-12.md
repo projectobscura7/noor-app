@@ -1171,6 +1171,16 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Each test runs in a fresh browser context, so no stored plan leaks between tests.
 - **Verification:** full Playwright suite 68/68; lint/typecheck/tests unchanged; CI validates the build and ZIP freshness.
 
+### 2026-12-09 — Web Push reminders: server foundation
+
+- New `PushSubscription` table + migration `20261209185632_push_subscriptions`: one row per browser endpoint with its owner (user or signed anonymous device), location, IANA timezone, calculation method, quiet hours, enabled prayers, notification locale and the `lastSentDate`/`sentToday` dedupe state.
+- `src/lib/push-scheduler.ts` is pure: it computes the subscription's local date and prayer times, returns prayers whose 10-minute window contains "now", and suppresses (but marks) due prayers during quiet hours. `src/lib/push-dispatch.ts` sends through the VAPID-configured `web-push` client, prunes subscriptions the push service reports as 404/410, records handled prayers, and only writes when the local date or handled set changed.
+- APIs: `GET/POST/DELETE /api/push/subscribe` (config + registration; an anonymous row can be claimed on sign-in but never reassigned across accounts) and `GET/POST /api/push/dispatch` (constant-time secret check; 503 when VAPID is absent; GET supports Vercel-style cron).
+- Scheduling: the job queue runs a dispatch pass every five minutes when VAPID keys are configured (self-hosted); the secret endpoint covers external cron and serverless. Deploy docs include key generation and the cron line; `.env.example` documents the variables; env validation warns on a half-configured keypair.
+- Service worker bumped to `noor-v1.8.0` with `push` and `notificationclick` handlers (opens the prayer-times route; cross-origin targets are ignored).
+- The Settings UI that creates subscriptions follows in the next slice.
+- **Verification:** 1239 unit tests (105 files); lint/typecheck 0; webpack build `N_9GoOvk4WeNBxBHIoaq2` (Turbopack hit the known Windows junction EPERM locally; CI validates the standard build); bundle 4435 KiB / 4688 KiB; Playwright 68/68; `db:check-schema`/`db:check-indexes` pass; runtime audit clean.
+
 ---
 
 ## 11. Metrics and review cadence

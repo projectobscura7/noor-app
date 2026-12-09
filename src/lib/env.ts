@@ -170,6 +170,11 @@ export function validateEnv(env: Env = process.env): EnvValidationResult {
         'EMAIL_FROM uses Resend\'s testing sender (resend.dev); it only delivers to the Resend account owner. Verify a domain at https://resend.com/domains and use an address on it.'
       );
     }
+    if (Boolean(env.VAPID_PUBLIC_KEY?.trim()) !== Boolean(env.VAPID_PRIVATE_KEY?.trim())) {
+      warnings.push(
+        'VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY must both be set; Web Push reminders stay disabled.'
+      );
+    }
     return { ok: errors.length === 0, errors, warnings };
   }
 
@@ -188,6 +193,11 @@ export function validateEnv(env: Env = process.env): EnvValidationResult {
   } else if (isResendTestingSender(env.EMAIL_FROM)) {
     warnings.push(
       'EMAIL_FROM uses Resend\'s testing sender; recipients other than the Resend account owner will not receive mail.'
+    );
+  }
+  if (Boolean(env.VAPID_PUBLIC_KEY?.trim()) !== Boolean(env.VAPID_PRIVATE_KEY?.trim())) {
+    warnings.push(
+      'VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY must both be set; Web Push reminders stay disabled.'
     );
   }
   return { ok: true, errors: [], warnings };

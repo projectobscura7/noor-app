@@ -6,6 +6,7 @@
  */
 
 import { getJobQueue, initializeJobHandlers, scheduleDailyCacheWarm } from '@/lib/job-queue';
+import { pushConfigured } from '@/lib/push-config';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('app-init');
@@ -31,6 +32,15 @@ export async function initializeApp(): Promise<void> {
 
     // Schedule daily analytics flush every 6 hours
     queue.scheduleRecurring('flush-analytics', { events: [] }, 6 * 60 * 60 * 1000, { priority: 'low' });
+
+    // Prayer reminders: one pass every 5 minutes (self-hosted long-running
+    // server). Serverless targets use the secret-protected dispatch endpoint.
+    if (pushConfigured()) {
+      queue.scheduleRecurring('push-dispatch', {}, 5 * 60 * 1000, {
+        priority: 'low',
+        initialDelayMs: 30_000,
+      });
+    }
 
     log.info('background job queue started with scheduled tasks');
   })().catch((err) => {
