@@ -321,6 +321,14 @@ describe('signIn callback (OAuth account linking)', () => {
   });
 });
 
+describe('session lifetime', () => {
+  it('uses a 30-day JWT ceiling so rememberMe sessions are not cut to 7 days', () => {
+    // The DB UserSession row enforces 7 vs 30 days; the JWT must outlive the
+    // longer value or "remember me" silently behaves like the default.
+    expect(authOptions.session?.maxAge).toBe(30 * 24 * 60 * 60);
+  });
+});
+
 describe('jwt callback', () => {
   const future = new Date(Date.now() + 60_000);
 

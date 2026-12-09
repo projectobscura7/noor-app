@@ -1075,6 +1075,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `.env.example` and the deploy runbook now explicitly forbid `onboarding@resend.dev` in production and point to domain verification.
 - **Verification:** 1133 unit tests; coverage 84.42/78.95/82.40/86.80 (floors 78/73/73/80); lint/typecheck 0; build `EcLDDMx9yIi_qsVyLY_ei`; Playwright **64/64**.
 
+### 2026-12-09 — rememberMe session lifetime
+
+- Root cause: `session.maxAge` was statically 7 days, so NextAuth re-signed the JWT with a 7-day expiry for every login. The 30-day DB `UserSession` row created for "remember me" was unreachable — those users were signed out after 7 days anyway.
+- Raised the JWT ceiling to 30 days and kept the DB row authoritative: the `jwt` callback already returns `null` for a missing, revoked or expired row, so default sessions still end at 7 days while remember-me sessions now reach 30. Architecture session docs and the known-quirks entry were updated.
+- **Verification:** 1134 unit tests; coverage 84.42/78.95/82.40/86.80 (floors 78/73/73/80); lint/typecheck 0; build `OCI52OzjdS9R_6w_Aibjb`; Playwright **64/64**.
+
 ---
 
 ## 11. Metrics and review cadence
