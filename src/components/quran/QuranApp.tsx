@@ -270,7 +270,7 @@ export default function QuranApp() {
         </main>
 
         {/* Audio Player */}
-        {currentView === 'reader' && <AudioPlayer key={currentSurah} />}
+        {currentView === 'reader' && <AudioPlayer />}
 
         {/* ═══════════ MOBILE MORE MENU ═══════════ */}
         <AnimatePresence>

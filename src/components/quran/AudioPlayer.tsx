@@ -21,6 +21,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { toast } from 'sonner';
+import { useT } from '@/lib/i18n';
+import { DownloadIncompleteError } from '@/lib/download-errors';
 import { useQuranStore } from '@/stores/useQuranStore';
 import { getSurahByNumber } from '@/data/surahs';
 import { useReciters } from '@/hooks/useReciters';
@@ -31,6 +34,7 @@ import {
   getReciterBitrate,
   downloadSurahAudio,
   getSurahAndAyah,
+  AudioStorageError,
   type AudioDownloadProgress,
 } from '@/lib/audio-cache';
 
@@ -72,6 +76,7 @@ function NumberStepper({
    AUDIO PLAYER — single source of truth
    ═══════════════════════════════════════════ */
 export default function AudioPlayer() {
+  const t = useT();
   const {
     currentSurah, currentSurahData, isPlaying, setIsPlaying,
     currentPlayingAyah, setCurrentPlayingAyah, settings, updateSettings,
@@ -150,16 +155,42 @@ export default function AudioPlayer() {
   const handleDownloadSurah = useCallback(() => {
     if (downloadProgress?.isDownloading) {
       downloadAbortRef.current?.abort();
+      downloadAbortRef.current = null;
       setDownloadProgress(null);
       return;
     }
     const ac = new AbortController();
     downloadAbortRef.current = ac;
     downloadSurahAudio(currentSurah, settings.selectedReciter, setDownloadProgress, ac.signal)
-      .then(() => setSurahIsDownloaded(true))
-      .catch(() => {})
-      .finally(() => { downloadAbortRef.current = null; });
-  }, [currentSurah, settings.selectedReciter, downloadProgress?.isDownloading]);
+      .then(() => {
+        setSurahIsDownloaded(true);
+        toast.success(
+          t('quran.downloadCenterView.surahDownloaded', {
+            name: getSurahByNumber(currentSurah)?.englishName ?? '',
+          })
+        );
+      })
+      .catch((err: unknown) => {
+        setDownloadProgress(null);
+        if (err instanceof AudioStorageError) {
+          toast.error(t('quran.downloadCenterView.storageFull'));
+        } else if (err instanceof DownloadIncompleteError) {
+          toast.error(
+            t('quran.downloadCenterView.audioSurahIncomplete', {
+              cached: err.completed,
+              total: err.total,
+            })
+          );
+        } else if (err instanceof DOMException && err.name === 'AbortError') {
+          toast.info(t('quran.downloadCenterView.downloadCancelled'));
+        } else {
+          toast.error(t('quran.downloadCenterView.downloadFailed'));
+        }
+      })
+      .finally(() => {
+        if (downloadAbortRef.current === ac) downloadAbortRef.current = null;
+      });
+  }, [currentSurah, settings.selectedReciter, downloadProgress?.isDownloading, t]);
 
   const surahSizeEstimate = estimateSurahSizeMB(currentSurah, getReciterBitrate(currentReciter));
 
@@ -551,7 +582,13 @@ export default function AudioPlayer() {
 
   // ── Cleanup on unmount ──
   useEffect(() => {
-    return () => { destroyAudio(); };
+    return () => {
+      destroyAudio();
+      const store = useQuranStore.getState();
+      store.setIsPlaying(false);
+      store.setCurrentPlayingAyah(null);
+      store.setIsAudioStopped(false);
+    };
   }, [destroyAudio]);
 
   // ── Handlers ──
@@ -673,7 +710,10 @@ export default function AudioPlayer() {
   return (
     <>
       {/* ═══ MINI PLAYER ═══ */}
-      <div className="bg-card/95 backdrop-blur-xl border-t border-border/40 shrink-0">
+      <div
+        data-audio-player
+        className="bg-card/95 backdrop-blur-xl border-t border-border/40 shrink-0"
+      >
         {/* Seekable progress bar — thin visual with generous touch target */}
         <div
           className="relative h-6 flex items-center cursor-pointer group -mt-1 touch-none select-none"
@@ -1111,13 +1151,13 @@ export default function AudioPlayer() {
 
                   <button
                     onClick={handleDownloadSurah}
-                    className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-[11px] font-medium transition-all
-                      {downloadProgress?.isDownloading
+                    className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-[11px] font-medium transition-all ${
+                      downloadProgress?.isDownloading
                         ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20'
                         : surahIsDownloaded
                         ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
                         : 'bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20'
-                      }"
+                    }`}
                   >
                     {downloadProgress?.isDownloading ? (
                       <>

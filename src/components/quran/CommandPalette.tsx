@@ -17,7 +17,7 @@ export default function CommandPalette() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const { setCurrentSurah, setCurrentView, setSidebarOpen, setCurrentSurahData, setTranslationData } = useQuranStore();
+  const { setCurrentSurah, setCurrentView, setSidebarOpen } = useQuranStore();
 
   const filteredSurahs = useMemo(() => {
     if (!query.trim()) return surahs;
@@ -63,14 +63,12 @@ export default function CommandPalette() {
   const handleSelect = useCallback(
     (surahNumber: number) => {
       setCurrentSurah(surahNumber);
-      setCurrentSurahData(null);
-      setTranslationData(null);
       setCurrentView('reader');
       setSidebarOpen(false);
       setOpen(false);
       setQuery('');
     },
-    [setCurrentSurah, setCurrentSurahData, setTranslationData, setCurrentView, setSidebarOpen]
+    [setCurrentSurah, setCurrentView, setSidebarOpen]
   );
 
   // Keyboard navigation inside the dialog

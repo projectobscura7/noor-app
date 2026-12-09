@@ -25,7 +25,7 @@ export default function CollectionsView() {
   const t = useT();
   const {
     collections, addCollection, removeCollection, updateCollection,
-    bookmarks, setCurrentSurah, setCurrentView, setSidebarOpen,
+    bookmarks, setCurrentSurah, setCurrentView, setSidebarOpen, setPendingScrollAyah,
   } = useQuranStore();
 
   const [newName, setNewName] = useState('');
@@ -50,11 +50,9 @@ export default function CollectionsView() {
 
   const handleNavigate = (surahNum: number, ayahNum: number) => {
     setCurrentSurah(surahNum);
+    setPendingScrollAyah({ surah: surahNum, ayah: ayahNum });
     setCurrentView('reader');
     setSidebarOpen(false);
-    setTimeout(() => {
-      document.getElementById(`ayah-${ayahNum}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 1500);
   };
 
   const getBookmarksForCollection = (collectionId: string) => {

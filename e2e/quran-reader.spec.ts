@@ -39,6 +39,12 @@ const SURAH_ONE = makeSurah(1, 'Al-Fatihah', [
 
 const SURAH_TWO = makeSurah(2, 'Al-Baqarah', ['الم', 'ذَٰلِكَ الْكِتَابُ لَا رَيْبَ فِيهِ']);
 
+const SURAH_THREE = makeSurah(
+  3,
+  'Aal-Imran',
+  Array.from({ length: 60 }, (_, index) => `آيَةُ آلِ عِمْرَانَ ${index + 1}`)
+);
+
 const ALHAMDULILLAH = 'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ';
 
 function payload(surah: ReturnType<typeof makeSurah>) {
@@ -135,6 +141,119 @@ test('switches surahs with a neutral skeleton, one bismillah and a scroll reset'
 
   gate.release();
   await expect(page.getByText('الم').first()).toBeVisible({ timeout: 10_000 });
+});
+
+test('clears stale playback when switching surah and leaving the reader', async ({ page }) => {
+  await page.route(/\/api\/quran\/surah\/1\?/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: payload(SURAH_ONE),
+    });
+  });
+  await page.route(/\/api\/quran\/surah\/2\?/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: payload(SURAH_TWO),
+    });
+  });
+  await page.route(/\/api\/quran\/audio\//, async (route) => {
+    await route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+  });
+
+  await openReader(page);
+  await expect(page.getByText(ALHAMDULILLAH).first()).toBeVisible({ timeout: 10_000 });
+
+  // Starting an ayah renders the mini player; a failed audio fetch still
+  // leaves the player visible (that is what the surah-change reset targets).
+  await page.getByRole('button', { name: 'Play', exact: true }).first().click();
+  await expect(page.locator('[data-audio-player]')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Next surah' }).click();
+  await expect(page.locator('[data-audio-player]')).toHaveCount(0);
+
+  await expect(page.getByText('الم').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('[data-audio-player]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0);
+
+  // Leaving the reader unmounts the player; coming back must not resurrect
+  // the previous ayah's controls.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.waitForURL(/\/en(\/prayer-times)?\/?$/);
+  await page
+    .getByRole('navigation')
+    .first()
+    .getByRole('button', { name: 'Quran', exact: true })
+    .click();
+  await page.waitForURL(/\/en\/quran/);
+  await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
+  await page.getByRole('button', { name: /Read the Quran/ }).click();
+
+  await expect(page.getByText('الم').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('[data-audio-player]')).toHaveCount(0);
+});
+
+test('jumps to a bookmarked ayah once gated content arrives', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'quran-app-storage',
+      JSON.stringify({
+        state: {
+          bookmarks: [{
+            id: 'bm-3-30',
+            surahNumber: 3,
+            ayahNumber: 30,
+            createdAt: '2026-01-01T00:00:00.000Z',
+          }],
+        },
+        version: 2,
+      })
+    );
+  });
+
+  await page.route(/\/api\/quran\/surah\/1\?/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: payload(SURAH_ONE),
+    });
+  });
+  const gate = createGate();
+  await page.route(/\/api\/quran\/surah\/3\?/, async (route) => {
+    await gate.promise;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: payload(SURAH_THREE),
+    });
+  });
+
+  await openReader(page);
+  await expect(page.getByText(ALHAMDULILLAH).first()).toBeVisible({ timeout: 10_000 });
+
+  await page.getByRole('button', { name: /^Bookmarks/ }).click();
+  await page.getByRole('button', { name: /Aal-Imran : 30/ }).click();
+
+  // The target must not be scrolled to from a fixed timeout while the surah
+  // is still loading.
+  await expect(page.getByRole('status', { name: 'Loading surah…' })).toBeVisible();
+  await expect(page.locator('#ayah-30')).toHaveCount(0);
+
+  gate.release();
+  await expect(page.locator('#ayah-30')).toBeVisible({ timeout: 10_000 });
+
+  await expect
+    .poll(async () =>
+      page.locator('#ayah-30').evaluate((element) => {
+        const container = element.closest('[data-reader-scroll]');
+        if (!container) return false;
+        const rect = element.getBoundingClientRect();
+        const viewport = container.getBoundingClientRect();
+        return rect.top < viewport.bottom && rect.bottom > viewport.top;
+      })
+    )
+    .toBe(true);
 });
 
 test('keeps the loaded surah cached after leaving and re-entering the Quran app', async ({

@@ -48,8 +48,7 @@ export default function JuzList() {
   const {
     setCurrentSurah,
     setCurrentView,
-    setCurrentSurahData,
-    setTranslationData,
+    setPendingScrollAyah,
     setSidebarOpen,
     readVerses,
     lastReadSurah,
@@ -110,13 +109,9 @@ export default function JuzList() {
 
   const handleJuzClick = (juzNum: number, startSurah: number, startAyah: number) => {
     setCurrentSurah(startSurah);
-    setCurrentSurahData(null);
-    setTranslationData(null);
+    setPendingScrollAyah({ surah: startSurah, ayah: startAyah });
     setCurrentView('reader');
     setSidebarOpen(false);
-    setTimeout(() => {
-      document.getElementById(`ayah-${startAyah}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 1500);
   };
 
   return (

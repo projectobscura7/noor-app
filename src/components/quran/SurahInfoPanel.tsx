@@ -43,8 +43,6 @@ export default function SurahInfoPanel({
     setCurrentSurah,
     setCurrentView,
     setSidebarOpen,
-    setCurrentSurahData,
-    setTranslationData,
   } = useQuranStore();
 
   const isMeccan = surah?.revelationType === 'Meccan';
@@ -85,8 +83,6 @@ export default function SurahInfoPanel({
 
   const handleStartReading = () => {
     setCurrentSurah(surahNumber);
-    setCurrentSurahData(null);
-    setTranslationData(null);
     setSidebarOpen(false);
     setCurrentView('reader');
     onOpenChange(false);

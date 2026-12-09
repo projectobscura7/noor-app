@@ -14,7 +14,13 @@ interface QuranState {
   translationData: SurahData | null;
   setCurrentSurahData: (data: SurahData | null) => void;
   setTranslationData: (data: SurahData | null) => void;
-  
+  /** Target ayah to reveal after the reader content has loaded. */
+  pendingScrollAyah: { surah: number; ayah: number } | null;
+  setPendingScrollAyah: (target: { surah: number; ayah: number } | null) => void;
+  clearPendingScrollAyah: () => void;
+  /** Clear per-surah data and playback; used on surah change and account reset. */
+  resetPlayback: () => void;
+
   // Audio
   isPlaying: boolean;
   setIsPlaying: (playing: boolean) => void;
@@ -125,11 +131,35 @@ export const useQuranStore = create<QuranState>()(
       
       // Reader
       currentSurah: 1,
-      setCurrentSurah: (num) => set({ currentSurah: num }),
+      setCurrentSurah: (num) => {
+        if (get().currentSurah === num) return;
+        set({
+          currentSurah: num,
+          currentSurahData: null,
+          translationData: null,
+          isPlaying: false,
+          currentPlayingAyah: null,
+          isAudioStopped: false,
+          audioRepeatCounter: 0,
+          pendingScrollAyah: null,
+        });
+      },
       currentSurahData: null,
       translationData: null,
       setCurrentSurahData: (data) => set({ currentSurahData: data }),
       setTranslationData: (data) => set({ translationData: data }),
+      pendingScrollAyah: null,
+      setPendingScrollAyah: (target) => set({ pendingScrollAyah: target }),
+      clearPendingScrollAyah: () => set({ pendingScrollAyah: null }),
+      resetPlayback: () => set({
+        currentSurahData: null,
+        translationData: null,
+        isPlaying: false,
+        currentPlayingAyah: null,
+        isAudioStopped: false,
+        audioRepeatCounter: 0,
+        pendingScrollAyah: null,
+      }),
       
       // Audio
       isPlaying: false,
@@ -222,6 +252,13 @@ export const useQuranStore = create<QuranState>()(
         dailyVerseLog: {},
         lastReadSurah: null,
         lastReadAyah: null,
+        currentSurahData: null,
+        translationData: null,
+        isPlaying: false,
+        currentPlayingAyah: null,
+        isAudioStopped: false,
+        audioRepeatCounter: 0,
+        pendingScrollAyah: null,
       }),
       
       // Settings

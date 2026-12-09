@@ -23,6 +23,7 @@ import {
   getReciterBitrate,
   type AudioDownloadProgress,
 } from '@/lib/audio-cache';
+import { DownloadIncompleteError } from '@/lib/download-errors';
 
 const RECITER = 'ar.alafasy';
 const AYAH_BYTES = 32;
@@ -82,7 +83,7 @@ function buildBundle(surahNumber: number, only: number[] | null): Uint8Array<Arr
   return concat(chunks);
 }
 
-const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
   return respond(String(input));
 });
 
@@ -233,5 +234,108 @@ describe('full Quran audio download', () => {
     await expect(downloadFullQuranAudio(RECITER)).rejects.toBeInstanceOf(
       AudioStorageError
     );
+  });
+
+  it('throws DownloadIncompleteError when a surah stays unavailable', async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (/\/api\/quran\/audio\/bundle\/[^/]+\/2(?:\?|$)/.test(url)) {
+        return new Response('upstream down', { status: 502 });
+      }
+      const perAyah = url.match(/\/api\/quran\/audio\/[^/]+\/(\d+)/);
+      if (perAyah) {
+        const absolute = Number(perAyah[1]);
+        // Al-Baqarah spans absolute ayahs 8..293.
+        if (absolute >= 8 && absolute <= 293) {
+          return new Response('upstream down', { status: 502 });
+        }
+        return respond(url);
+      }
+      return respond(url);
+    });
+
+    await expect(downloadFullQuranAudio(RECITER)).rejects.toBeInstanceOf(
+      DownloadIncompleteError
+    );
+    expect(await getCachedSurahs(RECITER)).not.toContain(2);
+  }, 20_000);
+
+  it('throws AbortError with a final non-downloading progress event', async () => {
+    const controller = new AbortController();
+    let calls = 0;
+    fetchMock.mockImplementation(async (input) => {
+      calls++;
+      // Abort synchronously so the microtask-only fake can't finish first.
+      if (calls === 5) controller.abort();
+      return respond(String(input));
+    });
+
+    const progress: AudioDownloadProgress[] = [];
+    await expect(
+      downloadFullQuranAudio(RECITER, (p) => progress.push(p), controller.signal)
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    const last = progress[progress.length - 1];
+    expect(last.isDownloading).toBe(false);
+  });
+});
+
+describe('single surah audio download', () => {
+  it('throws DownloadIncompleteError when an ayah cannot be fetched', async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/bundle/')) {
+        return new Response('upstream down', { status: 502 });
+      }
+      const perAyah = url.match(/\/api\/quran\/audio\/[^/]+\/(\d+)/);
+      if (perAyah && Number(perAyah[1]) === 1) {
+        return new Response('upstream down', { status: 502 });
+      }
+      return respond(url);
+    });
+
+    await expect(downloadSurahAudio(1, RECITER)).rejects.toMatchObject({
+      name: 'DownloadIncompleteError',
+      completed: 6,
+      failed: 1,
+      total: 7,
+    });
+    expect(await getCachedAyahCount(RECITER)).toBe(6);
+  });
+
+  it('passes the caller signal to every fetch and rejects when already aborted', async () => {
+    const signals: Array<AbortSignal | undefined | null> = [];
+    fetchMock.mockImplementation(async (input, init) => {
+      signals.push(init?.signal);
+      return respond(String(input));
+    });
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      downloadSurahAudio(1, RECITER, undefined, controller.signal)
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    expect(signals.length).toBeGreaterThan(0);
+    expect(signals.every((signal) => signal != null)).toBe(true);
+  });
+
+  it('threads the caller signal through both the bundle and the per-ayah pool', async () => {
+    const controller = new AbortController();
+    const signals: Array<AbortSignal | undefined | null> = [];
+    fetchMock.mockImplementation(async (input, init) => {
+      signals.push(init?.signal);
+      const url = String(input);
+      // Force the fallback pool so both fetch paths are exercised.
+      if (url.includes('/bundle/')) {
+        return new Response('upstream down', { status: 502 });
+      }
+      return respond(url);
+    });
+
+    await downloadSurahAudio(1, RECITER, undefined, controller.signal);
+
+    expect(signals.length).toBeGreaterThan(1);
+    expect(signals.every((signal) => signal === controller.signal)).toBe(true);
   });
 });

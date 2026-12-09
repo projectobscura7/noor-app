@@ -14,12 +14,14 @@ import {
   clearCache,
   deleteTranslation,
   downloadTranslation,
+  evictTranslations,
   getCacheSize,
   getCachedSurah,
   getCachedTranslations,
   isTranslationFullyCached,
   type CachedSurah,
 } from '@/lib/translation-cache';
+import { DownloadIncompleteError } from '@/lib/download-errors';
 
 class MemoryStorage {
   private values = new Map<string, string>();
@@ -160,7 +162,7 @@ describe('downloadTranslation', () => {
     expect(isTranslationFullyCached('en.sahih')).toBe(true);
   });
 
-  it('counts exhausted retries as failures and leaves the edition incomplete', async () => {
+  it('throws DownloadIncompleteError when retries are exhausted', async () => {
     for (let surah = 1; surah <= 112; surah++) {
       await cacheSurah(surah, 'en.sahih', surahData(surah));
     }
@@ -168,29 +170,33 @@ describe('downloadTranslation', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const progress: Array<{ failed: number; isDownloading: boolean }> = [];
-    await downloadTranslation('en.sahih', (p) =>
-      progress.push({ failed: p.failed, isDownloading: p.isDownloading })
-    );
+    await expect(
+      downloadTranslation('en.sahih', (p) =>
+        progress.push({ failed: p.failed, isDownloading: p.isDownloading })
+      )
+    ).rejects.toBeInstanceOf(DownloadIncompleteError);
 
     // Two missing surahs, three attempts each (initial + two retries).
     expect(fetchMock).toHaveBeenCalledTimes(6);
-    expect(progress.at(-1)?.failed).toBe(2);
+    expect(progress.at(-1)).toEqual({ failed: 2, isDownloading: false });
     expect(isTranslationFullyCached('en.sahih')).toBe(false);
   }, 15_000);
 
-  it('treats an upstream body error as a failed surah', async () => {
+  it('throws DownloadIncompleteError on an upstream body error', async () => {
     for (let surah = 1; surah <= 113; surah++) {
       await cacheSurah(surah, 'en.sahih', surahData(surah));
     }
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ code: 500, data: null })));
 
     const progress: Array<{ failed: number }> = [];
-    await downloadTranslation('en.sahih', (p) => progress.push({ failed: p.failed }));
+    await expect(
+      downloadTranslation('en.sahih', (p) => progress.push({ failed: p.failed }))
+    ).rejects.toBeInstanceOf(DownloadIncompleteError);
 
     expect(progress.at(-1)?.failed).toBe(1);
   });
 
-  it('stops before fetching when the signal is already aborted', async () => {
+  it('throws AbortError and reports a final non-downloading state when aborted before start', async () => {
     for (let surah = 1; surah <= 111; surah++) {
       await cacheSurah(surah, 'en.sahih', surahData(surah));
     }
@@ -200,9 +206,90 @@ describe('downloadTranslation', () => {
     controller.abort();
 
     const progress: Array<{ isDownloading: boolean }> = [];
-    await downloadTranslation('en.sahih', (p) => progress.push({ isDownloading: p.isDownloading }), controller.signal);
+    await expect(
+      downloadTranslation('en.sahih', (p) => progress.push({ isDownloading: p.isDownloading }), controller.signal)
+    ).rejects.toMatchObject({ name: 'AbortError' });
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(progress.at(-1)?.isDownloading).toBe(true);
+    expect(progress.at(-1)?.isDownloading).toBe(false);
+    expect(isTranslationFullyCached('en.sahih')).toBe(false);
+  });
+
+  it('passes the signal to fetch and aborts mid-flight', async () => {
+    for (let surah = 1; surah <= 113; surah++) {
+      await cacheSurah(surah, 'en.sahih', surahData(surah));
+    }
+    const controller = new AbortController();
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      expect(init?.signal).toBeDefined();
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+        setTimeout(() => controller.abort(), 0);
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const progress: Array<{ isDownloading: boolean }> = [];
+    await expect(
+      downloadTranslation('en.sahih', (p) => progress.push({ isDownloading: p.isDownloading }), controller.signal)
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(progress.at(-1)?.isDownloading).toBe(false);
+    expect(isTranslationFullyCached('en.sahih')).toBe(false);
+  });
+});
+
+describe('evictTranslations', () => {
+  it('evicts whole editions instead of leaving one half-cached', async () => {
+    for (let surah = 1; surah <= 3; surah++) {
+      await cacheSurah(surah, 'en.sahih', surahData(surah));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    for (let surah = 1; surah <= 3; surah++) {
+      await cacheSurah(surah, 'tr.diyanet', surahData(surah, 'tr.diyanet'));
+    }
+
+    await evictTranslations({ maxEntries: 3 });
+
+    const english = await getCachedTranslations(1, ['en.sahih']);
+    const turkish = await getCachedTranslations(1, ['tr.diyanet']);
+    // Exactly one edition survives, with all its records.
+    expect(english.length + turkish.length).toBe(1);
+    expect((await getCacheSize()).entries).toBe(3);
+
+    const survivor = english.length === 1 ? 'en.sahih' : 'tr.diyanet';
+    for (let surah = 1; surah <= 3; surah++) {
+      expect(await getCachedSurah(surah, survivor)).not.toBeNull();
+    }
+  });
+
+  it('clears the fully-downloaded flag for an evicted edition', async () => {
+    localStorage.setItem('quran-fully-downloaded', JSON.stringify(['en.sahih']));
+    expect(isTranslationFullyCached('en.sahih')).toBe(true);
+
+    for (let surah = 1; surah <= 3; surah++) {
+      await cacheSurah(surah, 'en.sahih', surahData(surah));
+    }
+
+    await evictTranslations({ maxEntries: 1 });
+
+    expect(isTranslationFullyCached('en.sahih')).toBe(false);
+    expect((await getCacheSize()).entries).toBe(0);
+  });
+
+  it('drops TTL-expired editions and their flags without touching fresh ones', async () => {
+    localStorage.setItem('quran-fully-downloaded', JSON.stringify(['en.sahih', 'tr.diyanet']));
+    await cacheSurah(1, 'en.sahih', surahData(1));
+    await cacheSurah(2, 'en.sahih', surahData(2));
+    await cacheSurah(1, 'tr.diyanet', surahData(1, 'tr.diyanet'));
+
+    await evictTranslations({ now: Date.now() + 91 * 24 * 60 * 60 * 1000 });
+
+    expect((await getCacheSize()).entries).toBe(0);
+    expect(isTranslationFullyCached('en.sahih')).toBe(false);
+    expect(isTranslationFullyCached('tr.diyanet')).toBe(false);
   });
 });

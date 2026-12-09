@@ -16,7 +16,7 @@ import { getSurahByNumber, COLLECTION_COLORS } from '@/data/surahs';
 
 export default function BookmarksView() {
   const t = useT();
-  const { bookmarks, removeBookmark, updateBookmark, setCurrentSurah, setCurrentView, setSidebarOpen, addBookmark, collections, addCollection } = useQuranStore();
+  const { bookmarks, removeBookmark, updateBookmark, setCurrentSurah, setCurrentView, setSidebarOpen, setPendingScrollAyah, addBookmark, collections, addCollection } = useQuranStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedBookmark, setSelectedBookmark] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -27,11 +27,9 @@ export default function BookmarksView() {
 
   const handleNavigate = (surahNum: number, ayahNum: number) => {
     setCurrentSurah(surahNum);
+    setPendingScrollAyah({ surah: surahNum, ayah: ayahNum });
     setCurrentView('reader');
     setSidebarOpen(false);
-    setTimeout(() => {
-      document.getElementById(`ayah-${ayahNum}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 1500);
   };
 
   const handleSaveNote = (id: string) => {
