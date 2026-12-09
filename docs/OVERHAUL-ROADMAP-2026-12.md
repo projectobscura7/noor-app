@@ -1165,6 +1165,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Tests cover the merge rules (empty sides, union, end propagation, newer-plan-wins, invalid days), the API (auth, validation, upsert, ended plans, DB-unavailable) and the extended store actions; `db:check-schema` and `db:check-indexes` pass.
 - **Verification:** 1205 unit tests (101 files); lint/typecheck 0; build `hf4LeKn_ik0WcWiSD_Dt1`; bundle 4342 KiB / 4688 KiB; Playwright 66/66.
 
+### 2026-12-09 — Reading-plan E2E coverage
+
+- New `e2e/reading-plans.spec.ts` drives the real home card: starting a 30-day plan renders Day 1 and the Al-Fatihah portion, the plan survives a reload through the persisted store, and Continue lands on `/en/quran`; the second test starts a 60-day plan, marks day 1 done (advances to Day 2) and ends the plan back to the picker.
+- Each test runs in a fresh browser context, so no stored plan leaks between tests.
+- **Verification:** full Playwright suite 68/68; lint/typecheck/tests unchanged; CI validates the build and ZIP freshness.
+
 ---
 
 ## 11. Metrics and review cadence
