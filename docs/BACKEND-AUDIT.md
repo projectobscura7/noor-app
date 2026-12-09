@@ -330,7 +330,7 @@ The Noor backend is a **single-app Next.js monolith** whose "backend" is 27 Next
 - [x] D6. Compression + budgets + caching: Caddyfile `encode zstd gzip`; `compress: true`, `poweredByHeader: false` in next.config; explicit `maxDuration` on **every** route (10s health/setup-script, 30s DB/JSON, 60s uploads/files/audio); `lib/cache-headers.ts` adds CDN `s-maxage` + `stale-while-revalidate` to URL-keyed public reads and `no-store` to per-user data; dead `/api` hello-world stub deleted
 - [x] Extra (audit §8 P2): `isDbAvailable()` re-probes on a TTL (30s up / 5s down) with concurrent-probe collapsing instead of memoizing forever
 - ✅ **Verified live (dev server, `scripts/verify-phase-d.js`):** 36/36 checks — health (DB ok), setup-script 404, traversal payloads 400, all public routes 200 with expected shapes, `x-request-id` present on every response, CDN headers on cacheable reads, audio 200, admin routes 401 without a token, login → signed token → authed stats 200. `npm test` 71/71 · `npm run typecheck` 104/104 · `npm run lint:baseline` no regression · `npx next build` ✓ (middleware compiled)
-- ℹ️ **Ops:** with Upstash configured the caches/limits become instance-independent; `GET /api/health` reports `cache.shared` and the `rateLimit` backend for monitoring
+- ℹ️ **Ops:** with Upstash configured the caches/limits become instance-independent; `GET /api/health` reports `cache.shared`, the `rateLimit` backend and the upload-storage driver (`storage.driver`/`storage.ready`) for monitoring.
 
 ---
 

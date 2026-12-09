@@ -607,11 +607,12 @@ describe('GET /api/health', () => {
     expect(typeof body.database.latencyMs).toBe('number');
     expect(body.cache.shared).toBe(false); // no Redis in tests
     expect(body.rateLimit).toBe('memory');
+    expect(body.storage).toEqual({ driver: 'local', ready: true });
     expect(Number.isInteger(body.uptimeSec)).toBe(true);
     expect(res.headers.get('cache-control')).toBe('no-store');
 
     // Minimal, reconnaissance-free surface: no credentials, no row counts.
-    expect(Object.keys(body).sort()).toEqual(['cache', 'commit', 'database', 'ok', 'rateLimit', 'uptimeSec']);
+    expect(Object.keys(body).sort()).toEqual(['cache', 'commit', 'database', 'ok', 'rateLimit', 'storage', 'uptimeSec']);
     expect(Object.keys(body.database).sort()).toEqual(['latencyMs', 'ok']);
     const raw = JSON.stringify(body);
     expect(raw).not.toMatch(/password|secret|token|api[_-]?key|rowcount/i);
