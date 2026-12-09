@@ -1140,6 +1140,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Runs in `npm test`, so CI enforces it with no workflow changes.
 - **Verification:** 6 new assertions; lint/typecheck 0; 98 files / 1165 tests passed; CI runs the build/E2E gates (test-only change).
 
+### 2026-12-09 — Translation-cache byte budget
+
+- Closes the last deferred item from the accepted Quran plan: the 912-record cap could not bound IndexedDB growth, because 912 records of a footnote-heavy edition can run well past a complete Quran text.
+- `evictTranslations` now enforces a 64 MiB total-byte budget alongside the entry cap and TTL, evicting whole editions in the same order (partial before complete, oldest first, in-flight edition protected). New records store their JSON payload size; pre-upgrade records fall back to a conservative 64 KiB estimate instead of re-serializing every payload during the background scan.
+- Tests cover byte-only eviction while under the entry cap, partial-before-complete under byte pressure, and protection of the in-flight edition.
+- **Verification:** 1168 unit tests (98 files); lint/typecheck 0; build `0nXlQlVyDlLCvNAyIhOfs`; bundle 4332 KiB / 4688 KiB; Playwright 66/66.
+
 ---
 
 ## 11. Metrics and review cadence

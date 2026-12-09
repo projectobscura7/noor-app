@@ -43,6 +43,31 @@ function surahData(number: number, edition = 'en.sahih'): CachedSurah {
   return { surahNumber: number, edition, ayahs: [] };
 }
 
+/** A record with a known payload size so byte-budget tests are deterministic. */
+function sizedSurahData(number: number, edition: string, textLength: number): CachedSurah {
+  return {
+    surahNumber: number,
+    edition,
+    ayahs: [
+      {
+        number: 1,
+        text: 'x'.repeat(textLength),
+        numberInSurah: 1,
+        juz: 1,
+        manzil: 1,
+        page: 1,
+        ruku: 1,
+        hizbQuarter: 1,
+        sajda: false,
+      },
+    ],
+  };
+}
+
+function payloadBytes(data: CachedSurah): number {
+  return new Blob([JSON.stringify(data)]).size;
+}
+
 beforeEach(async () => {
   vi.stubGlobal('localStorage', new MemoryStorage());
   await clearCache();
@@ -291,5 +316,70 @@ describe('evictTranslations', () => {
     expect((await getCacheSize()).entries).toBe(0);
     expect(isTranslationFullyCached('en.sahih')).toBe(false);
     expect(isTranslationFullyCached('tr.diyanet')).toBe(false);
+  });
+});
+
+describe('evictTranslations — byte budget', () => {
+  const en = sizedSurahData(1, 'en.sahih', 4000);
+  const tr = sizedSurahData(1, 'tr.diyanet', 4000);
+  const editionBytes = payloadBytes(en) * 3; // three records per edition
+
+  async function seedEdition(edition: string, data: CachedSurah): Promise<void> {
+    for (let surah = 1; surah <= 3; surah++) {
+      await cacheSurah(surah, edition, { ...data, surahNumber: surah });
+    }
+  }
+
+  it('evicts a whole edition when the byte budget is exceeded under the entry cap', async () => {
+    await seedEdition('en.sahih', en);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await seedEdition('tr.diyanet', tr);
+
+    // Two editions (~6 records) exceed 4.5 records' worth of bytes; one
+    // edition (~3 records) fits. Entries stay below maxEntries throughout.
+    await evictTranslations({ maxEntries: 100, maxBytes: editionBytes * 1.5 });
+
+    expect((await getCacheSize()).entries).toBe(3);
+    // The older (partial) edition went first; the survivor keeps all records.
+    expect(await getCachedSurah(1, 'en.sahih')).toBeNull();
+    for (let surah = 1; surah <= 3; surah++) {
+      expect(await getCachedSurah(surah, 'tr.diyanet')).not.toBeNull();
+    }
+  });
+
+  it('evicts a partial edition before a complete one when bytes force the choice', async () => {
+    localStorage.setItem('quran-fully-downloaded', JSON.stringify(['en.sahih']));
+    const small = sizedSurahData(1, 'en.sahih', 2000);
+    const large = sizedSurahData(1, 'tr.diyanet', 4000);
+
+    await seedEdition('en.sahih', small);
+    await seedEdition('tr.diyanet', large);
+
+    // total = 3 small (~half of 3 large) + 3 large; budget leaves room for
+    // the small complete edition but not both.
+    await evictTranslations({ maxEntries: 100, maxBytes: payloadBytes(large) * 4 });
+
+    expect((await getCacheSize()).entries).toBe(3);
+    for (let surah = 1; surah <= 3; surah++) {
+      expect(await getCachedSurah(surah, 'en.sahih')).not.toBeNull();
+      expect(await getCachedSurah(surah, 'tr.diyanet')).toBeNull();
+    }
+    expect(isTranslationFullyCached('en.sahih')).toBe(true);
+  });
+
+  it('never evicts the protected edition, even over budget', async () => {
+    await seedEdition('en.sahih', en);
+    await seedEdition('tr.diyanet', tr);
+
+    await evictTranslations({
+      maxEntries: 100,
+      maxBytes: editionBytes * 1.5,
+      protectedEdition: 'tr.diyanet',
+    });
+
+    for (let surah = 1; surah <= 3; surah++) {
+      expect(await getCachedSurah(surah, 'en.sahih')).toBeNull();
+      expect(await getCachedSurah(surah, 'tr.diyanet')).not.toBeNull();
+    }
   });
 });

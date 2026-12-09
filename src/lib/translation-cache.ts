@@ -182,6 +182,19 @@ export async function getCachedSurah(surahNumber: number, edition: string): Prom
  * the reader selected earlier.
  */
 const MAX_ENTRIES = 114 * 8; // 912
+/**
+ * Byte budget for the whole store. The entry cap alone cannot bound IndexedDB
+ * growth: 912 records of a footnote-heavy edition can be far larger than a
+ * complete Quran text (some editions run 10-20 MB). 64 MiB keeps ~8 editions
+ * of typical size while still guaranteeing a ceiling.
+ */
+const MAX_TOTAL_BYTES = 64 * 1024 * 1024;
+/**
+ * Conservative per-record estimate for entries written before `bytes` was
+ * stored. Unknown legacy sizes are assumed to sit near a typical surah record
+ * instead of re-serializing every payload during the background scan.
+ */
+const LEGACY_ENTRY_BYTES = 64 * 1024;
 /** Expire entries older than 90 days */
 const TTL_MS = 90 * 24 * 60 * 60 * 1000;
 /** Amortize the expensive whole-store eviction scan. */
@@ -189,6 +202,15 @@ const EVICTION_CHECK_EVERY = 32;
 
 let writesSinceEviction = 0;
 let evictionInFlight: Promise<void> | null = null;
+
+/** UTF-8 byte size of the record payload (the same measure getCacheSize uses). */
+function estimateEntryBytes(data: CachedSurah): number {
+  try {
+    return new Blob([JSON.stringify(data)]).size;
+  } catch {
+    return LEGACY_ENTRY_BYTES;
+  }
+}
 
 function countEntries(db: IDBDatabase): Promise<number> {
   return new Promise((resolve) => {
@@ -206,7 +228,12 @@ export async function cacheSurah(surahNumber: number, edition: string, data: Cac
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
-      store.put({ id: storeKey(surahNumber, edition), data, cachedAt: Date.now() });
+      store.put({
+        id: storeKey(surahNumber, edition),
+        data,
+        cachedAt: Date.now(),
+        bytes: estimateEntryBytes(data),
+      });
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
@@ -240,6 +267,8 @@ function runEviction(db: IDBDatabase, protectedEdition?: string): Promise<void> 
 export interface EvictTranslationsOptions {
   db?: IDBDatabase;
   maxEntries?: number;
+  /** Total byte budget for all cached payloads. */
+  maxBytes?: number;
   ttlMs?: number;
   /** Fixed clock for tests. */
   now?: number;
@@ -249,18 +278,20 @@ export interface EvictTranslationsOptions {
 
 /**
  * Remove TTL-expired records, then evict whole oldest editions until the
- * cache is within `maxEntries`. Editions are never partially evicted: a
- * half-evicted edition would keep its "fully downloaded" flag while missing
- * surahs. Partial editions go before complete ones; the in-flight edition is
- * protected. Any edition that loses a record also loses its flag.
+ * cache is within both `maxEntries` and `maxBytes`. Editions are never
+ * partially evicted: a half-evicted edition would keep its "fully downloaded"
+ * flag while missing surahs. Partial editions go before complete ones; the
+ * in-flight edition is protected. Any edition that loses a record also loses
+ * its flag.
  */
 export async function evictTranslations(options: EvictTranslationsOptions = {}): Promise<void> {
   const db = options.db ?? (await openDB());
   const maxEntries = options.maxEntries ?? MAX_ENTRIES;
+  const maxBytes = options.maxBytes ?? MAX_TOTAL_BYTES;
   const ttlMs = options.ttlMs ?? TTL_MS;
   const now = options.now ?? Date.now();
 
-  const entries = await new Promise<Array<{ id: string; cachedAt?: number }>>((resolve) => {
+  const entries = await new Promise<Array<{ id: string; cachedAt?: number; bytes?: number }>>((resolve) => {
     const tx = db.transaction(STORE_NAME, 'readonly');
     const req = tx.objectStore(STORE_NAME).getAll();
     req.onsuccess = () => resolve(req.result || []);
@@ -269,11 +300,18 @@ export async function evictTranslations(options: EvictTranslationsOptions = {}):
 
   const toRemove = new Set<string>();
   const touchedEditions = new Set<string>();
-  const editions = new Map<string, { ids: string[]; oldestAt: number; complete: boolean }>();
+  const editions = new Map<
+    string,
+    { ids: string[]; oldestAt: number; complete: boolean; bytes: number }
+  >();
 
   for (const entry of entries) {
     if (typeof entry.id !== 'string') continue;
     const cachedAt = typeof entry.cachedAt === 'number' ? entry.cachedAt : 0;
+    const bytes =
+      typeof entry.bytes === 'number' && Number.isFinite(entry.bytes) && entry.bytes > 0
+        ? entry.bytes
+        : LEGACY_ENTRY_BYTES;
     const separator = entry.id.indexOf(':');
     const edition = separator >= 0 ? entry.id.slice(separator + 1) : entry.id;
 
@@ -287,14 +325,20 @@ export async function evictTranslations(options: EvictTranslationsOptions = {}):
       ids: [],
       oldestAt: Number.POSITIVE_INFINITY,
       complete: isTranslationFullyCached(edition),
+      bytes: 0,
     };
     group.ids.push(entry.id);
+    group.bytes += bytes;
     if (cachedAt < group.oldestAt) group.oldestAt = cachedAt;
     editions.set(edition, group);
   }
 
   let remainingCount = 0;
-  for (const group of editions.values()) remainingCount += group.ids.length;
+  let remainingBytes = 0;
+  for (const group of editions.values()) {
+    remainingCount += group.ids.length;
+    remainingBytes += group.bytes;
+  }
 
   // Partial editions are cheaper to lose than fully downloaded ones; among
   // equals, the oldest edition goes first.
@@ -306,10 +350,11 @@ export async function evictTranslations(options: EvictTranslationsOptions = {}):
     });
 
   for (const [edition, group] of candidates) {
-    if (remainingCount <= maxEntries) break;
+    if (remainingCount <= maxEntries && remainingBytes <= maxBytes) break;
     for (const id of group.ids) toRemove.add(id);
     touchedEditions.add(edition);
     remainingCount -= group.ids.length;
+    remainingBytes -= group.bytes;
   }
 
   if (toRemove.size === 0) return;
