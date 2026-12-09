@@ -142,6 +142,19 @@ bundle, archives the previous one and restarts the service. The old release
 keeps serving during the build. If the health check fails, the previous release
 is restored automatically.
 
+The standalone server `chdir`s into its own bundle, so runtime uploads and
+Dhikr media are written under the live release
+(`standalone/public/{uploads,media,images,covers,books}` and
+`standalone/.data/dhikr-media`). Every deploy migrates those directories into
+`/var/www/noor/persistent/{public,data}`, seeds newly shipped files without
+overwriting uploads, and symlinks the new release to the durable copies.
+Deleting an upload removes the persistent file. The
+`uploads`/`media`/`images`/`covers`/`books` app routes serve files written after
+server start, because Next indexes `public/` only at boot. Back up
+`persistent/public` and `persistent/data`. With `STORAGE_DRIVER=blob`, admin
+media goes to Vercel Blob, while Dhikr media still uses `persistent/data` unless
+`DHIKR_MEDIA_DIR` points elsewhere.
+
 ```bash
 cd /var/www/noor
 sudo -u noor bash scripts/deploy-hostinger.sh          # deploy main
@@ -194,15 +207,15 @@ sudo chown root:root /var/backups/noor
 # Nightly database dump (crontab -e)
 0 2 * * * docker exec -T noor-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > /var/backups/noor/noor-$(date +\%F).dump
 
-# Uploads (only when using the local storage driver)
-0 3 * * * tar -czf /var/backups/noor/uploads-$(date +\%F).tar.gz -C /var/www/noor/standalone public/uploads
+# Uploads + Dhikr media (only when using the local storage driver)
+0 3 * * * tar --ignore-failed-read -czf /var/backups/noor/media-$(date +\%F).tar.gz -C /var/www/noor persistent/public persistent/data
 ```
 
 **Option B — native Postgres 16:**
 
 ```bash
 0 2 * * * sudo -u postgres pg_dump -Fc noor > /var/backups/noor/noor-$(date +\%F).dump
-0 3 * * * tar -czf /var/backups/noor/uploads-$(date +\%F).tar.gz -C /var/www/noor/standalone public/uploads
+0 3 * * * tar --ignore-failed-read -czf /var/backups/noor/media-$(date +\%F).tar.gz -C /var/www/noor persistent/public persistent/data
 ```
 
 **Retention** — keep 7 daily dumps plus a 30-day copy (adjust the paths to
@@ -228,8 +241,9 @@ sudo -u postgres pg_restore -d noor_restore --clean --if-exists /var/backups/noo
 ```
 
 After verifying, point `DATABASE_URL` at the restored database (or rename the
-databases) and restart `noor`. Restoring the uploads archive is just
-`tar -xzf uploads-YYYY-MM-DD.tar.gz -C /var/www/noor/standalone`.
+databases) and restart `noor`. Restoring the media archive is
+`tar -xzf media-YYYY-MM-DD.tar.gz -C /var/www/noor`; it restores
+`persistent/public` and `persistent/data`.
 
 Also rotate `ADMIN_PASSWORD`/`NEXTAUTH_SECRET` when the repo is shared/public
 (an old SQLite dev DB with password hashes once leaked into git history).

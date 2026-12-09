@@ -1059,6 +1059,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - **Blocker:** the repository and `production` environment currently have no `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` or `VPS_APP_DIR` secrets. The first deployment after this change will fail (correctly) until those are added; the backfill dispatch is pending them.
 - **Verification:** 1109 unit tests; coverage 84.16/78.49/82.22/86.56 (floors 78/73/73/80); lint/typecheck 0; both workflow files parse; CI validates them on the PR.
 
+### 2026-12-09 — Self-hosted correctness (uploads + Caddy)
+
+- Caddy no longer overrides `/api/quran/surah/*` with a 7-day browser cache, and its dead `/api/quran/everyayah/*` matcher is gone. API `Cache-Control` now passes through from the routes (surah 30 min, word-by-word 24 h, per-ayah audio 7 d immutable, full-surah 1 h + SWR); static/icon/service-worker/manifest policies are unchanged.
+- Uploaded media is served dynamically. Next indexes `public/` only at server boot, so files written afterwards used to 404. New `app/{uploads,media,images,covers,books}/[...path]` routes stream from the same folders with path containment, immutable caching and single-range support.
+- Deploys persist runtime data. `standalone/public/{uploads,media,images,covers,books}` and `standalone/.data/dhikr-media` are migrated into `$APP_DIR/persistent/{public,data}`, seeded with build-shipped files without clobbering uploads, and symlinked into each release; deletes remove the persistent file, so nothing resurrects. Backup commands now target `persistent/public` and `persistent/data`.
+- Added file-serving unit tests (containment, hidden files, directories, MIME, Range) and Caddy/deploy configuration tripwires. Verified on the production standalone server: a file created **after** startup served through `/uploads/...` returned 200 with the right body, and a bundled PDF through `/books/...` returned 206 for a Range request.
+- **Verification:** 1120 unit tests; coverage 84.23/78.60/82.21/86.62 (floors 78/73/73/80); lint/typecheck 0; build `E3xR47dFRo2vyJ42QAAOp`; Playwright **64/64**.
+
 ---
 
 ## 11. Metrics and review cadence
