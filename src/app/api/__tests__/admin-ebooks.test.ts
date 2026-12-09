@@ -76,6 +76,7 @@ const ebook = db.ebook as unknown as {
   delete: Mock;
   count: Mock;
   groupBy: Mock;
+  aggregate: Mock;
 };
 
 const isDbAvailableMock = vi.mocked(isDbAvailable);
@@ -131,6 +132,9 @@ beforeEach(async () => {
 
   ebook.findMany.mockResolvedValue([]);
   ebook.findUnique.mockResolvedValue(null);
+  ebook.count.mockResolvedValue(0);
+  ebook.groupBy.mockResolvedValue([]);
+  ebook.aggregate.mockResolvedValue({ _sum: { fileSize: 0 } });
   ebook.create.mockImplementation(async (args: { data?: Record<string, unknown> } = {}) => ({
     id: 'created-id',
     ...(args.data ?? {}),
@@ -163,32 +167,63 @@ describe('GET /api/admin/ebooks', () => {
     expect(ebook.findMany).not.toHaveBeenCalled();
   });
 
-  it('returns 200 [] with no-store when the DB is unavailable', async () => {
+  it('returns 503 when the DB is unavailable', async () => {
     isDbAvailableMock.mockResolvedValue(false);
 
     const res = await adminEbooksGet(req('/api/admin/ebooks', {}, true));
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ebooks: [], categories: [] });
-    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'Database not available' });
     expect(ebook.findMany).not.toHaveBeenCalled();
   });
 
-  it('returns the rows and category suggestions with no-store when the DB is healthy', async () => {
+  it('returns the page, facets and catalog-wide stats with no-store', async () => {
     const rows = [
-      { id: 'book-1', title: 'One', category: 'Hadith' },
-      { id: 'book-2', title: 'Two', category: 'Hadith' },
+      { id: 'book-1', title: 'One', category: 'Hadith', featured: true },
+      { id: 'book-2', title: 'Two', category: 'Hadith', featured: false },
     ];
     ebook.findMany.mockResolvedValue(rows);
+    ebook.count.mockImplementation(
+      async (args?: { where?: { featured?: boolean } }) =>
+        args?.where?.featured ? 1 : 2
+    );
+    ebook.groupBy.mockResolvedValue([
+      { language: 'English', _count: { _all: 2 } },
+    ]);
+    ebook.aggregate.mockResolvedValue({ _sum: { fileSize: 1234 } });
 
     const res = await adminEbooksGet(req('/api/admin/ebooks', {}, true));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ebooks: rows, categories: ['Hadith'] });
-    expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(ebook.findMany).toHaveBeenCalledWith({
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-      skip: 0,
+    expect(await res.json()).toEqual({
+      ebooks: rows,
+      categories: ['Hadith'],
+      languages: [
+        {
+          code: 'en',
+          name: 'English',
+          nativeName: 'English',
+          flag: '🇬🇧',
+          count: 2,
+        },
+      ],
+      total: 2,
+      limit: 25,
+      offset: 0,
+      hasMore: false,
+      stats: {
+        totalBooks: 2,
+        totalSize: 1234,
+        featuredCount: 1,
+        categoryCount: 1,
+      },
     });
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(ebook.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: { createdAt: 'desc' },
+        take: 25,
+        skip: 0,
+      })
+    );
     expect(ebook.findMany).toHaveBeenCalledWith({
       distinct: ['category'],
       select: { category: true },
@@ -197,7 +232,52 @@ describe('GET /api/admin/ebooks', () => {
     });
   });
 
-  it('returns an honest 500 when findMany rejects', async () => {
+  it('applies search, category, language and pagination', async () => {
+    ebook.findMany.mockResolvedValue([]);
+    ebook.count.mockResolvedValue(30);
+
+    const res = await adminEbooksGet(
+      req(
+        '/api/admin/ebooks?search=dua&category=Hadith&language=en&limit=10&offset=10',
+        {},
+        true
+      )
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.limit).toBe(10);
+    expect(body.offset).toBe(10);
+    expect(body.hasMore).toBe(true);
+
+    const findManyCalls = ebook.findMany.mock.calls as Array<
+      [{ skip?: number; take?: number; where?: unknown }]
+    >;
+    const pageQuery = findManyCalls
+      .map(([args]) => args)
+      .find((args) => args?.skip === 10);
+    expect(pageQuery?.take).toBe(10);
+    const where = JSON.stringify(pageQuery?.where);
+    expect(where).toContain('dua');
+    expect(where).toContain('Hadith');
+    expect(where).toContain('English');
+
+    expect(
+      (
+        await adminEbooksGet(
+          req('/api/admin/ebooks?language=xx', {}, true)
+        )
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await adminEbooksGet(
+          req(`/api/admin/ebooks?search=${'a'.repeat(101)}`, {}, true)
+        )
+      ).status
+    ).toBe(400);
+  });
+
+  it('returns an honest 500 when a query rejects', async () => {
     ebook.findMany.mockRejectedValue(new Error('db down'));
 
     const res = await adminEbooksGet(req('/api/admin/ebooks', {}, true));
@@ -330,6 +410,31 @@ describe('POST /api/admin/ebooks', () => {
     expect(data.fileSize).toBe(3);
   });
 
+  it('stores a valid cover URL and rejects unsafe cover URLs', async () => {
+    const ok = await adminEbooksPost(
+      formRequest({
+        title: 'Cover Book',
+        content: '<p>x</p>',
+        coverUrl: 'https://example.com/cover.jpg',
+      })
+    );
+    expect(ok.status).toBe(201);
+    const data = ebook.create.mock.calls[0][0].data as Record<string, unknown>;
+    expect(data.coverUrl).toBe('https://example.com/cover.jpg');
+
+    for (const coverUrl of [
+      'javascript:alert(1)',
+      '//evil.example/x',
+      '/\\evil',
+      'data:image/png;base64,x',
+    ]) {
+      const bad = await adminEbooksPost(
+        formRequest({ title: 'Cover Book', content: '<p>x</p>', coverUrl })
+      );
+      expect(bad.status).toBe(400);
+    }
+  });
+
   it('returns 500 Upload failed when putObject rejects', async () => {
     putObjectMock.mockRejectedValue(new Error('blob unavailable'));
 
@@ -405,6 +510,47 @@ describe('PUT /api/admin/ebooks/[id]', () => {
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'Ebook not found' });
     expect(ebook.update).not.toHaveBeenCalled();
+  });
+
+  it('updates and clears the cover URL, rejecting unsafe values', async () => {
+    ebook.findUnique.mockResolvedValue({ id: 'book-1' });
+
+    const ok = await adminEbookPut(
+      jsonReq(
+        '/api/admin/ebooks/book-1',
+        'PUT',
+        { coverUrl: 'https://example.com/c.jpg' },
+        true
+      ),
+      params('book-1')
+    );
+    expect(ok.status).toBe(200);
+    expect(ebook.update).toHaveBeenCalledWith({
+      where: { id: 'book-1' },
+      data: { coverUrl: 'https://example.com/c.jpg' },
+    });
+
+    ebook.update.mockClear();
+    const cleared = await adminEbookPut(
+      jsonReq('/api/admin/ebooks/book-1', 'PUT', { coverUrl: null }, true),
+      params('book-1')
+    );
+    expect(cleared.status).toBe(200);
+    expect(ebook.update).toHaveBeenCalledWith({
+      where: { id: 'book-1' },
+      data: { coverUrl: null },
+    });
+
+    const bad = await adminEbookPut(
+      jsonReq(
+        '/api/admin/ebooks/book-1',
+        'PUT',
+        { coverUrl: 'javascript:alert(1)' },
+        true
+      ),
+      params('book-1')
+    );
+    expect(bad.status).toBe(400);
   });
 
   it('updates successfully, sanitizes content and coerces pages "12" to 12', async () => {

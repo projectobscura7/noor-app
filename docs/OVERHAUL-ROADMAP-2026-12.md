@@ -1023,6 +1023,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Gave the Library view its own padded, scrollable container, fixing the title touching the left edge on phones and allowing the card grid to scroll under the bottom navigation.
 - **Verification:** 1049 unit tests; coverage 83.35/77.64/81.65/85.81 (floors 78/73/73/80); lint/typecheck 0; build `hZJdaM34f6ObrprBxxJaS`; Playwright **58/58**.
 
+### 2026-12-09 — Admin Library upgrades
+
+- `GET /api/admin/ebooks` now supports server-side `search`, `category` and `language` filters plus `limit`/`offset` pagination, and returns `{ebooks,categories,languages,total,hasMore,stats}`. Stats (total books, total size, featured, categories) cover the whole catalog, and the route returns 503 rather than an empty list when the DB is unavailable.
+- The admin Books screen uses the debounced server query with a language filter, Previous/Next pagination, accurate stats and a loading indicator; row actions gained accessible labels.
+- Added an optional cover-image URL field to create and edit. `https://` URLs and site-relative paths are accepted; protocol-relative, `data:` and `javascript:` values are rejected.
+- New `e2e/admin-library.spec.ts` drives search/filter/pagination/cover editing using a signed admin cookie + persisted auth flag, so it does not consume the 5/min admin login limiter. API tests cover filters, pagination, stats and cover validation.
+- **Verification:** 1052 unit tests; coverage 83.36/77.73/81.69/85.83 (floors 78/73/73/80); lint/typecheck 0; build `MkItVOH0x0QXJBtWogx0n`; Playwright **60/60**.
+
 ---
 
 ## 11. Metrics and review cadence
