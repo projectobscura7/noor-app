@@ -284,6 +284,9 @@ describe('reciters', () => {
       { ...valid, quality: [0] },
       { ...valid, quality: [400] },
       { ...valid, surahUrl: 'not-a-url' },
+      { ...valid, surahUrl: 'https://example.test/surah/{surah}.mp3' },
+      { ...valid, surahUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/index.mp3' },
+      { ...valid, surahUrl: 'http://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/{surah}.mp3' },
       { id: 'ar.test', name: 'No Arabic', style: 'Murattal' },
     ];
     for (const body of invalids) {
@@ -292,6 +295,17 @@ describe('reciters', () => {
       expect((await res.json()).error).toBe('Invalid request');
     }
     expect(dbMock.reciter.upsert).not.toHaveBeenCalled();
+  });
+
+  it('POST accepts and persists an allowlisted {surah} template', async () => {
+    const template =
+      'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/{surah}.mp3';
+
+    const res = await recitersPost(postJson(REC, { ...valid, surahUrl: template }, true));
+    expect(res.status).toBe(201);
+
+    const args = dbMock.reciter.upsert.mock.calls[0][0];
+    expect(args.create.surahUrl).toBe(template);
   });
 
   it('POST creates with the default quality and null folder/surahUrl', async () => {

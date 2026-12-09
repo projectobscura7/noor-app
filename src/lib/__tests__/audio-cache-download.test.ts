@@ -21,9 +21,10 @@ import {
   getCachedAyahCount,
   getCachedSurahs,
   getReciterBitrate,
+  setReciterCatalog,
   type AudioDownloadProgress,
 } from '@/lib/audio-cache';
-import { DownloadIncompleteError } from '@/lib/download-errors';
+import { AudioNotDownloadableError, DownloadIncompleteError } from '@/lib/download-errors';
 
 const RECITER = 'ar.alafasy';
 const AYAH_BYTES = 32;
@@ -113,6 +114,7 @@ let fakeCache: FakeCache;
 
 beforeEach(() => {
   fakeCache = new FakeCache();
+  setReciterCatalog([]);
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input) => respond(String(input)));
 
@@ -337,5 +339,37 @@ describe('single surah audio download', () => {
 
     expect(signals.length).toBeGreaterThan(1);
     expect(signals.every((signal) => signal === controller.signal)).toBe(true);
+  });
+});
+
+describe('non-downloadable reciters', () => {
+  it('rejects unknown reciters before opening the cache', async () => {
+    await expect(downloadSurahAudio(1, 'ghost.test')).rejects.toBeInstanceOf(
+      AudioNotDownloadableError
+    );
+    await expect(downloadFullQuranAudio('ghost.test')).rejects.toBeInstanceOf(
+      AudioNotDownloadableError
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a registered full-surah streaming reciter', async () => {
+    setReciterCatalog([
+      {
+        id: 'stream.test',
+        name: 'Streaming Reciter',
+        nameArabic: 'قارئ',
+        style: 'Murattal',
+        surahUrl: 'https://cdn.islamic.network/quran/audio-surah/128/stream.test/{surah}.mp3',
+      },
+    ]);
+
+    await expect(downloadSurahAudio(1, 'stream.test')).rejects.toBeInstanceOf(
+      AudioNotDownloadableError
+    );
+    await expect(downloadFullQuranAudio('stream.test')).rejects.toBeInstanceOf(
+      AudioNotDownloadableError
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

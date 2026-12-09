@@ -33,7 +33,7 @@ import {
   deleteSurahAudio, deleteAllAudio, estimateSurahSizeMB, estimateFullQuranSizeMB,
   getReciterBitrate, AudioStorageError, type AudioDownloadProgress,
 } from '@/lib/audio-cache';
-import { DownloadIncompleteError } from '@/lib/download-errors';
+import { AudioNotDownloadableError, DownloadIncompleteError } from '@/lib/download-errors';
 
 // ─── Language family groupings ──────────────────────────────────────
 const LANGUAGE_FAMILIES: Record<string, string[]> = {
@@ -410,6 +410,10 @@ export default function DownloadCenter() {
   // ─── Audio handlers ───────────────────────────────────────────────
   const handleDownloadFullQuran = useCallback(async () => {
     if (audioProgress?.isDownloading) return;
+    if (selectedReciter.surahUrl) {
+      toast.info(t('quran.downloadCenterView.streamingOnly'));
+      return;
+    }
     const neededMB = Math.max(
       0,
       estimateFullQuranSizeMB(selectedBitrate) - audioCacheMB
@@ -476,6 +480,8 @@ export default function DownloadCenter() {
     } catch (err: unknown) {
       if (err instanceof AudioStorageError) {
         toast.error(t('quran.downloadCenterView.storageFull'));
+      } else if (err instanceof AudioNotDownloadableError) {
+        toast.info(t('quran.downloadCenterView.streamingOnly'));
       } else if (err instanceof DownloadIncompleteError) {
         await refreshAudioCache(selectedReciterLocal);
         toast.error(
@@ -490,7 +496,7 @@ export default function DownloadCenter() {
       setAudioProgress(prev => prev ? { ...prev, isDownloading: false } : null);
       setAudioEtaSeconds(null);
     }
-  }, [audioProgress, audioCacheMB, selectedBitrate, selectedReciterLocal, ensureStorageFor, refreshAudioCache, t]);
+  }, [audioProgress, audioCacheMB, selectedBitrate, selectedReciterLocal, selectedReciter.surahUrl, ensureStorageFor, refreshAudioCache, t]);
 
   const handleCancelFullQuran = useCallback(() => {
     audioAbortRef.current?.abort();
@@ -505,6 +511,10 @@ export default function DownloadCenter() {
 
   const handleDownloadSingleSurah = useCallback(async (surahNumber: number) => {
     if (singleSurahProgress[surahNumber]?.isDownloading) return;
+    if (selectedReciter.surahUrl) {
+      toast.info(t('quran.downloadCenterView.streamingOnly'));
+      return;
+    }
     if (!(await ensureStorageFor(estimateSurahSizeMB(surahNumber, selectedBitrate)))) {
       return;
     }
@@ -534,6 +544,8 @@ export default function DownloadCenter() {
     } catch (err: unknown) {
       if (err instanceof AudioStorageError) {
         toast.error(t('quran.downloadCenterView.storageFull'));
+      } else if (err instanceof AudioNotDownloadableError) {
+        toast.info(t('quran.downloadCenterView.streamingOnly'));
       } else if (err instanceof DownloadIncompleteError) {
         await refreshAudioCache(selectedReciterLocal);
         toast.error(
@@ -556,7 +568,7 @@ export default function DownloadCenter() {
         return prev;
       });
     }
-  }, [singleSurahProgress, selectedReciterLocal, selectedBitrate, ensureStorageFor, refreshAudioCache, t]);
+  }, [singleSurahProgress, selectedReciterLocal, selectedReciter.surahUrl, selectedBitrate, ensureStorageFor, refreshAudioCache, t]);
 
   const handleDeleteSingleSurah = useCallback(async (surahNumber: number) => {
     await deleteSurahAudio(selectedReciterLocal, surahNumber);
@@ -1187,6 +1199,22 @@ export default function DownloadCenter() {
 
                 <Separator className="bg-border/50" />
 
+                {selectedReciter.surahUrl ? (
+                  <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+                    <Card className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+                      <div className="flex items-start gap-2.5">
+                        <Headphones className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <div>
+                          <p className="text-sm font-medium text-foreground">{selectedReciter.name}</p>
+                          <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+                            {t('quran.downloadCenterView.streamingOnly')}
+                          </p>
+                        </div>
+                      </div>
+                    </Card>
+                  </motion.div>
+                ) : (
+                  <>
                 {/* ── Download Full Quran / Status ────────────────── */}
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
                   <Card className="rounded-xl border border-border bg-card p-4">
@@ -1410,6 +1438,8 @@ export default function DownloadCenter() {
                     <p className="text-sm text-muted-foreground">{t('quran.downloadCenterView.noAudioDownloaded')}</p>
                     <p className="text-xs text-muted-foreground/70 mt-1">{t('quran.downloadCenterView.downloadRecitationsDesc')}</p>
                   </div>
+                )}
+                  </>
                 )}
               </div>
             </div>

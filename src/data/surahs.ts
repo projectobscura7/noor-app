@@ -233,13 +233,12 @@ export const translationOptions = [
 ];
 
 export const wordByWordOptions = [
-  { id: 'en.word', name: 'English', language: 'English' },
-  { id: 'ur.jalandhry', name: 'Urdu', language: 'Urdu' },
-  { id: 'tr.diyanet', name: 'Turkish', language: 'Turkish' },
-  { id: 'fr.hamidullah', name: 'French', language: 'French' },
-  { id: 'id.indonesian', name: 'Indonesian', language: 'Indonesian' },
-  { id: 'az.musayev', name: 'Azerbaijani (Musayev)', language: 'Azerbaijani' },
-  { id: 'az.mammadaliyev', name: 'Azerbaijani (Məmmədəliyev)', language: 'Azerbaijani' },
+  { id: 'en', name: 'English', language: 'English' },
+  { id: 'ur', name: 'Urdu', language: 'Urdu' },
+  { id: 'tr', name: 'Turkish', language: 'Turkish' },
+  { id: 'id', name: 'Indonesian', language: 'Indonesian' },
+  { id: 'bn', name: 'Bengali', language: 'Bengali' },
+  { id: 'fa', name: 'Persian', language: 'Persian' },
 ];
 
 export const COLLECTION_COLORS = [
@@ -265,6 +264,7 @@ export function getLangFlag(lang: string): string {
   const flags: Record<string, string> = {
     English: '🇬🇧', Azerbaijani: '🇦🇿', Urdu: '🇵🇰',
     Turkish: '🇹🇷', Malay: '🇲🇾', Indonesian: '🇮🇩', Bengali: '🇧🇩',
+    Persian: '🇮🇷',
     Hindi: '🇮🇳', French: '🇫🇷', Spanish: '🇪🇸', German: '🇩🇪',
     Italian: '🇮🇹', Russian: '🇷🇺', Swedish: '🇸🇪', Amharic: '🇪🇹', Hausa: '🇳🇬',
   };

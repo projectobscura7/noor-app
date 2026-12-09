@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { reciters as staticReciters } from '@/data/surahs';
+import { setReciterCatalog } from '@/lib/audio-cache';
 import type { Reciter } from '@/lib/quran-types';
 
 interface UseRecitersResult {
@@ -62,12 +63,17 @@ export function useReciters(): UseRecitersResult {
       if (!res.ok) throw new Error('Failed to fetch');
       const data = await res.json();
       if (data.reciters && data.reciters.length > 0) {
-        setReciters(normalizeReciters(data.reciters));
+        const normalized = normalizeReciters(data.reciters);
+        setReciters(normalized);
+        // Keep the downloader's reciter registry in step so streaming-only
+        // reciters are rejected before an impossible per-ayah download starts.
+        setReciterCatalog(normalized);
       }
       setError(null);
     } catch (err) {
       setError('Using fallback reciters');
       setReciters(staticReciters);
+      setReciterCatalog(staticReciters);
     } finally {
       setLoading(false);
     }

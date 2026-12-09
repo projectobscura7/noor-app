@@ -256,6 +256,95 @@ test('jumps to a bookmarked ayah once gated content arrives', async ({ page }) =
     .toBe(true);
 });
 
+test('renders word-by-word translations and discloses an English fallback', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'quran-app-storage',
+      JSON.stringify({
+        state: {
+          // v2 persisted settings with the legacy Urdu edition id; hydration
+          // must migrate it to the quran.com `ur` language code.
+          settings: {
+            arabicFontSize: 28,
+            translationFontSize: 16,
+            selectedTranslations: ['en.sahih'],
+            activeTranslations: ['en.sahih'],
+            selectedReciter: 'ar.alafasy',
+            showTranslations: true,
+            showWordByWord: true,
+            selectedWordByWordLang: 'ur.jalandhry',
+            autoScroll: false,
+            readingMode: 'both',
+            dailyGoal: 10,
+            showTajweed: false,
+            repeatMode: 'off',
+            repeatCount: 3,
+            audioRepeatMode: 'none',
+            audioVolume: 80,
+            playbackSpeed: 1,
+            audioDelay: 0,
+            audioRepeatCount: 3,
+          },
+        },
+        version: 2,
+      })
+    );
+  });
+
+  await page.route(/\/api\/quran\/surah\/1\?/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: payload(SURAH_ONE),
+    });
+  });
+  let requestedLanguage: string | null = null;
+  await page.route(/\/api\/quran\/wordbyword\/1\?/, async (route) => {
+    requestedLanguage = new URL(route.request().url()).searchParams.get('lang');
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        surahNumber: 1,
+        language: 'ur',
+        fallbackToEnglish: true,
+        ayahs: [
+          {
+            // Surah 1 renders ayah 1 as the standalone bismillah block, so the
+            // word-by-word card under test is ayah 2.
+            numberInSurah: 2,
+            words: [
+              {
+                position: 1,
+                arabic: 'بِسْمِ',
+                translation: 'شروع',
+                transliteration: 'Bismi',
+              },
+              {
+                position: 2,
+                arabic: 'اللَّهِ',
+                translation: 'اللہ کے نام سے',
+                transliteration: 'Allahi',
+              },
+            ],
+          },
+        ],
+      }),
+    });
+  });
+
+  await openReader(page);
+  await expect(page.getByText(ALHAMDULILLAH).first()).toBeVisible({ timeout: 10_000 });
+
+  await expect(page.getByText('Bismi')).toBeVisible();
+  await expect(page.getByText('Allahi')).toBeVisible();
+  await expect(page.getByText('شروع')).toBeVisible();
+  await expect(
+    page.getByText('This language has no word-by-word translation; showing English.')
+  ).toBeVisible();
+  expect(requestedLanguage).toBe('ur');
+});
+
 test('keeps the loaded surah cached after leaving and re-entering the Quran app', async ({
   page,
 }) => {

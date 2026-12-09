@@ -27,6 +27,13 @@ export interface StreamResult {
   url: string;
 }
 
+export interface RedirectPolicy {
+  /** Maximum redirects to follow per upstream URL. */
+  maxRedirects: number;
+  /** Per-hop allowlist check; a rejected hop fails this URL. */
+  isAllowed: (url: URL) => boolean;
+}
+
 export interface StreamFailoverOptions {
   /** Per-attempt timeout in ms (applies until headers are received) */
   timeoutMs?: number;
@@ -36,6 +43,68 @@ export interface StreamFailoverOptions {
   range?: string | null;
   /** Extra upstream headers */
   headers?: Record<string, string>;
+  /** Abort upstream requests when the caller disconnects. */
+  signal?: AbortSignal;
+  /** Follow redirects manually, validating every hop. */
+  redirectPolicy?: RedirectPolicy;
+}
+
+/**
+ * Fetch one URL, optionally following redirects manually so every hop can be
+ * re-validated (the default `follow` mode would happily land on any host).
+ * The per-attempt timeout only bounds time-to-headers; bodies stream freely.
+ */
+async function fetchFollowingRedirects(
+  url: string,
+  requestHeaders: Record<string, string>,
+  timeoutMs: number,
+  signal?: AbortSignal,
+  redirectPolicy?: RedirectPolicy
+): Promise<Response | null> {
+  let current = url;
+  const maxRedirects = redirectPolicy?.maxRedirects ?? 0;
+
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    if (signal?.aborted) return null;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const attemptSignal = signal
+      ? AbortSignal.any([signal, controller.signal])
+      : controller.signal;
+
+    let response: Response;
+    try {
+      response = await fetch(current, {
+        headers: requestHeaders,
+        signal: attemptSignal,
+        cache: 'no-store',
+        redirect: redirectPolicy ? 'manual' : 'follow',
+      });
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (!redirectPolicy || response.status < 300 || response.status >= 400) {
+      return response;
+    }
+
+    const location = response.headers.get('Location');
+    if (!location) return null;
+    let next: URL;
+    try {
+      next = new URL(location, current);
+    } catch {
+      return null;
+    }
+    if (hop >= maxRedirects || !redirectPolicy.isAllowed(next)) return null;
+    void response.body?.cancel().catch(() => {});
+    current = next.toString();
+  }
+
+  return null;
 }
 
 /**
@@ -52,55 +121,51 @@ export interface StreamFailoverOptions {
  */
 export async function fetchStreamWithFailover(
   urls: string[],
-  { timeoutMs = 10000, retries = 1, range, headers = {} }: StreamFailoverOptions = {}
+  {
+    timeoutMs = 10000,
+    retries = 1,
+    range,
+    headers = {},
+    signal,
+    redirectPolicy,
+  }: StreamFailoverOptions = {}
 ): Promise<StreamResult | null> {
   if (urls.length === 0) return null;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     for (const url of urls) {
-      const controller = new AbortController();
-      // Only bound the time-to-headers; the body may legitimately stream longer.
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const requestHeaders: Record<string, string> = {
+        'User-Agent': 'NoorApp/1.0',
+        ...headers,
+      };
+      if (range) requestHeaders['Range'] = range;
 
-      try {
-        const requestHeaders: Record<string, string> = {
-          'User-Agent': 'NoorApp/1.0',
-          ...headers,
-        };
-        if (range) requestHeaders['Range'] = range;
+      const response = await fetchFollowingRedirects(
+        url,
+        requestHeaders,
+        timeoutMs,
+        signal,
+        redirectPolicy
+      );
+      if (!response) continue;
 
-        const response = await fetch(url, {
-          headers: requestHeaders,
-          signal: controller.signal,
-          cache: 'no-store',
-        });
-
-        // 206 = partial content (Range satisfied); treat like 200
-        if (!response.ok && response.status !== 206) {
-          continue; // try next CDN
-        }
-
-        // Timeout must not abort the body once headers have arrived, otherwise
-        // long streams would be cut off mid-transfer.
-        clearTimeout(timer);
-
-        const contentLengthHeader = response.headers.get('Content-Length');
-
-        return {
-          body: (response.body as ReadableStream<Uint8Array> | null) ?? null,
-          contentType: response.headers.get('Content-Type') || 'application/octet-stream',
-          contentLength: contentLengthHeader ? parseInt(contentLengthHeader, 10) : null,
-          status: response.status === 206 ? 206 : 200,
-          contentRange: response.headers.get('Content-Range'),
-          acceptRanges: response.headers.get('Accept-Ranges'),
-          url,
-        };
-      } catch {
-        // Timeout or network error — try next URL
-        continue;
-      } finally {
-        clearTimeout(timer);
+      // 206 = partial content (Range satisfied); treat like 200
+      if (!response.ok && response.status !== 206) {
+        void response.body?.cancel().catch(() => {});
+        continue; // try next CDN
       }
+
+      const contentLengthHeader = response.headers.get('Content-Length');
+
+      return {
+        body: (response.body as ReadableStream<Uint8Array> | null) ?? null,
+        contentType: response.headers.get('Content-Type') || 'application/octet-stream',
+        contentLength: contentLengthHeader ? parseInt(contentLengthHeader, 10) : null,
+        status: response.status === 206 ? 206 : 200,
+        contentRange: response.headers.get('Content-Range'),
+        acceptRanges: response.headers.get('Accept-Ranges'),
+        url,
+      };
     }
   }
 

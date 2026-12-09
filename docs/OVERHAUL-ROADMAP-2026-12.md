@@ -1040,6 +1040,16 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - New tests: Quran-store reset suite, translation-cache abort/partial/eviction/TTL cases, audio-cache abort/partial/signal-path cases, `e2e/quran-reader.spec.ts` playback-reset and gated bookmark-jump cases, and `e2e/quran-downloads.spec.ts` (cancel shows the cancelled toast, never success). Architecture §9 documents both caches.
 - **Verification:** 1066 unit tests; coverage 83.71/77.89/81.88/86.11 (floors 78/73/73/80); lint/typecheck 0; build `HJbJ4Cv6HXOZMzMa1SjAp`; Playwright **63/63**, with the six Quran specs re-run green on the final build.
 
+### 2026-12-09 — Word-by-word via quran.com + full-surah reciter streaming
+
+- Word-by-word now proxies quran.com v4 (`verses/by_chapter`, 50 verses per page, remaining pages fetched in parallel) through `/api/quran/wordbyword/[id]`: surah 1-114 validation, languages normalized to the six that have real word translations (`en/ur/tr/id/bn/fa`), detection of the language quran.com actually returned (`fallbackToEnglish`), 24h KV + CDN caching, 120/min/IP, 499 on client abort and 502 on upstream/empty payloads.
+- Replaced the legacy edition picker (`en.word`, `fr.hamidullah`, `az.*`, …) with language codes, added the Persian flag, and migrated persisted store data v2→v3: legacy ids map to supported codes, and languages without a real word translation migrate to English.
+- The reader renders Arabic, translation and transliteration per word (`dir="auto"`), and now discloses an English fallback with a localized notice instead of silently showing English; a failed word-by-word request shows an inline error with retry.
+- Full-surah reciters: a shared `surah-audio-url` validator (https, exactly one `{surah}`, no credentials/custom port/fragment, host allowlist including archive.org storage nodes and Vercel Blob) is used by the admin schema and the public catalog; invalid stored templates are omitted. The new `/api/quran/audio/surah/[reciter]/[surah]` streams Range audio through a manual ≤3-hop redirect chain with a per-hop allowlist, serves only `audio/*`, and is limited to 30/min/IP with a 1h CDN cache.
+- `getPublicReciters()` centralizes the DB/static catalog and its cache key (bumped to v3). The player uses the same-origin full-surah route without the old per-ayah cache fallback; the Download Center and reader hide download controls for streaming/unknown reciters and show a localized streaming-only note, and `audio-cache` throws `AudioNotDownloadableError` for them.
+- Tests: word mapping/language/fallback units, template and redirect validation, word-by-word and surah-audio route suites (pagination, Range, 400/404/429/499/502), admin/public catalog template validation, audio-cache non-downloadable cases, store migration and an E2E word-by-word fallback render. The architecture API table documents the new upstream and route.
+- **Verification:** 1105 unit tests; coverage 84.16/78.49/82.22/86.56 (floors 78/73/73/80); lint/typecheck 0; build `j2T2EPVtIsX75Dzo57Crv`; Playwright **64/64**.
+
 ---
 
 ## 11. Metrics and review cadence
