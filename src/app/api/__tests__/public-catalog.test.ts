@@ -64,7 +64,7 @@ const mockedDb = db as unknown as CatalogDbMock;
 const mockedIsDbAvailable = vi.mocked(isDbAvailable);
 
 /** Cache-aside keys the routes write to the in-process L1 cache. */
-const L1_KEYS = ['prayer-methods:public:v2', 'reciters:public:v2', 'tajweed-rules:public', 'islamic-events:public'];
+const L1_KEYS = ['prayer-methods:public:v2', 'reciters:public:v3', 'tajweed-rules:public', 'islamic-events:public'];
 
 type NextInit = ConstructorParameters<typeof NextRequest>[1];
 
@@ -291,6 +291,9 @@ describe('GET /api/prayer-methods', () => {
 });
 
 describe('GET /api/reciters', () => {
+  const validTemplate =
+    'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/{surah}.mp3';
+
   it('maps active DB rows to the public shape and caches for an hour', async () => {
     const rows = [
       {
@@ -300,7 +303,7 @@ describe('GET /api/reciters', () => {
         style: 'Murattal',
         quality: 64,
         folder: 'Alafasy_128kbps',
-        surahUrl: 'https://example.test/surah',
+        surahUrl: validTemplate,
         isActive: true,
         sortOrder: 1,
       },
@@ -320,12 +323,32 @@ describe('GET /api/reciters', () => {
           style: 'Murattal',
           quality: 64,
           folder: 'Alafasy_128kbps',
-          surahUrl: 'https://example.test/surah',
+          surahUrl: validTemplate,
         },
       ],
       source: 'db',
     });
     expect(res.headers.get('cache-control')).toContain('max-age=3600');
+  });
+
+  it('omits stored full-surah templates that fail the SSRF allowlist', async () => {
+    mockedDb.reciter.findMany.mockResolvedValue([
+      {
+        id: 'ar.alafasy',
+        name: 'Mishary Rashid Alafasy',
+        nameArabic: 'مشاري راشد العفاسي',
+        style: 'Murattal',
+        quality: 64,
+        folder: 'Alafasy_128kbps',
+        surahUrl: 'https://example.test/surah/{surah}.mp3',
+        isActive: true,
+        sortOrder: 1,
+      },
+    ]);
+
+    const res = await recitersGet();
+    const body = await res.json();
+    expect(body.reciters[0].surahUrl).toBeUndefined();
   });
 
   it('normalizes seeded array qualities to a single bitrate', async () => {

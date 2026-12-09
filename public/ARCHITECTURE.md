@@ -230,12 +230,13 @@ These use `getSessionUserId()` and `resolveDataOwner()`: signed-in rows use `use
 |---|---|---|---|
 | `/api/quran/surah` | GET | `path` <=200 chars against 7 anchored allowlists (`edition/<id>` is one bounded segment) | 30-min KV + `s-maxage=1800`; upstream revalidate 3600 |
 | `/api/quran/surah/[id]` | GET | edition/translations sanitized; **no numeric check on `id`** | 30-min KV + `s-maxage=1800` |
-| `/api/quran/wordbyword/[id]` | GET | surah 1-114; lang `^[a-z]{2}\.word$` | 30-min KV + `s-maxage=1800`; upstream 1800 |
+| `/api/quran/wordbyword/[id]` | GET | surah 1-114; `lang` normalized to `en/ur/tr/id/bn/fa` (legacy edition ids map across; anything else → `en`) | quran.com v4 `verses/by_chapter` paginated at 50/page; 24h KV + `s-maxage=86400`; 499 on client abort, 502 on upstream/empty payload |
 | `/api/quran/tafsir/[id]` | GET | surah 1-114, ayah 1-286, edition allowlist | 30-min KV + `s-maxage=1800`; 404 uncached; upstream error 502 |
 | `/api/quran/tajweed/[id]` | GET | surah 1-114 | 24h + `s-maxage=86400`; 404 uncached |
 | `/api/quran/audio/[reciter]/[ayah]` | GET, OPTIONS | ayah 1-6236, reciter allowlist, quality 64 or 128 | Range streaming with CDN → verses.quran.com → everyayah failover; `public, max-age=604800, immutable`; CORS `*`; `maxDuration` 60 |
 | `/api/quran/audio/everyayah/[folder]/[file]` | GET, OPTIONS | folder `^[a-zA-Z0-9_-]+$`, file `^\d{6}$`, surah/ayah bounds | CDN → Quran-Project mirror → archive.org per-surah mirror → everyayah failover; streams Range; 7-day immutable |
 | `/api/quran/audio/bundle/[reciter]/[surah]` | GET | known reciter, surah 1-114, optional `only` (≤4096 chars), quality allowlist | Streams `NBR1` per-ayah frames for a whole surah (one browser request); server-side 40-way upstream fetch; resolves the archive storage node once per surah; `no-store` |
+| `/api/quran/audio/surah/[reciter]/[surah]` | GET | surah 1-114; reciter must have a valid `surahUrl` template (https, exactly one `{surah}`, allowlisted host, no credentials/custom port/fragment) | Streams full-surah audio with Range passthrough through a manual redirect chain (≤3 hops, host re-checked per hop); only `audio/*` served; 30/min/IP; `public, max-age=3600, swr=86400`; 502 on upstream failure |
 | `/api/quran/search` | GET | q trimmed and <=200, lang ar or en, size 1-50 | 5-min KV + `s-maxage=300`; upstream error 502 |
 
 ### 7.4 Admin (20) — HMAC bearer required
@@ -264,7 +265,7 @@ These use `getSessionUserId()` and `resolveDataOwner()`: signed-in rows use `use
 |---|---|---|---|
 | `/api/editions` | GET | kind whitelist | DB branch `s-maxage=600, swr=3600`; static fallback uncached |
 | `/api/verse-of-the-day` | GET | optional date regex | DB branch `s-maxage=3600, swr=86400`; static fallback uncached |
-| `/api/prayer-methods`, `/api/tajweed-rules`, `/api/reciters`, `/api/islamic-events` | GET | none | Rows cached 3600 via `cachedJson` + `public, max-age=3600, swr=86400`; static fallback |
+| `/api/prayer-methods`, `/api/tajweed-rules`, `/api/reciters`, `/api/islamic-events` | GET | none | Rows cached 3600 via `cachedJson` + `public, max-age=3600, swr=86400`; static fallback; reciter `surahUrl` templates are only exposed when they pass the SSRF allowlist |
 | `/api/prayer-times` | GET | lat [-90,90], lon [-180,180], date, method | 1h KV + `s-maxage=3600`; upstream error 502 |
 | `/api/ebooks` | GET, POST | GET `search` <=100, `category` <=100, `language`, `sort` (newest/title/downloads), `limit` <=60, `offset`; DB-only (503 when unavailable); returns `{ebooks,categories,languages,featured,total,limit,offset,hasMore}`. POST zod id <=64 | Catalog GET `s-maxage=60`; download counter 30/min/IP |
 | `/api/ebooks/[id]/stream` | GET, OPTIONS | id <=64; path containment; SSRF allowlist per hop | 60/min/IP; RFC 7233 Range/206/416; CORS `*`; `public, max-age=3600`; `runtime=nodejs`, `force-dynamic` |

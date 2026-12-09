@@ -10,6 +10,7 @@ import { createLogger } from '@/lib/logger';
 import { NO_STORE } from '@/lib/cache-headers';
 import { kvDelete } from '@/lib/kv';
 import { RECITERS_PUBLIC_CACHE_KEY } from '@/lib/cache-keys';
+import { validateSurahUrlTemplate } from '@/lib/surah-audio-url';
 
 const log = createLogger('admin/reciters');
 
@@ -28,7 +29,20 @@ const upsertSchema = z
     style: z.string().trim().min(1).max(100),
     quality: z.array(z.number().int().positive().max(320)).max(10).optional(),
     folder: z.string().trim().max(200).nullable().optional(),
-    surahUrl: z.url().max(2000).nullable().optional(),
+    surahUrl: z
+      .string()
+      .trim()
+      .max(2000)
+      .nullable()
+      .optional()
+      .refine(
+        (value) =>
+          value == null || value === '' || validateSurahUrlTemplate(value).valid,
+        {
+          message:
+            'surahUrl must be an https URL with exactly one {surah} placeholder on an allowed audio host',
+        }
+      ),
     isActive: z.boolean().optional(),
     sortOrder: z.number().int().min(-10_000).max(10_000).optional(),
   })
@@ -107,7 +121,7 @@ export async function POST(request: NextRequest) {
         style,
         quality,
         folder: folder ?? null,
-        surahUrl: surahUrl ?? null,
+        surahUrl: surahUrl || null,
         isActive,
         sortOrder,
       },
@@ -118,7 +132,7 @@ export async function POST(request: NextRequest) {
         style,
         quality,
         folder: folder ?? null,
-        surahUrl: surahUrl ?? null,
+        surahUrl: surahUrl || null,
         isActive,
         sortOrder,
       },

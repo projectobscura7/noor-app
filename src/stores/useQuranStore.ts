@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ViewType, AppSettings, Bookmark, BookmarkCollection, SurahData } from '@/lib/quran-types';
+import { normalizeWordByWordLanguage } from '@/lib/word-by-word';
 
 interface QuranState {
   // Navigation
@@ -107,7 +108,7 @@ const defaultSettings: AppSettings = {
   selectedReciter: 'ar.alafasy',
   showTranslations: true,
   showWordByWord: false,
-  selectedWordByWordLang: 'en.word',
+  selectedWordByWordLang: 'en',
   autoScroll: false,
   readingMode: 'both',
   dailyGoal: 10,
@@ -353,7 +354,7 @@ export const useQuranStore = create<QuranState>()(
     }),
     {
       name: 'quran-app-storage',
-      version: 2,
+      version: 3,
       migrate: (persisted: unknown, version: number) => {
         const p = persisted as Record<string, unknown>;
         // Version 0→1: migrate selectedTranslation (string) → selectedTranslations (string[])
@@ -379,6 +380,15 @@ export const useQuranStore = create<QuranState>()(
             };
             settings.selectedTranslations = translations.map(id => idMap[id] ?? id);
           }
+        }
+        // Version 2→3: word-by-word now uses quran.com language codes; legacy
+        // edition ids (and languages with no real word translation) map to a
+        // supported code, English by default.
+        if (version < 3) {
+          const settings = (p.settings || {}) as Record<string, unknown>;
+          settings.selectedWordByWordLang = normalizeWordByWordLanguage(
+            settings.selectedWordByWordLang
+          );
         }
         return persisted;
       },

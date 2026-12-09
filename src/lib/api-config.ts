@@ -13,6 +13,12 @@ export const QURAN_API_BASE =
   process.env.QURAN_API_BASE ||
   'https://api.alquran.cloud/v1';
 
+// ── Quran.com API v4 (word-by-word translations) ───────────────────
+// Server-only: the client always goes through /api/quran/wordbyword.
+export const QURAN_COM_API_BASE =
+  process.env.QURAN_COM_API_BASE ||
+  'https://api.quran.com/api/v4';
+
 // ── Audio CDN (islamic.network) — quality appended per reciter ─────
 export const AUDIO_CDN_BASE =
   process.env.NEXT_PUBLIC_AUDIO_CDN_BASE ||

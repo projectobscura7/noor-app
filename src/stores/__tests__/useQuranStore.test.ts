@@ -26,6 +26,9 @@ vi.hoisted(() => {
     },
   };
   (globalThis as unknown as { localStorage: typeof storage }).localStorage = storage;
+  // zustand's default storage reads `window.localStorage`; give the Node test
+  // environment a window so the persist mutator (and its migrate hook) attaches.
+  (globalThis as unknown as { window: { localStorage: typeof storage } }).window = { localStorage: storage };
 });
 
 import { useQuranStore } from '@/stores/useQuranStore';
@@ -138,5 +141,41 @@ describe('useQuranStore resetUserData', () => {
     expect(state.isPlaying).toBe(false);
     expect(state.currentPlayingAyah).toBeNull();
     expect(state.pendingScrollAyah).toBeNull();
+  });
+});
+
+describe('useQuranStore persistence migration (v2→v3)', () => {
+  type PersistedSettings = { settings: { selectedWordByWordLang: string } };
+
+  it('maps legacy word-by-word edition ids to supported language codes', () => {
+    const migrate = useQuranStore.persist.getOptions().migrate;
+    expect(migrate).toBeDefined();
+
+    const cases = [
+      ['en.word', 'en'],
+      ['ur.jalandhry', 'ur'],
+      ['tr.diyanet', 'tr'],
+      ['id.indonesian', 'id'],
+      ['fr.hamidullah', 'en'],
+      ['az.musayev', 'en'],
+      ['az.mammadaliyev', 'en'],
+    ] as const;
+
+    for (const [legacy, expected] of cases) {
+      const migrated = migrate!(
+        { settings: { selectedWordByWordLang: legacy } },
+        2
+      ) as PersistedSettings;
+      expect(migrated.settings.selectedWordByWordLang).toBe(expected);
+    }
+  });
+
+  it('keeps an already-supported v3 value', () => {
+    const migrate = useQuranStore.persist.getOptions().migrate!;
+    const migrated = migrate(
+      { settings: { selectedWordByWordLang: 'ur' } },
+      2
+    ) as PersistedSettings;
+    expect(migrated.settings.selectedWordByWordLang).toBe('ur');
   });
 });

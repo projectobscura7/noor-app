@@ -44,7 +44,7 @@ import {
   downloadFullQuranAudio, getCachedSurahs, getAudioCacheSizeMB,
   deleteAllAudio, type AudioDownloadProgress,
 } from '@/lib/audio-cache';
-import { DownloadIncompleteError } from '@/lib/download-errors';
+import { AudioNotDownloadableError, DownloadIncompleteError } from '@/lib/download-errors';
 import { useI18nStore, LOCALES } from '@/lib/i18n';
 import { useT } from '@/lib/i18n';
 
@@ -177,7 +177,9 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
       await refreshAudioCache();
       toast.success(t('quran.downloadCenterView.fullQuranDownloaded'));
     } catch (err: unknown) {
-      if (err instanceof DownloadIncompleteError) {
+      if (err instanceof AudioNotDownloadableError) {
+        toast.info(t('quran.downloadCenterView.streamingOnly'));
+      } else if (err instanceof DownloadIncompleteError) {
         await refreshAudioCache();
         toast.error(t('quran.downloadCenterView.audioSourceIncomplete', { cached: err.completed }));
       } else if (err instanceof DOMException && err.name === 'AbortError') {

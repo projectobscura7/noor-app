@@ -32,6 +32,11 @@ import {
 } from '@/hooks/use-surah-data';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useT } from '@/lib/i18n';
+import {
+  normalizeWordByWordLanguage,
+  type WordByWordAyah,
+  type WordByWordPayload,
+} from '@/lib/word-by-word';
 
 export default function ReaderView() {
   const {
@@ -278,38 +283,33 @@ export default function ReaderView() {
     setIsPlaying(true);
   }, [currentSurah, setCurrentPlayingAyah, setIsPlaying, markVerseRead, markTodayRead]);
 
-  // Word-by-word data query
-  const { data: wordByWordData } = useQuery({
-    queryKey: ['wordbyword', currentSurah, settings.selectedWordByWordLang],
-    queryFn: async () => {
-      const res = await fetch(`/api/quran/wordbyword/${currentSurah}?lang=${settings.selectedWordByWordLang || 'en.word'}`);
-      if (!res.ok) return null;
-      return res.json();
+  // Word-by-word data query. The language is a quran.com code (`ur`), not the
+  // legacy alquran.cloud edition id; the store migration normalizes old values.
+  const wordByWordLanguage = normalizeWordByWordLanguage(settings.selectedWordByWordLang);
+  const {
+    data: wordByWordData,
+    isError: wordByWordError,
+    isFetching: wordByWordFetching,
+    refetch: refetchWordByWord,
+  } = useQuery({
+    queryKey: ['wordbyword', currentSurah, wordByWordLanguage],
+    queryFn: async ({ signal }) => {
+      const res = await fetch(
+        `/api/quran/wordbyword/${currentSurah}?lang=${wordByWordLanguage}`,
+        { signal }
+      );
+      if (!res.ok) throw new Error(`Word-by-word failed (${res.status})`);
+      return (await res.json()) as WordByWordPayload;
     },
     enabled: settings.showWordByWord,
+    staleTime: 24 * 60 * 60_000,
+    retry: 1,
   });
 
-  interface WordData {
-    number: number;
-    text: string;
-    translation?: string;
-    transliteration?: string;
-  }
-
   const wordMap = useMemo(() => {
-    const map = new Map<number, WordData[]>();
-    if (wordByWordData?.data?.ayahs) {
-      for (const ayah of wordByWordData.data.ayahs) {
-        const words: WordData[] = [];
-        // The word-by-word edition returns text with word separators
-        if (typeof ayah.text === 'string') {
-          const parts = ayah.text.split(/\s+/).filter(Boolean);
-          for (let i = 0; i < parts.length; i++) {
-            words.push({ number: i, text: parts[i] });
-          }
-        }
-        map.set(ayah.numberInSurah, words);
-      }
+    const map = new Map<number, WordByWordAyah['words']>();
+    for (const ayah of wordByWordData?.ayahs ?? []) {
+      map.set(ayah.numberInSurah, ayah.words);
     }
     return map;
   }, [wordByWordData]);
@@ -570,6 +570,30 @@ export default function ReaderView() {
             <SurahRefreshNotice onRetry={() => void refetch()} isRetrying={isFetching} />
           </div>
         )}
+        {settings.showWordByWord && wordByWordData?.fallbackToEnglish && (
+          <div className="mx-auto max-w-3xl px-3 pt-3 sm:px-4">
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>{t('quran.wordByWordFallbackEnglish')}</span>
+            </div>
+          </div>
+        )}
+        {settings.showWordByWord && wordByWordError && (
+          <div className="mx-auto max-w-3xl px-3 pt-3 sm:px-4">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              <Info className="h-3.5 w-3.5 shrink-0" />
+              <span>{t('quran.wordByWordUnavailable')}</span>
+              <button
+                type="button"
+                onClick={() => void refetchWordByWord()}
+                disabled={wordByWordFetching}
+                className="ms-auto font-medium text-emerald-600 hover:text-emerald-700 disabled:opacity-50 dark:text-emerald-400"
+              >
+                {t('common.retry')}
+              </button>
+            </div>
+          </div>
+        )}
         {/* ═══════════ CLASSIC MUSHAF MODE ═══════════ */}
         {settings.readingMode === 'classic' ? (
           <div className="max-w-full sm:max-w-2xl lg:max-w-3xl mx-auto px-0 sm:px-6 py-0 sm:py-8 classic-mobile-edge">
@@ -823,13 +847,18 @@ export default function ReaderView() {
                       {/* Word-by-word display */}
                       {settings.showWordByWord && wordMap.has(ayah.numberInSurah) && (
                         <div className="word-by-word mt-2 flex-wrap justify-end gap-x-1 gap-y-2" dir="rtl">
-                          {(wordMap.get(ayah.numberInSurah) || []).map((w, wi) => (
-                            <span key={wi} className="inline-flex flex-col items-center px-1.5 py-1 rounded-md hover:bg-muted/60 transition-colors min-w-[3rem]">
+                          {(wordMap.get(ayah.numberInSurah) || []).map((w) => (
+                            <span key={w.position} className="inline-flex flex-col items-center px-1.5 py-1 rounded-md hover:bg-muted/60 transition-colors min-w-[3rem] max-w-[10rem]">
                               <span
                                 className="font-arabic text-foreground/90"
                                 style={{ fontSize: `${Math.max(settings.arabicFontSize - 8, 16)}px` }}
-                              >{w.text}</span>
-                              <span className="text-[10px] text-neutral-600 dark:text-neutral-500 leading-tight">{w.translation || ''}</span>
+                              >{w.arabic}</span>
+                              {w.translation && (
+                                <span dir="auto" className="text-[10px] text-neutral-600 dark:text-neutral-500 leading-tight text-center">{w.translation}</span>
+                              )}
+                              {w.transliteration && (
+                                <span dir="auto" className="text-[9px] text-neutral-500/80 dark:text-neutral-500/70 leading-tight text-center italic">{w.transliteration}</span>
+                              )}
                             </span>
                           ))}
                         </div>

@@ -276,8 +276,26 @@ describe('quran proxy routes', () => {
   });
 
   it('GET /api/quran/wordbyword/[id] validates the surah number', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ code: 200, status: 'OK', data: [] })));
-    expect((await wordByWordGet(req('/api/quran/wordbyword/1'), { params: Promise.resolve({ id: '1' }) })).status).toBe(200);
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({
+      verses: [{
+        verse_number: 1,
+        words: [{
+          char_type_name: 'word',
+          text_uthmani: 'بِسْمِ',
+          translation: { text: 'In the name', language_name: 'English' },
+          transliteration: { text: 'Bismi' },
+        }],
+      }],
+      pagination: { total_pages: 1 },
+    })));
+    const ok = await wordByWordGet(req('/api/quran/wordbyword/1'), { params: Promise.resolve({ id: '1' }) });
+    expect(ok.status).toBe(200);
+    const body = await ok.json();
+    expect(body.language).toBe('en');
+    expect(body.ayahs[0].words[0]).toMatchObject({
+      translation: 'In the name',
+      transliteration: 'Bismi',
+    });
     expect((await wordByWordGet(req('/api/quran/wordbyword/999'), { params: Promise.resolve({ id: '999' }) })).status).toBe(400);
   });
 });

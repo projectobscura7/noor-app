@@ -7,8 +7,9 @@
  */
 
 import { AUDIO_CDN_BASE, EVERYAYAH_BASE } from '@/lib/api-config';
-import { DownloadIncompleteError } from '@/lib/download-errors';
+import { AudioNotDownloadableError, DownloadIncompleteError } from '@/lib/download-errors';
 import { surahs, reciters } from '@/data/surahs';
+import type { Reciter } from '@/lib/quran-types';
 
 // ─── Absolute ayah number (global across entire Quran) ───
 const CUMULATIVE_AYAHS: number[] = [];
@@ -158,11 +159,40 @@ async function putAudioBytes(
 }
 
 function getReciterQuality(reciterId: string): number {
-  return reciters.find(r => r.id === reciterId)?.quality || 128;
+  return findCatalogReciter(reciterId)?.quality || 128;
 }
 
 function getReciterFolder(reciterId: string): string | undefined {
-  return reciters.find(r => r.id === reciterId)?.folder;
+  return findCatalogReciter(reciterId)?.folder;
+}
+
+/**
+ * The active reciter catalog from `/api/reciters` (which may include
+ * admin-added streaming reciters). Hydrated by `useReciters`; static fallback.
+ */
+let reciterCatalog: Reciter[] = reciters;
+
+export function setReciterCatalog(list: Reciter[]): void {
+  reciterCatalog = list.length > 0 ? list : reciters;
+}
+
+function findCatalogReciter(reciterId: string): Reciter | undefined {
+  return (
+    reciterCatalog.find((r) => r.id === reciterId) ??
+    reciters.find((r) => r.id === reciterId)
+  );
+}
+
+/**
+ * Full-surah reciters stream one MP3 and have no per-ayah files; an id that is
+ * in neither the active nor the static catalog has no working upstream either.
+ * Both cases must surface to the UI instead of downloading nothing.
+ */
+function assertReciterDownloadable(reciterId: string): void {
+  const reciter = findCatalogReciter(reciterId);
+  if (!reciter || reciter.surahUrl) {
+    throw new AudioNotDownloadableError();
+  }
 }
 
 function audioUrl(reciterId: string, absoluteAyah: number): string {
@@ -582,6 +612,8 @@ export async function downloadSurahAudio(
   onProgress?: ProgressCallback,
   signal?: AbortSignal
 ): Promise<void> {
+  assertReciterDownloadable(reciterId);
+
   const ayahNumbers = getSurahAyahNumbers(surahNumber);
   const totalAyahs = ayahNumbers.length;
   const counters: PoolCounters = { completed: 0, failed: 0, bytes: 0 };
@@ -651,6 +683,8 @@ export async function downloadFullQuranAudio(
   onProgress?: ProgressCallback,
   signal?: AbortSignal
 ): Promise<void> {
+  assertReciterDownloadable(reciterId);
+
   // Ask the browser to keep this cache under storage pressure. Called before
   // the first await so the click's user activation is still valid.
   if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
