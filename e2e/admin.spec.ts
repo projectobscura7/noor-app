@@ -7,6 +7,34 @@ import { expect, test } from '@playwright/test';
 const PASSWORD = process.env.ADMIN_PASSWORD ?? 'e2e-admin-password-123';
 
 test.describe('admin panel', () => {
+  test('clears a stale local admin flag when the cookie is missing', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'noor-admin-auth',
+        JSON.stringify({
+          state: { isAuthenticated: true, sidebarOpen: true, activeSection: 'dashboard' },
+          version: 1,
+        })
+      );
+    });
+
+    await page.goto('/en/admin');
+
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const raw = localStorage.getItem('noor-admin-auth');
+          if (!raw) return false;
+          const parsed = JSON.parse(raw) as { state?: { isAuthenticated?: boolean } };
+          return parsed.state?.isAuthenticated;
+        })
+      )
+      .toBe(false);
+
+    await expect(page.locator('#password')).toBeVisible();
+    await expect(page.getByText('Content Items')).toHaveCount(0);
+  });
+
   test('creates a draft text entry in the Dhikr library', async ({ page }) => {
     await page.goto('/en/admin');
     await page.locator('#password').fill(PASSWORD);

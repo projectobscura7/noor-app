@@ -1,8 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, LogOut, MoonStar, PanelLeftClose, PanelLeft, Users, Activity } from 'lucide-react';
+import {
+  Menu,
+  LogOut,
+  MoonStar,
+  PanelLeftClose,
+  PanelLeft,
+  Users,
+  Activity,
+  Loader2,
+} from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -42,10 +51,15 @@ interface AdminPanelProps {
   onBack: () => void;
 }
 
+const ADMIN_SESSION_EXPIRED = 'Admin session expired. Please sign in again.';
+
 export default function AdminPanel({ onBack }: AdminPanelProps) {
   const { isAuthenticated, activeSection, logout, sidebarOpen, setSidebarOpen } =
     useAdminStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // The persisted auth flag can outlive the HttpOnly cookie (8h TTL or an
+  // ADMIN_TOKEN_VERSION rotation). Verify it before rendering the dashboard.
+  const [checkingSession, setCheckingSession] = useState(isAuthenticated);
   const [queryClient] = useState(() => {
     // A 401 anywhere means the signed admin token expired or was cleared.
     // Log out once so the panel returns to the login screen instead of
@@ -53,7 +67,7 @@ export default function AdminPanel({ onBack }: AdminPanelProps) {
     const onError = (error: unknown) => {
       if ((error as { status?: number })?.status === 401) {
         useAdminStore.getState().logout();
-        toast.error('Admin session expired. Please sign in again.');
+        toast.error(ADMIN_SESSION_EXPIRED);
       }
     };
     return new QueryClient({
@@ -62,6 +76,60 @@ export default function AdminPanel({ onBack }: AdminPanelProps) {
       defaultOptions: { queries: { retry: 1 } },
     });
   });
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setCheckingSession(false);
+      return;
+    }
+    // Also covers a late persistence hydration or a fresh login.
+    setCheckingSession(true);
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const res = await fetch('/api/admin/auth', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        if (cancelled) return;
+        if (res.status === 401) {
+          logout();
+          toast.error(ADMIN_SESSION_EXPIRED);
+          return;
+        }
+        if (res.ok) {
+          const data = (await res.json()) as { authenticated?: boolean };
+          if (data.authenticated !== true) {
+            logout();
+            toast.error(ADMIN_SESSION_EXPIRED);
+            return;
+          }
+        }
+        // Other statuses are left to the data queries, which surface retries.
+      } catch {
+        // Offline: keep the panel; individual requests surface the failure.
+      } finally {
+        if (!cancelled) setCheckingSession(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, logout]);
+
+  if (checkingSession) {
+    return (
+      <div
+        role="status"
+        className="min-h-screen safe-area-page flex items-center justify-center gap-2 bg-stone-50 dark:bg-stone-950"
+      >
+        <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+        <span className="text-sm text-stone-500">Checking admin session…</span>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <AdminLogin />;
