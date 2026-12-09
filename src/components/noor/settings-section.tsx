@@ -7,7 +7,7 @@ import {
   ChevronRight, RotateCcw, Check, Search, Star,
   GraduationCap, Building2, Landmark, CalendarDays, Moon, Sun, Monitor, Hand,
   BookOpen, Type, Eye, Palette, Mic, Languages, Repeat, X,
-  Download, Headphones, Loader2, Trash2, HardDrive, CircleCheck, WifiOff,
+  Download, Headphones, Loader2, Trash2, HardDrive, CircleCheck, WifiOff, Bell,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -47,6 +47,9 @@ import {
 import { AudioNotDownloadableError, DownloadIncompleteError } from '@/lib/download-errors';
 import { useI18nStore, LOCALES } from '@/lib/i18n';
 import { useT } from '@/lib/i18n';
+import { usePushReminders } from '@/hooks/use-push-reminders';
+
+const QUIET_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
 const METHOD_ICONS: Record<string, React.ReactNode> = {
   mwl: <Globe className="w-4 h-4" />,
@@ -79,6 +82,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
   const { locale: currentLocale, setLocale } = useI18nStore();
   const setCurrentView = useNoorStore((s) => s.setCurrentView);
   const t = useT();
+  const push = usePushReminders();
   const { hijri: apiHijri } = usePrayerTimes();
   const todayHijriLabel = useMemo(
     () => apiHijri?.formatted ?? gregorianToHijri(new Date()).formatted,
@@ -557,6 +561,88 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
               <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
             </CardContent>
           </button>
+        </Card>
+      </motion.div>
+
+      {/* ── Notifications ───────────────────────────────────── */}
+      <motion.div {...item(3.6)}>
+        <Card className="border-border/60">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-500/15 to-sky-500/5 flex items-center justify-center">
+                  <Bell className="w-4.5 h-4.5 text-sky-600 dark:text-sky-400" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold">{t('settings.notifications')}</h3>
+                  <p className="text-[10px] text-muted-foreground">{t('settings.notificationsDesc')}</p>
+                </div>
+              </div>
+              <Switch
+                checked={push.subscribed}
+                disabled={!push.supported || !push.configured || push.busy}
+                onCheckedChange={(checked) => {
+                  void (checked ? push.enable() : push.disable());
+                }}
+                aria-label={t('settings.notifications')}
+              />
+            </div>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              {!push.supported
+                ? t('settings.pushUnsupported')
+                : !push.configured
+                ? t('settings.pushUnavailable')
+                : push.permission === 'denied'
+                ? t('settings.pushBlocked')
+                : push.subscribed
+                ? t('settings.pushOnDesc')
+                : t('settings.pushOffDesc')}
+            </p>
+            {push.subscribed && (
+              <>
+                <Separator />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label className="text-[11px]">{t('settings.quietStart')}</Label>
+                    <Select
+                      value={String(push.quietStart)}
+                      onValueChange={(value) => push.setQuietHours(Number(value), push.quietEnd)}
+                    >
+                      <SelectTrigger className="mt-1 h-9" aria-label={t('settings.quietStart')}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {QUIET_HOURS.map((hour) => (
+                          <SelectItem key={hour} value={String(hour)}>
+                            {String(hour).padStart(2, '0')}:00
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-[11px]">{t('settings.quietEnd')}</Label>
+                    <Select
+                      value={String(push.quietEnd)}
+                      onValueChange={(value) => push.setQuietHours(push.quietStart, Number(value))}
+                    >
+                      <SelectTrigger className="mt-1 h-9" aria-label={t('settings.quietEnd')}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {QUIET_HOURS.map((hour) => (
+                          <SelectItem key={hour} value={String(hour)}>
+                            {String(hour).padStart(2, '0')}:00
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <p className="text-[10px] text-muted-foreground">{t('settings.quietHoursDesc')}</p>
+              </>
+            )}
+          </CardContent>
         </Card>
       </motion.div>
 

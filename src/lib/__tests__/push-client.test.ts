@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import {
+  bufferToBase64,
+  subscriptionPayload,
+  urlBase64ToUint8Array,
+  type PushPreferences,
+} from '@/lib/push-client';
+
+const PREFS: PushPreferences = {
+  timezone: 'Asia/Dubai',
+  latitude: 25.2,
+  longitude: 55.3,
+  methodId: 'mwl',
+  asrMethod: "Shafi'i",
+  quietStart: 22,
+  quietEnd: 6,
+  reminders: ['fajr', 'isha', 'fajr'],
+  locale: 'en',
+};
+
+describe('urlBase64ToUint8Array', () => {
+  it('decodes standard and URL-safe base64', () => {
+    expect([...urlBase64ToUint8Array('AQID')]).toEqual([1, 2, 3]);
+    expect([...urlBase64ToUint8Array('-_8')]).toEqual([251, 255]);
+  });
+
+  it('handles missing padding', () => {
+    // "AQI" is the unpadded form of "AQI=".
+    expect([...urlBase64ToUint8Array('AQI')]).toEqual([1, 2]);
+  });
+});
+
+describe('bufferToBase64', () => {
+  it('round-trips a key buffer', () => {
+    const bytes = urlBase64ToUint8Array('AQID');
+    expect(bufferToBase64(bytes.buffer as ArrayBuffer)).toBe('AQID');
+  });
+
+  it('returns an empty string for a missing key', () => {
+    expect(bufferToBase64(null)).toBe('');
+  });
+});
+
+describe('subscriptionPayload', () => {
+  it('copies the keys and dedupes the enabled prayers', () => {
+    const payload = subscriptionPayload(
+      'https://push.example.test/abc',
+      { p256dh: 'p256dh', auth: 'auth' },
+      PREFS
+    );
+
+    expect(payload.endpoint).toBe('https://push.example.test/abc');
+    expect(payload.keys).toEqual({ p256dh: 'p256dh', auth: 'auth' });
+    expect(payload.preferences.reminders).toEqual(['fajr', 'isha']);
+    expect(payload.preferences).toMatchObject({
+      timezone: 'Asia/Dubai',
+      quietStart: 22,
+      quietEnd: 6,
+      locale: 'en',
+    });
+  });
+});
