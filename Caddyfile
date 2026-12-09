@@ -57,16 +57,11 @@
 			reverse_proxy 127.0.0.1:3000
 		}
 
-		# ── Audio/text API: 7-day browser cache (routes already set immutable) ──
-		@audio_api {
-			path /api/quran/audio/* /api/quran/everyayah/* /api/quran/surah/*
-		}
-		handle @audio_api {
-			header Cache-Control "public, max-age=604800"
-			reverse_proxy 127.0.0.1:3000
-		}
-
-		# ── Everything else: normal proxy with upstream headers ──
+		# ── Quran APIs: no Caddy cache override ──
+		# The routes own their Cache-Control (per-ayah audio 7d immutable,
+		# full-surah audio 1h+SWR, surah JSON 30min, word-by-word 24h). A blanket
+		# override here used to pin surah JSON for 7 days and matched a
+		# nonexistent /api/quran/everyayah path.
 		handle {
 			reverse_proxy 127.0.0.1:3000 {
 				header_up Host {host}

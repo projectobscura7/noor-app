@@ -136,6 +136,43 @@ if [ -d node_modules/.prisma ]; then
   cp -r node_modules/.prisma "$NEW_STANDALONE/node_modules/"
 fi
 
+# 5b. Persist runtime uploads and Dhikr media across releases.
+# The standalone server chdirs into its bundle, so the app writes uploads to
+# <release>/public/<folder> and Dhikr media to <release>/.data/dhikr-media.
+# Migrate the live release's data into $APP_DIR/persistent, seed newly shipped
+# files without clobbering uploads, then symlink the new release to the durable
+# copies. The dynamic media routes serve files written after server startup
+# (Next indexes public/ only at boot).
+UPLOAD_FOLDERS="uploads media images covers books"
+PERSIST_ROOT="$APP_DIR/persistent"
+PERSIST_PUBLIC="$PERSIST_ROOT/public"
+PERSIST_DATA="$PERSIST_ROOT/data"
+mkdir -p "$PERSIST_PUBLIC" "$PERSIST_DATA"
+
+for dir in $UPLOAD_FOLDERS; do
+  mkdir -p "$PERSIST_PUBLIC/$dir"
+  # One-time migration from a release that still has real directories.
+  if [ -d "$APP_DIR/standalone/public/$dir" ] && [ ! -L "$APP_DIR/standalone/public/$dir" ]; then
+    cp -a -n "$APP_DIR/standalone/public/$dir/." "$PERSIST_PUBLIC/$dir/"
+  fi
+  # Add newly shipped files (seeded books/covers) without overwriting uploads.
+  if [ -d "$NEW_STANDALONE/public/$dir" ]; then
+    cp -a -n "$NEW_STANDALONE/public/$dir/." "$PERSIST_PUBLIC/$dir/"
+  fi
+  rm -rf "$NEW_STANDALONE/public/$dir"
+  ln -s "$PERSIST_PUBLIC/$dir" "$NEW_STANDALONE/public/$dir"
+done
+
+# Dhikr media lives under .data/dhikr-media in the bundle.
+if [ -d "$APP_DIR/standalone/.data" ] && [ ! -L "$APP_DIR/standalone/.data" ]; then
+  cp -a -n "$APP_DIR/standalone/.data/." "$PERSIST_DATA/"
+fi
+if [ -d "$NEW_STANDALONE/.data" ] && [ ! -L "$NEW_STANDALONE/.data" ]; then
+  cp -a -n "$NEW_STANDALONE/.data/." "$PERSIST_DATA/"
+fi
+rm -rf "$NEW_STANDALONE/.data"
+ln -s "$PERSIST_DATA" "$NEW_STANDALONE/.data"
+
 # 6. .env guard
 if [ ! -f "$APP_DIR/.env" ]; then
   echo "⚠ $APP_DIR/.env is missing — create it from .env.example before starting." >&2
@@ -157,7 +194,7 @@ if ! mv "$NEW_STANDALONE" "$APP_DIR/standalone"; then
   exit 1
 fi
 if as_root; then
-  chown -R "${SERVICE}:${SERVICE}" "$APP_DIR/standalone" "$RELEASES_DIR" 2>/dev/null || true
+  chown -R "${SERVICE}:${SERVICE}" "$APP_DIR/standalone" "$RELEASES_DIR" "$APP_DIR/persistent" 2>/dev/null || true
 fi
 
 # 8. Restart + health check
