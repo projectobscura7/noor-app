@@ -32,6 +32,17 @@ export default function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [socialProviders, setSocialProviders] = useState({ google: false, github: false });
 
+  // NextAuth redirects failed OAuth attempts back to /login?error=….
+  const oauthError = searchParams.get('error');
+  useEffect(() => {
+    if (!oauthError) return;
+    setError(
+      oauthError === 'AccessDenied'
+        ? t('oauthEmailUnverified')
+        : ta('genericError')
+    );
+  }, [oauthError, t, ta]);
+
   // Only render OAuth buttons the server actually has credentials for.
   useEffect(() => {
     getProviders()

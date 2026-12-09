@@ -159,7 +159,7 @@ Enums: `PostStatus` (DRAFT/PUBLISHED/ARCHIVED), `FeedbackType` (BUG/FEATURE/RATI
 - Every `jwt` callback looks up the `UserSession` row, throttled to once per 60s per session. A missing, revoked, or expired row returns `null` and destroys the cookie; DB errors **fail open**. The `session` callback exposes `user.id` and `currentSessionId`, which API routes use to scope data.
 - Helpers in `src/lib/session-utils.ts`: `revokeUserSession` (ownership-checked), `revokeAllUserSessions` (optional exception; used after password reset), `validateSessionToken` (updates `lastActive`), and `cleanupExpiredSessions`.
 - Passwords: Node async scrypt, N=16384, keylen 64, 16-byte salt, stored as `scrypt$<saltHex>$<hashHex>`, compared with `timingSafeEqual`; a precomputed dummy hash equalizes login timing for unknown accounts.
-- Providers: credentials (requires `emailVerified`, 10 attempts/IP/60s), Google, and GitHub. The `signIn` callback performs manual linking: an existing account with a different provider is blocked; otherwise provider fields are updated and a `UserSession` created. GitHub emails are auto-verified only when the provider attests verification.
+- Providers: credentials (requires `emailVerified`, 10 attempts/IP/60s), Google, and GitHub. The `signIn` callback performs manual linking: an existing account with a different provider is blocked; otherwise provider fields are updated and a `UserSession` created. GitHub logins resolve `/user/emails` with the OAuth token and accept only verified addresses (the public profile email is never trusted); Google requires `email_verified`. Unverified provider emails are rejected before any DB lookup, and addresses are lowercased before the unique lookup.
 
 ### 6.2 Admin auth
 

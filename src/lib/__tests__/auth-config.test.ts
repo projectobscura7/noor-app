@@ -6,7 +6,7 @@
  * these tests exercise the security-critical branching in `lib/auth.ts`
  * without a database or Next.js runtime.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => {
   // OAuth providers are registered only when both credentials exist; give the
@@ -107,6 +107,7 @@ beforeEach(() => {
   h.createUserSession.mockReset().mockResolvedValue('session-1');
   h.getServerSession.mockReset().mockResolvedValue(null);
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 describe('credentials authorize', () => {
@@ -234,7 +235,7 @@ describe('OAuth profile mapping', () => {
       })
     ).toEqual({
       id: '42',
-      email: 'octo@github.local',
+      email: '',
       name: 'octo',
       image: 'https://img/octo.png',
       emailVerified: null,
@@ -259,7 +260,7 @@ describe('signIn callback (OAuth account linking)', () => {
   it('rejects an account whose email belongs to another provider', async () => {
     h.user.findUnique.mockResolvedValue({ ...verifiedUser, provider: 'github' });
     const result = await callbacks.signIn!({
-      user: { email: 'user@example.com' },
+      user: { email: 'user@example.com', emailVerified: new Date() },
       account,
     } as never);
     expect(result).toBe(false);
@@ -268,7 +269,8 @@ describe('signIn callback (OAuth account linking)', () => {
 
   it('links an existing verified account, keeps the password and re-keys the user id', async () => {
     h.user.findUnique.mockResolvedValue(verifiedUser);
-    const user = { email: 'user@example.com', name: null, image: null, emailVerified: null };
+    const linkedAt = new Date();
+    const user = { email: 'user@example.com', name: null, image: null, emailVerified: linkedAt };
 
     const result = await callbacks.signIn!({ user, account } as never);
 
@@ -277,7 +279,7 @@ describe('signIn callback (OAuth account linking)', () => {
     expect(update.where).toEqual({ id: 'user-1' });
     expect(update.data.provider).toBe('google');
     expect(update.data.providerAccountId).toBe('google-1');
-    expect(update.data.emailVerified).toBe(verifiedUser.emailVerified);
+    expect(update.data.emailVerified).toBe(linkedAt);
     expect(update.data).not.toHaveProperty('passwordHash');
     expect((user as { id?: string }).id).toBe('user-1');
     expect((user as { sessionId?: string }).sessionId).toBe('session-1');
@@ -296,14 +298,15 @@ describe('signIn callback (OAuth account linking)', () => {
 
   it('creates a user on first OAuth login', async () => {
     h.user.findUnique.mockResolvedValue(null);
+    const verifiedAt = new Date();
     const user = {
       email: 'new@example.com',
       name: 'New',
       image: 'https://img/new.png',
-      emailVerified: null,
+      emailVerified: verifiedAt,
     };
 
-    const result = await callbacks.signIn!({ user, account: { provider: 'github', providerAccountId: '7' } } as never);
+    const result = await callbacks.signIn!({ user, account } as never);
 
     expect(result).toBe(true);
     expect(h.user.create).toHaveBeenCalledWith({
@@ -311,13 +314,86 @@ describe('signIn callback (OAuth account linking)', () => {
         email: 'new@example.com',
         name: 'New',
         image: 'https://img/new.png',
-        emailVerified: null,
-        provider: 'github',
-        providerAccountId: '7',
+        emailVerified: verifiedAt,
+        provider: 'google',
+        providerAccountId: 'google-1',
       },
     });
     expect((user as { id?: string }).id).toBe('new-user');
     expect((user as { sessionId?: string }).sessionId).toBe('session-1');
+  });
+});
+
+describe('GitHub OAuth email verification', () => {
+  const githubAccount = {
+    provider: 'github',
+    providerAccountId: '42',
+    access_token: 'gho_token',
+  };
+  const googleAccount = { provider: 'google', providerAccountId: 'google-1' };
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function verifiedEmails(body: unknown, status = 200): Response {
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  it('resolves and lowercases a provider-verified email before linking', async () => {
+    h.user.findUnique.mockResolvedValue(null);
+    fetchMock.mockResolvedValue(
+      verifiedEmails([{ email: 'Octo@Example.com', primary: true, verified: true }])
+    );
+
+    const user = { email: null, name: 'Octo', image: null, emailVerified: null };
+    const result = await callbacks.signIn!({ user, account: githubAccount } as never);
+
+    expect(result).toBe(true);
+    expect(h.user.findUnique).toHaveBeenCalledWith({ where: { email: 'octo@example.com' } });
+    expect(h.user.create.mock.calls[0][0].data).toMatchObject({
+      email: 'octo@example.com',
+      emailVerified: expect.any(Date),
+      provider: 'github',
+      providerAccountId: '42',
+    });
+    expect(user.email).toBe('octo@example.com');
+  });
+
+  it('rejects a GitHub account with no verified email before touching the DB', async () => {
+    fetchMock.mockResolvedValue(
+      verifiedEmails([
+        { email: 'unverified@example.com', primary: true, verified: false },
+      ])
+    );
+
+    const result = await callbacks.signIn!({
+      user: { email: 'unverified@example.com', emailVerified: null },
+      account: githubAccount,
+    } as never);
+
+    expect(result).toBe(false);
+    expect(h.user.findUnique).not.toHaveBeenCalled();
+    expect(h.user.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects Google sign-ins whose email is not attested', async () => {
+    const result = await callbacks.signIn!({
+      user: { email: 'unverified@example.com', emailVerified: null },
+      account: googleAccount,
+    } as never);
+
+    expect(result).toBe(false);
+    expect(h.user.findUnique).not.toHaveBeenCalled();
   });
 });
 

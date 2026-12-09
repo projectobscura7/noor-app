@@ -737,7 +737,8 @@
       "createAccount": "Create account",
       "invalidCredentials": "Invalid email or password",
       "emailNotVerified": "Please verify your email before signing in",
-      "tooManyRequests": "Too many attempts. Please try again later."
+      "tooManyRequests": "Too many attempts. Please try again later.",
+      "oauthEmailUnverified": "Вход отклонён. Подтвердите email в аккаунте Google или GitHub и повторите попытку."
     },
     "register": {
       "title": "Register — Noor",
