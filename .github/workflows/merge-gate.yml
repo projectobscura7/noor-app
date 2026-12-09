@@ -9,8 +9,10 @@ name: Merge Gate
 # Opt out for a PR by adding the `no-automerge` label or keeping it a draft.
 #
 # Note: merges performed with GITHUB_TOKEN do not trigger further workflow
-# runs. The pull-request run already validated the merge ref, and the guards
-# below ensure the merge result is the tree that passed.
+# runs, so the push-triggered deploy never fires for an auto-merged PR. After a
+# successful merge this workflow explicitly dispatches the deploy workflow with
+# the merge commit SHA (workflow_dispatch is exempt from that restriction). The
+# guards below ensure only the tree that passed CI is merged and deployed.
 
 on:
   workflow_run:
@@ -20,6 +22,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # Required to dispatch deploy-hostinger.yml after the merge.
+  actions: write
 
 # Serialize merges so two green PRs cannot merge against the same base tip.
 concurrency:
@@ -113,4 +117,27 @@ jobs:
 
           gh pr merge "$pr" --repo "$REPO" --merge \
             --match-head-commit "$HEAD_SHA"
-          echo "Merged PR #$pr at $HEAD_SHA."
+
+          # Resolve the resulting merge commit (the API can lag briefly).
+          merge_sha=""
+          for _ in $(seq 1 10); do
+            merge_sha=$(gh pr view "$pr" --repo "$REPO" \
+              --json mergeCommit --jq '.mergeCommit.oid // empty')
+            if [ -n "$merge_sha" ]; then break; fi
+            sleep 3
+          done
+
+          if [ -z "$merge_sha" ]; then
+            echo "::error::PR #$pr merged but its merge commit SHA is unavailable; deploy was not dispatched."
+            exit 1
+          fi
+
+          echo "Merged PR #$pr at $HEAD_SHA (merge commit $merge_sha). Dispatching deploy."
+          # Merges made with GITHUB_TOKEN do not emit a push event, so the
+          # push-gated deploy workflow would never run. A workflow_dispatch is
+          # exempt from that restriction and pins the exact merged SHA.
+          gh workflow run deploy-hostinger.yml \
+            --repo "$REPO" \
+            --ref main \
+            -f sha="$merge_sha"
+          echo "Deploy dispatched for $merge_sha."
