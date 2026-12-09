@@ -1067,6 +1067,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Added file-serving unit tests (containment, hidden files, directories, MIME, Range) and Caddy/deploy configuration tripwires. Verified on the production standalone server: a file created **after** startup served through `/uploads/...` returned 200 with the right body, and a bundled PDF through `/books/...` returned 206 for a Range request.
 - **Verification:** 1120 unit tests; coverage 84.23/78.60/82.21/86.62 (floors 78/73/73/80); lint/typecheck 0; build `E3xR47dFRo2vyJ42QAAOp`; Playwright **64/64**.
 
+### 2026-12-09 — Email delivery diagnostics (Resend)
+
+- Added pure `email-config` helpers for sender parsing, `@resend.dev` testing-sender detection and Resend's testing-mode rejection message.
+- `sendEmail` now maps testing-mode failures to a distinct `testing_mode` code (separate from generic provider rejection and network failures), preserving the provider text for logs.
+- Production and development env validation warn — without aborting the app — when `EMAIL_FROM` uses Resend's testing sender. The admin stats API exposes non-sensitive `emailConfigured`/`emailTestingSender` flags, and the dashboard shows a red banner when email is unconfigured and an amber banner when only the Resend account owner can receive mail. The stale "Next.js 15" system-info label is corrected.
+- `.env.example` and the deploy runbook now explicitly forbid `onboarding@resend.dev` in production and point to domain verification.
+- **Verification:** 1133 unit tests; coverage 84.42/78.95/82.40/86.80 (floors 78/73/73/80); lint/typecheck 0; build `EcLDDMx9yIi_qsVyLY_ei`; Playwright **64/64**.
+
 ---
 
 ## 11. Metrics and review cadence
