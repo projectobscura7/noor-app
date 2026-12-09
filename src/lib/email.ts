@@ -7,6 +7,7 @@ import {
   escapeHtml,
   isEmailConfigured,
 } from '@/lib/email-shared';
+import { isResendTestingModeError } from '@/lib/email-config';
 
 const apiKey = process.env.RESEND_API_KEY?.trim();
 const fromEmail = process.env.EMAIL_FROM?.trim() || '';
@@ -78,16 +79,18 @@ export async function sendEmail(to: string, subject: string, html: string): Prom
       html,
     });
     if (result.error) {
+      const message = result.error.message || 'The email provider rejected the message.';
       throw new EmailDeliveryError(
-        'provider_rejected',
-        result.error.message || 'The email provider rejected the message.'
+        isResendTestingModeError(message) ? 'testing_mode' : 'provider_rejected',
+        message
       );
     }
   } catch (error) {
     if (error instanceof EmailDeliveryError) throw error;
+    const message = error instanceof Error ? error.message : 'Email delivery failed.';
     throw new EmailDeliveryError(
-      'send_failed',
-      error instanceof Error ? error.message : 'Email delivery failed.'
+      isResendTestingModeError(message) ? 'testing_mode' : 'send_failed',
+      message
     );
   }
 }

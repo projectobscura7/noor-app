@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isResendTestingSender } from './email-config';
 
 /**
  * Production environment validation.
@@ -164,6 +165,11 @@ export function validateEnv(env: Env = process.env): EnvValidationResult {
     if (!env.DATABASE_URL) {
       warnings.push('DATABASE_URL is not set; database-backed features will be unavailable.');
     }
+    if (isResendTestingSender(env.EMAIL_FROM)) {
+      warnings.push(
+        'EMAIL_FROM uses Resend\'s testing sender (resend.dev); it only delivers to the Resend account owner. Verify a domain at https://resend.com/domains and use an address on it.'
+      );
+    }
     return { ok: errors.length === 0, errors, warnings };
   }
 
@@ -179,6 +185,10 @@ export function validateEnv(env: Env = process.env): EnvValidationResult {
   }
   if (isPlaceholderValue(env.RESEND_API_KEY) || isPlaceholderValue(env.EMAIL_FROM)) {
     warnings.push('Email is not configured; registration/reset will return development links.');
+  } else if (isResendTestingSender(env.EMAIL_FROM)) {
+    warnings.push(
+      'EMAIL_FROM uses Resend\'s testing sender; recipients other than the Resend account owner will not receive mail.'
+    );
   }
   return { ok: true, errors: [], warnings };
 }

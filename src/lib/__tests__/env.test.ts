@@ -56,6 +56,23 @@ describe('environment validation', () => {
     expect(result.errors).toEqual(expect.arrayContaining(['RESEND_API_KEY', 'EMAIL_FROM']));
   });
 
+  it('warns about Resend testing senders without aborting startup', () => {
+    const result = validateEnv({
+      ...validProd,
+      EMAIL_FROM: 'Noor <onboarding@resend.dev>',
+    });
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.join(' ')).toMatch(/testing sender/i);
+
+    const dev = validateEnv({
+      NODE_ENV: 'development',
+      EMAIL_FROM: 'Noor <onboarding@resend.dev>',
+      RESEND_API_KEY: 're_test',
+    });
+    expect(dev.warnings.join(' ')).toMatch(/testing sender/i);
+  });
+
   it('falls back to NEXTAUTH_URL when NEXT_PUBLIC_SITE_URL is omitted', () => {
     const withoutSiteUrl: Env = { ...validProd };
     delete withoutSiteUrl.NEXT_PUBLIC_SITE_URL;

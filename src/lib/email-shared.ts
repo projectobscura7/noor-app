@@ -1,7 +1,12 @@
 import { getAppUrl, isPlaceholderValue, type Env } from '@/lib/env';
+import { extractEmailAddress } from '@/lib/email-config';
 
 /** Email delivery failures the auth routes can distinguish. */
-export type EmailFailureCode = 'not_configured' | 'provider_rejected' | 'send_failed';
+export type EmailFailureCode =
+  | 'not_configured'
+  | 'provider_rejected'
+  | 'testing_mode'
+  | 'send_failed';
 
 export class EmailDeliveryError extends Error {
   readonly code: EmailFailureCode;
@@ -53,13 +58,6 @@ export function buildNewsletterConfirmUrl(
   return `${getAppUrl(env)}/newsletter/verify?token=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
 }
 
-/** Extract the bare address from `user@domain` or `Name <user@domain>`. */
-function extractAddress(value: string): string | null {
-  const match = value.match(/<([^<>]+)>\s*$/);
-  const address = (match ? match[1] : value).trim();
-  return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(address) ? address : null;
-}
-
 /**
  * Recipient for contact-form notifications. `CONTACT_EMAIL` wins; otherwise
  * use the verified sender address so messages do not disappear into an
@@ -71,7 +69,7 @@ export function getContactRecipient(env: Env = process.env): string {
 
   const from = env.EMAIL_FROM?.trim();
   if (from && !isPlaceholderValue(from)) {
-    const address = extractAddress(from);
+    const address = extractEmailAddress(from);
     if (address) return address;
   }
   return 'noreply@noor.app';

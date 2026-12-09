@@ -79,7 +79,7 @@ Required values (generate secrets with `openssl rand -base64 32`):
 | `NEXT_PUBLIC_SITE_URL` | `https://your-domain.com` (metadata/email links) |
 | `TRUSTED_PROXY_COUNT` | `1` (Caddy is the single proxy in front of the app; without it, IP-based rate limits share one bucket) |
 | `APP_URL` | `https://your-domain.com` (scheduled cache-warming needs an absolute base) |
-| `RESEND_API_KEY` + `EMAIL_FROM` | **required** — signup verification/reset; sender must use a domain verified at resend.com/domains |
+| `RESEND_API_KEY` + `EMAIL_FROM` | **required** — signup verification/reset; sender must use a domain verified at resend.com/domains. Never use `onboarding@resend.dev` in production: Resend's testing sender only delivers to the account owner. The admin dashboard warns when the testing sender is configured. |
 | `CONTACT_EMAIL` | optional — where contact-form notifications go (defaults to the `EMAIL_FROM` address) |
 
 Startup config validation (`src/lib/env.ts`) aborts a production boot when any of
