@@ -36,7 +36,7 @@ export default function SearchView() {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [searchLang, setSearchLang] = useState<'en' | 'ar'>('en');
   const inputRef = useRef<HTMLInputElement>(null);
-  const { setCurrentSurah, setCurrentView, setSidebarOpen } = useQuranStore();
+  const { setCurrentSurah, setCurrentView, setSidebarOpen, setPendingScrollAyah } = useQuranStore();
 
   // Debounce search
   useEffect(() => {
@@ -92,13 +92,9 @@ export default function SearchView() {
     setCurrentView('reader');
     setSidebarOpen(false);
     if (ayahNum) {
-      // Scroll to ayah after data loads
-      setTimeout(() => {
-        const el = document.getElementById(`ayah-${ayahNum}`);
-        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 1500);
+      setPendingScrollAyah({ surah: surahNum, ayah: ayahNum });
     }
-  }, [setCurrentSurah, setCurrentView, setSidebarOpen]);
+  }, [setCurrentSurah, setCurrentView, setSidebarOpen, setPendingScrollAyah]);
 
   const highlightText = (text: string, q: string) => {
     if (!q.trim()) return text;

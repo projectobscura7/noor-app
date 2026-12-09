@@ -7,6 +7,7 @@
  */
 
 import { AUDIO_CDN_BASE, EVERYAYAH_BASE } from '@/lib/api-config';
+import { DownloadIncompleteError } from '@/lib/download-errors';
 import { surahs, reciters } from '@/data/surahs';
 
 // ─── Absolute ayah number (global across entire Quran) ───
@@ -225,7 +226,7 @@ async function downloadAyahsPool(
       const ayahNum = ayahNumbers[index];
       const cacheKey = audioUrl(reciterId, ayahNum);
       try {
-        const resp = await fetch(fetchUrl(reciterId, ayahNum));
+        const resp = await fetch(fetchUrl(reciterId, ayahNum), { signal });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const blob = await resp.blob();
         if (blob.size === 0) throw new Error('Empty audio response');
@@ -617,11 +618,27 @@ export async function downloadSurahAudio(
     signal
   );
 
+  // Trust the cache, not the optimistic counters. A download that stored
+  // fewer ayahs than the surah contains must not be reported as success.
+  let cachedCount = counters.completed;
+  try {
+    const keys = await cache.keys();
+    const cachedUrls = new Set(keys.map((k) => k.url));
+    cachedCount = ayahNumbers.filter((n) => cachedUrls.has(audioUrl(reciterId, n))).length;
+  } catch {
+    // Fall back to the counters when the cache cannot be enumerated.
+  }
+  counters.completed = cachedCount;
+  counters.failed = Math.max(0, totalAyahs - cachedCount);
+  report(true);
+
   if (signal?.aborted) {
     throw new DOMException('Download cancelled', 'AbortError');
   }
 
-  report(true);
+  if (cachedCount < totalAyahs) {
+    throw new DownloadIncompleteError('audio', cachedCount, totalAyahs - cachedCount, totalAyahs);
+  }
 }
 
 /**
@@ -757,9 +774,40 @@ export async function downloadFullQuranAudio(
     }
   }
 
+  // Reconcile counters with what is actually in the cache before deciding
+  // success: transient failures that a retry pass recovered must not turn a
+  // complete download into a failure, and optimistic counters must not turn
+  // an incomplete one into a success.
+  try {
+    const finalKeys = new Set((await cache.keys()).map((k) => k.url));
+    cachedAyahs = 0;
+    completedSurahNumbers.clear();
+    for (const s of surahs) {
+      const nums = getSurahAyahNumbers(s.number);
+      let cachedCount = 0;
+      for (const n of nums) {
+        if (finalKeys.has(audioUrl(reciterId, n))) cachedCount++;
+      }
+      cachedAyahs += cachedCount;
+      if (cachedCount === nums.length) completedSurahNumbers.add(s.number);
+    }
+    failedAyahs = totalAyahs - cachedAyahs;
+  } catch {
+    // Keep the counters when the cache cannot be enumerated.
+  }
+
   emit(114, null, true, true);
 
   if (signal?.aborted) {
     throw new DOMException('Download cancelled', 'AbortError');
+  }
+
+  if (completedSurahNumbers.size < totalSurahs) {
+    throw new DownloadIncompleteError(
+      'audio',
+      completedSurahNumbers.size,
+      totalSurahs - completedSurahNumbers.size,
+      totalSurahs
+    );
   }
 }

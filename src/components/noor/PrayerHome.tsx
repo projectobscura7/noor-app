@@ -78,7 +78,7 @@ export default function PrayerHome() {
   const t = useT();
   const locale = useLocale();
   const setCurrentView = useNoorStore((s) => s.setCurrentView);
-  const { setCurrentSurah, setCurrentView: setQuranView, setCurrentSurahData, setTranslationData, lastReadSurah, lastReadAyah, getDailyGoalProgress, getReadingStreak } = useQuranStore();
+  const { setCurrentSurah, setCurrentView: setQuranView, lastReadSurah, lastReadAyah, getDailyGoalProgress, getReadingStreak } = useQuranStore();
   const { settings, hydrated, detecting, locationError, detectLocation } = useAppSettings();
   const { timings, hijri, hijriDate, loading, source, refresh } = usePrayerTimes();
 
@@ -167,8 +167,6 @@ export default function PrayerHome() {
   const handleOpenQuran = (surah?: number) => {
     if (surah) {
       setCurrentSurah(surah);
-      setCurrentSurahData(null);
-      setTranslationData(null);
     }
     setQuranView('reader');
     setCurrentView('quran');

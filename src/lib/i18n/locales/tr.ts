@@ -627,6 +627,8 @@ const tr: TranslationDict = {
       audioDownloadFailed: 'Ses indirme başarısız oldu. Lütfen tekrar deneyin.',
       storageFull: 'Bu sesi indirmek için yeterli depolama alanı yok. Yer açıp tekrar deneyin.',
       audioSourceIncomplete: '{{cached}}/114 sure indirildi. Bu okuyucunun ses kaynağında bazı ayetler mevcut değil.',
+      translationIncomplete: '{{completed}}/{{total}} sure indirildi. Bazı sureler alınamadı — devam etmek için yeniden deneyin.',
+      audioSurahIncomplete: '{{cached}}/{{total}} ayet kaydedildi. Bu okuyucunun ses kaynağında bazı ayetler mevcut değil.',
       allAudioCacheDeleted: 'Tüm ses önbelleği silindi',
       arabicDownloaded: 'Arapça Osmanlı metni başarıyla indirildi!',
       arabicCacheDeleted: 'Arapça metin önbelleği silindi',

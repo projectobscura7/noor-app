@@ -37,6 +37,7 @@ export default function ReaderView() {
   const {
     currentSurah, setCurrentSurah, setCurrentView,
     setCurrentSurahData, setTranslationData,
+    pendingScrollAyah, clearPendingScrollAyah,
     addBookmark, removeBookmark, isBookmarked,
     bookmarks, settings, setLastRead,
     setIsPlaying, setCurrentPlayingAyah, currentPlayingAyah,
@@ -347,6 +348,30 @@ export default function ReaderView() {
   const arabicAyahs = data?.data?.ayahs || [];
   const hasContent = arabicAyahs.length > 0;
   const currentJuz = surahInfo ? getJuzForVerse(surahInfo.number, 1) : null;
+
+  // Deterministic jump-to-ayah: wait for the fetched content, then scroll.
+  useEffect(() => {
+    if (!pendingScrollAyah || pendingScrollAyah.surah !== currentSurah) return;
+    if (!hasContent) return;
+    const frame = requestAnimationFrame(() => {
+      const element = document.getElementById(`ayah-${pendingScrollAyah.ayah}`);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setLastRead(currentSurah, pendingScrollAyah.ayah);
+      }
+      clearPendingScrollAyah();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    pendingScrollAyah,
+    currentSurah,
+    hasContent,
+    setLastRead,
+    clearPendingScrollAyah,
+  ]);
+
+  // A target that never rendered must not fire on a later reader visit.
+  useEffect(() => () => clearPendingScrollAyah(), [clearPendingScrollAyah]);
 
   const juzBoundaries = useMemo(() => {
     const boundaries: Set<number> = new Set();
@@ -1053,8 +1078,6 @@ export default function ReaderView() {
                       : 'hover:bg-muted/80 text-foreground/80'
                   }`}
                   onClick={() => {
-                    setCurrentSurahData(null);
-                    setTranslationData(null);
                     goToSurah(s.number);
                     setShowJumpDialog(false);
                   }}

@@ -33,6 +33,7 @@ import {
   deleteSurahAudio, deleteAllAudio, estimateSurahSizeMB, estimateFullQuranSizeMB,
   getReciterBitrate, AudioStorageError, type AudioDownloadProgress,
 } from '@/lib/audio-cache';
+import { DownloadIncompleteError } from '@/lib/download-errors';
 
 // ─── Language family groupings ──────────────────────────────────────
 const LANGUAGE_FAMILIES: Record<string, string[]> = {
@@ -113,6 +114,8 @@ export default function DownloadCenter() {
   const translationAbortRef = useRef<AbortController | null>(null);
   const audioAbortRef = useRef<AbortController | null>(null);
   const singleSurahAbortRef = useRef<AbortController | null>(null);
+  const previewAbortRef = useRef<AbortController | null>(null);
+  const previewRequestIdRef = useRef(0);
 
   // Adopt a reciter change from the store (ReciterPicker) and stop any
   // in-flight transfer for the previous reciter — otherwise the progress
@@ -198,6 +201,8 @@ export default function DownloadCenter() {
       audioAbortRef.current?.abort();
       singleSurahAbortRef.current?.abort();
       arabicAbortRef.current?.abort();
+      previewAbortRef.current?.abort();
+      previewRequestIdRef.current++;
     };
   }, []);
 
@@ -309,6 +314,14 @@ export default function DownloadCenter() {
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         toast.info(t('quran.downloadCenterView.downloadCancelled'));
+      } else if (err instanceof DownloadIncompleteError) {
+        toast.error(
+          t('quran.downloadCenterView.translationIncomplete', {
+            completed: err.completed,
+            total: err.total,
+          })
+        );
+        await refreshTranslationCache();
       } else {
         toast.error(t('quran.downloadCenterView.downloadFailed'));
       }
@@ -360,6 +373,13 @@ export default function DownloadCenter() {
   const handlePreviewTranslation = useCallback(async (tid: string) => {
     const opt = translationOptions.find(t => t.id === tid);
     if (!opt) return;
+    // Abort the previous preview so a slow response cannot overwrite the
+    // preview the user just opened.
+    previewAbortRef.current?.abort();
+    const controller = new AbortController();
+    previewAbortRef.current = controller;
+    const requestId = ++previewRequestIdRef.current;
+
     setPreviewTranslation({ id: tid, name: opt.name, language: opt.language });
     setPreviewText('');
     setPreviewLoading(true);
@@ -367,9 +387,11 @@ export default function DownloadCenter() {
       // Go through the server proxy (cached, allowlisted) instead of the
       // upstream API directly.
       const res = await fetch(
-        `/api/quran/surah?path=${encodeURIComponent(`surah/1/${tid}`)}`
+        `/api/quran/surah?path=${encodeURIComponent(`surah/1/${tid}`)}`,
+        { signal: controller.signal }
       );
       const json = await res.json();
+      if (requestId !== previewRequestIdRef.current) return;
       if (json.code === 200 && json.data?.ayahs) {
         setPreviewText(
           json.data.ayahs.map((a: { numberInSurah: number; text: string }) => `${a.numberInSurah}. ${a.text}`).join('\n')
@@ -378,9 +400,10 @@ export default function DownloadCenter() {
         setPreviewText(t('quran.downloadCenterView.couldNotLoadPreview'));
       }
     } catch {
+      if (requestId !== previewRequestIdRef.current || controller.signal.aborted) return;
       setPreviewText(t('quran.downloadCenterView.failedToLoadPreview'));
     } finally {
-      setPreviewLoading(false);
+      if (requestId === previewRequestIdRef.current) setPreviewLoading(false);
     }
   }, [t]);
 
@@ -453,6 +476,11 @@ export default function DownloadCenter() {
     } catch (err: unknown) {
       if (err instanceof AudioStorageError) {
         toast.error(t('quran.downloadCenterView.storageFull'));
+      } else if (err instanceof DownloadIncompleteError) {
+        await refreshAudioCache(selectedReciterLocal);
+        toast.error(
+          t('quran.downloadCenterView.audioSourceIncomplete', { cached: err.completed })
+        );
       } else if (err instanceof DOMException && err.name === 'AbortError') {
         toast.info(t('quran.downloadCenterView.audioDownloadCancelled'));
       } else {
@@ -506,6 +534,14 @@ export default function DownloadCenter() {
     } catch (err: unknown) {
       if (err instanceof AudioStorageError) {
         toast.error(t('quran.downloadCenterView.storageFull'));
+      } else if (err instanceof DownloadIncompleteError) {
+        await refreshAudioCache(selectedReciterLocal);
+        toast.error(
+          t('quran.downloadCenterView.audioSurahIncomplete', {
+            cached: err.completed,
+            total: err.total,
+          })
+        );
       } else if (err instanceof DOMException && err.name === 'AbortError') {
         toast.info(t('quran.downloadCenterView.downloadCancelled'));
       } else {
@@ -563,13 +599,21 @@ export default function DownloadCenter() {
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         toast.info(t('quran.downloadCenterView.downloadCancelled'));
+      } else if (err instanceof DownloadIncompleteError) {
+        toast.error(
+          t('quran.downloadCenterView.translationIncomplete', {
+            completed: err.completed,
+            total: err.total,
+          })
+        );
+        await refreshTranslationCache();
       } else {
         toast.error(t('quran.downloadCenterView.downloadFailed'));
       }
     } finally {
       setArabicProgress(prev => prev ? { ...prev, isDownloading: false } : null);
     }
-  }, [arabicProgress, refreshArabicCache, t]);
+  }, [arabicProgress, refreshArabicCache, refreshTranslationCache, t]);
 
   const handleCancelArabic = useCallback(() => {
     arabicAbortRef.current?.abort();
@@ -1374,7 +1418,13 @@ export default function DownloadCenter() {
       </div>
 
       {/* ─── Preview Dialog ──────────────────────────────────────── */}
-      <Dialog open={!!previewTranslation} onOpenChange={(open) => { if (!open) setPreviewTranslation(null); }}>
+      <Dialog open={!!previewTranslation} onOpenChange={(open) => {
+        if (open) return;
+        previewAbortRef.current?.abort();
+        previewRequestIdRef.current++;
+        setPreviewTranslation(null);
+        setPreviewLoading(false);
+      }}>
         <DialogContent className="max-w-md max-h-[70dvh] overflow-y-auto rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">

@@ -62,14 +62,21 @@ export function useTranslationDownloader() {
           continue; // SKIP — no download needed
         }
 
-        // Not fully cached → download missing surahs
-        await downloadTranslation(
-          tid,
-          (p) => {
-            setProgress(prev => ({ ...prev, [tid]: p }));
-          },
-          controller.signal
-        );
+        // Not fully cached → download missing surahs. Cancellation and
+        // partial failures are expected (the reader retries later); the
+        // final progress event already reports `isDownloading: false`.
+        try {
+          await downloadTranslation(
+            tid,
+            (p) => {
+              setProgress(prev => ({ ...prev, [tid]: p }));
+            },
+            controller.signal
+          );
+        } catch {
+          // Background download; surfaced by progress state, not thrown.
+          if (controller.signal.aborted) break;
+        }
       }
       // Refresh cache info after all downloads
       await refreshCacheInfo();
@@ -95,11 +102,15 @@ export function useTranslationDownloader() {
     const controller = new AbortController();
     abortRef.current = controller;
 
-    await downloadTranslation(
-      tid,
-      (p) => setProgress(prev => ({ ...prev, [tid]: p })),
-      controller.signal
-    );
+    try {
+      await downloadTranslation(
+        tid,
+        (p) => setProgress(prev => ({ ...prev, [tid]: p })),
+        controller.signal
+      );
+    } catch {
+      // Cancellation / partial failure: progress state carries the outcome.
+    }
     await refreshCacheInfo();
   }, [refreshCacheInfo]);
 

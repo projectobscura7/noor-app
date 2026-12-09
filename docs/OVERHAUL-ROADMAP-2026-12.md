@@ -1031,6 +1031,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - New `e2e/admin-library.spec.ts` drives search/filter/pagination/cover editing using a signed admin cookie + persisted auth flag, so it does not consume the 5/min admin login limiter. API tests cover filters, pagination, stats and cover validation.
 - **Verification:** 1052 unit tests; coverage 83.36/77.73/81.69/85.83 (floors 78/73/73/80); lint/typecheck 0; build `MkItVOH0x0QXJBtWogx0n`; Playwright **60/60**.
 
+### 2026-12-09 — Quran playback, downloads and cache reliability
+
+- Centralized playback reset in `useQuranStore.setCurrentSurah`: a surah change now clears per-surah text, playback flags, the repeat counter and any pending jump in the same store update; `resetPlayback()` serves unmount/account reset. `AudioPlayer` stays mounted in the reader (the `key={currentSurah}` remount is gone) so its surah-change effect runs, and unmounting resets playback state. Redundant `setCurrentSurahData(null)`/`setTranslationData(null)` calls were removed from every navigation entry point, so a same-surah jump no longer wipes live data.
+- Downloads are honest end to end. `translation-cache.downloadTranslation`, `audio-cache.downloadSurahAudio` and `downloadFullQuranAudio` accept the caller's `AbortSignal`, pass it through every fetch, emit a final `isDownloading: false` progress event, verify the actual cached records before reporting success, and throw `AbortError`/`DownloadIncompleteError` for cancellation and partial sources. Download Center, the reader's audio player and Settings show cancelled/partial-count toasts instead of success, and the preview request now uses an abort controller plus request id so a stale response cannot overwrite a newer preview.
+- Translation cache: the 500-record cap (which could not hold 5 translations + Arabic = 684) is now 912, with a 90-day TTL and whole-edition eviction — partial editions first, the in-flight edition protected, and any edition that loses a record loses its "fully downloaded" marker. Pre-scan/verification read keys only, and the expensive eviction scan is amortized (over cap or every 32 writes, one shared in-flight run).
+- Deterministic jump-to-ayah: `pendingScrollAyah` replaces the fixed 1.5 s `setTimeout` navigation in bookmarks, collections, Juz and search; the reader consumes the target after content loads (rAF), scrolls it to center and sets last-read, in both reading modes. Fixed the audio player's literal `${...}` download-button class string.
+- New tests: Quran-store reset suite, translation-cache abort/partial/eviction/TTL cases, audio-cache abort/partial/signal-path cases, `e2e/quran-reader.spec.ts` playback-reset and gated bookmark-jump cases, and `e2e/quran-downloads.spec.ts` (cancel shows the cancelled toast, never success). Architecture §9 documents both caches.
+- **Verification:** 1066 unit tests; coverage 83.71/77.89/81.88/86.11 (floors 78/73/73/80); lint/typecheck 0; build `HJbJ4Cv6HXOZMzMa1SjAp`; Playwright **63/63**, with the six Quran specs re-run green on the final build.
+
 ---
 
 ## 11. Metrics and review cadence

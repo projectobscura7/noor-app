@@ -44,6 +44,7 @@ import {
   downloadFullQuranAudio, getCachedSurahs, getAudioCacheSizeMB,
   deleteAllAudio, type AudioDownloadProgress,
 } from '@/lib/audio-cache';
+import { DownloadIncompleteError } from '@/lib/download-errors';
 import { useI18nStore, LOCALES } from '@/lib/i18n';
 import { useT } from '@/lib/i18n';
 
@@ -147,20 +148,45 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
     translationAbortRef.current?.abort();
     const controller = new AbortController();
     translationAbortRef.current = controller;
-    await downloadTranslation(id, (p) => setTranslationProgress(prev => ({ ...prev, [id]: p })), controller.signal);
-    await refreshTranslationCache();
-    toast.success('Translation downloaded!');
-  }, [refreshTranslationCache]);
+    try {
+      await downloadTranslation(id, (p) => setTranslationProgress(prev => ({ ...prev, [id]: p })), controller.signal);
+      await refreshTranslationCache();
+      toast.success(t('quran.downloadCenterView.translationDownloaded'));
+    } catch (err: unknown) {
+      if (err instanceof DownloadIncompleteError) {
+        await refreshTranslationCache();
+        toast.error(t('quran.downloadCenterView.translationIncomplete', {
+          completed: err.completed,
+          total: err.total,
+        }));
+      } else if (err instanceof DOMException && err.name === 'AbortError') {
+        toast.info(t('quran.downloadCenterView.downloadCancelled'));
+      } else {
+        toast.error(t('quran.downloadCenterView.downloadFailed'));
+      }
+    }
+  }, [refreshTranslationCache, t]);
 
   // ── Download full audio handler ─────────────────────────────────
   const handleDownloadFullAudio = useCallback(async () => {
     audioAbortRef.current?.abort();
     const controller = new AbortController();
     audioAbortRef.current = controller;
-    await downloadFullQuranAudio(quranSettings.selectedReciter, (p) => setAudioProgress(p), controller.signal);
-    await refreshAudioCache();
-    toast.success('Audio downloaded!');
-  }, [quranSettings.selectedReciter, refreshAudioCache]);
+    try {
+      await downloadFullQuranAudio(quranSettings.selectedReciter, (p) => setAudioProgress(p), controller.signal);
+      await refreshAudioCache();
+      toast.success(t('quran.downloadCenterView.fullQuranDownloaded'));
+    } catch (err: unknown) {
+      if (err instanceof DownloadIncompleteError) {
+        await refreshAudioCache();
+        toast.error(t('quran.downloadCenterView.audioSourceIncomplete', { cached: err.completed }));
+      } else if (err instanceof DOMException && err.name === 'AbortError') {
+        toast.info(t('quran.downloadCenterView.audioDownloadCancelled'));
+      } else {
+        toast.error(t('quran.downloadCenterView.audioDownloadFailed'));
+      }
+    }
+  }, [quranSettings.selectedReciter, refreshAudioCache, t]);
 
   // ── Sub-components (inline to avoid separate file imports) ───────
   const TranslationsDownloadList = () => (

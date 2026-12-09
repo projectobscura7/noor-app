@@ -29,7 +29,7 @@ export default function SurahList() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'Meccan' | 'Medinan'>('all');
   const [infoSurah, setInfoSurah] = useState<number | null>(null);
-  const { setCurrentSurah, setCurrentView, lastReadSurah, lastReadAyah, setSidebarOpen, readVerses, setCurrentSurahData, setTranslationData, settings } = useQuranStore();
+  const { setCurrentSurah, setCurrentView, lastReadSurah, lastReadAyah, setSidebarOpen, readVerses, settings } = useQuranStore();
   const queryClient = useQueryClient();
   const translationIds = useMemo(
     () => resolveTranslationIds(settings.selectedTranslations),
@@ -64,11 +64,9 @@ export default function SurahList() {
   const handleSurahClick = useCallback((num: number) => {
     prefetchSurahData(queryClient, num, translationIds);
     setCurrentSurah(num);
-    setCurrentSurahData(null);
-    setTranslationData(null);
     setCurrentView('reader');
     setSidebarOpen(false);
-  }, [queryClient, translationIds, setCurrentSurah, setCurrentSurahData, setTranslationData, setCurrentView, setSidebarOpen]);
+  }, [queryClient, translationIds, setCurrentSurah, setCurrentView, setSidebarOpen]);
 
   // Calculate reading progress
   const totalAyahs = 6236;
