@@ -1,9 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/api-helpers';
 import { db, isDbAvailable } from '@/lib/db';
+import { isEmailConfigured } from '@/lib/email-shared';
+import { isResendTestingSender } from '@/lib/email-config';
 
 // D6: aggregate counts are fast; 30s is ample
 export const maxDuration = 30;
+
+/** Non-sensitive email health for the admin dashboard. */
+function emailStatus(): { emailConfigured: boolean; emailTestingSender: boolean } {
+  return {
+    emailConfigured: isEmailConfigured(),
+    emailTestingSender: isResendTestingSender(process.env.EMAIL_FROM),
+  };
+}
+
+function systemInfo(dbAvailable: boolean) {
+  return {
+    appVersion: '1.0.0',
+    framework: 'Next.js 16',
+    database: dbAvailable ? 'PostgreSQL (Prisma)' : 'Vercel Serverless (no DB)',
+    dbAvailable,
+    ...emailStatus(),
+  };
+}
 
 const FALLBACK_STATS = {
   contentCount: 0,
@@ -12,12 +32,7 @@ const FALLBACK_STATS = {
   sections: 6,
   features: 8,
   recentActivity: [] as { id: string; action: string; target: string; timestamp: string }[],
-  systemInfo: {
-    appVersion: '1.0.0',
-    framework: 'Next.js 16',
-    database: 'Vercel Serverless (no DB)',
-    dbAvailable: false,
-  },
+  systemInfo: systemInfo(false),
 };
 
 export async function GET(request: NextRequest) {
@@ -50,12 +65,7 @@ export async function GET(request: NextRequest) {
         target: c.key.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
         timestamp: c.updatedAt,
       })),
-      systemInfo: {
-        appVersion: '1.0.0',
-        framework: 'Next.js 15',
-        database: 'PostgreSQL (Prisma)',
-        dbAvailable: true,
-      },
+      systemInfo: systemInfo(true),
     });
   } catch {
     return NextResponse.json(FALLBACK_STATS);

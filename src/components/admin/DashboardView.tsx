@@ -53,6 +53,8 @@ interface StatsData {
     framework: string;
     database: string;
     dbAvailable: boolean;
+    emailConfigured?: boolean;
+    emailTestingSender?: boolean;
   };
 }
 
@@ -268,6 +270,26 @@ export default function DashboardView() {
           <CardContent className="p-4">
             <p className="text-sm text-amber-700 dark:text-amber-400">
               Running in read-only mode — the database is not available on this deployment. Content editing and media uploads require a server with persistent storage.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {stats.systemInfo?.emailConfigured === false && (
+        <Card className="border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30">
+          <CardContent className="p-4">
+            <p className="text-sm text-red-700 dark:text-red-400">
+              Email delivery is not configured. Signup verification and password-reset emails will fail. Set RESEND_API_KEY and EMAIL_FROM.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {stats.systemInfo?.emailTestingSender && (
+        <Card className="border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30">
+          <CardContent className="p-4">
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              Email is using Resend&apos;s testing sender — only the Resend account owner can receive mail. Verify a domain at resend.com/domains and use an address on that domain.
             </p>
           </CardContent>
         </Card>

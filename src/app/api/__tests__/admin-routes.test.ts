@@ -127,6 +127,8 @@ describe('admin routes with a valid token', () => {
     const body = await res.json();
     expect(body.contentCount).toBe(0);
     expect(body.systemInfo.dbAvailable).toBe(true);
+    expect(typeof body.systemInfo.emailConfigured).toBe('boolean');
+    expect(typeof body.systemInfo.emailTestingSender).toBe('boolean');
   });
 
   it('GET/PUT /api/admin/settings read defaults and persist updates', async () => {
