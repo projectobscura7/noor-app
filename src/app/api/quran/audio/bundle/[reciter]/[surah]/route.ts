@@ -13,6 +13,7 @@ import {
 } from '@/lib/audio-upstreams';
 import { createLogger } from '@/lib/logger';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { createSemaphore } from '@/lib/upstream-semaphore';
 
 const log = createLogger('quran/audio/bundle');
 
@@ -25,12 +26,25 @@ export const maxDuration = 60;
 // Content-Length are buffered, so a bounded worker count still matters.
 const FETCH_CONCURRENCY = 12;
 const FETCH_TIMEOUT_MS = 10000;
+/**
+ * Process-wide ceiling on upstream streams that are open or queued for a
+ * write, shared by every live bundle. Rate limiting is per IP, so without
+ * this a burst of bundles from many clients could multiply the per-request
+ * worker cap by the number of requests and exhaust upstream connections /
+ * memory. An ayah that cannot get a slot in time is skipped, which the
+ * client already handles by falling back to per-ayah downloads.
+ */
+const UPSTREAM_SLOT_LIMIT = 24;
+const UPSTREAM_SLOT_WAIT_MS = 10000;
 /** Refuse absurd upstream sizes instead of buffering them. */
 const MAX_AYAH_BYTES = 16 * 1024 * 1024;
 /** A single frame must not hold the write lock longer than this. */
 const FRAME_TIMEOUT_MS = 15000;
 /** If this many ayahs fail before any succeeds, assume the upstream is down. */
 const FAILURE_CIRCUIT_THRESHOLD = 20;
+
+/** Shared across every request handled by this server process. */
+const upstreamSlots = createSemaphore(UPSTREAM_SLOT_LIMIT);
 
 /**
  * Wire format (little-endian), streamed:
@@ -267,21 +281,49 @@ export async function GET(
           const urls = getAudioUpstreamUrls(reciter, absoluteAyah, qualityOverride, {
             archiveBase,
           });
-          const source = await openAyahAudio(urls, abort.signal);
 
-          if (abort.signal.aborted) return;
-          if (!source) {
+          // Wait for a process-wide slot before opening another upstream
+          // stream. The wait is abortable (client gone, circuit opened) and
+          // bounded, so one slow bundle cannot starve the others for long.
+          const waitController = new AbortController();
+          const waitTimeout = setTimeout(
+            () => waitController.abort(),
+            UPSTREAM_SLOT_WAIT_MS
+          );
+          let release: (() => void) | null = null;
+          try {
+            release = await upstreamSlots.acquire(
+              AbortSignal.any([abort.signal, waitController.signal])
+            );
+          } catch {
+            if (abort.signal.aborted) return;
+            // Timed out waiting for a slot: skip this ayah; the client
+            // downloads it individually from the per-ayah route.
             failed++;
-            if (completed === 0 && failed >= FAILURE_CIRCUIT_THRESHOLD) {
-              circuitOpen = true;
-              abort.abort();
-              return;
-            }
             continue;
+          } finally {
+            clearTimeout(waitTimeout);
           }
 
-          await writeFrame(source, ayahInSurah);
-          completed++;
+          try {
+            const source = await openAyahAudio(urls, abort.signal);
+
+            if (abort.signal.aborted) return;
+            if (!source) {
+              failed++;
+              if (completed === 0 && failed >= FAILURE_CIRCUIT_THRESHOLD) {
+                circuitOpen = true;
+                abort.abort();
+                return;
+              }
+              continue;
+            }
+
+            await writeFrame(source, ayahInSurah);
+            completed++;
+          } finally {
+            release();
+          }
         }
       };
 

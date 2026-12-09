@@ -190,7 +190,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | SEC-14 | Safe dependency refresh: cross-spawn ≥ 7.1.2, glob/minimatch in-range fixes; evaluate `effect` override | `package.json`, lockfile | `npm audit` dev tree clean or documented exceptions; `prisma generate` + CI pass | ✅ Done — `effect@3.22.1` override; audit clean |
 | SEC-01 | Validate every `callbackUrl`/redirect sink through one helper | auth forms | Unit tests cover absolute/protocol-relative/backslash payloads | ✅ Done |
 | SEC-02/03 | Close account pre-hijacking; fix OAuth session identity | register route, auth callbacks | Regression test proves the stored hash is replaced and `user.id` stays the DB id | ✅ Done |
-| SEC-04/09 | Rate-limit heavy public endpoints; reduce audio-bundle concurrency | audio, ZIP, prayer-times, search | 429 under load; peak memory bounded | ✅ Mitigated |
+| SEC-04/09 | Rate-limit heavy public endpoints; reduce audio-bundle concurrency | audio, ZIP, prayer-times, search | 429 under load; peak memory bounded | ✅ Done — per-IP limits plus a process-wide upstream semaphore |
 | SEC-06/07 | CI secret scoping + pinned actions; analytics token/PII hygiene | workflows, analytics | Secrets only in deploy/build steps; no tokens/PII in analytics | ✅ Done |
 | SEC-08 | Escape user names in transactional email templates | `email.ts` | HTML injection payload renders as text | ✅ Done |
 | SEC-10 | Per-bucket rate-limit cleanup | `rate-limit.ts` | Mixed-window regression test passes | ✅ Done |
@@ -294,7 +294,7 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 | SEC-01 | High | Credentials login followed an unvalidated `callbackUrl` (open redirect) | `LoginForm.tsx:55` | **Fixed** — `src/lib/safe-redirect.ts` + 6 tests |
 | SEC-02 | High | Account pre-hijacking: attacker pre-registers the victim's email; victim's later registration/Google login left the attacker's password valid | `register/route.ts:52-92`, `auth.ts:151-165` | **Fixed** — re-registration replaces the hash atomically; OAuth link clears an unverified password; no id/name echo; regression test |
 | SEC-03 | High | Returning OAuth users received the provider id (Google `sub`) as `session.user.id`; user-scoped APIs broke from the second login | `auth.ts:151-173`, `:200` | **Fixed** — `user.id = existingUser.id` |
-| SEC-04 | High | Audio-bundle endpoint buffered whole surahs with 40 upstream workers and no rate limit (remote OOM/bandwidth DoS) | `audio/bundle/.../route.ts:21,37-57` | **Mitigated** — 5/min/IP, concurrency 40→12; stream frames + global semaphore remain |
+| SEC-04 | High | Audio-bundle endpoint buffered whole surahs with 40 upstream workers and no rate limit (remote OOM/bandwidth DoS) | `audio/bundle/.../route.ts` | **Fixed** — 10/min/IP, 12 workers per request, streamed frames, and a process-wide 24-slot upstream semaphore with an abortable 10s wait; tests cover FIFO/abort/idempotent release |
 | SEC-05 | High | SQLite blobs containing a scrypt password hash + emails remain reachable in git history (private repo confirmed) | 4 `prisma/prisma/dev.db` blobs | **Open — needs approval**; purge + rotate |
 | SEC-06 | Medium | CI exposed every production secret to all jobs and used mutable action tags | `.github/workflows/ci.yml:9-24,151,178` | **Fixed** — workflow env removed; test DB job-level, Sentry build-step-only, Vercel tokens deploy-only; all actions SHA-pinned; `contents: read`; timeouts; committed `.env`/`*.db` guard |
 | SEC-07 | Medium | Analytics page-views sent reset/verify tokens (in URLs) and identify email/name to third parties; admin "disabled" toggle ignored | `analytics-provider.tsx:10-25`, `analytics.ts:37-94` | **Fixed** — query strings stripped, auth/account/admin paths skipped in all locales, auto-pageviews disabled, id-only identify, server-side `analytics_enabled` gate (default off); tests added |
@@ -1103,6 +1103,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Corrected the `build:clean` description (it refuses while :3000 is occupied rather than stopping the dev server).
 - Removed the fixed `quran/surah/[id]` validation quirk and documented Resend testing-mode detection; updated the admin auth API row (GET session probe + POST login) and the eight-section admin registry.
 - **Verification:** docs-only change; lint/typecheck/tests remain green; CI validates the build and asset freshness.
+
+### 2026-12-09 — Audio-bundle global upstream semaphore (SEC-04)
+
+- Closed the last non-deferred security mitigation: each bundle already capped its own upstream workers at 12, but rate limiting is per IP, so concurrent bundles multiplied upstream connections/body buffers without bound.
+- New `src/lib/upstream-semaphore.ts`: a FIFO, abort-aware, idempotent-release counting semaphore. The bundle route now acquires a process-wide slot before opening each upstream stream and holds it until the frame is written; the wait is abortable (client gone / circuit open) and bounded at 10 s, after which the ayah is skipped and the client falls back to the per-ayah route.
+- Tests cover immediate grants up to the limit, FIFO hand-off, queued-abort cleanup (no slot leak), already-aborted acquisition and repeated release; the existing frame-streaming tests still pass.
+- **Verification:** pending full suite/build in CI.
 
 ---
 
