@@ -6,7 +6,9 @@
  * - Email verification required before login (credentials + OAuth).
  * - Password reset flow.
  * - PrismaAdapter for session persistence (account linking).
- * - Stateless JWT sessions with 30-day maxAge (rememberMe) / 7-day default.
+ * - Stateless JWT sessions with a 30-day ceiling. The per-login lifetime is
+ *   enforced by the DB `UserSession.expiresAt` (7 days by default, 30 days for
+ *   "remember me"), which the jwt callback checks on every session read.
  * - `session.user.id` exposed via jwt/session callbacks — used by API routes
  *   to scope all user data (bookmarks, progress, prayer log, dhikr).
  *
@@ -36,7 +38,11 @@ export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
   session: {
     strategy: 'jwt',
-    maxAge: 7 * 24 * 60 * 60, // 7 days (v4 derives cookie expiry from this static value)
+    // Upper bound for "remember me" sessions. The JWT used to expire after 7
+    // days for every login, which silently cut rememberMe sessions short. The
+    // DB UserSession row (7 days without rememberMe, 30 with) is the source of
+    // truth: the jwt callback returns null once it expires or is revoked.
+    maxAge: 30 * 24 * 60 * 60,
   },
   pages: {
     signIn: '/login',

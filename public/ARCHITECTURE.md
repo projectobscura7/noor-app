@@ -154,8 +154,8 @@ Enums: `PostStatus` (DRAFT/PUBLISHED/ARCHIVED), `FeedbackType` (BUG/FEATURE/RATI
 
 ### 6.1 User sessions
 
-- NextAuth v4 with **stateless JWT** and a static 7-day cookie `maxAge`. `PrismaAdapter` is not used: the schema has no NextAuth Account/Session models, and account linking is manual.
-- Credentials login creates a DB `UserSession` and embeds its id in the JWT as `sessionId`. DB expiry is 30 days with "remember me", otherwise 7 days; the JWT cookie itself always expires in 7 days, so `rememberMe` only lengthens the DB row.
+- NextAuth v4 with **stateless JWT** and a 30-day cookie `maxAge` ceiling. `PrismaAdapter` is not used: the schema has no NextAuth Account/Session models, and account linking is manual.
+- Credentials login creates a DB `UserSession` and embeds its id in the JWT as `sessionId`. The DB row expires after 7 days by default and 30 days with "remember me"; the JWT ceiling is 30 days, so the row is authoritative and non-remember sessions are terminated at 7 days by the `jwt` callback.
 - Every `jwt` callback looks up the `UserSession` row, throttled to once per 60s per session. A missing, revoked, or expired row returns `null` and destroys the cookie; DB errors **fail open**. The `session` callback exposes `user.id` and `currentSessionId`, which API routes use to scope data.
 - Helpers in `src/lib/session-utils.ts`: `revokeUserSession` (ownership-checked), `revokeAllUserSessions` (optional exception; used after password reset), `validateSessionToken` (updates `lastActive`), and `cleanupExpiredSessions`.
 - Passwords: Node async scrypt, N=16384, keylen 64, 16-byte salt, stored as `scrypt$<saltHex>$<hashHex>`, compared with `timingSafeEqual`; a precomputed dummy hash equalizes login timing for unknown accounts.
@@ -376,7 +376,7 @@ Required (uncommented) in `.env.example`: `DATABASE_URL` (PostgreSQL), `ADMIN_PA
 7. **Admin sessions are cookies.** Login sets `noor_admin_session` (HttpOnly, SameSite=Strict, 8h). JavaScript must not expect a token; API clients and tests may use the Bearer form. Rotate `ADMIN_TOKEN_VERSION` to revoke all sessions.
 8. **Service-worker caching is deliberately narrow.** `/sw.js` revalidates (Caddy + Vercel agree) and user-data APIs are network-only; any new public catalog route must be added to `CACHEABLE_API_PATHS` in `public/sw.js`, and per-user routes must never be.
 9. **Anonymous ownership is device-scoped.** Bookmark/collection/progress/prayer-log/dhikr rows written before the `anonymousId` migration have `anonymousId = NULL` and are no longer visible to any visitor (they were previously shared by everyone). The signed `noor_anon` cookie is the identity; `ANON_ID_SECRET` is optional (derived from `NEXTAUTH_SECRET` when unset).
-10. **JWT versus rememberMe.** The cookie is statically 7 days; `rememberMe` only extends the DB `UserSession` row to 30 days. A user who chose "remember me" is still signed out by the cookie after 7 days.
+10. **JWT versus rememberMe (fixed).** The JWT ceiling is 30 days; the DB `UserSession` row is authoritative (7 days by default, 30 with `rememberMe`) and the `jwt` callback destroys the session when the row expires or is revoked.
 11. **Route-level inconsistencies.** `/api/auth/reset-password/validate` has no `maxDuration`; `/api/quran/surah/[id]` lacks the numeric `id` validation its siblings have; cache-header style varies across public catalogs.
 12. **Prayer dates use two formats.** The client and cache key use `YYYY-MM-DD`; Aladhan's path expects `DD-MM-YYYY`, so `/api/prayer-times` converts before the upstream call (passing ISO through returns 2021 timings). The client also sends the date explicitly and keys its cache by location-local day (v3).
 13. **Hardcoded JSON-LD rating.** The root layout emits `aggregateRating` 4.8 with 1250 ratings regardless of real data. Update or remove it before claiming it is real.
