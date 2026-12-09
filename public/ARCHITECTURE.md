@@ -243,7 +243,7 @@ These use `getSessionUserId()` and `resolveDataOwner()`: signed-in rows use `use
 
 | Route | Methods | Validation | Limits and caching |
 |---|---|---|---|
-| `/api/admin/auth` | POST | Manual typeof check | 5/min/IP; sets an 8h HttpOnly session cookie; the only unauthenticated admin path |
+| `/api/admin/auth` | GET, POST | Manual typeof check (POST) | GET: no-store `{ authenticated }` session probe; POST: 5/min/IP, sets an 8h HttpOnly session cookie; the only unauthenticated admin path |
 | `/api/admin/users` | GET, PATCH, DELETE | zod `.strict` whitelist excluding passwordHash/provider/2FA secret | 60/min PATCH, 30/min DELETE |
 | `/api/admin/jobs` | GET, POST, DELETE | zod enum + `superRefine` bounds (warm-cache <=20 URLs, send-email <=254) | 30/min per action |
 | `/api/admin/analytics/summary`, `/api/admin/stats` | GET | none beyond auth | Analytics aggregates labeled `source: 'limited'`; stats fall back to static data on DB outage |
@@ -310,8 +310,8 @@ These use `getSessionUserId()` and `resolveDataOwner()`: signed-in rows use `use
 ### 8.4 Account and admin
 
 - Account (`src/app/(app)/account`) is server-rendered with `force-dynamic` + `getServerSession`; the client seeds from `initialSession` and uses query-param tabs (`?tab=`) rendered as a plain `<nav>`, not Radix Tabs. **Profile** shows identity badges, stat cards, an editable name (email disabled) and Connected Accounts; save PATCHes `/api/auth/user` then calls `session.update({name})`. **Preferences** has light/dark/system buttons, a language select hardcoded to en/ru/ar, and notification toggles. **Security** has change-password (only when `hasPassword`), a `SessionManagerCard` that lists/revokes sessions, and a delete-account danger zone. Account strings are hardcoded English, not next-intl.
-- Admin (`src/app/[locale]/admin`) registers seven sections: `dashboard`, `content`, `media`, `books`, `users`, `settings`, `preview`. `preview` has `component: null` and shows a placeholder with an Open Site button; the sidebar mirrors the registry with an active emerald highlight. All six real views are code-split with `next/dynamic { ssr: false }`; `AdminPanel` creates one `QueryClient` per mount and animates section changes with `AnimatePresence`. `AdminSidebar` renders the desktop `<aside>` only; its mobile `Sheet` uses the same content inline, so there is no nested fixed overlay or duplicate navigation surface.
-- Admin auth state persists only as a boolean in `useAdminStore` (localStorage `noor-admin-auth`, version 1); login POSTs `/api/admin/auth`, which sets the HttpOnly `noor_admin_session` cookie, and logout POSTs `/api/admin/auth/logout`. No admin token is stored in JavaScript. A 401 from any admin view clears the state.
+- Admin (`src/app/[locale]/admin`) registers eight sections: `dashboard`, `media`, `books`, `dhikr`, `users`, `jobs`, `settings`, `preview`. `preview` has `component: null` and shows a placeholder with an Open Site button; the sidebar mirrors the registry with an active emerald highlight. All seven real views are code-split with `next/dynamic { ssr: false }`; `AdminPanel` creates one `QueryClient` per mount and animates section changes with `AnimatePresence`. `AdminSidebar` renders the desktop `<aside>` only; its mobile `Sheet` uses the same content inline, so there is no nested fixed overlay or duplicate navigation surface.
+- Admin auth state persists only as a boolean in `useAdminStore` (localStorage `noor-admin-auth`, version 1); login POSTs `/api/admin/auth`, which sets the HttpOnly `noor_admin_session` cookie, and logout POSTs `/api/admin/auth/logout`. No admin token is stored in JavaScript. On mount the panel probes `GET /api/admin/auth` to reconcile that flag with the cookie (8h TTL or `ADMIN_TOKEN_VERSION` rotation), and any 401 from an admin view also clears the state and returns to the login screen.
 
 ### 8.5 State
 

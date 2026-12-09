@@ -1097,6 +1097,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Tests cover the probe (anonymous, authenticated, `no-store`) and an E2E case that seeds a stale local flag with no cookie, asserting the flag clears and the login form renders.
 - **Verification:** 1143 unit tests; coverage 84.46/79.00/82.53/86.84 (floors 78/73/73/80); lint/typecheck 0; build `GAtEq6OLWcvRiOLVpPzHn`; Playwright **66/66**.
 
+### 2026-12-09 — Documentation drift refresh
+
+- README/architecture now match the installed stack: Next.js 16.5.0 (`next ^16.4.5`), React 19.3.1, next-intl 4.16.3, 69 API routes, service worker `noor-v1.7.0`, and a current test-count phrasing.
+- Corrected the `build:clean` description (it refuses while :3000 is occupied rather than stopping the dev server).
+- Removed the fixed `quran/surah/[id]` validation quirk and documented Resend testing-mode detection; updated the admin auth API row (GET session probe + POST login) and the eight-section admin registry.
+- **Verification:** docs-only change; lint/typecheck/tests remain green; CI validates the build and asset freshness.
+
 ---
 
 ## 11. Metrics and review cadence
