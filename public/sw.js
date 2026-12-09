@@ -15,7 +15,7 @@
  *                        survives version bumps)
  */
 
-const SW_VERSION = "noor-v1.7.0";
+const SW_VERSION = "noor-v1.8.0";
 const APP_SHELL_CACHE = `${SW_VERSION}-app-shell`;
 const QURAN_TEXT_CACHE = `${SW_VERSION}-quran-text`;
 const QURAN_AUDIO_CACHE = `${SW_VERSION}-quran-audio`;
@@ -91,6 +91,60 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "PURGE_USER_CACHES") {
     event.waitUntil(purgeUserCaches());
   }
+});
+
+// ── Web Push prayer reminders ──────────────────────────────────────
+// The server sends JSON { title, body, url, tag }. A malformed payload still
+// produces a generic notification instead of a push event error.
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "Noor",
+    body: "",
+    url: "/en/prayer-times",
+    tag: "noor-prayer",
+  };
+  try {
+    if (event.data) payload = { ...payload, ...event.data.json() };
+  } catch {
+    /* keep the defaults */
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: payload.tag,
+      data: { url: payload.url },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target =
+    (event.notification.data && event.notification.data.url) || "/en/prayer-times";
+
+  event.waitUntil(
+    (async () => {
+      const url = new URL(target, self.location.origin);
+      if (url.origin !== self.location.origin) return;
+
+      const windows = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      const exact = windows.find((client) => client.url === url.href);
+      if (exact && "focus" in exact) return exact.focus();
+
+      const focused = windows.find((client) => client.focused);
+      if (focused && "navigate" in focused) {
+        await focused.navigate(url.href);
+        return focused.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(url.href);
+    })()
+  );
 });
 
 /** Remove cached API responses and user-specific pages (logout / account delete). */

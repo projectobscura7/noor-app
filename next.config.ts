@@ -71,6 +71,10 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/config.ts');
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  /* web-push is a Node-only CommonJS package (and pulls Node built-ins). Keep
+     it out of every bundle so Turbopack does not statically analyze its
+     exports; Node route handlers and the job queue require it at runtime. */
+  serverExternalPackages: ["web-push"],
   /* D6: never advertise the framework; gzip/brotli compression for responses
      that are not already compressed upstream (audio/PDF pass through as-is) */
   poweredByHeader: false,

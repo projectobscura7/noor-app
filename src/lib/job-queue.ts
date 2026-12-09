@@ -331,6 +331,12 @@ export async function initializeJobHandlers(queue: JobQueue) {
     await cleanupExpiredSessions();
   });
 
+  // Web Push prayer reminders (no-op when VAPID is not configured)
+  queue.register('push-dispatch', async () => {
+    const { dispatchDuePushReminders } = await import('./push-dispatch');
+    await dispatchDuePushReminders();
+  });
+
   // Analytics flush
   queue.register('flush-analytics', async (payload: { events: unknown[] }) => {
     const { flushAnalytics } = await import('./analytics');

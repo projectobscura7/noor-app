@@ -1,0 +1,183 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  pushConfigured: vi.fn(() => true),
+  sendPushNotification: vi.fn(
+    async (
+      _subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
+      _payload: string
+    ): Promise<'sent' | 'gone' | 'failed'> => 'sent'
+  ),
+  planPushReminders: vi.fn(),
+  findMany: vi.fn(async () => [] as unknown[]),
+  update: vi.fn(async (_args: { where: { id: string }; data: unknown }) => ({})),
+  deleteMany: vi.fn(async () => ({ count: 1 })),
+}));
+
+vi.mock('@/lib/push-config', () => ({
+  pushConfigured: mocks.pushConfigured,
+}));
+
+vi.mock('@/lib/push-transport', () => ({
+  sendPushNotification: mocks.sendPushNotification,
+}));
+
+vi.mock('@/lib/push-scheduler', () => ({
+  planPushReminders: mocks.planPushReminders,
+}));
+
+vi.mock('@/lib/db', () => ({
+  db: {
+    pushSubscription: {
+      findMany: mocks.findMany,
+      update: mocks.update,
+      deleteMany: mocks.deleteMany,
+    },
+  },
+}));
+
+import { dispatchDuePushReminders } from '@/lib/push-dispatch';
+
+function subscriptionRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'sub-1',
+    endpoint: 'https://push.example.test/abc',
+    p256dh: 'p256dh-key',
+    auth: 'auth-key',
+    timezone: 'UTC',
+    latitude: 41.7,
+    longitude: 44.8,
+    methodId: 'mwl',
+    asrMethod: "Shafi'i",
+    quietStart: 22,
+    quietEnd: 6,
+    reminders: ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'],
+    locale: 'en',
+    lastSentDate: null as string | null,
+    sentToday: [] as string[],
+    ...overrides,
+  };
+}
+
+const DUE_PLAN = { dateKey: '2026-12-09', send: ['fajr'], quiet: [] };
+
+beforeEach(() => {
+  mocks.pushConfigured.mockReturnValue(true);
+  mocks.sendPushNotification.mockResolvedValue('sent');
+  mocks.planPushReminders.mockReturnValue(DUE_PLAN);
+  mocks.findMany.mockResolvedValue([subscriptionRow()]);
+  mocks.update.mockClear();
+  mocks.deleteMany.mockClear();
+});
+
+describe('dispatchDuePushReminders', () => {
+  it('is a no-op when VAPID is not configured', async () => {
+    mocks.pushConfigured.mockReturnValue(false);
+
+    const result = await dispatchDuePushReminders(new Date('2026-12-09T05:00:00Z'));
+
+    expect(result).toMatchObject({ configured: false, scanned: 0, sent: 0 });
+    expect(mocks.findMany).not.toHaveBeenCalled();
+  });
+
+  it('sends a due prayer and records it as handled', async () => {
+    const result = await dispatchDuePushReminders(new Date('2026-12-09T05:00:00Z'));
+
+    expect(result).toMatchObject({ configured: true, scanned: 1, sent: 1, failed: 0 });
+    expect(mocks.sendPushNotification).toHaveBeenCalledTimes(1);
+
+    const [subscription, payload] = mocks.sendPushNotification.mock.calls[0];
+    expect(subscription).toEqual({
+      endpoint: 'https://push.example.test/abc',
+      keys: { p256dh: 'p256dh-key', auth: 'auth-key' },
+    });
+    expect(JSON.parse(payload as string)).toEqual({
+      title: 'Noor · Fajr',
+      body: "It's time for Fajr prayer.",
+      url: '/en/prayer-times',
+      tag: 'prayer-2026-12-09-fajr',
+    });
+
+    expect(mocks.update).toHaveBeenCalledWith({
+      where: { id: 'sub-1' },
+      data: { lastSentDate: '2026-12-09', sentToday: ['fajr'] },
+    });
+  });
+
+  it('marks quiet-hour prayers as handled without sending', async () => {
+    mocks.planPushReminders.mockReturnValue({
+      dateKey: '2026-12-09',
+      send: [],
+      quiet: ['fajr'],
+    });
+
+    const result = await dispatchDuePushReminders(new Date('2026-12-09T05:00:00Z'));
+
+    expect(result).toMatchObject({ sent: 0, skipped: 1 });
+    expect(mocks.sendPushNotification).not.toHaveBeenCalled();
+    expect(mocks.update).toHaveBeenCalledWith({
+      where: { id: 'sub-1' },
+      data: { lastSentDate: '2026-12-09', sentToday: ['fajr'] },
+    });
+  });
+
+  it('resets the handled set on a new local day even with nothing due', async () => {
+    mocks.planPushReminders.mockReturnValue({ dateKey: '2026-12-09', send: [], quiet: [] });
+    mocks.findMany.mockResolvedValue([
+      subscriptionRow({ lastSentDate: '2026-12-08', sentToday: ['isha'] }),
+    ]);
+
+    await dispatchDuePushReminders(new Date('2026-12-09T05:00:00Z'));
+
+    expect(mocks.update).toHaveBeenCalledWith({
+      where: { id: 'sub-1' },
+      data: { lastSentDate: '2026-12-09', sentToday: [] },
+    });
+  });
+
+  it('prunes a subscription the push service reports as gone', async () => {
+    mocks.sendPushNotification.mockResolvedValue('gone');
+
+    const result = await dispatchDuePushReminders(new Date('2026-12-09T05:00:00Z'));
+
+    expect(result).toMatchObject({ removed: 1, sent: 0 });
+    expect(mocks.deleteMany).toHaveBeenCalledWith({ where: { id: 'sub-1' } });
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('leaves a failed send unmarked so the next run retries', async () => {
+    mocks.sendPushNotification.mockResolvedValue('failed');
+
+    const result = await dispatchDuePushReminders(new Date('2026-12-09T05:00:00Z'));
+
+    expect(result).toMatchObject({ failed: 1, sent: 0 });
+    // The date may still be recorded, but the failed prayer is not marked as
+    // handled, so the next run inside the window retries it.
+    const update = mocks.update.mock.calls[0]?.[0] as
+      | { data?: { sentToday?: string[] } }
+      | undefined;
+    expect(update?.data?.sentToday ?? []).not.toContain('fajr');
+  });
+
+  it('skips subscriptions with an invalid timezone', async () => {
+    mocks.planPushReminders.mockReturnValue({ dateKey: null, send: [], quiet: [] });
+
+    const result = await dispatchDuePushReminders(new Date('2026-12-09T05:00:00Z'));
+
+    expect(result.scanned).toBe(1);
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('uses the localized copy for the subscription locale', async () => {
+    mocks.findMany.mockResolvedValue([subscriptionRow({ locale: 'ru' })]);
+
+    await dispatchDuePushReminders(new Date('2026-12-09T05:00:00Z'));
+
+    const payload = JSON.parse(mocks.sendPushNotification.mock.calls[0][1] as string);
+    expect(payload).toMatchObject({
+      title: 'Noor · Фаджр',
+      body: 'Время молитвы Фаджр.',
+      url: '/ru/prayer-times',
+    });
+  });
+});
