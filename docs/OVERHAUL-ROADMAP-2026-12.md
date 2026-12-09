@@ -1189,6 +1189,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Fourteen new keys in all five app locales; the app-shell locale is sent to the server for notification copy.
 - **Verification:** 1244 unit tests (106 files); lint/typecheck 0; webpack build `qQmRuvEWY9sUHxP81VBF2` (CI validates the Turbopack build on Linux); bundle 4446 KiB / 4688 KiB; Playwright 68/68.
 
+### 2026-12-09 — Quran search: repair the upstream contract
+
+- Verified live that alquran.cloud no longer serves per-edition search (`/search/{q}/{edition}` returns 404 for every query), so every verse search in the app failed with a 502 even for common words.
+- The route now calls the global `/search/{q}` endpoint and selects the edition the reader uses: `en.sahih` first for English (then other well-known translations), `quran-simple` for Arabic with a Quran-text fallback. Arabic tafsir matches (the global response mixes in `ar.qurtubi`, `ar.baghawi`, …) are excluded, duplicate verses are collapsed by surah/ayah, and results are sorted by verse.
+- `data.count` is now the filtered verse count instead of the edition-duplicated upstream count; an upstream 404 means "no results" (cached as an empty 200), while real upstream errors still map to 502.
+- Live checks: `mercy` → 143 `en.sahih` verses; `الرحمن` → 167 `quran-simple` verses starting at 1:1; a nonsense query → 200 with 0 results.
+- **Verification:** 1247 unit tests (106 files); lint/typecheck 0; webpack build `pwIoKyFbk3r2RXXrVn5hv` (CI validates the Turbopack build); bundle 4446 KiB / 4688 KiB; Playwright 68/68.
+
 ---
 
 ## 11. Metrics and review cadence
