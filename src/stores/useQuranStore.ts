@@ -93,6 +93,8 @@ interface QuranState {
   startReadingPlan: (planDays: number) => void;
   completeReadingPlanDay: (day: number) => void;
   endReadingPlan: () => void;
+  /** Replace the whole plan (account sync pull). */
+  setReadingPlan: (plan: ActiveReadingPlan | null) => void;
 
   // Tafsir
   downloadedTafsir: string[];
@@ -304,10 +306,12 @@ export const useQuranStore = create<QuranState>()(
       readingPlan: null,
       startReadingPlan: (planDays) => {
         if (!Number.isInteger(planDays) || planDays < 1) return;
+        const now = new Date().toISOString();
         set({
           readingPlan: {
             planDays,
-            startedAt: new Date().toISOString(),
+            startedAt: now,
+            updatedAt: now,
             completedDays: [],
           },
         });
@@ -316,6 +320,7 @@ export const useQuranStore = create<QuranState>()(
         const plan = state.readingPlan;
         if (
           !plan ||
+          plan.endedAt ||
           !Number.isInteger(day) ||
           day < 1 ||
           day > plan.planDays ||
@@ -327,10 +332,19 @@ export const useQuranStore = create<QuranState>()(
           readingPlan: {
             ...plan,
             completedDays: [...plan.completedDays, day].sort((a, b) => a - b),
+            updatedAt: new Date().toISOString(),
           },
         };
       }),
-      endReadingPlan: () => set({ readingPlan: null }),
+      endReadingPlan: () => set((state) => {
+        const plan = state.readingPlan;
+        if (!plan || plan.endedAt) return {};
+        const now = new Date().toISOString();
+        return {
+          readingPlan: { ...plan, endedAt: now, updatedAt: now },
+        };
+      }),
+      setReadingPlan: (plan) => set({ readingPlan: plan }),
 
       // Tafsir
       downloadedTafsir: [],

@@ -27,8 +27,19 @@ export interface ActiveReadingPlan {
   planDays: number;
   /** ISO timestamp of when the plan was started. */
   startedAt: string;
+  /** Last change (start / day completed / ended); used for cross-device merge. */
+  updatedAt: string;
+  /** Set when the reader ended the plan; synced so every device stops showing it. */
+  endedAt?: string;
   /** 1-based day numbers the reader marked complete. */
   completedDays: number[];
+}
+
+/** True while a plan is active (exists and was not ended). */
+export function isPlanActive(
+  plan: ActiveReadingPlan | null | undefined
+): plan is ActiveReadingPlan {
+  return Boolean(plan && !plan.endedAt);
 }
 
 export interface ReadingPortion {

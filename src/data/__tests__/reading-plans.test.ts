@@ -70,6 +70,7 @@ describe('nextPlanDay', () => {
   const plan = (completedDays: number[]): ActiveReadingPlan => ({
     planDays: 5,
     startedAt: '2026-12-09T00:00:00.000Z',
+    updatedAt: '2026-12-09T00:00:00.000Z',
     completedDays,
   });
 

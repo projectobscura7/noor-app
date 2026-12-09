@@ -28,6 +28,7 @@ import { getHijriDayOffset, fromLocalDateKey } from '@/lib/calendar';
 import { LOCATION_ERROR_KEYS } from '@/lib/geolocation';
 import {
   READING_PLANS,
+  isPlanActive,
   nextPlanDay,
   portionForDay,
   type ActiveReadingPlan,
@@ -223,11 +224,12 @@ export default function PrayerHome() {
     setCurrentView('quran');
   };
 
-  const planDay = readingPlan ? nextPlanDay(readingPlan) : null;
-  const planPortion = readingPlan && planDay ? portionForDay(readingPlan.planDays, planDay) : null;
+  const activePlan = isPlanActive(readingPlan) ? readingPlan : null;
+  const planDay = activePlan ? nextPlanDay(activePlan) : null;
+  const planPortion = activePlan && planDay ? portionForDay(activePlan.planDays, planDay) : null;
   const planPortionSurah = planPortion ? getSurahByNumber(planPortion.startSurah) : undefined;
-  const planPercent = readingPlan
-    ? Math.round((readingPlan.completedDays.length / readingPlan.planDays) * 100)
+  const planPercent = activePlan
+    ? Math.round((activePlan.completedDays.length / activePlan.planDays) * 100)
     : 0;
 
   if (!hydrated) return <PrayerHomeSkeleton />;
@@ -610,12 +612,12 @@ export default function PrayerHome() {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-foreground">{t('home.readingPlan')}</p>
                     <p className="text-[11px] text-muted-foreground">
-                      {readingPlan
-                        ? t('home.planDay', { day: planDay ?? readingPlan.planDays, total: readingPlan.planDays })
+                      {activePlan
+                        ? t('home.planDay', { day: planDay ?? activePlan.planDays, total: activePlan.planDays })
                         : t('home.planIntro')}
                     </p>
                   </div>
-                  {readingPlan && (
+                  {activePlan && (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -628,7 +630,7 @@ export default function PrayerHome() {
                   )}
                 </div>
 
-                {!readingPlan ? (
+                {!activePlan ? (
                   <div className="flex flex-wrap gap-2">
                     {READING_PLANS.map((plan) => (
                       <Button
