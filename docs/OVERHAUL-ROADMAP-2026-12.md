@@ -1109,7 +1109,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Closed the last non-deferred security mitigation: each bundle already capped its own upstream workers at 12, but rate limiting is per IP, so concurrent bundles multiplied upstream connections/body buffers without bound.
 - New `src/lib/upstream-semaphore.ts`: a FIFO, abort-aware, idempotent-release counting semaphore. The bundle route now acquires a process-wide slot before opening each upstream stream and holds it until the frame is written; the wait is abortable (client gone / circuit open) and bounded at 10 s, after which the ayah is skipped and the client falls back to the per-ayah route.
 - Tests cover immediate grants up to the limit, FIFO hand-off, queued-abort cleanup (no slot leak), already-aborted acquisition and repeated release; the existing frame-streaming tests still pass.
-- **Verification:** pending full suite/build in CI.
+- **Verification:** 1149 unit tests (95 files); lint/typecheck 0; build `DRU9NT-MFPZuJvnDHzqW2`; Playwright 66/66; bundle/asset budgets pass.
+
+### 2026-12-09 — Upload-storage readiness in /api/health
+
+- `src/lib/storage.ts` already exposed `storageInfo()` explicitly for the health probe, but `/api/health` never called it. The probe now reports `storage: { driver, ready }` alongside database, cache and rate-limit state.
+- `ok` remains database-gated on purpose: a blob driver selected without a token makes admin uploads return 503 but does not stop the app from serving, and a release rollback cannot repair the host's environment.
+- Architecture and backend-audit docs updated; the health route tests assert the new field and keep the reconnaissance-free key set.
 
 ---
 

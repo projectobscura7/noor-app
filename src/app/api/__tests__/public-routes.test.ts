@@ -98,6 +98,7 @@ describe('health + disabled routes', () => {
     expect(body.database.ok).toBe(true);
     expect(body.cache.shared).toBe(false); // no Redis in tests
     expect(body.rateLimit).toBe('memory');
+    expect(body.storage).toEqual({ driver: 'local', ready: true });
   });
 
   it('GET /api/setup-script is permanently disabled', async () => {
