@@ -26,7 +26,7 @@ and [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md) (API-by-API security/perf a
 | State      | Zustand stores (`src/stores/`), TanStack Query |
 | Email      | Resend |
 | Observability | Sentry (`src/instrumentation*.ts`) |
-| Tests      | Vitest (1,000+ unit/integration tests; 1025 current, no real DB/network) + Playwright E2E/a11y |
+| Tests      | Vitest (1,100+ unit/integration tests; no real DB/network) + Playwright E2E/a11y |
 | CI         | GitHub Actions (`.github/workflows/ci.yml`) — gitleaks, audits, lint, typecheck, tests+coverage, build, Lighthouse, E2E |
 
 ## Quick start (local)
@@ -74,7 +74,7 @@ OAuth (`GOOGLE_*`/`GITHUB_*`), `UPSTASH_REDIS_REST_URL/TOKEN` (caching + rate li
 |---------|--------------|
 | `npm run dev` | Dev server on :3000 |
 | `npm run build` | Production build (standalone output) |
-| `npm run build:clean` | Stop the dev server, clear `.next`, then build (Windows-safe) |
+| `npm run build:clean` | Refuses while :3000 is occupied, clears `.next`, then builds (Windows-safe) |
 | `npm run start` | Run the standalone production server |
 | `npm run lint` / `lint:fix` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` (has a baseline: `scripts/typecheck-baseline.json` — reduce, never increase) |
