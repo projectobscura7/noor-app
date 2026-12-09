@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ViewType, AppSettings, Bookmark, BookmarkCollection, SurahData } from '@/lib/quran-types';
+import type { ActiveReadingPlan } from '@/data/reading-plans';
 import { normalizeWordByWordLanguage } from '@/lib/word-by-word';
 
 interface QuranState {
@@ -86,6 +87,12 @@ interface QuranState {
   setDailyGoal: (goal: number) => void;
   getTodayReadCount: () => number;
   getDailyGoalProgress: () => { read: number; goal: number; percent: number };
+
+  // Reading plan (local-first; see src/data/reading-plans.ts)
+  readingPlan: ActiveReadingPlan | null;
+  startReadingPlan: (planDays: number) => void;
+  completeReadingPlanDay: (day: number) => void;
+  endReadingPlan: () => void;
 
   // Tafsir
   downloadedTafsir: string[];
@@ -260,6 +267,7 @@ export const useQuranStore = create<QuranState>()(
         isAudioStopped: false,
         audioRepeatCounter: 0,
         pendingScrollAyah: null,
+        readingPlan: null,
       }),
       
       // Settings
@@ -291,6 +299,38 @@ export const useQuranStore = create<QuranState>()(
         const goal = get().dailyGoal;
         return { read, goal, percent: Math.min(100, Math.round((read / goal) * 100)) };
       },
+
+      // Reading plan
+      readingPlan: null,
+      startReadingPlan: (planDays) => {
+        if (!Number.isInteger(planDays) || planDays < 1) return;
+        set({
+          readingPlan: {
+            planDays,
+            startedAt: new Date().toISOString(),
+            completedDays: [],
+          },
+        });
+      },
+      completeReadingPlanDay: (day) => set((state) => {
+        const plan = state.readingPlan;
+        if (
+          !plan ||
+          !Number.isInteger(day) ||
+          day < 1 ||
+          day > plan.planDays ||
+          plan.completedDays.includes(day)
+        ) {
+          return {};
+        }
+        return {
+          readingPlan: {
+            ...plan,
+            completedDays: [...plan.completedDays, day].sort((a, b) => a - b),
+          },
+        };
+      }),
+      endReadingPlan: () => set({ readingPlan: null }),
 
       // Tafsir
       downloadedTafsir: [],
@@ -406,6 +446,7 @@ export const useQuranStore = create<QuranState>()(
         settings: state.settings,
         downloadedTafsir: state.downloadedTafsir,
         downloadedTranslations: state.downloadedTranslations,
+        readingPlan: state.readingPlan,
       }),
     }
   )

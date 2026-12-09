@@ -108,6 +108,53 @@ describe('useQuranStore playback reset', () => {
   });
 });
 
+describe('useQuranStore reading plan', () => {
+  beforeEach(() => {
+    useQuranStore.getState().endReadingPlan();
+  });
+
+  it('starts a plan with no completed days', () => {
+    useQuranStore.getState().startReadingPlan(30);
+
+    const plan = useQuranStore.getState().readingPlan;
+    expect(plan?.planDays).toBe(30);
+    expect(plan?.completedDays).toEqual([]);
+    expect(typeof plan?.startedAt).toBe('string');
+  });
+
+  it('records completed days once, in order, and ignores invalid days', () => {
+    useQuranStore.getState().startReadingPlan(30);
+    const complete = useQuranStore.getState().completeReadingPlanDay;
+
+    complete(2);
+    complete(2);
+    complete(1);
+    complete(0);
+    complete(31);
+
+    expect(useQuranStore.getState().readingPlan?.completedDays).toEqual([1, 2]);
+  });
+
+  it('clears the plan on end and on account reset', () => {
+    useQuranStore.getState().startReadingPlan(60);
+    useQuranStore.getState().endReadingPlan();
+    expect(useQuranStore.getState().readingPlan).toBeNull();
+
+    useQuranStore.getState().startReadingPlan(60);
+    useQuranStore.getState().resetUserData();
+    expect(useQuranStore.getState().readingPlan).toBeNull();
+  });
+
+  it('is included in the persisted state', () => {
+    useQuranStore.getState().startReadingPlan(90);
+    const partialize = useQuranStore.persist.getOptions().partialize;
+    expect(partialize).toBeDefined();
+
+    const persisted = partialize!(useQuranStore.getState()) as Record<string, unknown>;
+    expect(persisted.readingPlan).toEqual(useQuranStore.getState().readingPlan);
+  });
+});
+
 describe('useQuranStore resetUserData', () => {
   it('clears user data and leaves nothing playing', () => {
     useQuranStore.setState({
