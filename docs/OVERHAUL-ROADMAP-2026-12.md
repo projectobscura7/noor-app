@@ -1124,6 +1124,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - A jsdom test asserts the provider supplies `reducedMotion: 'user'` to framer-motion's context and renders children.
 - **Verification:** 1150 unit tests (96 files); lint/typecheck 0; build `3jfMV_o5C0xQVLUoMmn5g`; bundle total unchanged at 4325 KiB; Playwright 66/66.
 
+### 2026-12-09 — Full-surah offline downloads
+
+- Reciters with an admin `surahUrl` template were streaming-only: the Download Center and player showed a "streaming only" note and `audio-cache` rejected them.
+- `downloadFullSurahAudio` now caches one MP3 per surah under the same `quran-audio-<reciter>` bucket, keyed by the same-origin `/api/quran/audio/surah/{reciter}/{surah}` URL. The response body is teed: one branch feeds `cache.put` while the other counts bytes for `Content-Length`-based progress, so large surahs are never buffered in memory. A declared-length mismatch or unreadable cache entry deletes the entry and raises `DownloadIncompleteError`; quota errors still map to `AudioStorageError`.
+- `isSurahCached`, `getCachedSurahs`, `deleteSurahAudio` and the cache-size readout are full-surah aware; the player prefers a cached blob URL for offline playback, and the download button works in full-surah mode.
+- Download Center: streaming reciters show a localized "one MP3 per surah" note (five app locales) plus the per-surah list with byte-based progress; size estimates are hidden where they would be wrong.
+- Tests: success/progress/percent, cache queries and size, blob playback URL, truncation, upstream 502, cancellation, quota mapping, deletion, and the existing rejection by the per-ayah downloader.
+- **Verification:** 1165 unit tests (98 files); lint/typecheck 0; build `FZk4VpMHVRuP3mgyVJQwb`; bundle 4332 KiB / 4688 KiB; Playwright 66/66.
+
 ---
 
 ## 11. Metrics and review cadence
