@@ -6,6 +6,7 @@ import { PwaRegister } from "@/components/pwa-register";
 import Script from "next/script";
 import { HtmlDirSync } from "@/components/html-dir-sync";
 import { AnalyticsProvider } from "@/components/analytics-provider";
+import { MotionProvider } from "@/components/motion-provider";
 import { Analytics } from "@vercel/analytics/react";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
@@ -164,7 +165,7 @@ export default function RootLayout({
             <AnalyticsProvider>
               <PwaRegister />
               <HtmlDirSync />
-              {children}
+              <MotionProvider>{children}</MotionProvider>
               <Toaster />
             </AnalyticsProvider>
             <Analytics />
