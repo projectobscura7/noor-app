@@ -120,6 +120,8 @@ describe('useQuranStore reading plan', () => {
     expect(plan?.planDays).toBe(30);
     expect(plan?.completedDays).toEqual([]);
     expect(typeof plan?.startedAt).toBe('string');
+    expect(typeof plan?.updatedAt).toBe('string');
+    expect(plan?.endedAt).toBeUndefined();
   });
 
   it('records completed days once, in order, and ignores invalid days', () => {
@@ -135,13 +137,37 @@ describe('useQuranStore reading plan', () => {
     expect(useQuranStore.getState().readingPlan?.completedDays).toEqual([1, 2]);
   });
 
-  it('clears the plan on end and on account reset', () => {
+  it('marks a plan ended (keeping it for sync) and ignores later day completions', () => {
     useQuranStore.getState().startReadingPlan(60);
+    const complete = useQuranStore.getState().completeReadingPlanDay;
+    complete(1);
     useQuranStore.getState().endReadingPlan();
-    expect(useQuranStore.getState().readingPlan).toBeNull();
 
+    const ended = useQuranStore.getState().readingPlan;
+    expect(ended?.planDays).toBe(60);
+    expect(typeof ended?.endedAt).toBe('string');
+
+    complete(2);
+    expect(useQuranStore.getState().readingPlan?.completedDays).toEqual([1]);
+  });
+
+  it('clears the plan on account reset', () => {
     useQuranStore.getState().startReadingPlan(60);
     useQuranStore.getState().resetUserData();
+    expect(useQuranStore.getState().readingPlan).toBeNull();
+  });
+
+  it('accepts a whole plan from account sync', () => {
+    const pulled = {
+      planDays: 90,
+      startedAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-02T00:00:00.000Z',
+      completedDays: [1, 2, 3],
+    };
+    useQuranStore.getState().setReadingPlan(pulled);
+    expect(useQuranStore.getState().readingPlan).toEqual(pulled);
+
+    useQuranStore.getState().setReadingPlan(null);
     expect(useQuranStore.getState().readingPlan).toBeNull();
   });
 

@@ -1156,6 +1156,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Tests cover plan coverage/contiguity/boundaries, invalid days, next-day selection, store actions, account reset and persistence.
 - **Verification:** 1181 unit tests (99 files); lint/typecheck 0; build `v_OjySWI0uKOo_QZSDxkX`; bundle 4339 KiB / 4688 KiB; Playwright 66/66.
 
+### 2026-12-09 — Reading plan cross-device sync
+
+- The plan model now carries `updatedAt` and an optional `endedAt`; ending a plan keeps the record (marked ended) instead of deleting it, so the end state can sync without resurrecting on another device.
+- New `ReadingPlan` table (one row per user, cascade delete) with migration `20261209181935_reading_plan`; `GET/PUT /api/reading-plan` validates the plan with zod (days within the plan), requires a signed-in account, and is `NO_STORE` with a 60/min PUT limit.
+- `mergeReadingPlans` merges on sign-in: a newer `startedAt` supersedes the old plan, while the same plan instance unions completed days and never un-ends. `use-reading-plan-sync` (mounted beside `useQuranSync`) pulls once per session, applies the merged value locally, pushes when the server is stale, and debounces later changes (failed uploads retry on the next change; local state stays authoritative).
+- The home card treats an ended plan as inactive; choosing a new pace starts a fresh plan.
+- Tests cover the merge rules (empty sides, union, end propagation, newer-plan-wins, invalid days), the API (auth, validation, upsert, ended plans, DB-unavailable) and the extended store actions; `db:check-schema` and `db:check-indexes` pass.
+- **Verification:** 1205 unit tests (101 files); lint/typecheck 0; build `hf4LeKn_ik0WcWiSD_Dt1`; bundle 4342 KiB / 4688 KiB; Playwright 66/66.
+
 ---
 
 ## 11. Metrics and review cadence

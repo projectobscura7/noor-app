@@ -54,6 +54,7 @@ model User {
   dhikrSessions         DhikrSession[]
   dhikrFavorites         DhikrFavorite[]
   dhikrProgress          DhikrProgress[]
+  readingPlan            ReadingPlan?
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
   sessions                UserSession[]
@@ -99,6 +100,19 @@ model BookmarkCollection {
 
   @@index([userId])
   @@index([anonymousId])
+}
+
+model ReadingPlan {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  planDays      Int
+  startedAt     DateTime
+  // The client is the source of truth for this value (cross-device merge).
+  updatedAt     DateTime
+  endedAt       DateTime?
+  completedDays Int[]
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model ReadingProgress {

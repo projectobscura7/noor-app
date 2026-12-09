@@ -6,6 +6,7 @@ import { useNoorStore } from '@/stores/useNoorStore';
 import { SettingsProvider } from '@/lib/app-settings';
 import NoorShell from '@/components/noor/NoorShell';
 import { useQuranSync } from '@/hooks/use-quran-sync';
+import { useReadingPlanSync } from '@/hooks/use-reading-plan-sync';
 import { useLocalPrayerLog } from '@/hooks/use-local-prayer-log';
 import { usePathname, useRouter } from '@/i18n/request';
 import {
@@ -53,6 +54,8 @@ export default function NoorAppWrapper({
 
   // Pull/push bookmarks, collections and reading progress for signed-in users.
   useQuranSync();
+  // Cross-device reading plan (signed-in only; local-first otherwise).
+  useReadingPlanSync();
   // Reconcile prayer logs (dirty-date uploads + account isolation).
   useLocalPrayerLog();
 

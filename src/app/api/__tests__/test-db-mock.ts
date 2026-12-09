@@ -60,6 +60,7 @@ export function createDbMock() {
   const bookmark = createModelMock();
   const bookmarkCollection = createModelMock();
   const readingProgress = createModelMock();
+  const readingPlan = createModelMock();
   const lastRead = createModelMock();
   const prayerLog = createModelMock();
   const dhikrSession = createModelMock();
@@ -80,6 +81,7 @@ export function createDbMock() {
             bookmark,
             bookmarkCollection,
             readingProgress,
+            readingPlan,
             lastRead,
             prayerLog,
             dhikrSession,
@@ -92,6 +94,7 @@ export function createDbMock() {
     bookmark,
     bookmarkCollection,
     readingProgress,
+    readingPlan,
     lastRead,
     prayerLog,
     dhikrSession,
