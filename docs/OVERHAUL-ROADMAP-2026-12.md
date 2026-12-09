@@ -1117,6 +1117,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `ok` remains database-gated on purpose: a blob driver selected without a token makes admin uploads return 503 but does not stop the app from serving, and a release rollback cannot repair the host's environment.
 - Architecture and backend-audit docs updated; the health route tests assert the new field and keep the reconnaissance-free key set.
 
+### 2026-12-09 — Reduced-motion preference honored globally
+
+- The landing `Reveal` and both galaxy canvases already checked `prefers-reduced-motion`, but framer-motion's animations across the app shell, auth pages, admin panel and Quran reader still moved regardless of the OS setting.
+- New `MotionProvider` wraps the root layout's children in `<MotionConfig reducedMotion="user">`: transform/layout animations are skipped and opacity crossfades remain. The root layout stays static (the provider is a client boundary, and no request APIs were added).
+- A jsdom test asserts the provider supplies `reducedMotion: 'user'` to framer-motion's context and renders children.
+- **Verification:** 1150 unit tests (96 files); lint/typecheck 0; build `3jfMV_o5C0xQVLUoMmn5g`; bundle total unchanged at 4325 KiB; Playwright 66/66.
+
 ---
 
 ## 11. Metrics and review cadence
