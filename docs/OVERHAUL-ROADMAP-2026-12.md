@@ -1315,6 +1315,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
   - The five Dhikr filter comboboxes had no accessible names; each is now labelled by its filter.
 - **Verification:** 12/12 axe tests pass (11 public routes + the admin walk); 1345 unit tests (115 files); lint/typecheck 0; webpack build `eGgMBXUluJILRf2_ogeCD` (CI validates the Turbopack build); bundle 4489 KiB / 4688 KiB; Playwright 75/75.
 
+### 2026-12-10 — Sitemap, robots and admin noindex
+
+- The site had no sitemap or crawl policy. `/sitemap.xml` now lists all 16 public routes in en/ru/ar with hreflang alternates — including the localized app screens and the new `/zakat` — plus published blog posts from the database (skipped when the build has no database; regenerated hourly). `/robots.txt` allows the public site, disallows `/api/`, `/admin` and every locale's admin/account path, and points at the sitemap. The admin locale layout emits `noindex, nofollow`.
+- Implemented as route handlers rather than Next metadata routes: the metadata-route loader inlines the absolute file path into generated code, which breaks a local Windows build when the project path contains an apostrophe. The served URLs are identical.
+- `verify:live` gained both routes (44 checks) and now scopes its request-id assertion to `/api/` responses (metadata routes are not API responses).
+- **Verification:** 1351 unit tests (116 files; 6 sitemap tests); 44/44 live checks against the standalone build; lint/typecheck 0; webpack build `3PJm2oTPpuVUAiexA5BiP` (CI validates the Turbopack build); bundle 4493 KiB / 4688 KiB; Playwright 75/75.
+
 ---
 
 ## 11. Metrics and review cadence

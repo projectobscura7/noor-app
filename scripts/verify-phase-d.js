@@ -36,6 +36,8 @@ try {
 
 const checks = [
   { name: 'GET /api/health', url: '/api/health', expect: 200, assert: (b) => b.database && typeof b.ok === 'boolean' },
+  { name: 'GET /robots.txt', url: '/robots.txt', expect: 200, text: 'sitemap.xml' },
+  { name: 'GET /sitemap.xml', url: '/sitemap.xml', expect: 200, text: '/en/zakat' },
   { name: 'GET /api/auth/session (next-auth catch-all)', url: '/api/auth/session', expect: 200 },
   { name: 'GET /api/setup-script → 404 (disabled)', url: '/api/setup-script', expect: 404 },
   { name: 'GET /api/quran/surah?path=surah', url: '/api/quran/surah?path=surah', expect: 200, cache: 's-maxage' },
@@ -104,8 +106,11 @@ async function run() {
 
       if (!expected.includes(res.status)) problems.push(`status ${res.status} (expected ${expected.join('/')})`);
 
-      // D4: middleware must stamp every API response with a request id
-      if (!res.headers.get('x-request-id')) problems.push('missing x-request-id');
+      // D4: middleware must stamp every API response with a request id.
+      // Static metadata routes (robots.txt, sitemap.xml) are not API responses.
+      if (check.url.startsWith('/api/') && !res.headers.get('x-request-id')) {
+        problems.push('missing x-request-id');
+      }
 
       if (check.cache) {
         const cc = res.headers.get('cache-control') || '';
@@ -114,17 +119,23 @@ async function run() {
 
       if (!check.binary) {
         const text = await res.text();
-        let json = null;
-        try {
-          json = JSON.parse(text);
-        } catch {
-          problems.push('response is not JSON');
-        }
-        if (json && check.assert) {
+        if (check.text) {
+          // Plain-text routes (robots.txt, sitemap.xml): assert a substring
+          // instead of attempting a JSON parse.
+          if (!text.includes(check.text)) problems.push(`response lacks "${check.text}"`);
+        } else {
+          let json = null;
           try {
-            if (!check.assert(json)) problems.push('shape assertion failed');
-          } catch (e) {
-            problems.push(`shape assertion threw: ${e.message}`);
+            json = JSON.parse(text);
+          } catch {
+            problems.push('response is not JSON');
+          }
+          if (json && check.assert) {
+            try {
+              if (!check.assert(json)) problems.push('shape assertion failed');
+            } catch (e) {
+              problems.push(`shape assertion threw: ${e.message}`);
+            }
           }
         }
       }
