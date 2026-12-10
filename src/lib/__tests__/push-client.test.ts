@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bufferToBase64,
   normalizeEnabledPrayers,
+  sameKeyBytes,
   subscriptionPayload,
   urlBase64ToUint8Array,
   type PushPreferences,
@@ -64,6 +65,23 @@ describe('normalizeEnabledPrayers', () => {
 
   it('keeps an explicitly empty selection empty', () => {
     expect(normalizeEnabledPrayers([])).toEqual([]);
+  });
+});
+
+describe('sameKeyBytes', () => {
+  const key = new Uint8Array([1, 2, 3]);
+
+  it('matches equal bytes from an ArrayBuffer, typed array or view', () => {
+    expect(sameKeyBytes(key.slice().buffer, key)).toBe(true);
+    expect(sameKeyBytes(key, key)).toBe(true);
+    expect(sameKeyBytes(new DataView(key.buffer), key)).toBe(true);
+  });
+
+  it('rejects missing, shorter or different keys', () => {
+    expect(sameKeyBytes(null, key)).toBe(false);
+    expect(sameKeyBytes(undefined, key)).toBe(false);
+    expect(sameKeyBytes(new Uint8Array([1, 2]), key)).toBe(false);
+    expect(sameKeyBytes(new Uint8Array([1, 2, 4]).buffer, key)).toBe(false);
   });
 });
 

@@ -9,6 +9,7 @@
 import { db } from '@/lib/db';
 import { createLogger } from '@/lib/logger';
 import { pushConfigured } from '@/lib/push-config';
+import { isAllowedPushEndpoint } from '@/lib/push-endpoint';
 import { isFeatureEnabled } from '@/lib/feature-flags-server';
 import { sendPushNotification } from '@/lib/push-transport';
 import {
@@ -23,6 +24,8 @@ const log = createLogger('push-dispatch');
 
 /** Bound one pass so the endpoint stays inside its 60s budget. */
 const MAX_SUBSCRIPTIONS_PER_RUN = 500;
+/** Stop starting new sends after this point; each send has its own timeout. */
+const DISPATCH_BUDGET_MS = 45_000;
 
 const PRAYER_LABELS: Record<string, Record<ReminderPrayer, string>> = {
   en: { fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' },
@@ -135,8 +138,25 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
     orderBy: { createdAt: 'asc' },
   });
 
+  const deadline = Date.now() + DISPATCH_BUDGET_MS;
+  let truncated = false;
+
   for (const subscription of subscriptions) {
+    if (Date.now() > deadline) {
+      truncated = true;
+      break;
+    }
     result.scanned++;
+
+    // Defence in depth: rows written before the allowlist existed (or any
+    // future bypass) must never become an outbound request.
+    if (!isAllowedPushEndpoint(subscription.endpoint)) {
+      result.removed++;
+      await db.pushSubscription
+        .deleteMany({ where: { id: subscription.id } })
+        .catch((error) => log.warn('failed to prune invalid subscription', { error }));
+      continue;
+    }
 
     const prefs: PushReminderPrefs = {
       timezone: subscription.timezone,
@@ -169,6 +189,10 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
 
     let removed = false;
     for (const prayer of plan.send) {
+      if (Date.now() > deadline) {
+        truncated = true;
+        break;
+      }
       const outcome = await sendPushNotification(
         {
           endpoint: subscription.endpoint,
@@ -196,45 +220,50 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
     // Daily reading-plan nudge. The plan lives server-side only for signed-in
     // accounts, so anonymous subscriptions are skipped. With no active plan
     // (none, ended, or complete) the slot is marked handled so the window is
-    // not re-checked on every dispatch tick.
+    // not re-checked on every dispatch tick. The plan feature's kill switch
+    // also disables its notifications.
     if (plan.sendPlan) {
-      const readingPlan = subscription.userId
-        ? await db.readingPlan
-            .findUnique({ where: { userId: subscription.userId } })
-            .catch(() => null)
-        : null;
-      const nextDay =
-        readingPlan && !readingPlan.endedAt
-          ? nextPlanDay(readingPlan.planDays, readingPlan.completedDays)
-          : null;
-
-      if (nextDay === null) {
+      if (!(await isFeatureEnabled('reading_plans'))) {
         sentToday.add(PLAN_REMINDER_KEY);
       } else {
-        const outcome = await sendPushNotification(
-          {
-            endpoint: subscription.endpoint,
-            keys: { p256dh: subscription.p256dh, auth: subscription.auth },
-          },
-          planNotificationPayload(
-            subscription.locale,
-            plan.dateKey,
-            nextDay,
-            readingPlan!.planDays
-          )
-        );
+        const readingPlan = subscription.userId
+          ? await db.readingPlan
+              .findUnique({ where: { userId: subscription.userId } })
+              .catch(() => null)
+          : null;
+        const nextDay =
+          readingPlan && !readingPlan.endedAt
+            ? nextPlanDay(readingPlan.planDays, readingPlan.completedDays)
+            : null;
 
-        if (outcome === 'sent') {
-          result.sent++;
+        if (nextDay === null) {
           sentToday.add(PLAN_REMINDER_KEY);
-        } else if (outcome === 'gone') {
-          result.removed++;
-          await db.pushSubscription
-            .deleteMany({ where: { id: subscription.id } })
-            .catch((error) => log.warn('failed to prune subscription', { error }));
-          continue;
         } else {
-          result.failed++;
+          const outcome = await sendPushNotification(
+            {
+              endpoint: subscription.endpoint,
+              keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+            },
+            planNotificationPayload(
+              subscription.locale,
+              plan.dateKey,
+              nextDay,
+              readingPlan!.planDays
+            )
+          );
+
+          if (outcome === 'sent') {
+            result.sent++;
+            sentToday.add(PLAN_REMINDER_KEY);
+          } else if (outcome === 'gone') {
+            result.removed++;
+            await db.pushSubscription
+              .deleteMany({ where: { id: subscription.id } })
+              .catch((error) => log.warn('failed to prune subscription', { error }));
+            continue;
+          } else {
+            result.failed++;
+          }
         }
       }
     }
@@ -254,6 +283,9 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
     }
   }
 
+  if (truncated) {
+    log.warn('push dispatch reached its time budget', { ...result });
+  }
   if (result.sent > 0 || result.failed > 0 || result.removed > 0) {
     log.info('push dispatch completed', { ...result });
   }

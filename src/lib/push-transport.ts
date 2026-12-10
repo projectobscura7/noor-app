@@ -16,6 +16,13 @@ export interface PushSubscriptionRecord {
 
 export type PushSendResult = 'sent' | 'gone' | 'failed';
 
+/**
+ * A send must never hang: with no timeout, a push endpoint that completes TLS
+ * and then stalls would occupy a dispatcher worker (and a job-queue slot)
+ * forever. `web-push` accepts a request timeout in milliseconds.
+ */
+const DEFAULT_SEND_TIMEOUT_MS = 10_000;
+
 let vapidApplied = false;
 
 function ensureVapid(): boolean {
@@ -27,14 +34,24 @@ function ensureVapid(): boolean {
   return true;
 }
 
+export interface SendPushOptions {
+  timeoutMs?: number;
+}
+
 export async function sendPushNotification(
   subscription: PushSubscriptionRecord,
-  payload: string
+  payload: string,
+  options: SendPushOptions = {}
 ): Promise<PushSendResult> {
-  if (!ensureVapid()) return 'failed';
-
   try {
-    await webpush.sendNotification(subscription, payload, { TTL: 3600 });
+    // Invalid VAPID material makes setVapidDetails throw; treat that as a
+    // failed send instead of aborting the whole dispatch pass.
+    if (!ensureVapid()) return 'failed';
+
+    await webpush.sendNotification(subscription, payload, {
+      TTL: 3600,
+      timeout: options.timeoutMs ?? DEFAULT_SEND_TIMEOUT_MS,
+    });
     return 'sent';
   } catch (error) {
     const status = (error as { statusCode?: number }).statusCode;

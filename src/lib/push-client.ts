@@ -51,6 +51,29 @@ export function bufferToBase64(buffer: ArrayBuffer | null): string {
   return btoa(binary);
 }
 
+/**
+ * True when a subscription was created with the given application server key.
+ * After a VAPID key rotation the browser keeps the old subscription, which the
+ * new server key cannot deliver to — the caller must resubscribe.
+ */
+export function sameKeyBytes(
+  existing: ArrayBuffer | ArrayBufferView | null | undefined,
+  expected: Uint8Array
+): boolean {
+  if (!existing) return false;
+  const bytes =
+    existing instanceof Uint8Array
+      ? existing
+      : ArrayBuffer.isView(existing)
+        ? new Uint8Array(existing.buffer, existing.byteOffset, existing.byteLength)
+        : new Uint8Array(existing);
+  if (bytes.byteLength !== expected.byteLength) return false;
+  for (let index = 0; index < bytes.byteLength; index++) {
+    if (bytes[index] !== expected[index]) return false;
+  }
+  return true;
+}
+
 export interface PushPreferences {
   timezone: string;
   latitude: number;

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   pushConfigured: vi.fn(() => true),
   featureEnabled: true,
+  readingPlansEnabled: true,
   sendPushNotification: vi.fn(
     async (
       _subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
@@ -21,7 +22,9 @@ vi.mock('@/lib/push-config', () => ({
 }));
 
 vi.mock('@/lib/feature-flags-server', () => ({
-  isFeatureEnabled: vi.fn(async () => mocks.featureEnabled),
+  isFeatureEnabled: vi.fn(async (key: string) =>
+    key === 'reading_plans' ? mocks.readingPlansEnabled : mocks.featureEnabled
+  ),
 }));
 
 vi.mock('@/lib/push-transport', () => ({
@@ -52,7 +55,7 @@ function subscriptionRow(overrides: Record<string, unknown> = {}) {
   return {
     id: 'sub-1',
     userId: null as string | null,
-    endpoint: 'https://push.example.test/abc',
+    endpoint: 'https://fcm.googleapis.com/fcm/send/test-endpoint',
     p256dh: 'p256dh-key',
     auth: 'auth-key',
     timezone: 'UTC',
@@ -83,6 +86,7 @@ const DUE_PLAN = {
 beforeEach(() => {
   mocks.pushConfigured.mockReturnValue(true);
   mocks.featureEnabled = true;
+  mocks.readingPlansEnabled = true;
   mocks.sendPushNotification.mockResolvedValue('sent');
   mocks.planPushReminders.mockReturnValue(DUE_PLAN);
   mocks.findMany.mockResolvedValue([subscriptionRow()]);
@@ -119,7 +123,7 @@ describe('dispatchDuePushReminders', () => {
 
     const [subscription, payload] = mocks.sendPushNotification.mock.calls[0];
     expect(subscription).toEqual({
-      endpoint: 'https://push.example.test/abc',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/test-endpoint',
       keys: { p256dh: 'p256dh-key', auth: 'auth-key' },
     });
     expect(JSON.parse(payload as string)).toEqual({
@@ -301,6 +305,42 @@ describe('dispatchDuePushReminders', () => {
     const result = await dispatchDuePushReminders(new Date('2026-12-09T20:00:00Z'));
 
     expect(result.skipped).toBe(1);
+    expect(mocks.sendPushNotification).not.toHaveBeenCalled();
+    expect(mocks.update).toHaveBeenCalledWith({
+      where: { id: 'sub-1' },
+      data: { lastSentDate: '2026-12-09', sentToday: ['plan'] },
+    });
+  });
+
+  it('prunes a stored endpoint outside the push-service allowlist', async () => {
+    mocks.findMany.mockResolvedValue([
+      subscriptionRow({ endpoint: 'https://evil.example/push' }),
+    ]);
+
+    const result = await dispatchDuePushReminders(new Date('2026-12-09T05:00:00Z'));
+
+    expect(result).toMatchObject({ scanned: 1, removed: 1, sent: 0 });
+    expect(mocks.sendPushNotification).not.toHaveBeenCalled();
+    expect(mocks.deleteMany).toHaveBeenCalledWith({ where: { id: 'sub-1' } });
+  });
+
+  it('does not send a plan reminder while reading_plans is disabled', async () => {
+    mocks.readingPlansEnabled = false;
+    mocks.planPushReminders.mockReturnValue({
+      dateKey: '2026-12-09',
+      send: [],
+      quiet: [],
+      sendPlan: true,
+      quietPlan: false,
+    });
+    mocks.findMany.mockResolvedValue([
+      subscriptionRow({ userId: 'user-1', planReminderEnabled: true }),
+    ]);
+
+    const result = await dispatchDuePushReminders(new Date('2026-12-09T20:00:00Z'));
+
+    expect(result.sent).toBe(0);
+    expect(mocks.findPlan).not.toHaveBeenCalled();
     expect(mocks.sendPushNotification).not.toHaveBeenCalled();
     expect(mocks.update).toHaveBeenCalledWith({
       where: { id: 'sub-1' },
