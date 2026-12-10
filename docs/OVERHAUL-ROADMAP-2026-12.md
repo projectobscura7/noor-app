@@ -1228,6 +1228,11 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - One new key ("Remind me for") in all five app locales; the prayer labels reuse the existing catalogue.
 - **Verification:** 1287 unit tests (110 files); lint/typecheck 0; webpack build `XGThf1xBknCfOYGHFcpVA` (CI validates the Turbopack build); bundle 4457 KiB / 4688 KiB; Playwright 68/68.
 
+### 2026-12-10 — Live sweep refresh
+
+- `npm run verify:live` against the running app now passes **42/42**. Removed the stale `/api/admin/content` probe (that route was deleted with the dead CMS editor) and added coverage for the new surfaces: `GET /api/features` and `GET /api/push/subscribe` (public, asserted shape) plus the 401 gates on `/api/reading-plan`, `/api/admin/export` and `/api/admin/features`.
+- **Verification:** 42/42 live checks; lint clean; script-only change (CI validates build, tests and ZIP freshness).
+
 ---
 
 ## 11. Metrics and review cadence
