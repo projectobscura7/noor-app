@@ -116,6 +116,11 @@ export const routing = defineRouting({
       ar: '/التقويم',
       ru: '/календарь',
     },
+    '/zakat': {
+      en: '/zakat',
+      ar: '/الزكاة',
+      ru: '/закят',
+    },
     '/admin': {
       en: '/admin',
       ar: '/الإدارة',

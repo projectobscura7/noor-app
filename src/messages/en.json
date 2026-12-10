@@ -445,6 +445,10 @@
     "noBooks": "No books found",
     "searchPlaceholder": "Search books..."
   },
+  "zakat": {
+    "title": "Zakat Calculator",
+    "description": "Estimate the zakat due on your wealth."
+  },
   "calendar": {
     "title": "Hijri Calendar",
     "description": "Track Islamic dates, events, and special occasions with the Hijri calendar.",

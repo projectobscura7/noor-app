@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Star, BookOpen, Hand, Compass, ChevronLeft, Settings, Moon, Sun, Loader2, CalendarDays, Library,
+  Star, BookOpen, Hand, Compass, ChevronLeft, Settings, Moon, Sun, Loader2, CalendarDays, Library, Calculator,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTheme } from 'next-themes';
@@ -26,6 +26,10 @@ const QiblaDirection = dynamic(() => import('@/components/noor/QiblaDirection'),
   loading: () => <ShellViewLoading />,
 });
 const CalendarView = dynamic(() => import('@/components/noor/calendar-view'), {
+  ssr: false,
+  loading: () => <ShellViewLoading />,
+});
+const ZakatView = dynamic(() => import('@/components/noor/ZakatView'), {
   ssr: false,
   loading: () => <ShellViewLoading />,
 });
@@ -92,6 +96,7 @@ const NAV_ICONS: Record<NoorViewType, typeof Star> = {
   qibla: Compass,
   calendar: CalendarDays,
   ebooks: Library,
+  zakat: Calculator,
   more: Settings,
 };
 
@@ -196,6 +201,7 @@ export default function NoorShell() {
       case 'dhikr': return <DhikrView />;
       case 'qibla': return <QiblaDirection />;
       case 'calendar': return <CalendarView />;
+      case 'zakat': return <ZakatView />;
       case 'ebooks': return <BooksSection />;
       case 'more':
         return (
