@@ -232,6 +232,15 @@ if ! health_ok; then
   exit 1
 fi
 
+# 9. Post-deploy smoke: exercise every public route plus the admin auth gate
+# against the local server. Non-fatal — an upstream hiccup must not roll back
+# an otherwise healthy release — but every failure lands in the deploy log.
+SMOKE_URL="${SMOKE_URL:-${HEALTH_URL%/api/health}}"
+echo "▶ Post-deploy smoke ($SMOKE_URL)"
+if ! node scripts/verify-phase-d.js "$SMOKE_URL"; then
+  echo "⚠ Live sweep reported failures — the release is live; inspect the output above." >&2
+fi
+
 prune_releases
 echo "✔ Deploy OK — $NEW_SHA is live and the health endpoint responds."
 echo "  Previous release (if any): ${PREV_RELEASE:-none}"

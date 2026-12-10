@@ -1291,6 +1291,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `npm run deploy:preflight` runs the same check manually; `.env` is loaded without overriding real environment variables, so systemd-provided values work. Documented in DEPLOY-HOSTINGER §3, §4 and §7.
 - **Verification:** 1345 unit tests (115 files; 8 new preflight tests); lint/typecheck 0; shell syntax check on the deploy script; CLI run twice against the local `.env` (fails on the dev URL/proxy settings, passes with production overrides); no app-source change (CI validates build and E2E; ZIP regenerated).
 
+### 2026-12-10 — Post-deploy live smoke
+
+- Every deploy now finishes by running the 42-check live sweep against the local standalone server after the health check. It is deliberately non-fatal: the release is already live, and an upstream hiccup must not trigger a rollback, but any failing route appears in the deploy log. `SMOKE_URL` overrides the derived base URL.
+- The sweep gained per-request timeouts (15 s default, `SMOKE_TIMEOUT_MS` override) on every check and on both admin round-trip requests; previously a hung upstream could stall `verify:live` indefinitely.
+- **Verification:** 1345 unit tests (115 files); 42/42 live checks against the production standalone build `IxVSoukSsv9Mn0gc-iwuC` with the E2E admin credentials; lint/typecheck unaffected; shell and JS syntax checks clean; no app-source change (CI validates build and E2E; ZIP regenerated).
+
 ---
 
 ## 11. Metrics and review cadence
