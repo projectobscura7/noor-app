@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   ),
   planPushReminders: vi.fn(),
   findMany: vi.fn(async () => [] as unknown[]),
+  findPlan: vi.fn(async () => null as unknown),
   update: vi.fn(async (_args: { where: { id: string }; data: unknown }) => ({})),
   deleteMany: vi.fn(async () => ({ count: 1 })),
 }));
@@ -29,6 +30,7 @@ vi.mock('@/lib/push-transport', () => ({
 
 vi.mock('@/lib/push-scheduler', () => ({
   planPushReminders: mocks.planPushReminders,
+  PLAN_REMINDER_KEY: 'plan',
 }));
 
 vi.mock('@/lib/db', () => ({
@@ -38,6 +40,9 @@ vi.mock('@/lib/db', () => ({
       update: mocks.update,
       deleteMany: mocks.deleteMany,
     },
+    readingPlan: {
+      findUnique: mocks.findPlan,
+    },
   },
 }));
 
@@ -46,6 +51,7 @@ import { dispatchDuePushReminders } from '@/lib/push-dispatch';
 function subscriptionRow(overrides: Record<string, unknown> = {}) {
   return {
     id: 'sub-1',
+    userId: null as string | null,
     endpoint: 'https://push.example.test/abc',
     p256dh: 'p256dh-key',
     auth: 'auth-key',
@@ -57,6 +63,8 @@ function subscriptionRow(overrides: Record<string, unknown> = {}) {
     quietStart: 22,
     quietEnd: 6,
     reminders: ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'],
+    planReminderEnabled: false,
+    planReminderHour: 20,
     locale: 'en',
     lastSentDate: null as string | null,
     sentToday: [] as string[],
@@ -64,7 +72,13 @@ function subscriptionRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-const DUE_PLAN = { dateKey: '2026-12-09', send: ['fajr'], quiet: [] };
+const DUE_PLAN = {
+  dateKey: '2026-12-09',
+  send: ['fajr'],
+  quiet: [],
+  sendPlan: false,
+  quietPlan: false,
+};
 
 beforeEach(() => {
   mocks.pushConfigured.mockReturnValue(true);
@@ -72,6 +86,7 @@ beforeEach(() => {
   mocks.sendPushNotification.mockResolvedValue('sent');
   mocks.planPushReminders.mockReturnValue(DUE_PLAN);
   mocks.findMany.mockResolvedValue([subscriptionRow()]);
+  mocks.findPlan.mockReset().mockResolvedValue(null);
   mocks.update.mockClear();
   mocks.deleteMany.mockClear();
 });
@@ -194,6 +209,102 @@ describe('dispatchDuePushReminders', () => {
       title: 'Noor · Фаджр',
       body: 'Время молитвы Фаджр.',
       url: '/ru/prayer-times',
+    });
+  });
+
+  it('sends the daily reading-plan reminder for a signed-in user with an active plan', async () => {
+    mocks.planPushReminders.mockReturnValue({
+      dateKey: '2026-12-09',
+      send: [],
+      quiet: [],
+      sendPlan: true,
+      quietPlan: false,
+    });
+    mocks.findMany.mockResolvedValue([
+      subscriptionRow({ userId: 'user-1', planReminderEnabled: true }),
+    ]);
+    mocks.findPlan.mockResolvedValue({
+      planDays: 30,
+      endedAt: null,
+      completedDays: [1, 2],
+    });
+
+    const result = await dispatchDuePushReminders(new Date('2026-12-09T20:00:00Z'));
+
+    expect(result.sent).toBe(1);
+    expect(mocks.findPlan).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
+    const payload = JSON.parse(mocks.sendPushNotification.mock.calls[0][1] as string);
+    expect(payload).toEqual({
+      title: 'Noor · Reading plan',
+      body: 'Continue your Quran reading plan — Day 3 of 30.',
+      url: '/en/prayer-times',
+      tag: 'plan-2026-12-09',
+    });
+    expect(mocks.update).toHaveBeenCalledWith({
+      where: { id: 'sub-1' },
+      data: { lastSentDate: '2026-12-09', sentToday: ['plan'] },
+    });
+  });
+
+  it('marks the plan slot handled without sending when no active plan exists', async () => {
+    mocks.planPushReminders.mockReturnValue({
+      dateKey: '2026-12-09',
+      send: [],
+      quiet: [],
+      sendPlan: true,
+      quietPlan: false,
+    });
+    mocks.findMany.mockResolvedValue([subscriptionRow({ userId: 'user-1' })]);
+    mocks.findPlan.mockResolvedValue({
+      planDays: 30,
+      endedAt: new Date('2026-12-08T00:00:00Z'),
+      completedDays: [1],
+    });
+
+    await dispatchDuePushReminders(new Date('2026-12-09T20:00:00Z'));
+
+    expect(mocks.sendPushNotification).not.toHaveBeenCalled();
+    expect(mocks.update).toHaveBeenCalledWith({
+      where: { id: 'sub-1' },
+      data: { lastSentDate: '2026-12-09', sentToday: ['plan'] },
+    });
+  });
+
+  it('skips plan reminders for anonymous subscriptions', async () => {
+    mocks.planPushReminders.mockReturnValue({
+      dateKey: '2026-12-09',
+      send: [],
+      quiet: [],
+      sendPlan: true,
+      quietPlan: false,
+    });
+
+    await dispatchDuePushReminders(new Date('2026-12-09T20:00:00Z'));
+
+    expect(mocks.findPlan).not.toHaveBeenCalled();
+    expect(mocks.sendPushNotification).not.toHaveBeenCalled();
+    expect(mocks.update).toHaveBeenCalledWith({
+      where: { id: 'sub-1' },
+      data: { lastSentDate: '2026-12-09', sentToday: ['plan'] },
+    });
+  });
+
+  it('marks a quiet-hours plan reminder as handled', async () => {
+    mocks.planPushReminders.mockReturnValue({
+      dateKey: '2026-12-09',
+      send: [],
+      quiet: [],
+      sendPlan: false,
+      quietPlan: true,
+    });
+
+    const result = await dispatchDuePushReminders(new Date('2026-12-09T20:00:00Z'));
+
+    expect(result.skipped).toBe(1);
+    expect(mocks.sendPushNotification).not.toHaveBeenCalled();
+    expect(mocks.update).toHaveBeenCalledWith({
+      where: { id: 'sub-1' },
+      data: { lastSentDate: '2026-12-09', sentToday: ['plan'] },
     });
   });
 });

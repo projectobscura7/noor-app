@@ -643,6 +643,47 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
                   </div>
                 </div>
                 <p className="text-[10px] text-muted-foreground">{t('settings.quietHoursDesc')}</p>
+                <Separator />
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0 space-y-0.5">
+                      <Label className="text-[11px]">{t('settings.planReminder')}</Label>
+                      <p className="text-[10px] text-muted-foreground">
+                        {t('settings.planReminderDesc')}
+                      </p>
+                    </div>
+                    <Switch
+                      checked={push.planReminderEnabled}
+                      onCheckedChange={(checked) =>
+                        push.setPlanReminder(checked, push.planReminderHour)
+                      }
+                      aria-label={t('settings.planReminder')}
+                    />
+                  </div>
+                  {push.planReminderEnabled && (
+                    <div>
+                      <Label className="text-[11px]">{t('settings.planReminderAt')}</Label>
+                      <Select
+                        value={String(push.planReminderHour)}
+                        onValueChange={(value) => push.setPlanReminder(true, Number(value))}
+                      >
+                        <SelectTrigger
+                          className="mt-1 h-9"
+                          aria-label={t('settings.planReminderAt')}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {QUIET_HOURS.map((hour) => (
+                            <SelectItem key={hour} value={String(hour)}>
+                              {String(hour).padStart(2, '0')}:00
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </div>
               </>
             )}
           </CardContent>

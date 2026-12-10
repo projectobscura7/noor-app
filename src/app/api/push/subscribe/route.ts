@@ -43,6 +43,9 @@ const subscribeSchema = z.object({
     quietEnd: z.number().int().min(0).max(23),
     reminders: z.array(z.enum(REMINDER_PRAYERS)).max(5),
     locale: z.enum(['en', 'az', 'tr', 'ka', 'ru']),
+    // Optional so older clients keep working; the DB defaults match these.
+    planReminderEnabled: z.boolean().default(false),
+    planReminderHour: z.number().int().min(0).max(23).default(20),
   }),
 });
 
@@ -124,6 +127,8 @@ export async function POST(request: NextRequest) {
       quietEnd: preferences.quietEnd,
       reminders: [...new Set(preferences.reminders)],
       locale: preferences.locale,
+      planReminderEnabled: preferences.planReminderEnabled,
+      planReminderHour: preferences.planReminderHour,
     };
 
     await db.pushSubscription.upsert({

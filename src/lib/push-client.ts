@@ -40,6 +40,8 @@ export interface PushPreferences {
   quietEnd: number;
   reminders: string[];
   locale: 'en' | 'az' | 'tr' | 'ka' | 'ru';
+  planReminderEnabled: boolean;
+  planReminderHour: number;
 }
 
 export interface PushSubscriptionPayload {

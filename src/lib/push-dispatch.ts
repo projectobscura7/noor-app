@@ -13,6 +13,7 @@ import { isFeatureEnabled } from '@/lib/feature-flags-server';
 import { sendPushNotification } from '@/lib/push-transport';
 import {
   planPushReminders,
+  PLAN_REMINDER_KEY,
   type PushReminderPrefs,
   type ReminderPrayer,
 } from '@/lib/push-scheduler';
@@ -53,6 +54,47 @@ function notificationPayload(
     url: `/${siteLocale}/prayer-times`,
     tag: `prayer-${dateKey}-${prayer}`,
   });
+}
+
+const PLAN_TITLES: Record<string, string> = {
+  en: 'Reading plan',
+  az: 'Oxu planı',
+  tr: 'Okuma planı',
+  ka: 'კითხვის გეგმა',
+  ru: 'План чтения',
+};
+
+const PLAN_BODY: Record<string, (day: number, total: number) => string> = {
+  en: (day, total) => `Continue your Quran reading plan — Day ${day} of ${total}.`,
+  az: (day, total) => `Quran oxu planınıza davam edin — ${total} gündən ${day}-ci gün.`,
+  tr: (day, total) => `Kuran okuma planınıza devam edin — ${total} günün ${day}. günü.`,
+  ka: (day, total) => `გააგრძელეთ ყურანის კითხვის გეგმა — დღე ${day} / ${total}.`,
+  ru: (day, total) => `Продолжите план чтения Корана — день ${day} из ${total}.`,
+};
+
+function planNotificationPayload(
+  locale: string,
+  dateKey: string,
+  day: number,
+  total: number
+): string {
+  const language = PLAN_TITLES[locale] ? locale : 'en';
+  const siteLocale = language === 'ru' ? 'ru' : 'en';
+  return JSON.stringify({
+    title: `Noor · ${PLAN_TITLES[language]}`,
+    body: PLAN_BODY[language](day, total),
+    url: `/${siteLocale}/prayer-times`,
+    tag: `plan-${dateKey}`,
+  });
+}
+
+/** First day not completed yet; null when the plan is finished. */
+function nextPlanDay(planDays: number, completedDays: number[]): number | null {
+  const completed = new Set(completedDays);
+  for (let day = 1; day <= planDays; day++) {
+    if (!completed.has(day)) return day;
+  }
+  return null;
 }
 
 export interface PushDispatchResult {
@@ -105,6 +147,8 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
       quietStart: subscription.quietStart,
       quietEnd: subscription.quietEnd,
       reminders: subscription.reminders,
+      planReminderEnabled: subscription.planReminderEnabled,
+      planReminderHour: subscription.planReminderHour,
     };
 
     const plan = planPushReminders(prefs, now, {
@@ -118,6 +162,10 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
     );
     for (const prayer of plan.quiet) sentToday.add(prayer);
     result.skipped += plan.quiet.length;
+    if (plan.quietPlan) {
+      sentToday.add(PLAN_REMINDER_KEY);
+      result.skipped++;
+    }
 
     let removed = false;
     for (const prayer of plan.send) {
@@ -144,6 +192,52 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
       }
     }
     if (removed) continue;
+
+    // Daily reading-plan nudge. The plan lives server-side only for signed-in
+    // accounts, so anonymous subscriptions are skipped. With no active plan
+    // (none, ended, or complete) the slot is marked handled so the window is
+    // not re-checked on every dispatch tick.
+    if (plan.sendPlan) {
+      const readingPlan = subscription.userId
+        ? await db.readingPlan
+            .findUnique({ where: { userId: subscription.userId } })
+            .catch(() => null)
+        : null;
+      const nextDay =
+        readingPlan && !readingPlan.endedAt
+          ? nextPlanDay(readingPlan.planDays, readingPlan.completedDays)
+          : null;
+
+      if (nextDay === null) {
+        sentToday.add(PLAN_REMINDER_KEY);
+      } else {
+        const outcome = await sendPushNotification(
+          {
+            endpoint: subscription.endpoint,
+            keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+          },
+          planNotificationPayload(
+            subscription.locale,
+            plan.dateKey,
+            nextDay,
+            readingPlan!.planDays
+          )
+        );
+
+        if (outcome === 'sent') {
+          result.sent++;
+          sentToday.add(PLAN_REMINDER_KEY);
+        } else if (outcome === 'gone') {
+          result.removed++;
+          await db.pushSubscription
+            .deleteMany({ where: { id: subscription.id } })
+            .catch((error) => log.warn('failed to prune subscription', { error }));
+          continue;
+        } else {
+          result.failed++;
+        }
+      }
+    }
 
     // Avoid a write per subscription per tick: only persist when the local
     // date moved or the handled set changed.

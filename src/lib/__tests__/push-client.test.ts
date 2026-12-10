@@ -16,6 +16,8 @@ const PREFS: PushPreferences = {
   quietEnd: 6,
   reminders: ['fajr', 'isha', 'fajr'],
   locale: 'en',
+  planReminderEnabled: false,
+  planReminderHour: 20,
 };
 
 describe('urlBase64ToUint8Array', () => {
