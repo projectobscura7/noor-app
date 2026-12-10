@@ -62,6 +62,7 @@ export function createDbMock() {
   const readingProgress = createModelMock();
   const readingPlan = createModelMock();
   const pushSubscription = createModelMock();
+  const featureFlag = createModelMock();
   const lastRead = createModelMock();
   const prayerLog = createModelMock();
   const dhikrSession = createModelMock();
@@ -84,6 +85,7 @@ export function createDbMock() {
             readingProgress,
             readingPlan,
             pushSubscription,
+            featureFlag,
             lastRead,
             prayerLog,
             dhikrSession,
@@ -98,6 +100,7 @@ export function createDbMock() {
     readingProgress,
     readingPlan,
     pushSubscription,
+    featureFlag,
     lastRead,
     prayerLog,
     dhikrSession,

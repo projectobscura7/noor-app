@@ -48,6 +48,7 @@ import { AudioNotDownloadableError, DownloadIncompleteError } from '@/lib/downlo
 import { useI18nStore, LOCALES } from '@/lib/i18n';
 import { useT } from '@/lib/i18n';
 import { usePushReminders } from '@/hooks/use-push-reminders';
+import { useFeatureFlags } from '@/hooks/use-feature-flags';
 
 const QUIET_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
@@ -83,6 +84,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
   const setCurrentView = useNoorStore((s) => s.setCurrentView);
   const t = useT();
   const push = usePushReminders();
+  const features = useFeatureFlags();
   const { hijri: apiHijri } = usePrayerTimes();
   const todayHijriLabel = useMemo(
     () => apiHijri?.formatted ?? gregorianToHijri(new Date()).formatted,
@@ -565,6 +567,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
       </motion.div>
 
       {/* ── Notifications ───────────────────────────────────── */}
+      {features.push_reminders && (
       <motion.div {...item(3.6)}>
         <Card className="border-border/60">
           <CardContent className="p-4 space-y-3">
@@ -645,6 +648,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
           </CardContent>
         </Card>
       </motion.div>
+      )}
 
       {/* ── Language ────────────────────────────────────────── */}
       <motion.div {...item(3.5)}>

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   pushConfigured: vi.fn(() => true),
+  featureEnabled: true,
   sendPushNotification: vi.fn(
     async (
       _subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
@@ -16,6 +17,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/push-config', () => ({
   pushConfigured: mocks.pushConfigured,
+}));
+
+vi.mock('@/lib/feature-flags-server', () => ({
+  isFeatureEnabled: vi.fn(async () => mocks.featureEnabled),
 }));
 
 vi.mock('@/lib/push-transport', () => ({
@@ -63,6 +68,7 @@ const DUE_PLAN = { dateKey: '2026-12-09', send: ['fajr'], quiet: [] };
 
 beforeEach(() => {
   mocks.pushConfigured.mockReturnValue(true);
+  mocks.featureEnabled = true;
   mocks.sendPushNotification.mockResolvedValue('sent');
   mocks.planPushReminders.mockReturnValue(DUE_PLAN);
   mocks.findMany.mockResolvedValue([subscriptionRow()]);
@@ -78,6 +84,16 @@ describe('dispatchDuePushReminders', () => {
 
     expect(result).toMatchObject({ configured: false, scanned: 0, sent: 0 });
     expect(mocks.findMany).not.toHaveBeenCalled();
+  });
+
+  it('is a no-op when the push_reminders feature flag is off', async () => {
+    mocks.featureEnabled = false;
+
+    const result = await dispatchDuePushReminders(new Date('2026-12-09T05:00:00Z'));
+
+    expect(result).toMatchObject({ configured: false, scanned: 0, sent: 0 });
+    expect(mocks.findMany).not.toHaveBeenCalled();
+    expect(mocks.sendPushNotification).not.toHaveBeenCalled();
   });
 
   it('sends a due prayer and records it as handled', async () => {
