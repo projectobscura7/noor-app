@@ -91,6 +91,23 @@ instead of creating an unverifiable account when email delivery is not configure
 Optional: `UPSTASH_REDIS_REST_URL/TOKEN` (shared cache/rate limits — on a single
 VPS the in-process fallback works without Redis), `SENTRY_*`, `LOG_LEVEL`.
 
+### Deploy preflight
+
+Run `sudo -u noor npm run deploy:preflight` (the deploy script runs it
+automatically after `npm ci`, before migrations and the build). It applies the
+same production rules as startup validation, then additionally checks:
+
+- `DATABASE_URL` parses as a `postgresql://` URL.
+- VAPID: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` are either
+  all set or all absent, the keys decode to 65/32-byte P-256 material, and the
+  subject starts with `mailto:` or `https://`.
+- `PUSH_DISPATCH_SECRET`, when set, is at least 32 characters.
+- Upstash URL and token are set together (or not at all).
+
+It prints variable names only (never values) and exits non-zero on errors, so a
+deploy aborts before touching the database or building; the previous release
+keeps serving.
+
 ### Web Push reminders (optional)
 
 Generate a VAPID keypair once — `npx web-push generate-vapid-keys` — then set
@@ -116,6 +133,7 @@ the VAPID keys are missing.
 ```bash
 cd /var/www/noor
 sudo -u noor npm ci
+sudo -u noor npm run deploy:preflight   # validates the production env before any DB/build work
 sudo -u noor npx prisma generate
 sudo -u noor npx prisma migrate deploy
 sudo -u noor npm run db:seed        # optional: editions/verses/prayer methods/reciters/events (ebooks are admin-managed)
@@ -157,10 +175,11 @@ curl -s http://127.0.0.1:3000/api/health
 
 ## 7. Deploy updates
 
-The script fetches `main`, installs, migrates, builds, stages the new standalone
-bundle, archives the previous one and restarts the service. The old release
-keeps serving during the build. If the health check fails, the previous release
-is restored automatically.
+The script fetches `main`, installs, validates the production environment
+(failing before any database or build work when it is incomplete), migrates,
+builds, stages the new standalone bundle, archives the previous one and restarts
+the service. The old release keeps serving during the build. If the health check
+fails, the previous release is restored automatically.
 
 The standalone server `chdir`s into its own bundle, so runtime uploads and
 Dhikr media are written under the live release
