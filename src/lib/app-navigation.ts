@@ -14,7 +14,8 @@ export type AppRouteView =
   | 'dhikr'
   | 'qibla'
   | 'ebooks'
-  | 'calendar';
+  | 'calendar'
+  | 'zakat';
 
 export type AppPath =
   | '/prayer-times'
@@ -22,7 +23,8 @@ export type AppPath =
   | '/dhikr'
   | '/qibla'
   | '/ebooks'
-  | '/calendar';
+  | '/calendar'
+  | '/zakat';
 
 export interface AppRoute {
   view: NoorViewType;
@@ -44,6 +46,8 @@ export const APP_ROUTES = [
   { view: 'dhikr', path: '/dhikr', labelKey: 'nav.dhikr', inNav: true },
   { view: 'qibla', path: '/qibla', labelKey: 'nav.qibla', inNav: true },
   { view: 'calendar', path: '/calendar', labelKey: 'nav.calendar', inNav: true },
+  // Reachable from Settings and as a deep link; the bottom nav is full.
+  { view: 'zakat', path: '/zakat', labelKey: 'zakat.title', inNav: false },
 ] as const satisfies readonly AppRoute[];
 
 /** Bottom-nav order (plus the settings panel, which has no route). */

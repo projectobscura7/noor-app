@@ -1279,6 +1279,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Live verification on the dev server: `الله` → 2344 matches, `محمد` → 4, `mercy` still served by the primary (`en.sahih`, 143).
 - **Verification:** 1325 unit tests (113 files; 3 new fallback tests plus updated 502 paths); lint/typecheck 0; webpack build `lFDKvjI7FL5Ny-T2bAWbY` (CI validates the Turbopack build); bundle 4457 KiB / 4688 KiB; Playwright 70/70.
 
+### 2026-12-10 — Zakat calculator
+
+- New local-only Zakat screen (Phase 7's product-intelligence scope, not in the original checklist): chooses the nisab basis (gold 85 g or silver 595 g), takes the current metal price per gram, sums zakatable assets (cash, bank, gold/silver value, investments, business inventory, receivables), subtracts debts due now, and reports 2.5% when net wealth reaches a positive nisab threshold. Invalid, negative or missing values are treated as zero, and zakat is never reported due without a nisab price.
+- `src/lib/zakat.ts` holds the pure calculation (`calculateZakat`, `nisabAmount`, `parseAmount`); `ZakatView` persists inputs locally (no server calls), formats amounts with `Intl.NumberFormat` in the chosen currency, and reports a progress-to-nisab bar and a below-nisab state. It opens from a Settings card and the `/zakat` deep link (`inNav: false` — the bottom nav is full). All five app locales and the three website metadata catalogs gained the new keys.
+- **Verification:** 1337 unit tests (114 files; 12 new zakat tests); lint/typecheck 0; webpack build `IxVSoukSsv9Mn0gc-iwuC` (CI validates the Turbopack build); bundle 4489 KiB / 4688 KiB (+32 KiB for the lazy view); Playwright 72/72 (2 new: calculation/persistence/basis switching and the Settings entry).
+
 ---
 
 ## 11. Metrics and review cadence

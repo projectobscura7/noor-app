@@ -6,7 +6,7 @@ import {
   Settings, MapPin, Globe, Clock, Info,
   ChevronRight, RotateCcw, Check, Search, Star,
   GraduationCap, Building2, Landmark, CalendarDays, Moon, Sun, Monitor, Hand,
-  BookOpen, Type, Eye, Palette, Mic, Languages, Repeat, X,
+  BookOpen, Type, Eye, Palette, Mic, Languages, Repeat, X, Calculator,
   Download, Headphones, Loader2, Trash2, HardDrive, CircleCheck, WifiOff, Bell,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
@@ -1109,6 +1109,27 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
             <Separator />
             <AudioDownloadSection />
           </CardContent>
+        </Card>
+      </motion.div>
+
+      {/* ── Zakat calculator ─────────────────────────────────── */}
+      <motion.div {...item(8)}>
+        <Card className="overflow-hidden">
+          <button
+            className="w-full text-start"
+            onClick={() => setCurrentView('zakat')}
+          >
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
+                <Calculator className="w-4.5 h-4.5 text-amber-600 dark:text-amber-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold">{t('zakat.title')}</p>
+                <p className="text-xs text-muted-foreground">{t('zakat.openDesc')}</p>
+              </div>
+              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            </CardContent>
+          </button>
         </Card>
       </motion.div>
 
