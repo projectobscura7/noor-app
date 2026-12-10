@@ -1233,6 +1233,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `npm run verify:live` against the running app now passes **42/42**. Removed the stale `/api/admin/content` probe (that route was deleted with the dead CMS editor) and added coverage for the new surfaces: `GET /api/features` and `GET /api/push/subscribe` (public, asserted shape) plus the 401 gates on `/api/reading-plan`, `/api/admin/export` and `/api/admin/features`.
 - **Verification:** 42/42 live checks; lint clean; script-only change (CI validates build, tests and ZIP freshness).
 
+### 2026-12-10 — Service-worker push handlers verified
+
+- A real Push round-trip cannot be completed in automation: Chrome refuses FCM registration for automated profiles even with notification permission granted, so the worker is now unit-tested directly. `public/sw.js` is loaded into a sandbox with a fake `self`, and its `push`/`notificationclick` handlers are dispatched.
+- Coverage: notification title/body/tag/data from the payload, defaults for empty and malformed payloads, opening the target when no window exists, navigating a focused window, focusing a window already on the target, and ignoring cross-origin targets.
+- **Verification:** 7 new tests (111 files / 1294 total); lint/typecheck 0; CI validates build and ZIP freshness.
+
 ---
 
 ## 11. Metrics and review cadence
