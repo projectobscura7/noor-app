@@ -1285,6 +1285,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `src/lib/zakat.ts` holds the pure calculation (`calculateZakat`, `nisabAmount`, `parseAmount`); `ZakatView` persists inputs locally (no server calls), formats amounts with `Intl.NumberFormat` in the chosen currency, and reports a progress-to-nisab bar and a below-nisab state. It opens from a Settings card and the `/zakat` deep link (`inNav: false` — the bottom nav is full). All five app locales and the three website metadata catalogs gained the new keys.
 - **Verification:** 1337 unit tests (114 files; 12 new zakat tests); lint/typecheck 0; webpack build `IxVSoukSsv9Mn0gc-iwuC` (CI validates the Turbopack build); bundle 4489 KiB / 4688 KiB (+32 KiB for the lazy view); Playwright 72/72 (2 new: calculation/persistence/basis switching and the Settings entry).
 
+### 2026-12-10 — Deploy preflight
+
+- The first real deployment can now fail before it touches anything: `scripts/deploy-hostinger.sh` runs a preflight after `npm ci` and before migrations/build. `src/lib/deploy-preflight.ts` applies the same production rules the server enforces at startup (secrets, HTTPS URLs, verified sender, proxy trust) and adds deploy-specific checks: a parseable `postgresql://` DATABASE_URL, an all-or-nothing VAPID trio (65/32-byte P-256 material, `mailto:`/`https:` subject), a 32+ character `PUSH_DISPATCH_SECRET`, and paired Upstash credentials. It prints variable names only — never values — and a failure leaves the previous release serving.
+- `npm run deploy:preflight` runs the same check manually; `.env` is loaded without overriding real environment variables, so systemd-provided values work. Documented in DEPLOY-HOSTINGER §3, §4 and §7.
+- **Verification:** 1345 unit tests (115 files; 8 new preflight tests); lint/typecheck 0; shell syntax check on the deploy script; CLI run twice against the local `.env` (fails on the dev URL/proxy settings, passes with production overrides); no app-source change (CI validates build and E2E; ZIP regenerated).
+
 ---
 
 ## 11. Metrics and review cadence

@@ -112,6 +112,12 @@ NEW_SHA="$(git rev-parse --short HEAD)"
 # 2. Dependencies (exact lockfile)
 npm ci --no-audit --no-fund
 
+# 2b. Preflight: fail before touching the database or building when the
+# production environment is incomplete or malformed (the same validation the
+# server applies at startup, plus VAPID/Upstash pairing checks).
+echo "▶ Preflight: validating production environment"
+node --import tsx scripts/preflight-deploy.ts
+
 # 3. Prisma client + database migrations (never run migrate dev in prod)
 npx prisma generate
 npx prisma migrate deploy
