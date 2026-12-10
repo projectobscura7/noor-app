@@ -6,6 +6,12 @@
  * decide which prayers just became due. `sentToday` (keyed by the local date)
  * makes the decision idempotent: a prayer is sent at most once, even if the
  * dispatcher runs several times inside its window.
+ *
+ * A reminder due just before local midnight is still inside its window after
+ * midnight. It belongs to the *previous* local day, so the plan reports it
+ * separately (`previousDateKey`, `lateSend`/`lateQuiet`) and the dispatcher
+ * keys its claim and payload tag to that day. The daily reading-plan hour is
+ * capped at 23:00 with a 10-minute window, so it can never cross midnight.
  */
 import { getPrayerTimes24, type AsrMethod, type PrayerTime24 } from '@/lib/prayer-times';
 import { getTimeZoneOffsetHours, todayKeyInZone } from '@/lib/timezone';
@@ -50,6 +56,12 @@ export interface PushReminderPlan {
   sendPlan: boolean;
   /** The plan reminder was due but quiet hours suppressed it. */
   quietPlan: boolean;
+  /** Previous local date when the tail of its window crosses midnight. */
+  previousDateKey: string | null;
+  /** Prayers from the previous local day still inside their window. */
+  lateSend: ReminderPrayer[];
+  /** Late prayers suppressed by quiet hours; record them as handled. */
+  lateQuiet: ReminderPrayer[];
 }
 
 export function isQuietHour(hour: number, start: number, end: number): boolean {
@@ -69,7 +81,16 @@ export function planPushReminders(
 ): PushReminderPlan {
   const offset = getTimeZoneOffsetHours(prefs.timezone, now);
   if (offset === null) {
-    return { dateKey: null, send: [], quiet: [], sendPlan: false, quietPlan: false };
+    return {
+      dateKey: null,
+      send: [],
+      quiet: [],
+      sendPlan: false,
+      quietPlan: false,
+      previousDateKey: null,
+      lateSend: [],
+      lateQuiet: [],
+    };
   }
 
   // Calendar date and wall clock at the subscription's location.
@@ -118,6 +139,47 @@ export function planPushReminders(
     (quietNow ? quiet : send).push(prayer);
   }
 
+  // Tail of the previous local day's window. Only a prayer at/after 23:50 can
+  // cross midnight; the check is a constant-time slice right after midnight.
+  let previousDateKey: string | null = null;
+  const lateSend: ReminderPrayer[] = [];
+  const lateQuiet: ReminderPrayer[] = [];
+  if (nowSeconds < REMINDER_WINDOW_MINUTES * 60) {
+    // Calendar arithmetic (not a 24-hour subtraction) so a DST day cannot
+    // land the key on the wrong date.
+    const previousCalendar = new Date(Date.UTC(year, month - 1, day));
+    previousCalendar.setUTCDate(previousCalendar.getUTCDate() - 1);
+    const prevYear = previousCalendar.getUTCFullYear();
+    const prevMonth = previousCalendar.getUTCMonth() + 1;
+    const prevDay = previousCalendar.getUTCDate();
+    previousDateKey = `${prevYear}-${String(prevMonth).padStart(2, '0')}-${String(
+      prevDay
+    ).padStart(2, '0')}`;
+
+    // `sentToday` may still hold the previous day's set when no pass has run
+    // since midnight; use it as a cheap pre-check (claims remain the
+    // authoritative cross-pass dedupe).
+    const previousHandled =
+      state.lastSentDate === previousDateKey ? new Set(state.sentToday) : new Set<string>();
+
+    const previousTimes = getPrayerTimes24({
+      date: new Date(Date.UTC(prevYear, prevMonth - 1, prevDay, 12)),
+      latitude: prefs.latitude,
+      longitude: prefs.longitude,
+      timezone: offset,
+      methodId: prefs.methodId,
+      asrMethod: prefs.asrMethod,
+    });
+    // Seconds elapsed since the previous local midnight.
+    const elapsed = 86_400 + nowSeconds;
+    for (const prayer of REMINDER_PRAYERS) {
+      if (!enabled.has(prayer) || previousHandled.has(prayer)) continue;
+      const dueAt = prayerSeconds(previousTimes, prayer);
+      if (elapsed < dueAt || elapsed >= dueAt + REMINDER_WINDOW_MINUTES * 60) continue;
+      (quietNow ? lateQuiet : lateSend).push(prayer);
+    }
+  }
+
   let sendPlan = false;
   let quietPlan = false;
   if (prefs.planReminderEnabled && !alreadyHandled.has(PLAN_REMINDER_KEY)) {
@@ -132,5 +194,14 @@ export function planPushReminders(
     }
   }
 
-  return { dateKey, send, quiet, sendPlan, quietPlan };
+  return {
+    dateKey,
+    send,
+    quiet,
+    sendPlan,
+    quietPlan,
+    previousDateKey,
+    lateSend,
+    lateQuiet,
+  };
 }

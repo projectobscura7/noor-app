@@ -1256,6 +1256,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Deferred: the scheduler's reminder window still keys off the pre-midnight local date during the 10-minute window that straddles midnight. The dedupe stays correct (the next day has a fresh date key, so no double-send), but a reminder due exactly then can be skipped; a date-boundary-aware window is a follow-up.
 - **Verification:** 1315 unit tests (113 files); lint/typecheck 0; webpack build `jHyE8ZPqLJEryRnCpXqUx` (CI validates the Turbopack build); bundle 4457 KiB / 4688 KiB; Playwright 68/68; `db:check-schema` clean; `db:check-indexes` 5/5.
 
+### 2026-12-10 — Reminders that cross local midnight
+
+- A prayer due just before local midnight (typically Isha at 23:5x) is still inside its 10-minute window after midnight, but the scheduler only looked at the new day's times, so the reminder was silently skipped. `planPushReminders` now also evaluates the previous local day's prayer times while that post-midnight window is live and reports `previousDateKey` + `lateSend`/`lateQuiet`.
+- The dispatcher claims and tags those reminders with the previous day's key, so the atomic claim and the notification tag match the day the prayer belongs to; tonight's Isha is unaffected. Quiet late reminders are claimed (marked handled) without sending. The previous date comes from calendar arithmetic rather than a 24-hour subtraction, so DST and month/year boundaries are safe; plan reminders are capped at 23:00 and can never cross.
+- **Verification:** 1322 unit tests (113 files; +7 midnight-crossing tests); lint/typecheck 0; webpack build `KuUKOl9o878E91Z59lDbF` (CI validates the Turbopack build); bundle 4457 KiB / 4688 KiB; Playwright 68/68.
+
 ---
 
 ## 11. Metrics and review cadence

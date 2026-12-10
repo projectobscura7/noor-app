@@ -105,6 +105,9 @@ describe('planPushReminders', () => {
       quiet: [],
       sendPlan: false,
       quietPlan: false,
+      previousDateKey: null,
+      lateSend: [],
+      lateQuiet: [],
     });
   });
 
@@ -158,6 +161,78 @@ describe('planPushReminders', () => {
     );
     expect(plan.sendPlan).toBe(false);
     expect(plan.quietPlan).toBe(true);
+  });
+
+  describe('midnight crossing', () => {
+    const at = (hour: number, minute: number, second = 0) =>
+      new Date(Date.UTC(2026, 11, 10, hour, minute, second));
+
+    it('reports a prayer whose window crossed midnight under the previous date', () => {
+      const original = prayerTimes.isha24;
+      try {
+        prayerTimes.isha24 = 23 * 3600 + 55 * 60; // 23:55
+        const plan = planPushReminders(PREFS, at(0, 3), EMPTY_STATE);
+
+        expect(plan.dateKey).toBe('2026-12-10');
+        expect(plan.send).toEqual([]);
+        expect(plan.previousDateKey).toBe('2026-12-09');
+        expect(plan.lateSend).toEqual(['isha']);
+
+        // Last second inside the window, and just outside it.
+        expect(planPushReminders(PREFS, at(0, 4, 59), EMPTY_STATE).lateSend).toEqual(['isha']);
+        expect(planPushReminders(PREFS, at(0, 5), EMPTY_STATE).lateSend).toEqual([]);
+      } finally {
+        prayerTimes.isha24 = original;
+      }
+    });
+
+    it('does not report a prayer whose window ended before midnight', () => {
+      const original = prayerTimes.isha24;
+      try {
+        prayerTimes.isha24 = 23 * 3600 + 45 * 60; // window ends 23:55
+        const plan = planPushReminders(PREFS, at(0, 3), EMPTY_STATE);
+        expect(plan.lateSend).toEqual([]);
+      } finally {
+        prayerTimes.isha24 = original;
+      }
+    });
+
+    it('skips a late prayer already handled for the previous day', () => {
+      const original = prayerTimes.isha24;
+      try {
+        prayerTimes.isha24 = 23 * 3600 + 55 * 60;
+        const plan = planPushReminders(PREFS, at(0, 3), {
+          lastSentDate: '2026-12-09',
+          sentToday: ['isha'],
+        });
+        expect(plan.previousDateKey).toBe('2026-12-09');
+        expect(plan.lateSend).toEqual([]);
+      } finally {
+        prayerTimes.isha24 = original;
+      }
+    });
+
+    it('routes a late prayer through quiet hours', () => {
+      const original = prayerTimes.isha24;
+      try {
+        prayerTimes.isha24 = 23 * 3600 + 55 * 60;
+        const plan = planPushReminders(
+          { ...PREFS, quietStart: 22, quietEnd: 6 },
+          at(0, 3),
+          EMPTY_STATE
+        );
+        expect(plan.lateSend).toEqual([]);
+        expect(plan.lateQuiet).toEqual(['isha']);
+      } finally {
+        prayerTimes.isha24 = original;
+      }
+    });
+
+    it('rolls the previous date back across a month boundary', () => {
+      const plan = planPushReminders(PREFS, new Date(Date.UTC(2027, 0, 1, 0, 3)), EMPTY_STATE);
+      expect(plan.dateKey).toBe('2027-01-01');
+      expect(plan.previousDateKey).toBe('2026-12-31');
+    });
   });
 });
 
