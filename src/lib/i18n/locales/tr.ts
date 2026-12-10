@@ -410,6 +410,7 @@ const tr: TranslationDict = {
     quietStart: 'Sessiz başlangıç',
     quietEnd: 'Sessiz bitiş',
     quietHoursDesc: 'Bu saatlerde hatırlatma gönderilmez.',
+    reminderPrayers: 'Şunlar için hatırlat',
     planReminder: 'Okuma planı hatırlatması',
     planReminderDesc: 'Planınıza devam etmek için günlük hatırlatma',
     planReminderAt: 'Hatırlatma saati',

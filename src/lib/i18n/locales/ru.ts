@@ -410,6 +410,7 @@ const ru: TranslationDict = {
     quietStart: 'Тишина с',
     quietEnd: 'Тишина до',
     quietHoursDesc: 'В эти часы напоминания не отправляются.',
+    reminderPrayers: 'Напоминать о намазах',
     planReminder: 'Напоминание о плане',
     planReminderDesc: 'Ежедневное напоминание продолжить план',
     planReminderAt: 'Время напоминания',

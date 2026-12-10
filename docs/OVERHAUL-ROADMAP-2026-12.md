@@ -1221,6 +1221,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Tests cover window/dedupe/quiet/disabled scheduling, dispatch for signed-in vs anonymous vs missing/ended plans, and API persistence.
 - **Verification:** 1284 unit tests (110 files); lint/typecheck 0; webpack build `vziC_LILKA-yfRj5PtGvX` (CI validates the Turbopack build); bundle 4456 KiB / 4688 KiB; Playwright 68/68; `db:check-schema` passes.
 
+### 2026-12-10 — Per-prayer reminder selection
+
+- The Settings notifications card now exposes Fajr/Dhuhr/Asr/Maghrib/Isha as toggle chips. The selection is sent as the subscription's `reminders` array (the scheduler and API already supported subsets), persisted locally and re-synced through the existing preference effect.
+- `normalizeEnabledPrayers` keeps stored selections in canonical order, drops duplicates/unknown values, preserves an explicit empty selection, and defaults to all five when nothing is stored.
+- One new key ("Remind me for") in all five app locales; the prayer labels reuse the existing catalogue.
+- **Verification:** 1287 unit tests (110 files); lint/typecheck 0; webpack build `XGThf1xBknCfOYGHFcpVA` (CI validates the Turbopack build); bundle 4457 KiB / 4688 KiB; Playwright 68/68.
+
 ---
 
 ## 11. Metrics and review cadence

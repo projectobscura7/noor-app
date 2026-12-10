@@ -7,6 +7,27 @@
  * back to base64 for the API.
  */
 
+/** Prayers that can produce a reminder (sunrise is never a reminder). */
+export const REMINDER_PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+export type ReminderPrayerKey = (typeof REMINDER_PRAYERS)[number];
+
+/**
+ * Normalize a stored selection to the canonical order, dropping unknown
+ * values. A non-array (no stored choice yet) means all prayers; an explicit
+ * empty array means the reader turned every prayer reminder off.
+ */
+export function normalizeEnabledPrayers(value: unknown): ReminderPrayerKey[] {
+  if (!Array.isArray(value)) return [...REMINDER_PRAYERS];
+  const wanted = new Set(
+    value.filter(
+      (item): item is ReminderPrayerKey =>
+        typeof item === 'string' &&
+        (REMINDER_PRAYERS as readonly string[]).includes(item)
+    )
+  );
+  return REMINDER_PRAYERS.filter((prayer) => wanted.has(prayer));
+}
+
 /** Decode a VAPID public key (URL-safe base64) for `applicationServerKey`. */
 export function urlBase64ToUint8Array(value: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (value.length % 4)) % 4);
