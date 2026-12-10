@@ -13,6 +13,7 @@ import { getSessionUserId } from '@/lib/auth';
 import { resolveDataOwner } from '@/lib/anon-id';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { publicVapidKey } from '@/lib/push-config';
+import { isAllowedPushEndpoint } from '@/lib/push-endpoint';
 import { isFeatureEnabled } from '@/lib/feature-flags-server';
 import { normalizeTimeZone } from '@/lib/timezone';
 import { createLogger } from '@/lib/logger';
@@ -23,31 +24,38 @@ export const maxDuration = 30;
 
 const REMINDER_PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
 
-const subscribeSchema = z.object({
-  endpoint: z.string().url().max(2000),
-  keys: z.object({
-    p256dh: z.string().min(1).max(512),
-    auth: z.string().min(1).max(256),
-  }),
-  preferences: z.object({
-    timezone: z
-      .string()
-      .min(1)
-      .max(64)
-      .refine((value) => normalizeTimeZone(value) !== null, 'Invalid timezone'),
-    latitude: z.number().min(-90).max(90),
-    longitude: z.number().min(-180).max(180),
-    methodId: z.string().min(1).max(64),
-    asrMethod: z.enum(["Shafi'i", 'Hanafi']),
-    quietStart: z.number().int().min(0).max(23),
-    quietEnd: z.number().int().min(0).max(23),
-    reminders: z.array(z.enum(REMINDER_PRAYERS)).max(5),
-    locale: z.enum(['en', 'az', 'tr', 'ka', 'ru']),
-    // Optional so older clients keep working; the DB defaults match these.
-    planReminderEnabled: z.boolean().default(false),
-    planReminderHour: z.number().int().min(0).max(23).default(20),
-  }),
-});
+const subscribeSchema = z
+  .object({
+    endpoint: z.string().max(2000),
+    keys: z.object({
+      p256dh: z.string().min(1).max(512),
+      auth: z.string().min(1).max(256),
+    }),
+    preferences: z.object({
+      timezone: z
+        .string()
+        .min(1)
+        .max(64)
+        .refine((value) => normalizeTimeZone(value) !== null, 'Invalid timezone'),
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+      methodId: z.string().min(1).max(64),
+      asrMethod: z.enum(["Shafi'i", 'Hanafi']),
+      quietStart: z.number().int().min(0).max(23),
+      quietEnd: z.number().int().min(0).max(23),
+      reminders: z.array(z.enum(REMINDER_PRAYERS)).max(5),
+      locale: z.enum(['en', 'az', 'tr', 'ka', 'ru']),
+      // Optional so older clients keep working; the DB defaults match these.
+      planReminderEnabled: z.boolean().default(false),
+      planReminderHour: z.number().int().min(0).max(23).default(20),
+    }),
+  })
+  // The endpoint is later fetched by the dispatcher; only the browser push
+  // services are allowed (otherwise this is a blind SSRF primitive).
+  .refine((data) => isAllowedPushEndpoint(data.endpoint), {
+    message: 'Unsupported push service',
+    path: ['endpoint'],
+  });
 
 const unsubscribeSchema = z.object({
   endpoint: z.string().url().max(2000),

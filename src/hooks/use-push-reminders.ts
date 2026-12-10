@@ -18,6 +18,7 @@ import {
   bufferToBase64,
   normalizeEnabledPrayers,
   REMINDER_PRAYERS,
+  sameKeyBytes,
   subscriptionPayload,
   urlBase64ToUint8Array,
   type PushPreferences,
@@ -201,11 +202,23 @@ export function usePushReminders(): UsePushRemindersResult {
       }
 
       const registration = await navigator.serviceWorker.ready;
+      const applicationServerKey = urlBase64ToUint8Array(config.publicKey);
       let subscription = await registration.pushManager.getSubscription();
+
+      // A rotated VAPID key leaves the old subscription undeliverable; replace
+      // it instead of silently reusing it.
+      if (
+        subscription &&
+        !sameKeyBytes(subscription.options.applicationServerKey, applicationServerKey)
+      ) {
+        await subscription.unsubscribe().catch(() => undefined);
+        subscription = null;
+      }
+
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(config.publicKey),
+          applicationServerKey,
         });
       }
 

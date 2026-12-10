@@ -138,6 +138,18 @@ describe('planPushReminders', () => {
     expect(plan.quietPlan).toBe(false);
   });
 
+  it('uses seconds precision so a reminder is never sent early', () => {
+    const original = prayerTimes.fajr24;
+    try {
+      prayerTimes.fajr24 = 5 * 3600 + 30;
+      expect(planPushReminders(PREFS, utc(5, 0), EMPTY_STATE).send).toEqual([]);
+      const atThirty = new Date(Date.UTC(2026, 11, 9, 5, 0, 30));
+      expect(planPushReminders(PREFS, atThirty, EMPTY_STATE).send).toEqual(['fajr']);
+    } finally {
+      prayerTimes.fajr24 = original;
+    }
+  });
+
   it('suppresses the plan reminder during quiet hours', () => {
     const plan = planPushReminders(
       { ...PREFS, planReminderEnabled: true, planReminderHour: 20, quietStart: 19, quietEnd: 21 },

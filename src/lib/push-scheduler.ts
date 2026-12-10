@@ -58,9 +58,8 @@ export function isQuietHour(hour: number, start: number, end: number): boolean {
   return hour >= start || hour < end;
 }
 
-function prayerMinutes(times: PrayerTime24, prayer: ReminderPrayer): number {
-  const seconds = times[`${prayer}24` as keyof PrayerTime24];
-  return Math.floor(seconds / 60);
+function prayerSeconds(times: PrayerTime24, prayer: ReminderPrayer): number {
+  return times[`${prayer}24` as keyof PrayerTime24];
 }
 
 export function planPushReminders(
@@ -78,7 +77,12 @@ export function planPushReminders(
   const year = shifted.getUTCFullYear();
   const month = shifted.getUTCMonth() + 1;
   const day = shifted.getUTCDate();
-  const nowMinutes = shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
+  // Seconds precision: a minute-floor comparison could fire up to 59s before
+  // the prayer time.
+  const nowSeconds =
+    shifted.getUTCHours() * 3600 +
+    shifted.getUTCMinutes() * 60 +
+    shifted.getUTCSeconds();
   const dateKey = todayKeyInZone(prefs.timezone, now);
 
   // The calculator only reads the date's Y/M/D fields; noon UTC keeps the
@@ -96,7 +100,7 @@ export function planPushReminders(
   const alreadyHandled =
     state.lastSentDate === dateKey ? new Set(state.sentToday) : new Set<string>();
   const enabled = new Set(prefs.reminders);
-  const hour = Math.floor(nowMinutes / 60);
+  const hour = Math.floor(nowSeconds / 3600);
   const quietNow = isQuietHour(hour, prefs.quietStart, prefs.quietEnd);
 
   const send: ReminderPrayer[] = [];
@@ -104,8 +108,13 @@ export function planPushReminders(
 
   for (const prayer of REMINDER_PRAYERS) {
     if (!enabled.has(prayer) || alreadyHandled.has(prayer)) continue;
-    const dueAt = prayerMinutes(times, prayer);
-    if (nowMinutes < dueAt || nowMinutes >= dueAt + REMINDER_WINDOW_MINUTES) continue;
+    const dueAt = prayerSeconds(times, prayer);
+    if (
+      nowSeconds < dueAt ||
+      nowSeconds >= dueAt + REMINDER_WINDOW_MINUTES * 60
+    ) {
+      continue;
+    }
     (quietNow ? quiet : send).push(prayer);
   }
 
@@ -113,8 +122,11 @@ export function planPushReminders(
   let quietPlan = false;
   if (prefs.planReminderEnabled && !alreadyHandled.has(PLAN_REMINDER_KEY)) {
     const planHour = Math.min(23, Math.max(0, prefs.planReminderHour));
-    const dueAt = planHour * 60;
-    if (nowMinutes >= dueAt && nowMinutes < dueAt + REMINDER_WINDOW_MINUTES) {
+    const dueAt = planHour * 3600;
+    if (
+      nowSeconds >= dueAt &&
+      nowSeconds < dueAt + REMINDER_WINDOW_MINUTES * 60
+    ) {
       if (quietNow) quietPlan = true;
       else sendPlan = true;
     }

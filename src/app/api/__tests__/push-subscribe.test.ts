@@ -39,7 +39,7 @@ const mockedOwner = vi.mocked(resolveDataOwner);
 const mockedIsDbAvailable = vi.mocked(isDbAvailable);
 
 const BODY = {
-  endpoint: 'https://push.example.test/abc',
+  endpoint: 'https://fcm.googleapis.com/fcm/send/test-endpoint',
   keys: { p256dh: 'p256dh-key', auth: 'auth-key' },
   preferences: {
     timezone: 'Asia/Dubai',
@@ -198,6 +198,19 @@ describe('POST /api/push/subscribe', () => {
       request({ ...BODY, preferences: { ...BODY.preferences, reminders: ['tahajjud'] } })
     );
     expect(res.status).toBe(400);
+  });
+
+  it('rejects endpoints outside the push-service allowlist', async () => {
+    for (const endpoint of [
+      'https://evil.example/push',
+      'http://fcm.googleapis.com/fcm/send/x',
+      'https://fcm.googleapis.com:8443/fcm/send/x',
+      'https://127.0.0.1/push',
+    ]) {
+      const res = await POST(request({ ...BODY, endpoint }));
+      expect(res.status).toBe(400);
+    }
+    expect(mockedDb.pushSubscription.upsert).not.toHaveBeenCalled();
   });
 
   it('rejects a malformed body', async () => {

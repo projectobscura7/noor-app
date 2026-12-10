@@ -1239,6 +1239,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Coverage: notification title/body/tag/data from the payload, defaults for empty and malformed payloads, opening the target when no window exists, navigating a focused window, focusing a window already on the target, and ignoring cross-origin targets.
 - **Verification:** 7 new tests (111 files / 1294 total); lint/typecheck 0; CI validates build and ZIP freshness.
 
+### 2026-12-10 — Push delivery hardening (review fixes, part 1)
+
+- An independent review of the push/feature-flag code found an SSRF path: a caller could store any endpoint URL and the dispatcher would later fetch it. New `isAllowedPushEndpoint` restricts subscriptions — and stored rows at dispatch time — to the browser push services (HTTPS, default port, no credentials). Subscribe rejects other endpoints with 400; the dispatcher prunes invalid stored rows.
+- Sends now pass a 10-second `web-push` request timeout, and a dispatch pass stops starting new sends after 45 seconds, so a stalled endpoint cannot pin a job-queue worker or the route budget indefinitely.
+- Invalid VAPID material now yields a failed send instead of aborting the whole pass; the reading-plan nudge honours the `reading_plans` kill switch; scheduling compares seconds, so a reminder can no longer fire up to 59 seconds early.
+- The client replaces an existing browser subscription when its `applicationServerKey` differs from the current VAPID key, so key rotation no longer silently bricks reminders.
+- Fair endpoint rotation and cross-instance send dedupe follow in part 2.
+- **Verification:** 1309 unit tests (113 files); lint/typecheck 0; webpack build `Qp1Y1wmJMisdQFdExtDmT` (CI validates the Turbopack build); bundle 4457 KiB / 4688 KiB; Playwright 68/68.
+
 ---
 
 ## 11. Metrics and review cadence
