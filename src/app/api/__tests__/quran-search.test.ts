@@ -209,8 +209,10 @@ describe('GET /api/quran/search', () => {
     );
   });
 
-  it('maps an upstream HTTP error to a 502 without caching', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({}, { status: 503 }));
+  it('maps an upstream HTTP error to a 502 without caching when the fallback also fails', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({}, { status: 503 }))
+      .mockResolvedValueOnce(jsonResponse({}, { status: 503 }));
 
     const res = await GET(req('/api/quran/search?q=mercy'));
     expect(res.status).toBe(502);
@@ -218,8 +220,10 @@ describe('GET /api/quran/search', () => {
     expect(h.setCachedJson).not.toHaveBeenCalled();
   });
 
-  it('maps an upstream body error to a 502 without caching', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ code: 500, status: 'Error' }));
+  it('maps an upstream body error to a 502 without caching when the fallback also fails', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ code: 500, status: 'Error' }))
+      .mockResolvedValueOnce(jsonResponse({ code: 500, status: 'Error' }));
 
     const res = await GET(req('/api/quran/search?q=mercy'));
     expect(res.status).toBe(502);
@@ -227,8 +231,10 @@ describe('GET /api/quran/search', () => {
     expect(h.setCachedJson).not.toHaveBeenCalled();
   });
 
-  it('maps a network failure to a 502', async () => {
-    fetchMock.mockRejectedValueOnce(new Error('offline'));
+  it('maps a network failure to a 502 when the fallback also fails', async () => {
+    fetchMock
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'));
 
     const res = await GET(req('/api/quran/search?q=mercy'));
     expect(res.status).toBe(502);
@@ -242,6 +248,110 @@ describe('GET /api/quran/search', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ code: 200, status: 'OK', data: { count: 0, matches: [] } });
     expect(h.setCachedJson).toHaveBeenCalledTimes(1);
+  });
+
+  describe('quran.com fallback', () => {
+    function quranCom(results: unknown[], total = results.length): Response {
+      return jsonResponse({
+        search: { query: 'x', total_results: total, current_page: 1, total_pages: 1, results },
+      });
+    }
+
+    it('maps English translation results when the primary errors', async () => {
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({}, { status: 500 }))
+        .mockResolvedValueOnce(
+          quranCom(
+            [
+              {
+                verse_key: '7:151',
+                text: 'قَالَ رَبِّ ٱغْفِرْ لِى',
+                translations: [
+                  {
+                    text: 'He said: My Lord! Have <em>mercy</em> on me.',
+                    language_name: 'english',
+                  },
+                ],
+              },
+              {
+                verse_key: '1:3',
+                text: 'ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+                translations: [{ text: 'The Most <em>Merciful</em>.', language_name: 'english' }],
+              },
+            ],
+            2156
+          )
+        );
+
+      const res = await GET(req('/api/quran/search?q=mercy&size=5'));
+
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        data: { count: number; matches: Array<Match & { edition: { identifier: string } }> };
+      };
+      expect(body.data.count).toBe(2156);
+      expect(body.data.matches.map((m) => `${m.surah.number}:${m.numberInSurah}`)).toEqual([
+        '1:3',
+        '7:151',
+      ]);
+      // Translation markup is stripped; the Arabic text is not shown in the
+      // English UI when a translation exists.
+      expect(body.data.matches[0].text).toBe('The Most Merciful.');
+      expect(body.data.matches[0].edition.identifier).toBe('quran-com.en');
+      expect(body.data.matches[0].number).toBe(3);
+      // Surahs 1–6 hold 954 ayahs, so 7:151 is the 1105th ayah.
+      expect(body.data.matches[1].number).toBe(954 + 151);
+
+      expect(fetchMock.mock.calls[1][0]).toBe(
+        'https://api.quran.com/api/v4/search?q=mercy&size=5&page=1&language=en'
+      );
+      expect(h.setCachedJson).toHaveBeenCalledWith(
+        'quran-search:mercy|en|5',
+        expect.objectContaining({ code: 200 }),
+        300
+      );
+    });
+
+    it('keeps the Arabic verse text for Arabic searches', async () => {
+      fetchMock.mockResolvedValueOnce(jsonResponse({}, { status: 500 })).mockResolvedValueOnce(
+        quranCom([
+          {
+            verse_key: '2:255',
+            text: 'ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ',
+            translations: [{ text: 'Allah - there is no deity except Him.', language_name: 'english' }],
+          },
+        ])
+      );
+
+      const res = await GET(req('/api/quran/search?q=الله&lang=ar&size=3'));
+      const body = (await res.json()) as { data: { matches: Array<Match & { number: number }> } };
+
+      expect(res.status).toBe(200);
+      expect(body.data.matches[0].text).toBe('ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ');
+      expect(body.data.matches[0].edition).toMatchObject({
+        identifier: 'quran-com.uthmani',
+        language: 'ar',
+        type: 'quran',
+      });
+      // 7 ayahs in Al-Fatihah, so 2:255 is the 262nd ayah of the Quran.
+      expect(body.data.matches[0].number).toBe(262);
+    });
+
+    it('returns and caches an empty result when the fallback has no matches', async () => {
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({}, { status: 500 }))
+        .mockResolvedValueOnce(quranCom([], 0));
+
+      const res = await GET(req('/api/quran/search?q=zzzz'));
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ code: 200, status: 'OK', data: { count: 0, matches: [] } });
+      expect(h.setCachedJson).toHaveBeenCalledWith(
+        'quran-search:zzzz|en|20',
+        expect.objectContaining({ code: 200 }),
+        300
+      );
+    });
   });
 
   it('rate-limits at 30 requests per minute per client', async () => {
