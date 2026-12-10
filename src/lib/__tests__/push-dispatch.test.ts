@@ -14,7 +14,10 @@ const mocks = vi.hoisted(() => ({
   findMany: vi.fn(async () => [] as unknown[]),
   findPlan: vi.fn(async () => null as unknown),
   update: vi.fn(async (_args: { where: { id: string }; data: unknown }) => ({})),
+  updateMany: vi.fn(async (_args: unknown) => ({ count: 0 })),
   deleteMany: vi.fn(async () => ({ count: 1 })),
+  claimCreate: vi.fn(async (_args: unknown) => ({})),
+  claimDeleteMany: vi.fn(async (_args: unknown) => ({ count: 0 })),
 }));
 
 vi.mock('@/lib/push-config', () => ({
@@ -41,7 +44,12 @@ vi.mock('@/lib/db', () => ({
     pushSubscription: {
       findMany: mocks.findMany,
       update: mocks.update,
+      updateMany: mocks.updateMany,
       deleteMany: mocks.deleteMany,
+    },
+    pushSendClaim: {
+      create: mocks.claimCreate,
+      deleteMany: mocks.claimDeleteMany,
     },
     readingPlan: {
       findUnique: mocks.findPlan,
@@ -92,7 +100,10 @@ beforeEach(() => {
   mocks.findMany.mockResolvedValue([subscriptionRow()]);
   mocks.findPlan.mockReset().mockResolvedValue(null);
   mocks.update.mockClear();
+  mocks.updateMany.mockClear();
   mocks.deleteMany.mockClear();
+  mocks.claimCreate.mockReset().mockResolvedValue({});
+  mocks.claimDeleteMany.mockReset().mockResolvedValue({ count: 0 });
 });
 
 describe('dispatchDuePushReminders', () => {
@@ -346,5 +357,70 @@ describe('dispatchDuePushReminders', () => {
       where: { id: 'sub-1' },
       data: { lastSentDate: '2026-12-09', sentToday: ['plan'] },
     });
+  });
+
+  it('claims each reminder before sending and keeps the claim on success', async () => {
+    await dispatchDuePushReminders(new Date('2026-12-09T05:00:00Z'));
+
+    expect(mocks.claimCreate).toHaveBeenCalledWith({
+      data: { subscriptionId: 'sub-1', dateKey: '2026-12-09', kind: 'fajr' },
+    });
+    // A successful claim is kept for the retention window; only the expired
+    // claim sweep deletes anything.
+    expect(mocks.claimDeleteMany).toHaveBeenCalledTimes(1);
+    expect(mocks.claimDeleteMany.mock.calls[0][0]).toEqual({
+      where: { createdAt: { lt: expect.any(Date) } },
+    });
+  });
+
+  it('skips a reminder another pass has already claimed without overwriting its state', async () => {
+    mocks.claimCreate.mockRejectedValue({ code: 'P2002' });
+
+    const result = await dispatchDuePushReminders(new Date('2026-12-09T05:00:00Z'));
+
+    expect(result).toMatchObject({ scanned: 1, sent: 0, failed: 0 });
+    expect(mocks.sendPushNotification).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('releases the claim when the send fails so a later pass retries', async () => {
+    mocks.sendPushNotification.mockResolvedValue('failed');
+
+    await dispatchDuePushReminders(new Date('2026-12-09T05:00:00Z'));
+
+    expect(mocks.claimDeleteMany).toHaveBeenCalledWith({
+      where: { subscriptionId: 'sub-1', dateKey: '2026-12-09', kind: 'fajr' },
+    });
+  });
+
+  it('scans least-recently dispatched subscriptions first and advances the cursor', async () => {
+    const now = new Date('2026-12-09T05:00:00Z');
+    mocks.findMany.mockResolvedValue([
+      subscriptionRow({ id: 'sub-1' }),
+      subscriptionRow({ id: 'sub-2' }),
+    ]);
+
+    await dispatchDuePushReminders(now);
+
+    expect(mocks.findMany).toHaveBeenCalledWith({
+      take: 500,
+      orderBy: [{ lastDispatchedAt: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }],
+    });
+    expect(mocks.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['sub-1', 'sub-2'] } },
+      data: { lastDispatchedAt: now },
+    });
+  });
+
+  it('prunes claims past the retention window each pass', async () => {
+    const now = new Date('2026-12-09T05:00:00Z');
+
+    await dispatchDuePushReminders(now);
+
+    const where = (
+      mocks.claimDeleteMany.mock.calls[0][0] as { where: { createdAt: { lt: Date } } }
+    ).where;
+    const ageMs = now.getTime() - where.createdAt.lt.getTime();
+    expect(ageMs).toBe(7 * 24 * 60 * 60 * 1000);
   });
 });
