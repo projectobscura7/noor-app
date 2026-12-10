@@ -1262,6 +1262,11 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - The dispatcher claims and tags those reminders with the previous day's key, so the atomic claim and the notification tag match the day the prayer belongs to; tonight's Isha is unaffected. Quiet late reminders are claimed (marked handled) without sending. The previous date comes from calendar arithmetic rather than a 24-hour subtraction, so DST and month/year boundaries are safe; plan reminders are capped at 23:00 and can never cross.
 - **Verification:** 1322 unit tests (113 files; +7 midnight-crossing tests); lint/typecheck 0; webpack build `KuUKOl9o878E91Z59lDbF` (CI validates the Turbopack build); bundle 4457 KiB / 4688 KiB; Playwright 68/68.
 
+### 2026-12-10 — Dependency audit clean
+
+- Removed the unused `vscode-langservers-extracted` devDependency. Nothing in the repo references it — no npm script, CI job, editor config or doc — and it was the sole path behind the five remaining `npm audit` advisories (`css-what` via `css-select` → `node-html-parser` → `vscode-markdown-languageservice`). Both `npm audit` and `npm audit --omit=dev` now report **0 vulnerabilities**.
+- **Verification:** 1322 unit tests (113 files); lint/typecheck 0; webpack build `XRzyT4Xpg53fYbuLv4_mk` (CI validates the Turbopack build); bundle 4457 KiB / 4688 KiB; Playwright 68/68; `npm audit` 0 / `npm audit --omit=dev` 0.
+
 ---
 
 ## 11. Metrics and review cadence
