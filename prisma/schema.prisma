@@ -586,3 +586,8 @@ model Feedback {
 
 // Job model dropped: the queue persists to KV/Redis (src/lib/job-queue.ts),
 // never to the database.
+model FeatureFlag {
+  key       String   @id
+  enabled   Boolean
+  updatedAt DateTime @updatedAt
+}

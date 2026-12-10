@@ -11,6 +11,7 @@ import {
 import { NO_STORE } from '@/lib/cache-headers';
 import { db, isDbAvailable } from '@/lib/db';
 import { getSessionUserId } from '@/lib/auth';
+import { isFeatureEnabled } from '@/lib/feature-flags-server';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createLogger } from '@/lib/logger';
 
@@ -52,6 +53,9 @@ function serialize(row: {
 export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return apiUnauthorized();
+  if (!(await isFeatureEnabled('reading_plans'))) {
+    return apiError('Reading plans are disabled', 503);
+  }
   if (!(await isDbAvailable())) return apiDatabaseUnavailable();
 
   try {
@@ -75,6 +79,9 @@ export async function PUT(request: NextRequest) {
 
   const userId = await getSessionUserId();
   if (!userId) return apiUnauthorized();
+  if (!(await isFeatureEnabled('reading_plans'))) {
+    return apiError('Reading plans are disabled', 503);
+  }
   if (!(await isDbAvailable())) return apiDatabaseUnavailable();
 
   try {

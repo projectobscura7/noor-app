@@ -11,6 +11,7 @@ import {
   Palette,
   BarChart3,
   Download,
+  ToggleLeft,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -57,6 +58,91 @@ const item = {
   hidden: { opacity: 0, y: 12 },
   show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.4, 0, 0.2, 1] as any } },
 } as any;
+
+interface FeatureFlagItem {
+  key: string;
+  enabled: boolean;
+  defaultEnabled: boolean;
+  label: string;
+  description: string;
+}
+
+function FeatureFlagsCard() {
+  const queryClient = useQueryClient();
+  const { data, isLoading } = useQuery<{ flags: FeatureFlagItem[] }>({
+    queryKey: ['admin-feature-flags'],
+    queryFn: async () => {
+      const res = await adminFetch('/api/admin/features');
+      return res.json();
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: async ({ key, enabled }: { key: string; enabled: boolean }) => {
+      const res = await adminFetch('/api/admin/features', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key, enabled }),
+      });
+      return (await res.json()) as { flags: FeatureFlagItem[] };
+    },
+    onSuccess: (body) => {
+      queryClient.setQueryData(['admin-feature-flags'], body);
+      queryClient.invalidateQueries({ queryKey: ['feature-flags'] });
+      toast.success('Feature flag updated');
+    },
+    onError: () => toast.error('Could not update the feature flag'),
+  });
+
+  return (
+    <Card>
+      <CardHeader className="pb-4">
+        <CardTitle className="text-base font-semibold flex items-center gap-2">
+          <ToggleLeft className="w-4 h-4 text-emerald-600" />
+          Feature Flags
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-xs text-stone-400">
+          Kill switches take effect on the server within 30 seconds and in open apps on their
+          next load.
+        </p>
+        {isLoading || !data ? (
+          <Skeleton className="h-20 w-full" />
+        ) : (
+          data.flags.map((flag, index) => (
+            <div key={flag.key}>
+              {index > 0 && (
+                <div className="mb-4 border-t border-stone-100 dark:border-stone-800" />
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 space-y-0.5">
+                  <Label className="text-sm font-medium text-stone-700 dark:text-stone-300">
+                    {flag.label}
+                    {flag.enabled !== flag.defaultEnabled && (
+                      <span className="ms-2 text-[10px] uppercase tracking-wide text-amber-600 dark:text-amber-400">
+                        overridden
+                      </span>
+                    )}
+                  </Label>
+                  <p className="text-xs text-stone-400">{flag.description}</p>
+                </div>
+                <Switch
+                  checked={flag.enabled}
+                  disabled={mutation.isPending}
+                  onCheckedChange={(checked) =>
+                    mutation.mutate({ key: flag.key, enabled: checked })
+                  }
+                  aria-label={flag.label}
+                />
+              </div>
+            </div>
+          ))
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function SettingsView() {
   const queryClient = useQueryClient();
@@ -277,6 +363,11 @@ export default function SettingsView() {
             </div>
           </CardContent>
         </Card>
+      </motion.div>
+
+      {/* Feature flags */}
+      <motion.div variants={item}>
+        <FeatureFlagsCard />
       </motion.div>
 
       {/* Actions */}

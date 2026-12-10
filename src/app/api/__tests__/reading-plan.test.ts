@@ -11,6 +11,11 @@ vi.mock('@/lib/auth', () => ({
   getSessionUserId: vi.fn(async () => null),
 }));
 
+const featureEnabled = vi.hoisted(() => ({ value: true }));
+vi.mock('@/lib/feature-flags-server', () => ({
+  isFeatureEnabled: vi.fn(async () => featureEnabled.value),
+}));
+
 import { GET, PUT } from '@/app/api/reading-plan/route';
 import { db, isDbAvailable } from '@/lib/db';
 import { getSessionUserId } from '@/lib/auth';
@@ -48,6 +53,7 @@ function putJson(body: unknown): NextRequest {
 beforeEach(() => {
   mockedUserId.mockResolvedValue('user-1');
   mockedIsDbAvailable.mockResolvedValue(true);
+  featureEnabled.value = true;
   mockedDb.readingPlan.findUnique.mockResolvedValue(null);
   mockedDb.readingPlan.upsert.mockClear();
 });
@@ -92,6 +98,13 @@ describe('GET /api/reading-plan', () => {
   it('returns 503 when the database is unavailable', async () => {
     mockedIsDbAvailable.mockResolvedValue(false);
     expect((await GET()).status).toBe(503);
+  });
+
+  it('returns 503 when the reading_plans feature flag is off', async () => {
+    featureEnabled.value = false;
+    const res = await GET();
+    expect(res.status).toBe(503);
+    expect(mockedDb.readingPlan.findUnique).not.toHaveBeenCalled();
   });
 });
 
@@ -164,5 +177,12 @@ describe('PUT /api/reading-plan', () => {
   it('returns 503 when the database is unavailable', async () => {
     mockedIsDbAvailable.mockResolvedValue(false);
     expect((await PUT(putJson(VALID_BODY))).status).toBe(503);
+  });
+
+  it('returns 503 when the reading_plans feature flag is off', async () => {
+    featureEnabled.value = false;
+    const res = await PUT(putJson(VALID_BODY));
+    expect(res.status).toBe(503);
+    expect(mockedDb.readingPlan.upsert).not.toHaveBeenCalled();
   });
 });

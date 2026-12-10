@@ -13,6 +13,7 @@ import { getSessionUserId } from '@/lib/auth';
 import { resolveDataOwner } from '@/lib/anon-id';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { publicVapidKey } from '@/lib/push-config';
+import { isFeatureEnabled } from '@/lib/feature-flags-server';
 import { normalizeTimeZone } from '@/lib/timezone';
 import { createLogger } from '@/lib/logger';
 
@@ -57,7 +58,10 @@ export async function GET(request: NextRequest) {
   if (!(await checkRateLimit(`push-config:${getClientIp(request)}`, { limit: 60 }))) {
     return apiRateLimited();
   }
-  const publicKey = publicVapidKey();
+  // A disabled feature reports itself as unconfigured, so the client cannot
+  // create new subscriptions.
+  const enabled = await isFeatureEnabled('push_reminders');
+  const publicKey = enabled ? publicVapidKey() : null;
   return NextResponse.json(
     { configured: publicKey !== null, publicKey },
     { headers: NO_STORE }
@@ -72,6 +76,9 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   if (!(await checkRateLimit(`push-subscribe:${getClientIp(request)}`, { limit: 20 }))) {
     return apiRateLimited();
+  }
+  if (!(await isFeatureEnabled('push_reminders'))) {
+    return apiError('Prayer reminders are disabled', 503);
   }
   if (!(await isDbAvailable())) return apiDatabaseUnavailable();
 

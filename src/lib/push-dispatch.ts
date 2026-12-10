@@ -9,6 +9,7 @@
 import { db } from '@/lib/db';
 import { createLogger } from '@/lib/logger';
 import { pushConfigured } from '@/lib/push-config';
+import { isFeatureEnabled } from '@/lib/feature-flags-server';
 import { sendPushNotification } from '@/lib/push-transport';
 import {
   planPushReminders,
@@ -80,6 +81,12 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
     removed: 0,
   };
   if (!result.configured) return result;
+
+  // Kill switch: stop delivering even if subscriptions still exist.
+  if (!(await isFeatureEnabled('push_reminders'))) {
+    result.configured = false;
+    return result;
+  }
 
   const subscriptions = await db.pushSubscription.findMany({
     take: MAX_SUBSCRIPTIONS_PER_RUN,

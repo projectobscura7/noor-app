@@ -1204,6 +1204,15 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Tests cover escaping (commas, quotes, CRLF), BOM bytes, attachment headers, the auth denial, unknown types, DB-unavailable and query failures.
 - **Verification:** 1257 unit tests (108 files); lint/typecheck 0; webpack build `iwuSOu6RK1tmMHYksnDJd` (CI validates the Turbopack build); bundle 4448 KiB / 4688 KiB; Playwright 68/68.
 
+### 2026-12-10 — Feature flags (kill switches)
+
+- New `FeatureFlag` table + migration `20261210110224_feature_flags` (key/boolean), with shipped defaults in `src/lib/feature-flags.ts`: `reading_plans` and `push_reminders` are on when no row exists.
+- `feature-flags-server.ts` overlays the stored rows and caches the result for 30 seconds per process (defaults on a flag-store outage); admin writes clear the cache immediately.
+- `GET /api/features` feeds the app shell (`useFeatureFlags`): the home reading-plan card and the Settings notifications card disappear when their flag is off. The server enforces the same switches — push subscription registration returns 503 and the dispatcher sends nothing; reading-plan GET/PUT return 503 — so a kill switch stops behavior, not just pixels.
+- Admin → Settings gains a **Feature Flags** card (`GET/PATCH /api/admin/features`, 30/min PATCH) with a switch per flag and an "overridden" marker when a stored value differs from the shipped default.
+- Tests cover defaults, overrides, unknown keys, the 30s cache, cache clearing, DB failure fallback, the public/admin routes, and each gated server path.
+- **Verification:** 1276 unit tests (110 files); lint/typecheck 0; webpack build `hUNMvaNPeFNlDRh0HACNu` (CI validates the Turbopack build); bundle 4453 KiB / 4688 KiB; Playwright 68/68; `db:check-schema`/`db:check-indexes` pass.
+
 ---
 
 ## 11. Metrics and review cadence

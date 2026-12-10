@@ -16,6 +16,7 @@ import { useT, useLocale } from '@/lib/i18n';
 import { useVerseOfTheDay } from '@/hooks/use-verse-of-the-day';
 import { useAppSettings } from '@/lib/app-settings';
 import { usePrayerTimes } from '@/hooks/use-prayer-times';
+import { useFeatureFlags } from '@/hooks/use-feature-flags';
 import {
   PRAYER_KEYS,
   formatPrayerTime,
@@ -90,6 +91,7 @@ export default function PrayerHome() {
   const { setCurrentSurah, setCurrentView: setQuranView, setPendingScrollAyah, lastReadSurah, lastReadAyah, getDailyGoalProgress, getReadingStreak, startReadingPlan, completeReadingPlanDay, endReadingPlan } = useQuranStore();
   const { settings, hydrated, detecting, locationError, detectLocation } = useAppSettings();
   const { timings, hijri, hijriDate, loading, source, refresh } = usePrayerTimes();
+  const features = useFeatureFlags();
 
   const [countdown, setCountdown] = useState('');
   const [nextPrayer, setNextPrayer] = useState<PrayerKey | ''>('');
@@ -603,6 +605,7 @@ export default function PrayerHome() {
             </div>
 
             {/* ── Reading plan ── */}
+            {features.reading_plans && (
             <motion.section variants={fadeUp} initial="hidden" animate="show">
               <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
                 <div className="mb-3 flex items-center gap-2">
@@ -687,6 +690,7 @@ export default function PrayerHome() {
                 )}
               </div>
             </motion.section>
+            )}
 
             {/* ── Calendar ── */}
             <motion.section variants={fadeUp} initial="hidden" animate="show">

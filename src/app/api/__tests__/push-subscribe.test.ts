@@ -21,6 +21,11 @@ vi.mock('@/lib/anon-id', () => ({
   resolveDataOwner: vi.fn(async () => ({ userId: null, anonymousId: 'anon-1' })),
 }));
 
+const featureEnabled = vi.hoisted(() => ({ value: true }));
+vi.mock('@/lib/feature-flags-server', () => ({
+  isFeatureEnabled: vi.fn(async () => featureEnabled.value),
+}));
+
 import { GET, POST, DELETE } from '@/app/api/push/subscribe/route';
 import { db, isDbAvailable } from '@/lib/db';
 import { getSessionUserId } from '@/lib/auth';
@@ -61,6 +66,7 @@ beforeEach(() => {
   mockedIsDbAvailable.mockResolvedValue(true);
   mockedUserId.mockResolvedValue(null);
   mockedOwner.mockResolvedValue({ userId: null, anonymousId: 'anon-1' });
+  featureEnabled.value = true;
   mockedDb.pushSubscription.findUnique.mockResolvedValue(null);
   mockedDb.pushSubscription.upsert.mockClear();
   mockedDb.pushSubscription.deleteMany.mockResolvedValue({ count: 1 });
@@ -78,6 +84,16 @@ describe('GET /api/push/subscribe', () => {
       configured: true,
       publicKey: 'test-public-key',
     });
+  });
+
+  it('reports unconfigured when the push_reminders feature flag is off', async () => {
+    featureEnabled.value = false;
+
+    const res = await GET(
+      new NextRequest('http://localhost:3000/api/push/subscribe')
+    );
+
+    expect(await res.json()).toEqual({ configured: false, publicKey: null });
   });
 });
 
@@ -173,6 +189,12 @@ describe('POST /api/push/subscribe', () => {
   it('returns 503 when the database is unavailable', async () => {
     mockedIsDbAvailable.mockResolvedValue(false);
     expect((await POST(request(BODY))).status).toBe(503);
+  });
+
+  it('returns 503 when the push_reminders feature flag is off', async () => {
+    featureEnabled.value = false;
+    expect((await POST(request(BODY))).status).toBe(503);
+    expect(mockedDb.pushSubscription.upsert).not.toHaveBeenCalled();
   });
 });
 
