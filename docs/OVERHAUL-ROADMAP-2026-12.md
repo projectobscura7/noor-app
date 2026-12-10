@@ -1197,6 +1197,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Live checks: `mercy` → 143 `en.sahih` verses; `الرحمن` → 167 `quran-simple` verses starting at 1:1; a nonsense query → 200 with 0 results.
 - **Verification:** 1247 unit tests (106 files); lint/typecheck 0; webpack build `pwIoKyFbk3r2RXXrVn5hv` (CI validates the Turbopack build); bundle 4446 KiB / 4688 KiB; Playwright 68/68.
 
+### 2026-12-10 — Admin users CSV export
+
+- The admin Users screen gains an **Export CSV** button backed by `GET /api/admin/export?type=users`: an admin-only, 10/min endpoint that returns every account (bounded to 10,000 rows) with id, email, name, provider, verification, join/login timestamps and activity counts.
+- `src/lib/csv.ts` serializes RFC-4180-style cells (quotes doubled, commas/newlines quoted) and prepends a UTF-8 BOM so spreadsheets open non-Latin names correctly. The response is a `text/csv` attachment with `no-store` and `nosniff`.
+- Tests cover escaping (commas, quotes, CRLF), BOM bytes, attachment headers, the auth denial, unknown types, DB-unavailable and query failures.
+- **Verification:** 1257 unit tests (108 files); lint/typecheck 0; webpack build `iwuSOu6RK1tmMHYksnDJd` (CI validates the Turbopack build); bundle 4448 KiB / 4688 KiB; Playwright 68/68.
+
 ---
 
 ## 11. Metrics and review cadence
