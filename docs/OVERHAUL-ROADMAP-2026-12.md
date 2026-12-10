@@ -1273,6 +1273,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - The existing suite already used four of the admin login route's five attempts/minute/IP; the two new tests' sign-ins were the sixth and met a 429, failing `admin.spec.ts` in a full run. `e2e/global-setup.ts` now signs in once and writes a gitignored storage state (HttpOnly cookie plus the zustand auth flag) that the admin specs reuse. Only the dedicated login/logout test still signs in — two attempts per run in total, leaving headroom for CI retries.
 - **Verification:** 1322 unit tests (113 files); 70/70 Playwright; lint/typecheck 0; no app-source change (CI validates build and ZIP freshness; ZIP regenerated).
 
+### 2026-12-10 — Quran search survives common-query upstream errors
+
+- alquran.cloud's global search deterministically returns HTTP 500 for some very common queries — verified live for `الله`, `محمد` and `إيمان` across repeated attempts — so readers saw a hard 502 for the most obvious searches. `GET /api/quran/search` now falls back to quran.com v4 search when the primary errors, times out (8 s) or returns an error body, and maps its results into the existing contract: English translation text (with `<em>`/`<sup>` markup stripped) for the English UI, Arabic verse text for Arabic, real surah/ayah keys, accurate global ayah numbers and `total_results` as the count. The fallback payload is cached under the same 5-minute key; if both upstreams fail the original 502 is preserved.
+- Live verification on the dev server: `الله` → 2344 matches, `محمد` → 4, `mercy` still served by the primary (`en.sahih`, 143).
+- **Verification:** 1325 unit tests (113 files; 3 new fallback tests plus updated 502 paths); lint/typecheck 0; webpack build `lFDKvjI7FL5Ny-T2bAWbY` (CI validates the Turbopack build); bundle 4457 KiB / 4688 KiB; Playwright 70/70.
+
 ---
 
 ## 11. Metrics and review cadence
