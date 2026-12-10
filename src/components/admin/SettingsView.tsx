@@ -299,7 +299,7 @@ export default function SettingsView() {
                 ))}
               </div>
               <div className="flex items-center gap-2 mt-3">
-                <Label htmlFor="custom_color" className="text-xs text-stone-500">
+                <Label htmlFor="custom_color" className="text-xs text-stone-500 dark:text-stone-400">
                   Custom:
                 </Label>
                 <div className="flex items-center gap-2">
@@ -313,6 +313,7 @@ export default function SettingsView() {
                   <Input
                     value={form.primary_color}
                     onChange={(e) => handleChange('primary_color', e.target.value)}
+                    aria-label="Custom primary colour (hex)"
                     className="w-28 h-8 text-xs font-mono bg-stone-50 dark:bg-stone-800/50 border-stone-200 dark:border-stone-700"
                   />
                 </div>
@@ -341,6 +342,7 @@ export default function SettingsView() {
               </div>
               <Switch
                 checked={form.show_install_prompt === 'true'}
+                aria-label="Install prompt"
                 onCheckedChange={(checked) =>
                   handleChange('show_install_prompt', checked ? 'true' : 'false')
                 }
@@ -356,6 +358,7 @@ export default function SettingsView() {
               </div>
               <Switch
                 checked={form.analytics_enabled === 'true'}
+                aria-label="Analytics"
                 onCheckedChange={(checked) =>
                   handleChange('analytics_enabled', checked ? 'true' : 'false')
                 }
@@ -375,7 +378,7 @@ export default function SettingsView() {
         <Button
           onClick={handleSave}
           disabled={saveMutation.isPending || !hasChanges}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white"
+          className="bg-emerald-700 hover:bg-emerald-800 text-white"
         >
           {saveMutation.isPending ? (
             <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />

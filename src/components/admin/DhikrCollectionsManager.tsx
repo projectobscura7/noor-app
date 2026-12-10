@@ -131,7 +131,7 @@ export default function DhikrCollectionsManager() {
             several collections.
           </p>
         </div>
-        <Button onClick={openCreate} className="gap-2 bg-emerald-600 hover:bg-emerald-700">
+        <Button onClick={openCreate} className="gap-2 bg-emerald-700 hover:bg-emerald-800 text-white">
           <Plus className="h-4 w-4" /> Add collection
         </Button>
       </div>
