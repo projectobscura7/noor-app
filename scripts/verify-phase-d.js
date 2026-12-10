@@ -13,6 +13,13 @@ const path = require('path');
 
 const BASE = process.argv[2] || process.env.BASE_URL || 'http://localhost:3000';
 
+/**
+ * Per-request timeout. Without it a hung upstream (seen with the prayer-times
+ * API) stalls the whole sweep — and the deploy script runs this after a
+ * release goes live.
+ */
+const TIMEOUT_MS = Number(process.env.SMOKE_TIMEOUT_MS) || 15_000;
+
 // Load ADMIN_PASSWORD from .env for the authed admin checks.
 let adminPassword = process.env.ADMIN_PASSWORD || '';
 try {
@@ -90,6 +97,7 @@ async function run() {
         headers: check.body ? { 'content-type': 'application/json' } : undefined,
         body: check.body ? JSON.stringify(check.body) : undefined,
         redirect: 'manual',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       const ms = Date.now() - started;
       const problems = [];
@@ -137,6 +145,7 @@ async function run() {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ password: adminPassword }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       // Admin auth moved to an HttpOnly cookie (no token in the JSON body).
       const setCookies = typeof login.headers.getSetCookie === 'function'
@@ -151,6 +160,7 @@ async function run() {
 
       const stats = await fetch(`${BASE}/api/admin/stats`, {
         headers: { cookie: sessionCookie },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (stats.status !== 200) throw new Error(`authed stats returned ${stats.status}`);
       results.push({ name: 'admin login → cookie → authed stats', ms: Date.now() - started, ok: true, problems: [] });

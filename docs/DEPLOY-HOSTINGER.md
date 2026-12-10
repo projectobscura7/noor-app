@@ -179,7 +179,12 @@ The script fetches `main`, installs, validates the production environment
 (failing before any database or build work when it is incomplete), migrates,
 builds, stages the new standalone bundle, archives the previous one and restarts
 the service. The old release keeps serving during the build. If the health check
-fails, the previous release is restored automatically.
+fails, the previous release is restored automatically. After a successful health
+check it runs the 42-check live sweep (`scripts/verify-phase-d.js`) against the
+local server; the sweep is deliberately non-fatal so an upstream hiccup cannot
+roll back a healthy release, but any failing route is printed in the deploy log
+(`SMOKE_URL` overrides the derived base URL, `SMOKE_TIMEOUT_MS` the 15 s
+per-request timeout).
 
 The standalone server `chdir`s into its own bundle, so runtime uploads and
 Dhikr media are written under the live release
