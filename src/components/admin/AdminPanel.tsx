@@ -217,7 +217,7 @@ export default function AdminPanel({ onBack }: AdminPanelProps) {
               variant="ghost"
               size="sm"
               onClick={logout}
-              className="h-8 text-stone-500 hover:text-red-600 dark:hover:text-red-400 text-xs gap-1.5"
+              className="h-8 text-stone-500 dark:text-stone-400 hover:text-red-600 dark:hover:text-red-400 text-xs gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Logout</span>

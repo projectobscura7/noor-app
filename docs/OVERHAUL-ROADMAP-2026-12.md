@@ -1304,6 +1304,17 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
   - The Zakat screen's selected basis button rendered white text on amber-600 (≈3:1); it now uses amber-700 (≈5:1).
 - **Verification:** 11/11 axe routes pass (was 9); 1345 unit tests (115 files); lint/typecheck 0; webpack build `9-700s2qSrTzXUam2BQ5C` (CI validates the Turbopack build); bundle 4489 KiB / 4688 KiB; Playwright 74/74.
 
+### 2026-12-10 — Admin panel joins the accessibility gate
+
+- The axe gate now also audits the authenticated admin panel — Dashboard, Media, Books, Dhikr, Users, Jobs and Settings — using the shared admin session. It surfaced and fixed eight real defects:
+  - Logout text (`stone-500` on the admin's forced-dark surface, ≈3.5:1) is now `dark:text-stone-400`.
+  - The per-user actions menu in Users had no accessible name; it now announces `Actions for <email>`.
+  - The Install Prompt and Analytics switches had no accessible names.
+  - The custom-colour label failed contrast and the hex colour input had no label.
+  - Primary action buttons (Upload New Book, Add content, Add collection, Save) put light text on emerald-600 (≈3.8:1); they are emerald-700 (≈5.5:1), with explicit `text-white` where the default variant's dark foreground leaked through.
+  - The five Dhikr filter comboboxes had no accessible names; each is now labelled by its filter.
+- **Verification:** 12/12 axe tests pass (11 public routes + the admin walk); 1345 unit tests (115 files); lint/typecheck 0; webpack build `eGgMBXUluJILRf2_ogeCD` (CI validates the Turbopack build); bundle 4489 KiB / 4688 KiB; Playwright 75/75.
+
 ---
 
 ## 11. Metrics and review cadence

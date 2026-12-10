@@ -502,7 +502,7 @@ export default function BooksView() {
         {!showUpload ? (
           <Button
             onClick={() => setShowUpload(true)}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+            className="bg-emerald-700 hover:bg-emerald-800 text-white gap-2"
           >
             <Upload className="w-4 h-4" />
             Upload New Book
@@ -688,7 +688,7 @@ export default function BooksView() {
                 <Button
                   onClick={handleUpload}
                   disabled={isUploading || !uploadTitle.trim() || !selectedFile}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 min-w-[140px]"
+                  className="bg-emerald-700 hover:bg-emerald-800 text-white gap-2 min-w-[140px]"
                 >
                   {isUploading ? (
                     <>
@@ -1076,7 +1076,7 @@ export default function BooksView() {
             <Button
               onClick={handleEditSave}
               disabled={isSaving || !editTitle.trim()}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+              className="bg-emerald-700 hover:bg-emerald-800 text-white gap-2"
             >
               {isSaving ? (
                 <>

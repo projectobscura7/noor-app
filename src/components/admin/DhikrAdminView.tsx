@@ -338,7 +338,7 @@ export default function DhikrAdminView() {
             Audio, video and reading content shown in the app&apos;s Dhikr screen.
           </p>
         </div>
-        <Button onClick={openCreate} className="gap-2 bg-emerald-600 hover:bg-emerald-700">
+        <Button onClick={openCreate} className="gap-2 bg-emerald-700 hover:bg-emerald-800 text-white">
           <Plus className="h-4 w-4" /> Add content
         </Button>
       </div>
@@ -363,7 +363,7 @@ export default function DhikrAdminView() {
               />
             </div>
             <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Filter by type">
                 <SelectValue placeholder="All types" />
               </SelectTrigger>
               <SelectContent>
@@ -376,7 +376,7 @@ export default function DhikrAdminView() {
               </SelectContent>
             </Select>
             <Select value={languageFilter} onValueChange={setLanguageFilter}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Filter by language">
                 <SelectValue placeholder="All languages" />
               </SelectTrigger>
               <SelectContent>
@@ -389,7 +389,7 @@ export default function DhikrAdminView() {
               </SelectContent>
             </Select>
             <Select value={publishedFilter} onValueChange={setPublishedFilter}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Filter by status">
                 <SelectValue placeholder="All statuses" />
               </SelectTrigger>
               <SelectContent>
@@ -399,7 +399,7 @@ export default function DhikrAdminView() {
               </SelectContent>
             </Select>
             <Select value={featuredFilter} onValueChange={setFeaturedFilter}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Filter by featured state">
                 <SelectValue placeholder="All featured states" />
               </SelectTrigger>
               <SelectContent>
@@ -409,7 +409,7 @@ export default function DhikrAdminView() {
               </SelectContent>
             </Select>
             <Select value={collectionFilter} onValueChange={setCollectionFilter}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Filter by collection">
                 <SelectValue placeholder="All collections" />
               </SelectTrigger>
               <SelectContent>
