@@ -248,6 +248,7 @@ These use `getSessionUserId()` and `resolveDataOwner()`: signed-in rows use `use
 |---|---|---|---|
 | `/api/admin/auth` | GET, POST | Manual typeof check (POST) | GET: no-store `{ authenticated }` session probe; POST: 5/min/IP, sets an 8h HttpOnly session cookie; the only unauthenticated admin path |
 | `/api/admin/users` | GET, PATCH, DELETE | zod `.strict` whitelist excluding passwordHash/provider/2FA secret | 60/min PATCH, 30/min DELETE |
+| `/api/admin/export` | GET | `type=users` only; bounded to 10,000 rows | admin cookie; 10/min; `text/csv` attachment with UTF-8 BOM; `no-store` |
 | `/api/admin/jobs` | GET, POST, DELETE | zod enum + `superRefine` bounds (warm-cache <=20 URLs, send-email <=254) | 30/min per action |
 | `/api/admin/analytics/summary`, `/api/admin/stats` | GET | none beyond auth | Analytics aggregates labeled `source: 'limited'`; stats fall back to static data on DB outage |
 | `/api/admin/media` | GET, POST, DELETE | Folder/extension/MIME allowlists; 20MB cap | 20/min upload, 30/min delete; GET `NO_STORE`; `maxDuration` 60 |

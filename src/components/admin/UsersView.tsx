@@ -12,6 +12,7 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  Download,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -110,6 +111,7 @@ export default function UsersView() {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   const limit = 20;
   const { data, isLoading, isError, refetch } = useUsers(page, limit, search);
@@ -120,6 +122,27 @@ export default function UsersView() {
     e.preventDefault();
     setSearch(searchInput);
     setPage(1);
+  };
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const res = await adminFetch('/api/admin/export?type=users');
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'noor-users.csv';
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success('Export downloaded');
+    } catch {
+      toast.error('Export failed');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const handleEdit = (user: User) => {
@@ -201,6 +224,19 @@ export default function UsersView() {
               className="pl-10 w-64 sm:w-80"
             />
           </form>
+          <Button
+            variant="outline"
+            className="gap-2 shrink-0"
+            onClick={() => void handleExport()}
+            disabled={exporting}
+          >
+            {exporting ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Download className="w-4 h-4" />
+            )}
+            Export CSV
+          </Button>
         </div>
       </div>
 
