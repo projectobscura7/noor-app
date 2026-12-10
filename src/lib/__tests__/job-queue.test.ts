@@ -167,6 +167,29 @@ describe('processing', () => {
     queue.stop();
   });
 
+  it('does not retry a pending job before its backoff delay elapsed', async () => {
+    const { getJobQueue } = await load();
+    const queue = getJobQueue({ baseRetryDelayMs: 3000 });
+    const handler = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('transient'))
+      .mockResolvedValueOnce(undefined);
+    queue.register('flaky', handler);
+    queue.start();
+
+    await queue.enqueue('flaky', null);
+    await vi.advanceTimersByTimeAsync(1000); // attempt 1 fails; backoff 3000
+    expect(handler).toHaveBeenCalledTimes(1);
+
+    // Two poll ticks pass; the retry is still scheduled in the future.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(handler).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1000); // backoff elapsed
+    expect(handler).toHaveBeenCalledTimes(2);
+    queue.stop();
+  });
+
   it('fails a job that exhausts maxAttempts and records the error', async () => {
     const { getJobQueue } = await load();
     const queue = getJobQueue({ baseRetryDelayMs: 100 });

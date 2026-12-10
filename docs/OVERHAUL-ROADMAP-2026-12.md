@@ -1248,6 +1248,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Fair endpoint rotation and cross-instance send dedupe follow in part 2.
 - **Verification:** 1309 unit tests (113 files); lint/typecheck 0; webpack build `Qp1Y1wmJMisdQFdExtDmT` (CI validates the Turbopack build); bundle 4457 KiB / 4688 KiB; Playwright 68/68.
 
+### 2026-12-10 — Push delivery hardening (review fixes, part 2)
+
+- Cross-instance send dedupe is now atomic. A `PushSendClaim` row — unique per `(subscriptionId, dateKey, kind)` — is written before every send, so two overlapping dispatch passes (the in-process queue plus an external cron hit) can no longer double-notify. The loser of the race skips that reminder and leaves the winner's state untouched; a failed send deletes its claim so a later pass retries; claims are pruned after seven days.
+- Dispatch now rotates fairly: subscriptions are scanned least-recently-seen first (`lastDispatchedAt`, nulls first) and the cursor advances in one bulk write per pass. Previously every pass re-scanned the same first 500 rows in `createdAt` order, so subscribers past that page were never reached.
+- Fixed job-queue retry backoff: a retried job stays `pending` with a future `scheduledAt`, but the selector ignored `scheduledAt` for pending jobs, so retries ran on the next 1-second tick regardless of the exponential delay. Pending and scheduled jobs now share the same due-time rule.
+- Deferred: the scheduler's reminder window still keys off the pre-midnight local date during the 10-minute window that straddles midnight. The dedupe stays correct (the next day has a fresh date key, so no double-send), but a reminder due exactly then can be skipped; a date-boundary-aware window is a follow-up.
+- **Verification:** 1315 unit tests (113 files); lint/typecheck 0; webpack build `jHyE8ZPqLJEryRnCpXqUx` (CI validates the Turbopack build); bundle 4457 KiB / 4688 KiB; Playwright 68/68; `db:check-schema` clean; `db:check-indexes` 5/5.
+
 ---
 
 ## 11. Metrics and review cadence

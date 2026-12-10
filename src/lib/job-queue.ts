@@ -208,10 +208,13 @@ class JobQueue {
 
     let job: Job | null = null;
 
-    // Find next job (respecting priority and scheduled time)
+    // Find next job (respecting priority and scheduled time). A retry is left
+    // in `pending` with a future scheduledAt, so pending jobs must honour it
+    // too — otherwise exponential backoff was silently ignored.
     const now = Date.now();
     const idx = this.memoryQueue.findIndex(j =>
-      (j.status === 'pending' || (j.status === 'scheduled' && (j.scheduledAt ?? 0) <= now))
+      (j.status === 'pending' || j.status === 'scheduled') &&
+      (j.scheduledAt === undefined || j.scheduledAt <= now)
     );
 
     if (idx === -1) return;

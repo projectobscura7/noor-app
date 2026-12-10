@@ -26,6 +26,8 @@ const log = createLogger('push-dispatch');
 const MAX_SUBSCRIPTIONS_PER_RUN = 500;
 /** Stop starting new sends after this point; each send has its own timeout. */
 const DISPATCH_BUDGET_MS = 45_000;
+/** Successful claims only need to outlive their local day by a margin. */
+const CLAIM_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 const PRAYER_LABELS: Record<string, Record<ReminderPrayer, string>> = {
   en: { fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' },
@@ -116,6 +118,48 @@ function sameSet(a: string[], b: string[]): boolean {
   return b.every((value) => set.has(value));
 }
 
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
+}
+
+/**
+ * Claim a reminder before sending it. The unique
+ * (subscriptionId, dateKey, kind) constraint makes this atomic across
+ * processes: exactly one overlapping dispatch pass wins. A database error
+ * other than a duplicate claim fails closed — a delayed reminder is better
+ * than a duplicate one.
+ */
+async function claimSend(
+  subscriptionId: string,
+  dateKey: string,
+  kind: string
+): Promise<boolean> {
+  try {
+    await db.pushSendClaim.create({ data: { subscriptionId, dateKey, kind } });
+    return true;
+  } catch (error) {
+    if (isUniqueViolation(error)) return false;
+    log.warn('failed to claim push reminder; skipping send', { error });
+    return false;
+  }
+}
+
+/** Undo a claim so a later pass can retry a send that did not go out. */
+async function releaseClaim(
+  subscriptionId: string,
+  dateKey: string,
+  kind: string
+): Promise<void> {
+  await db.pushSendClaim
+    .deleteMany({ where: { subscriptionId, dateKey, kind } })
+    .catch((error) => log.warn('failed to release push claim', { error }));
+}
+
 export async function dispatchDuePushReminders(now: Date = new Date()): Promise<PushDispatchResult> {
   const result: PushDispatchResult = {
     configured: pushConfigured(),
@@ -133,13 +177,23 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
     return result;
   }
 
+  // Expired claims only serve cross-pass dedupe; prune them once per pass.
+  // The createdAt index keeps this a cheap no-op most of the time.
+  await db.pushSendClaim
+    .deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - CLAIM_RETENTION_MS) } } })
+    .catch((error) => log.warn('failed to prune old push claims', { error }));
+
+  // Fair-share rotation: least recently scanned first (nulls first), so rows
+  // beyond the first MAX_SUBSCRIPTIONS_PER_RUN are reached by later passes
+  // instead of the same first page being re-scanned forever.
   const subscriptions = await db.pushSubscription.findMany({
     take: MAX_SUBSCRIPTIONS_PER_RUN,
-    orderBy: { createdAt: 'asc' },
+    orderBy: [{ lastDispatchedAt: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }],
   });
 
   const deadline = Date.now() + DISPATCH_BUDGET_MS;
   let truncated = false;
+  const scannedIds: string[] = [];
 
   for (const subscription of subscriptions) {
     if (Date.now() > deadline) {
@@ -147,6 +201,7 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
       break;
     }
     result.scanned++;
+    scannedIds.push(subscription.id);
 
     // Defence in depth: rows written before the allowlist existed (or any
     // future bypass) must never become an outbound request.
@@ -188,10 +243,18 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
     }
 
     let removed = false;
+    let claimConflict = false;
     for (const prayer of plan.send) {
       if (Date.now() > deadline) {
         truncated = true;
         break;
+      }
+      if (!(await claimSend(subscription.id, plan.dateKey, prayer))) {
+        // Another dispatch pass (or an earlier one whose state write was
+        // lost) owns this reminder: never send twice, and never overwrite
+        // state owned by the pass that is actively sending.
+        claimConflict = true;
+        continue;
       }
       const outcome = await sendPushNotification(
         {
@@ -213,6 +276,8 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
         break;
       } else {
         result.failed++;
+        // Release the claim so the next pass inside the window retries.
+        await releaseClaim(subscription.id, plan.dateKey, prayer);
       }
     }
     if (removed) continue;
@@ -225,6 +290,10 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
     if (plan.sendPlan) {
       if (!(await isFeatureEnabled('reading_plans'))) {
         sentToday.add(PLAN_REMINDER_KEY);
+      } else if (
+        !(await claimSend(subscription.id, plan.dateKey, PLAN_REMINDER_KEY))
+      ) {
+        claimConflict = true;
       } else {
         const readingPlan = subscription.userId
           ? await db.readingPlan
@@ -263,16 +332,19 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
             continue;
           } else {
             result.failed++;
+            await releaseClaim(subscription.id, plan.dateKey, PLAN_REMINDER_KEY);
           }
         }
       }
     }
 
     // Avoid a write per subscription per tick: only persist when the local
-    // date moved or the handled set changed.
+    // date moved or the handled set changed. A conflicting pass owns the
+    // state, so leave its (fresher) row untouched.
     const needsUpdate =
-      plan.dateKey !== subscription.lastSentDate ||
-      !sameSet([...sentToday], subscription.sentToday);
+      !claimConflict &&
+      (plan.dateKey !== subscription.lastSentDate ||
+        !sameSet([...sentToday], subscription.sentToday));
     if (needsUpdate) {
       await db.pushSubscription
         .update({
@@ -281,6 +353,15 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
         })
         .catch((error) => log.warn('failed to save dispatch state', { error }));
     }
+  }
+
+  // Advance the rotation cursor for every row this pass looked at — including
+  // rows with nothing due — so later passes reach subscribers not in this
+  // page. One bulk write instead of one per subscription.
+  if (scannedIds.length > 0) {
+    await db.pushSubscription
+      .updateMany({ where: { id: { in: scannedIds } }, data: { lastDispatchedAt: now } })
+      .catch((error) => log.warn('failed to advance dispatch rotation', { error }));
   }
 
   if (truncated) {
