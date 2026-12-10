@@ -132,6 +132,10 @@ model PushSubscription {
   quietStart    Int      @default(22)
   quietEnd      Int      @default(6)
   reminders     String[] @default(["fajr", "dhuhr", "asr", "maghrib", "isha"])
+  // Daily reading-plan nudge (signed-in subscriptions only; the plan is
+  // verified at dispatch time).
+  planReminderEnabled Boolean @default(false)
+  planReminderHour    Int     @default(20)
   // Locale for the notification copy (app-shell locale).
   locale        String   @default("en")
   // Deduplication: prayer keys already sent/skipped for lastSentDate.

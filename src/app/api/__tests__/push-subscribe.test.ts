@@ -120,9 +120,34 @@ describe('POST /api/push/subscribe', () => {
         quietEnd: 6,
         reminders: ['fajr', 'isha'],
         locale: 'en',
+        planReminderEnabled: false,
+        planReminderHour: 20,
       },
       update: expect.objectContaining({ userId: null, anonymousId: 'anon-1' }),
     });
+  });
+
+  it('stores the reading-plan reminder preferences', async () => {
+    const res = await POST(
+      request({
+        ...BODY,
+        preferences: {
+          ...BODY.preferences,
+          planReminderEnabled: true,
+          planReminderHour: 6,
+        },
+      })
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedDb.pushSubscription.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          planReminderEnabled: true,
+          planReminderHour: 6,
+        }),
+      })
+    );
   });
 
   it('lets a signed-in visitor claim the browser anonymous subscription', async () => {

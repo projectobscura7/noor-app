@@ -24,6 +24,8 @@ const PREFS: PushReminderPrefs = {
   quietStart: 0,
   quietEnd: 0,
   reminders: ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'],
+  planReminderEnabled: false,
+  planReminderHour: 20,
 };
 
 function utc(hour: number, minute = 0): Date {
@@ -97,7 +99,13 @@ describe('planPushReminders', () => {
       utc(5, 0),
       EMPTY_STATE
     );
-    expect(plan).toEqual({ dateKey: null, send: [], quiet: [] });
+    expect(plan).toEqual({
+      dateKey: null,
+      send: [],
+      quiet: [],
+      sendPlan: false,
+      quietPlan: false,
+    });
   });
 
   it('honours the subscription timezone wall clock', () => {
@@ -110,6 +118,34 @@ describe('planPushReminders', () => {
     );
     expect(plan.dateKey).toBe('2026-12-09');
     expect(plan.send).toEqual([]);
+  });
+
+  it('schedules the daily reading-plan reminder inside its window', () => {
+    const enabled = { ...PREFS, planReminderEnabled: true, planReminderHour: 20 };
+    expect(planPushReminders(enabled, utc(20, 0), EMPTY_STATE).sendPlan).toBe(true);
+    expect(planPushReminders(enabled, utc(20, 9), EMPTY_STATE).sendPlan).toBe(true);
+    expect(planPushReminders(enabled, utc(20, 10), EMPTY_STATE).sendPlan).toBe(false);
+    expect(planPushReminders(enabled, utc(19, 59), EMPTY_STATE).sendPlan).toBe(false);
+  });
+
+  it('does not repeat the plan reminder once handled today', () => {
+    const enabled = { ...PREFS, planReminderEnabled: true, planReminderHour: 20 };
+    const plan = planPushReminders(enabled, utc(20, 1), {
+      lastSentDate: '2026-12-09',
+      sentToday: ['plan'],
+    });
+    expect(plan.sendPlan).toBe(false);
+    expect(plan.quietPlan).toBe(false);
+  });
+
+  it('suppresses the plan reminder during quiet hours', () => {
+    const plan = planPushReminders(
+      { ...PREFS, planReminderEnabled: true, planReminderHour: 20, quietStart: 19, quietEnd: 21 },
+      utc(20, 0),
+      EMPTY_STATE
+    );
+    expect(plan.sendPlan).toBe(false);
+    expect(plan.quietPlan).toBe(true);
   });
 });
 

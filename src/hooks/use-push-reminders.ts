@@ -23,6 +23,7 @@ import {
 
 const REMINDER_PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
 const QUIET_HOURS_KEY = 'noor-push-quiet-hours';
+const PLAN_REMINDER_KEY = 'noor-push-plan-reminder';
 
 export type PushPermissionState = NotificationPermission | 'unsupported';
 
@@ -43,9 +44,12 @@ export interface UsePushRemindersResult {
   busy: boolean;
   quietStart: number;
   quietEnd: number;
+  planReminderEnabled: boolean;
+  planReminderHour: number;
   enable: () => Promise<void>;
   disable: () => Promise<void>;
   setQuietHours: (start: number, end: number) => void;
+  setPlanReminder: (enabled: boolean, hour: number) => void;
 }
 
 export function usePushReminders(): UsePushRemindersResult {
@@ -60,6 +64,8 @@ export function usePushReminders(): UsePushRemindersResult {
   const [busy, setBusy] = useState(false);
   const [quietStart, setQuietStart] = useState(22);
   const [quietEnd, setQuietEnd] = useState(6);
+  const [planReminderEnabled, setPlanReminderEnabled] = useState(false);
+  const [planReminderHour, setPlanReminderHour] = useState(20);
   /** Serialized preferences the server last accepted. */
   const lastSavedRef = useRef('');
 
@@ -77,7 +83,9 @@ export function usePushReminders(): UsePushRemindersResult {
     quietEnd,
     reminders: [...REMINDER_PRAYERS],
     locale: locale as PushPreferences['locale'],
-  }), [settings, quietStart, quietEnd, locale]);
+    planReminderEnabled,
+    planReminderHour,
+  }), [settings, quietStart, quietEnd, locale, planReminderEnabled, planReminderHour]);
 
   const saveSubscription = useCallback(
     async (subscription: PushSubscription): Promise<boolean> => {
@@ -123,6 +131,12 @@ export function usePushReminders(): UsePushRemindersResult {
         const parsed = JSON.parse(raw) as { start?: unknown; end?: unknown };
         if (Number.isInteger(parsed.start)) setQuietStart(parsed.start as number);
         if (Number.isInteger(parsed.end)) setQuietEnd(parsed.end as number);
+      }
+      const rawPlan = localStorage.getItem(PLAN_REMINDER_KEY);
+      if (rawPlan) {
+        const parsed = JSON.parse(rawPlan) as { enabled?: unknown; hour?: unknown };
+        if (typeof parsed.enabled === 'boolean') setPlanReminderEnabled(parsed.enabled);
+        if (Number.isInteger(parsed.hour)) setPlanReminderHour(parsed.hour as number);
       }
     } catch {
       // Ignore unreadable storage.
@@ -231,6 +245,16 @@ export function usePushReminders(): UsePushRemindersResult {
     }
   }, []);
 
+  const setPlanReminder = useCallback((enabled: boolean, hour: number) => {
+    setPlanReminderEnabled(enabled);
+    setPlanReminderHour(hour);
+    try {
+      localStorage.setItem(PLAN_REMINDER_KEY, JSON.stringify({ enabled, hour }));
+    } catch {
+      // Best effort; the choice still applies this session.
+    }
+  }, []);
+
   // Keep the server's scheduling preferences in step once subscribed. The
   // serialized comparison skips re-sending when unrelated settings change.
   useEffect(() => {
@@ -256,8 +280,11 @@ export function usePushReminders(): UsePushRemindersResult {
     busy,
     quietStart,
     quietEnd,
+    planReminderEnabled,
+    planReminderHour,
     enable,
     disable,
     setQuietHours,
+    setPlanReminder,
   };
 }

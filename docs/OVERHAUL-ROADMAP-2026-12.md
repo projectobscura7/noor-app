@@ -1213,6 +1213,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Tests cover defaults, overrides, unknown keys, the 30s cache, cache clearing, DB failure fallback, the public/admin routes, and each gated server path.
 - **Verification:** 1276 unit tests (110 files); lint/typecheck 0; webpack build `hUNMvaNPeFNlDRh0HACNu` (CI validates the Turbopack build); bundle 4453 KiB / 4688 KiB; Playwright 68/68; `db:check-schema`/`db:check-indexes` pass.
 
+### 2026-12-10 — Daily reading-plan push reminder
+
+- Completes the Phase 7 "reading plans and reminders via Web Push" line. `PushSubscription` gains `planReminderEnabled`/`planReminderHour` (migration `20261210112102_plan_reminders`); the subscribe API accepts them as optional fields with defaults so older clients keep working.
+- The scheduler emits a daily plan reminder inside the same 10-minute window, deduped with a `plan` key in `sentToday` and suppressed (but marked) during quiet hours. The dispatcher only sends it for signed-in subscriptions whose `ReadingPlan` row exists, is not ended and is not complete; the payload includes the next day and total, localized in the five app languages, and links to the prayer-times/home route. With no active plan the slot is marked handled so the window is not re-queried every tick.
+- Settings → Notifications gains a **Reading plan reminder** switch and hour selector once subscribed; both persist locally and re-sync with the server through the existing preference effect. Three new keys in all five app locales.
+- Tests cover window/dedupe/quiet/disabled scheduling, dispatch for signed-in vs anonymous vs missing/ended plans, and API persistence.
+- **Verification:** 1284 unit tests (110 files); lint/typecheck 0; webpack build `vziC_LILKA-yfRj5PtGvX` (CI validates the Turbopack build); bundle 4456 KiB / 4688 KiB; Playwright 68/68; `db:check-schema` passes.
+
 ---
 
 ## 11. Metrics and review cadence

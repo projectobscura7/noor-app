@@ -26,12 +26,18 @@ export interface PushReminderPrefs {
   quietStart: number;
   quietEnd: number;
   reminders: string[];
+  /** Daily reading-plan nudge (signed-in subscriptions only). */
+  planReminderEnabled: boolean;
+  planReminderHour: number;
 }
 
 export interface PushReminderState {
   lastSentDate: string | null;
   sentToday: string[];
 }
+
+/** Dedupe key for the daily reading-plan reminder in `sentToday`. */
+export const PLAN_REMINDER_KEY = 'plan';
 
 export interface PushReminderPlan {
   /** Local calendar date in the subscription timezone; null when invalid. */
@@ -40,6 +46,10 @@ export interface PushReminderPlan {
   send: ReminderPrayer[];
   /** Due prayers suppressed by quiet hours; record them as handled. */
   quiet: ReminderPrayer[];
+  /** A daily reading-plan reminder is due now. */
+  sendPlan: boolean;
+  /** The plan reminder was due but quiet hours suppressed it. */
+  quietPlan: boolean;
 }
 
 export function isQuietHour(hour: number, start: number, end: number): boolean {
@@ -59,7 +69,9 @@ export function planPushReminders(
   state: PushReminderState
 ): PushReminderPlan {
   const offset = getTimeZoneOffsetHours(prefs.timezone, now);
-  if (offset === null) return { dateKey: null, send: [], quiet: [] };
+  if (offset === null) {
+    return { dateKey: null, send: [], quiet: [], sendPlan: false, quietPlan: false };
+  }
 
   // Calendar date and wall clock at the subscription's location.
   const shifted = new Date(now.getTime() + offset * 3_600_000);
@@ -97,5 +109,16 @@ export function planPushReminders(
     (quietNow ? quiet : send).push(prayer);
   }
 
-  return { dateKey, send, quiet };
+  let sendPlan = false;
+  let quietPlan = false;
+  if (prefs.planReminderEnabled && !alreadyHandled.has(PLAN_REMINDER_KEY)) {
+    const planHour = Math.min(23, Math.max(0, prefs.planReminderHour));
+    const dueAt = planHour * 60;
+    if (nowMinutes >= dueAt && nowMinutes < dueAt + REMINDER_WINDOW_MINUTES) {
+      if (quietNow) quietPlan = true;
+      else sendPlan = true;
+    }
+  }
+
+  return { dateKey, send, quiet, sendPlan, quietPlan };
 }
