@@ -410,6 +410,7 @@ const ka: TranslationDict = {
     quietStart: 'სიჩუმის დასაწყისი',
     quietEnd: 'სიჩუმის დასასრული',
     quietHoursDesc: 'ამ საათებში შეხსენებები არ იგზავნება.',
+    reminderPrayers: 'შემახსენე ამ ლოცვებისთვის',
     planReminder: 'კითხვის გეგმის შეხსენება',
     planReminderDesc: 'ყოველდღიური შეხსენება გეგმის გასაგრძელებლად',
     planReminderAt: 'შეხსენების დრო',

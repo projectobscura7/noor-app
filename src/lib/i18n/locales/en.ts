@@ -410,6 +410,7 @@ const en: TranslationDict = {
     quietStart: 'Quiet from',
     quietEnd: 'Quiet until',
     quietHoursDesc: 'No reminders are sent during these hours.',
+    reminderPrayers: 'Remind me for',
     planReminder: 'Reading plan reminder',
     planReminderDesc: 'A daily reminder to continue your plan',
     planReminderAt: 'Remind at',

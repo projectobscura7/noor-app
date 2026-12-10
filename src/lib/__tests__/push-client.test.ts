@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bufferToBase64,
+  normalizeEnabledPrayers,
   subscriptionPayload,
   urlBase64ToUint8Array,
   type PushPreferences,
@@ -40,6 +41,29 @@ describe('bufferToBase64', () => {
 
   it('returns an empty string for a missing key', () => {
     expect(bufferToBase64(null)).toBe('');
+  });
+});
+
+describe('normalizeEnabledPrayers', () => {
+  it('defaults to every prayer when nothing is stored', () => {
+    expect(normalizeEnabledPrayers(undefined)).toEqual([
+      'fajr',
+      'dhuhr',
+      'asr',
+      'maghrib',
+      'isha',
+    ]);
+  });
+
+  it('keeps a stored subset in canonical order and drops duplicates/unknowns', () => {
+    expect(normalizeEnabledPrayers(['isha', 'fajr', 'isha', 'tahajjud', 5])).toEqual([
+      'fajr',
+      'isha',
+    ]);
+  });
+
+  it('keeps an explicitly empty selection empty', () => {
+    expect(normalizeEnabledPrayers([])).toEqual([]);
   });
 });
 

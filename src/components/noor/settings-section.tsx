@@ -643,6 +643,29 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
                   </div>
                 </div>
                 <p className="text-[10px] text-muted-foreground">{t('settings.quietHoursDesc')}</p>
+                <div className="space-y-1.5">
+                  <Label className="text-[11px]">{t('settings.reminderPrayers')}</Label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((prayer) => {
+                      const active = push.enabledPrayers.includes(prayer);
+                      return (
+                        <button
+                          key={prayer}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => push.togglePrayer(prayer, !active)}
+                          className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                            active
+                              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                              : 'border-border bg-muted/40 text-muted-foreground'
+                          }`}
+                        >
+                          {t(`prayer.names.${prayer}`)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <Separator />
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-3">

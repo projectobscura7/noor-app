@@ -16,14 +16,17 @@ import { useAppSettings } from '@/lib/app-settings';
 import { useI18nStore, useT } from '@/lib/i18n';
 import {
   bufferToBase64,
+  normalizeEnabledPrayers,
+  REMINDER_PRAYERS,
   subscriptionPayload,
   urlBase64ToUint8Array,
   type PushPreferences,
+  type ReminderPrayerKey,
 } from '@/lib/push-client';
 
-const REMINDER_PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
 const QUIET_HOURS_KEY = 'noor-push-quiet-hours';
 const PLAN_REMINDER_KEY = 'noor-push-plan-reminder';
+const ENABLED_PRAYERS_KEY = 'noor-push-prayers';
 
 export type PushPermissionState = NotificationPermission | 'unsupported';
 
@@ -46,10 +49,12 @@ export interface UsePushRemindersResult {
   quietEnd: number;
   planReminderEnabled: boolean;
   planReminderHour: number;
+  enabledPrayers: ReminderPrayerKey[];
   enable: () => Promise<void>;
   disable: () => Promise<void>;
   setQuietHours: (start: number, end: number) => void;
   setPlanReminder: (enabled: boolean, hour: number) => void;
+  togglePrayer: (prayer: ReminderPrayerKey, enabled: boolean) => void;
 }
 
 export function usePushReminders(): UsePushRemindersResult {
@@ -66,6 +71,9 @@ export function usePushReminders(): UsePushRemindersResult {
   const [quietEnd, setQuietEnd] = useState(6);
   const [planReminderEnabled, setPlanReminderEnabled] = useState(false);
   const [planReminderHour, setPlanReminderHour] = useState(20);
+  const [enabledPrayers, setEnabledPrayers] = useState<ReminderPrayerKey[]>([
+    ...REMINDER_PRAYERS,
+  ]);
   /** Serialized preferences the server last accepted. */
   const lastSavedRef = useRef('');
 
@@ -81,11 +89,11 @@ export function usePushReminders(): UsePushRemindersResult {
     asrMethod: settings.asrMethod,
     quietStart,
     quietEnd,
-    reminders: [...REMINDER_PRAYERS],
+    reminders: enabledPrayers,
     locale: locale as PushPreferences['locale'],
     planReminderEnabled,
     planReminderHour,
-  }), [settings, quietStart, quietEnd, locale, planReminderEnabled, planReminderHour]);
+  }), [settings, quietStart, quietEnd, locale, planReminderEnabled, planReminderHour, enabledPrayers]);
 
   const saveSubscription = useCallback(
     async (subscription: PushSubscription): Promise<boolean> => {
@@ -137,6 +145,10 @@ export function usePushReminders(): UsePushRemindersResult {
         const parsed = JSON.parse(rawPlan) as { enabled?: unknown; hour?: unknown };
         if (typeof parsed.enabled === 'boolean') setPlanReminderEnabled(parsed.enabled);
         if (Number.isInteger(parsed.hour)) setPlanReminderHour(parsed.hour as number);
+      }
+      const rawPrayers = localStorage.getItem(ENABLED_PRAYERS_KEY);
+      if (rawPrayers) {
+        setEnabledPrayers(normalizeEnabledPrayers(JSON.parse(rawPrayers)));
       }
     } catch {
       // Ignore unreadable storage.
@@ -255,6 +267,22 @@ export function usePushReminders(): UsePushRemindersResult {
     }
   }, []);
 
+  const togglePrayer = useCallback((prayer: ReminderPrayerKey, enabled: boolean) => {
+    setEnabledPrayers((current) => {
+      const next = enabled
+        ? REMINDER_PRAYERS.filter(
+            (candidate) => candidate === prayer || current.includes(candidate)
+          )
+        : current.filter((candidate) => candidate !== prayer);
+      try {
+        localStorage.setItem(ENABLED_PRAYERS_KEY, JSON.stringify(next));
+      } catch {
+        // Best effort; the choice still applies this session.
+      }
+      return next;
+    });
+  }, []);
+
   // Keep the server's scheduling preferences in step once subscribed. The
   // serialized comparison skips re-sending when unrelated settings change.
   useEffect(() => {
@@ -282,9 +310,11 @@ export function usePushReminders(): UsePushRemindersResult {
     quietEnd,
     planReminderEnabled,
     planReminderHour,
+    enabledPrayers,
     enable,
     disable,
     setQuietHours,
     setPlanReminder,
+    togglePrayer,
   };
 }
