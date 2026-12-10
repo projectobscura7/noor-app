@@ -276,12 +276,14 @@ export default function CalendarView() {
                     aria-current={day.isToday ? 'date' : undefined}
                     aria-label={`${formatGregorianFull(day.date, locale, months, weekdaysFull)} — ${day.hijriDay} ${day.hijriMonthName} ${day.hijriYear} AH${eventNames ? ` — ${eventNames}` : ''}`}
                     className={`relative flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl border border-transparent pb-2.5 transition-colors sm:min-h-[62px] ${
-                      day.isFriday
-                        ? 'bg-emerald-500/10 hover:bg-emerald-500/15'
-                        : isSunday
-                          ? 'bg-rose-500/10 hover:bg-rose-500/15'
-                          : 'hover:bg-muted/60'
-                    } ${!day.isCurrentMonth ? 'opacity-35' : ''} ${
+                      !day.isCurrentMonth
+                        ? 'hover:bg-muted/60'
+                        : day.isFriday
+                          ? 'bg-emerald-500/10 hover:bg-emerald-500/15'
+                          : isSunday
+                            ? 'bg-rose-500/10 hover:bg-rose-500/15'
+                            : 'hover:bg-muted/60'
+                    } ${
                       isSelected
                         ? 'ring-2 ring-foreground/45 ring-inset'
                         : day.isToday
@@ -294,24 +296,28 @@ export default function CalendarView() {
                     )}
                     <span
                       className={`text-[13px] font-bold leading-none sm:text-sm ${
-                        day.isFriday
-                          ? 'text-emerald-700 dark:text-emerald-300'
-                          : isSunday
-                            ? 'text-rose-700 dark:text-rose-400'
-                            : day.isToday
-                              ? 'text-primary'
-                              : 'text-foreground'
+                        !day.isCurrentMonth
+                          ? 'text-muted-foreground'
+                          : day.isFriday
+                            ? 'text-emerald-700 dark:text-emerald-300'
+                            : isSunday
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : day.isToday
+                                ? 'text-primary'
+                                : 'text-foreground'
                       }`}
                     >
                       {day.dayOfMonth}
                     </span>
                     <span
                       className={`text-[10px] leading-none ${
-                        day.isFriday
-                          ? 'text-emerald-800 dark:text-emerald-300'
-                          : isSunday
-                            ? 'text-rose-700 dark:text-rose-400'
-                            : 'text-muted-foreground'
+                        !day.isCurrentMonth
+                          ? 'text-muted-foreground'
+                          : day.isFriday
+                            ? 'text-emerald-800 dark:text-emerald-300'
+                            : isSunday
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : 'text-muted-foreground'
                       }`}
                     >
                       {day.hijriDay}
