@@ -73,3 +73,6 @@ server.log
 *.bak2
 ers*
 rev-objects.txt
+
+# Playwright admin storage state (signed admin token)
+e2e/.auth/

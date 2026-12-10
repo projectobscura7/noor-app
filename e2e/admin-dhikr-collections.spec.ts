@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { ADMIN_STATE } from './auth-state';
 
-const PASSWORD = process.env.ADMIN_PASSWORD ?? 'e2e-admin-password-123';
+// The shared session is created once by global-setup.ts.
+test.use({ storageState: ADMIN_STATE });
 
 /**
  * Assigns a collection and the featured flag to the stable E2E SubhanAllah
@@ -16,8 +18,6 @@ test('admin creates a collection, features content, and the public screen shows 
   let collectionId: string | null = null;
 
   await page.goto('/en/admin');
-  await page.locator('#password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign In' }).click();
   await expect(page.getByText('Content Items')).toBeVisible();
   await page.getByRole('button', { name: 'Dhikr', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Dhikr library', exact: true })).toBeVisible();

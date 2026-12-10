@@ -1267,6 +1267,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Removed the unused `vscode-langservers-extracted` devDependency. Nothing in the repo references it — no npm script, CI job, editor config or doc — and it was the sole path behind the five remaining `npm audit` advisories (`css-what` via `css-select` → `node-html-parser` → `vscode-markdown-languageservice`). Both `npm audit` and `npm audit --omit=dev` now report **0 vulnerabilities**.
 - **Verification:** 1322 unit tests (113 files); lint/typecheck 0; webpack build `XRzyT4Xpg53fYbuLv4_mk` (CI validates the Turbopack build); bundle 4457 KiB / 4688 KiB; Playwright 68/68; `npm audit` 0 / `npm audit --omit=dev` 0.
 
+### 2026-12-10 — Admin E2E: shared session + flag/export coverage
+
+- Added E2E coverage for two admin surfaces that had none: the feature-flag kill switch (toggle off → public `/api/features` reports false → restore, then reload to prove the database value persisted) and the users CSV export (download event, filename and the seeded user's row).
+- The existing suite already used four of the admin login route's five attempts/minute/IP; the two new tests' sign-ins were the sixth and met a 429, failing `admin.spec.ts` in a full run. `e2e/global-setup.ts` now signs in once and writes a gitignored storage state (HttpOnly cookie plus the zustand auth flag) that the admin specs reuse. Only the dedicated login/logout test still signs in — two attempts per run in total, leaving headroom for CI retries.
+- **Verification:** 1322 unit tests (113 files); 70/70 Playwright; lint/typecheck 0; no app-source change (CI validates build and ZIP freshness; ZIP regenerated).
+
 ---
 
 ## 11. Metrics and review cadence

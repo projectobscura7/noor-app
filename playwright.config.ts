@@ -19,6 +19,10 @@ export default defineConfig({
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never' }]]
     : [['list']],
+  // One shared admin session per run: the admin login route allows only
+  // 5 attempts/minute/IP, and per-spec logins hit that limit once another
+  // admin test was added.
+  globalSetup: './e2e/global-setup.ts',
   use: {
     baseURL,
     trace: 'retain-on-failure',
