@@ -216,7 +216,7 @@ export default function ZakatView() {
                   key={option}
                   type="button"
                   variant={basis === option ? 'default' : 'outline'}
-                  className={basis === option ? 'bg-amber-600 hover:bg-amber-700 text-white' : ''}
+                  className={basis === option ? 'bg-amber-700 hover:bg-amber-800 text-white' : ''}
                   aria-pressed={basis === option}
                   onClick={() => setBasis(option)}
                 >

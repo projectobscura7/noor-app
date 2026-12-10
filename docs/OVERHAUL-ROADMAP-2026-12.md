@@ -1297,6 +1297,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - The sweep gained per-request timeouts (15 s default, `SMOKE_TIMEOUT_MS` override) on every check and on both admin round-trip requests; previously a hung upstream could stall `verify:live` indefinitely.
 - **Verification:** 1345 unit tests (115 files); 42/42 live checks against the production standalone build `IxVSoukSsv9Mn0gc-iwuC` with the E2E admin credentials; lint/typecheck unaffected; shell and JS syntax checks clean; no app-source change (CI validates build and E2E; ZIP regenerated).
 
+### 2026-12-10 — Accessibility gate covers calendar and zakat
+
+- The axe route list now includes `/calendar` and `/zakat` (11 routes). Both surfaced real serious contrast violations:
+  - The calendar dimmed out-of-month days with a blanket `opacity-35`, which dropped the day numbers below AA contrast; those cells now use `text-muted-foreground` with no tint/opacity, so they stay visually secondary but readable.
+  - The Zakat screen's selected basis button rendered white text on amber-600 (≈3:1); it now uses amber-700 (≈5:1).
+- **Verification:** 11/11 axe routes pass (was 9); 1345 unit tests (115 files); lint/typecheck 0; webpack build `9-700s2qSrTzXUam2BQ5C` (CI validates the Turbopack build); bundle 4489 KiB / 4688 KiB; Playwright 74/74.
+
 ---
 
 ## 11. Metrics and review cadence
