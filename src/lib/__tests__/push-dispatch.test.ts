@@ -423,4 +423,53 @@ describe('dispatchDuePushReminders', () => {
     const ageMs = now.getTime() - where.createdAt.lt.getTime();
     expect(ageMs).toBe(7 * 24 * 60 * 60 * 1000);
   });
+
+  it('sends a reminder that crossed midnight under the previous date key', async () => {
+    mocks.planPushReminders.mockReturnValue({
+      dateKey: '2026-12-10',
+      send: [],
+      quiet: [],
+      sendPlan: false,
+      quietPlan: false,
+      previousDateKey: '2026-12-09',
+      lateSend: ['isha'],
+      lateQuiet: [],
+    });
+
+    const result = await dispatchDuePushReminders(new Date('2026-12-10T00:03:00Z'));
+
+    expect(result.sent).toBe(1);
+    expect(mocks.claimCreate).toHaveBeenCalledWith({
+      data: { subscriptionId: 'sub-1', dateKey: '2026-12-09', kind: 'isha' },
+    });
+    const payload = JSON.parse(mocks.sendPushNotification.mock.calls[0][1] as string);
+    expect(payload.tag).toBe('prayer-2026-12-09-isha');
+    // The new day's state is independent of the late reminder.
+    expect(mocks.update).toHaveBeenCalledWith({
+      where: { id: 'sub-1' },
+      data: { lastSentDate: '2026-12-10', sentToday: [] },
+    });
+  });
+
+  it('marks a quiet late reminder handled with a claim and no send', async () => {
+    mocks.planPushReminders.mockReturnValue({
+      dateKey: '2026-12-10',
+      send: [],
+      quiet: [],
+      sendPlan: false,
+      quietPlan: false,
+      previousDateKey: '2026-12-09',
+      lateSend: [],
+      lateQuiet: ['isha'],
+    });
+
+    const result = await dispatchDuePushReminders(new Date('2026-12-10T00:03:00Z'));
+
+    expect(result.skipped).toBe(1);
+    expect(result.sent).toBe(0);
+    expect(mocks.sendPushNotification).not.toHaveBeenCalled();
+    expect(mocks.claimCreate).toHaveBeenCalledWith({
+      data: { subscriptionId: 'sub-1', dateKey: '2026-12-09', kind: 'isha' },
+    });
+  });
 });

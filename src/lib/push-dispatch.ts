@@ -338,6 +338,49 @@ export async function dispatchDuePushReminders(now: Date = new Date()): Promise<
       }
     }
 
+    // A reminder due just before midnight can still be inside its window
+    // after midnight. It belongs to the previous local day, so its claim and
+    // payload tag use that day's key; today's sentToday stays untouched.
+    if (
+      plan.previousDateKey &&
+      (plan.lateSend.length > 0 || plan.lateQuiet.length > 0)
+    ) {
+      for (const prayer of plan.lateQuiet) {
+        if (await claimSend(subscription.id, plan.previousDateKey, prayer)) {
+          result.skipped++;
+        }
+      }
+      for (const prayer of plan.lateSend) {
+        if (Date.now() > deadline) {
+          truncated = true;
+          break;
+        }
+        if (!(await claimSend(subscription.id, plan.previousDateKey, prayer))) continue;
+        const outcome = await sendPushNotification(
+          {
+            endpoint: subscription.endpoint,
+            keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+          },
+          notificationPayload(subscription.locale, plan.previousDateKey, prayer)
+        );
+
+        if (outcome === 'sent') {
+          result.sent++;
+        } else if (outcome === 'gone') {
+          result.removed++;
+          await db.pushSubscription
+            .deleteMany({ where: { id: subscription.id } })
+            .catch((error) => log.warn('failed to prune subscription', { error }));
+          removed = true;
+          break;
+        } else {
+          result.failed++;
+          await releaseClaim(subscription.id, plan.previousDateKey, prayer);
+        }
+      }
+      if (removed) continue;
+    }
+
     // Avoid a write per subscription per tick: only persist when the local
     // date moved or the handled set changed. A conflicting pass owns the
     // state, so leave its (fresher) row untouched.
