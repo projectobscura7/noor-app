@@ -1357,6 +1357,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Reuses the existing `quran.repeat` catalog key (the audio player already had one), so no new locale strings were needed.
 - **Verification:** browser check — the repeat label cycles 1×→3×→5×→∞, infinite playback is still running 14 s after starting (a single ayah is ≈6 s), and Pause returns the control to Play; 1356 unit tests (117 files); lint/typecheck 0; webpack build `AkaofLa8MuJgxfF2zizne` (CI validates the Turbopack build); bundle 4497 KiB / 4688 KiB; Playwright 77/77.
 
+### 2026-12-13 — Memorization progress persists
+
+- Completed ayahs were session-only: leaving the screen lost the practice history. `src/lib/memorization-progress.ts` now stores completed ayah numbers per surah in localStorage (versioned key, defensive parser that drops malformed/out-of-range data) and the practice screen marks an ayah as soon as it is fully recalled. The progress dots include saved completions, the header shows "{done} / {total} memorized", and the state survives reloads. Storage failures degrade silently.
+- New `quran.memorizedAyahs` copy in all five app locales; locale parity passes.
+- **Verification:** browser check on the dev server (0/7 → Reveal All → 1/7 → reload → 1/7); 1362 unit tests (118 files; 6 new progress tests); lint/typecheck 0; webpack build `9HFks2AonLP5KVuiDd75G` (CI validates the Turbopack build); bundle 4499 KiB / 4688 KiB; Playwright 78/78 (new progress spec with a mocked surah payload).
+
 ---
 
 ## 11. Metrics and review cadence

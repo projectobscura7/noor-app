@@ -537,6 +537,7 @@ const az: TranslationDict = {
     memorization: 'Hifz',
     noMemorization: 'Hifz üçün heç bir ayə seçilməyib',
     markForMemorization: 'Hifz üçün İşarələ',
+    memorizedAyahs: '{{done}} / {{total}} hifz edilib',
     translations: 'Tərcümələr',
     selectTranslation: 'Tərcümə Seç',
     downloadCenter: 'Yükləmə Mərkəzi',

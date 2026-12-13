@@ -537,6 +537,7 @@ const en: TranslationDict = {
     memorization: 'Memorization',
     noMemorization: 'No verses being memorized',
     markForMemorization: 'Mark for Memorization',
+    memorizedAyahs: '{{done}} / {{total}} memorized',
     translations: 'Translations',
     selectTranslation: 'Select Translation',
     downloadCenter: 'Download Center',
