@@ -10,6 +10,13 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { surahs, getSurahByNumber, toArabicNumerals } from '@/data/surahs';
 import { ayahAudioUrl, getAbsoluteAyahNumber } from '@/lib/audio-cache';
+import {
+  completedAyahsFor,
+  loadMemorizationProgress,
+  markAyahComplete,
+  saveMemorizationProgress,
+  type MemorizationProgress,
+} from '@/lib/memorization-progress';
 import { useQuranStore } from '@/stores/useQuranStore';
 import { useT } from '@/lib/i18n';
 
@@ -88,8 +95,15 @@ export default function MemorizationView() {
   const [repeat, setRepeat] = useState(1);
   const repeatRef = useRef(1);
   const playsRef = useRef(0);
+  const progressRef = useRef<MemorizationProgress | null>(null);
+  const [completedAyahs, setCompletedAyahs] = useState<number[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const getProgress = useCallback(() => {
+    progressRef.current ??= loadMemorizationProgress();
+    return progressRef.current;
+  }, []);
 
   // The repeat control can change mid-play; the ended handler reads the live
   // value so a new count applies without restarting the ayah.
@@ -201,12 +215,14 @@ export default function MemorizationView() {
     setCurrentAyahIndex(0);
     setRevealedWords({});
     setDifficulty('medium');
-  }, []);
+    setCompletedAyahs(completedAyahsFor(getProgress(), num));
+  }, [getProgress]);
 
   const handleBackToSelection = useCallback(() => {
     setSelectedSurah(null);
     setCurrentAyahIndex(0);
     setRevealedWords({});
+    setCompletedAyahs([]);
   }, []);
 
   const handlePrevAyah = useCallback(() => {
@@ -308,6 +324,17 @@ export default function MemorizationView() {
     if (hiddenIndices.size === 0) return false;
     return [...hiddenIndices].every(idx => currentRevealed.has(idx));
   }, [hiddenIndices, currentRevealed]);
+
+  // Persist each ayah the first time it is fully recalled, so leaving the
+  // screen no longer loses the practice history.
+  useEffect(() => {
+    if (!selectedSurah || !currentAyah || !isCurrentAyahComplete) return;
+    const ayah = currentAyah.numberInSurah;
+    if (completedAyahsFor(getProgress(), selectedSurah).includes(ayah)) return;
+    progressRef.current = markAyahComplete(getProgress(), selectedSurah, ayah);
+    saveMemorizationProgress(progressRef.current);
+    setCompletedAyahs(completedAyahsFor(progressRef.current, selectedSurah));
+  }, [selectedSurah, currentAyah, isCurrentAyahComplete, getProgress]);
 
   // ─── RENDER: Selection Phase ───────────────────────────────────
   if (selectedSurah === null) {
@@ -473,9 +500,17 @@ export default function MemorizationView() {
                 {totalRevealedWords} / {totalHiddenWords} words revealed
               </span>
             </div>
-            <div className="text-xs text-cyan-300">
-              Ayah {currentAyah ? toArabicNumerals(currentAyah.numberInSurah) : '-'}{' '}
-              of {toArabicNumerals(ayahs.length)}
+            <div className="text-right">
+              <div className="text-xs text-cyan-300">
+                Ayah {currentAyah ? toArabicNumerals(currentAyah.numberInSurah) : '-'}{' '}
+                of {toArabicNumerals(ayahs.length)}
+              </div>
+              <div className="text-[11px] text-cyan-100/80">
+                {t('quran.memorizedAyahs', {
+                  done: completedAyahs.length,
+                  total: ayahs.length,
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -490,7 +525,8 @@ export default function MemorizationView() {
             const ayahWords = ayah.text.split(/\s+/);
             const hidden = getHiddenIndices(ayahWords.length, ayah.numberInSurah, difficulty);
             const isComplete =
-              revealed && hidden.size > 0 && [...hidden].every(h => revealed.has(h));
+              (revealed && hidden.size > 0 && [...hidden].every(h => revealed.has(h))) ||
+              completedAyahs.includes(ayah.numberInSurah);
             const isCurrent = idx === currentAyahIndex;
 
             return (
