@@ -1340,6 +1340,11 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `docs/DEPLOY-HOSTINGER.md` gains a "Migrations and restore points" runbook: failed-migration recovery via `prisma migrate status` and `migrate resolve --rolled-back`, the forward-only migration model alongside app rollback, and restoring a dump into a scratch database first.
 - **Verification:** helper exercised with a stub `pg_dump` (quoted/CRLF URL extraction, dump creation, URL passed as the database argument) and with no `.env` (skip + warning, exit 0); `bash -n` clean on both scripts; 1351 unit tests (116 files); lint/typecheck 0; no app-source change (CI validates build and E2E; ZIP regenerated).
 
+### 2026-12-13 — PWA manifest: Zakat shortcut
+
+- The localized PWA manifest offered shortcuts for Prayer Times, Quran and Dhikr but not the new Zakat calculator. It now ships a fourth shortcut (`/zakat`) with localized names in en/ru/ar, so an installed app can jump straight to the calculator.
+- **Verification:** 1352 unit tests (116 files; new shortcut/localization assertions); live `/manifest.json` check on the dev server for en, ru and ar (localized names and `/zakat` URLs); lint/typecheck 0; no client-bundle change (CI validates the build and E2E; ZIP regenerated).
+
 ---
 
 ## 11. Metrics and review cadence
