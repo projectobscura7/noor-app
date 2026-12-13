@@ -7,6 +7,7 @@ import {
   markAyahComplete,
   parseProgress,
   saveMemorizationProgress,
+  summarizeMemorization,
 } from '@/lib/memorization-progress';
 
 function memoryStorage(): Storage {
@@ -74,6 +75,36 @@ describe('markAyahComplete', () => {
     const cleared = clearSurahProgress(progress, 1);
     expect(completedAyahsFor(cleared, 1)).toEqual([]);
     expect(completedAyahsFor(cleared, 2)).toEqual([255]);
+  });
+});
+
+describe('summarizeMemorization', () => {
+  it('aggregates ayahs, touched surahs and completed surahs', () => {
+    let progress = emptyProgress();
+    for (const ayah of [1, 2, 3]) progress = markAyahComplete(progress, 1, ayah);
+
+    // Al-Fatihah has seven ayahs, so three is not complete.
+    expect(summarizeMemorization(progress)).toEqual({
+      totalAyahs: 3,
+      surahsTouched: 1,
+      completedSurahs: 0,
+    });
+
+    // Al-Kawthar (108) has three ayahs: completing all marks the surah done.
+    for (const ayah of [1, 2, 3]) progress = markAyahComplete(progress, 108, ayah);
+    expect(summarizeMemorization(progress)).toEqual({
+      totalAyahs: 6,
+      surahsTouched: 2,
+      completedSurahs: 1,
+    });
+  });
+
+  it('returns zeroes for empty progress', () => {
+    expect(summarizeMemorization(emptyProgress())).toEqual({
+      totalAyahs: 0,
+      surahsTouched: 0,
+      completedSurahs: 0,
+    });
   });
 });
 

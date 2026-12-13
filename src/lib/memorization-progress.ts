@@ -6,6 +6,7 @@
  * ayah numbers per surah in localStorage, with a defensive parser so corrupt or
  * older payloads never break the screen.
  */
+import { getSurahByNumber } from '@/data/surahs';
 
 const STORAGE_KEY = 'noor-memorization-v1';
 
@@ -61,6 +62,31 @@ export function parseProgress(raw: string | null): MemorizationProgress {
 
 export function completedAyahsFor(progress: MemorizationProgress, surah: number): number[] {
   return progress.surahs[String(surah)]?.completed ?? [];
+}
+
+export interface MemorizationSummary {
+  /** Ayahs completed across every surah. */
+  totalAyahs: number;
+  /** Surahs with at least one completed ayah. */
+  surahsTouched: number;
+  /** Surahs whose every ayah is complete. */
+  completedSurahs: number;
+}
+
+/** Aggregate the stored progress for the statistics screen. */
+export function summarizeMemorization(progress: MemorizationProgress): MemorizationSummary {
+  let totalAyahs = 0;
+  let surahsTouched = 0;
+  let completedSurahs = 0;
+
+  for (const [key, value] of Object.entries(progress.surahs)) {
+    totalAyahs += value.completed.length;
+    surahsTouched += 1;
+    const surah = getSurahByNumber(Number(key));
+    if (surah && value.completed.length >= surah.numberOfAyahs) completedSurahs += 1;
+  }
+
+  return { totalAyahs, surahsTouched, completedSurahs };
 }
 
 /** Mark an ayah complete. Returns the same object when it already was. */

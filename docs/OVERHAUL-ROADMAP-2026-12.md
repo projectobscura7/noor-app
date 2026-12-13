@@ -1375,6 +1375,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - No new locale strings (numbers only). The progress E2E spec now also asserts the `1/7` badge after going back.
 - **Verification:** browser check on the dev server (Reveal All → Back → card shows 1/7 → re-enter preserves progress); 1362 unit tests (118 files); lint/typecheck 0; webpack build `KBPNmD5A1dh9SvPOer1fZ` (CI validates the Turbopack build); bundle 4500 KiB / 4688 KiB; Playwright 78/78.
 
+### 2026-12-13 — Memorization statistics
+
+- The Statistics screen now has a Memorization card summarising the persisted practice record: total ayahs completed, surahs practiced, surahs fully complete, and a progress bar against the 6,236-ayah Quran. With no history it offers a "Practice memorization" shortcut into the practice screen.
+- `summarizeMemorization` lives in `src/lib/memorization-progress.ts` with unit tests; the card uses three new localized labels in all five app languages (plus the existing memorized/total key).
+- **Verification:** browser check with seeded progress (Statistics shows "3 Ayah", 1 surah practiced, 0 complete); 1364 unit tests (118 files; 2 new summary tests); lint/typecheck 0; webpack build `EPuSvKZ76wrpzbLBmfaPh` (CI validates the Turbopack build); bundle 4504 KiB / 4688 KiB; Playwright 79/79 (new seeded-storage statistics test).
+
 ---
 
 ## 11. Metrics and review cadence

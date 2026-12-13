@@ -1,13 +1,14 @@
 'use client';
 
 import { useMemo } from 'react';
-import { BookOpen, TrendingUp, Award, Target, Star, Clock, Flame, Calendar } from 'lucide-react';
+import { BookOpen, TrendingUp, Award, Target, Star, Clock, Flame, Calendar, Brain } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useQuranStore } from '@/stores/useQuranStore';
 import { surahs, getSurahByNumber, juzData } from '@/data/surahs';
+import { loadMemorizationProgress, summarizeMemorization } from '@/lib/memorization-progress';
 import { useT } from '@/lib/i18n';
 
 // ─── Circular Progress Ring ─────────────────────────────────────────
@@ -291,6 +292,10 @@ export default function StatisticsView() {
   const lastReadInfo = lastReadSurah ? getSurahByNumber(lastReadSurah) : null;
   const streak = getReadingStreak();
   const totalDays = getTotalReadingDays();
+  const memorization = useMemo(
+    () => summarizeMemorization(loadMemorizationProgress()),
+    []
+  );
   const longestStreak = useMemo(() => {
     if (readVerses.length === 0) return 0;
     return streak;
@@ -423,6 +428,55 @@ export default function StatisticsView() {
               <Progress value={Math.min((totalDays / 365) * 100, 100)} className="h-2 mt-3 bg-muted" />
             </Card>
           </div>
+
+          {/* Memorization */}
+          <Card className="p-4 border-border/50">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
+                  <Brain className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                </div>
+                <span className="text-[11px] text-muted-foreground font-medium">
+                  {t('quran.memorization')}
+                </span>
+              </div>
+              <Badge variant="secondary" className="text-[10px]">
+                {memorization.totalAyahs} {t('quran.ayah')}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-2 gap-3 mb-3">
+              <div>
+                <p className="text-2xl font-bold">{memorization.surahsTouched}</p>
+                <p className="text-[10px] text-muted-foreground">{t('quran.surahsPracticed')}</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{memorization.completedSurahs}</p>
+                <p className="text-[10px] text-muted-foreground">{t('quran.surahsComplete')}</p>
+              </div>
+            </div>
+            <Progress
+              value={Math.min((memorization.totalAyahs / 6236) * 100, 100)}
+              className="h-2 bg-muted"
+            />
+            <div className="flex items-center justify-between mt-2 gap-2">
+              <p className="text-[10px] text-muted-foreground">
+                {t('quran.memorizedAyahs', { done: memorization.totalAyahs, total: 6236 })}
+              </p>
+              {memorization.totalAyahs === 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-2 text-[10px] text-emerald-700 dark:text-emerald-400"
+                  onClick={() => {
+                    setCurrentView('memorization');
+                    setSidebarOpen(false);
+                  }}
+                >
+                  {t('quran.practiceMemorization')}
+                </Button>
+              )}
+            </div>
+          </Card>
 
           {/* Reading Streak Card (Improved) */}
           <Card className="p-4 border-border/50">

@@ -69,3 +69,21 @@ test('memorization progress survives leaving the screen and reloading', async ({
 
   await expect(page.getByText('0 / 7 memorized')).toBeVisible();
 });
+
+test('statistics summarises memorization progress', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'noor-memorization-v1',
+      JSON.stringify({
+        version: 1,
+        surahs: { '1': { completed: [1, 2, 3], updatedAt: new Date().toISOString() } },
+      })
+    );
+  });
+
+  await page.goto('/en/quran', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: /Statistics/ }).first().click();
+
+  await expect(page.getByText('Surahs practiced')).toBeVisible();
+  await expect(page.getByText('3 Ayah')).toBeVisible();
+});
