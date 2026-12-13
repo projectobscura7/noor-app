@@ -168,7 +168,13 @@ export default function RootLayout({
               <MotionProvider>{children}</MotionProvider>
               <Toaster />
             </AnalyticsProvider>
-            <Analytics />
+            {/*
+              Vercel Web Analytics only exists on Vercel. On a self-hosted VPS
+              the SDK still injects a va.vercel-scripts.com script, which the
+              CSP blocks (a console error on every page) and which has nowhere
+              to send data. Self-hosted analytics go through AnalyticsProvider.
+            */}
+            {process.env.VERCEL ? <Analytics /> : null}
           </SessionProviderWrapper>
         </ThemeProvider>
       </body>

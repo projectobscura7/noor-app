@@ -1329,6 +1329,11 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - E2E guards added: the English landing must list both new features, and `/ru` must render the translated hero, feature and CTA copy.
 - **Verification:** locale parity 6/6; 1351 unit tests (116 files); lint/typecheck 0; webpack build `daBxF6o53QRpqGRDY5eRR` (CI validates the Turbopack build); bundle 4495 KiB / 4688 KiB; Playwright 77/77.
 
+### 2026-12-13 — Stop loading Vercel Analytics on self-hosted builds
+
+- A console sweep of the running app showed every page logging a CSP violation: `@vercel/analytics` injects `https://va.vercel-scripts.com/v1/script.debug.js` in development, which `script-src` blocks. On a self-hosted production build the SDK instead requests `/_vercel/insights/script.js`, an endpoint that only exists on Vercel (a 404 and no data path). `<Analytics />` now renders only when `process.env.VERCEL` is set; self-hosted analytics continue through `AnalyticsProvider` (GTM/PostHog/Mixpanel).
+- **Verification:** console sweep of `/en`, `/en/zakat` and `/ru` on the dev server is clean (was one CSP error per page); 1351 unit tests (116 files); lint/typecheck 0; webpack build `CCXXhup_lErNBeQdw9FyF` (CI validates the Turbopack build); bundle 4495 KiB / 4688 KiB; Playwright 77/77.
+
 ---
 
 ## 11. Metrics and review cadence
