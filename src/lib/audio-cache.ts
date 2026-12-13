@@ -225,6 +225,18 @@ export function fullSurahAudioUrl(reciterId: string, surahNumber: number): strin
   return `/api/quran/audio/surah/${encodeURIComponent(reciterId)}/${surahNumber}`;
 }
 
+/**
+ * Same-origin per-ayah playback URL for a given reciter. Reciters that stream
+ * one MP3 per surah cannot start at an arbitrary ayah, so callers that need a
+ * single ayah (memorization practice) fall back to the default per-ayah
+ * reciter.
+ */
+export function ayahAudioUrl(reciterId: string, absoluteAyah: number): string {
+  const reciter = findCatalogReciter(reciterId);
+  if (!reciter || reciter.surahUrl) return `/api/quran/audio/ar.alafasy/${absoluteAyah}`;
+  return fetchUrl(reciterId, absoluteAyah);
+}
+
 /** A reciter that streams one MP3 per surah instead of per-ayah files. */
 function fullSurahReciter(reciterId: string): Reciter | undefined {
   const reciter = findCatalogReciter(reciterId);
