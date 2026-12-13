@@ -1322,6 +1322,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `verify:live` gained both routes (44 checks) and now scopes its request-id assertion to `/api/` responses (metadata routes are not API responses).
 - **Verification:** 1351 unit tests (116 files; 6 sitemap tests); 44/44 live checks against the standalone build; lint/typecheck 0; webpack build `3PJm2oTPpuVUAiexA5BiP` (CI validates the Turbopack build); bundle 4493 KiB / 4688 KiB; Playwright 75/75.
 
+### 2026-12-13 — Landing page: new feature cards and Russian copy
+
+- The landing page now advertises the Zakat calculator and Reading Plans alongside the six original features — eight cards in a four-column desktop grid (2×4 tablet, 1×8 mobile), with the container width and card padding adjusted for the denser layout.
+- The Russian landing still served English copy in the hero (six strings), the features block (title, subtitle and five cards) and the CTA (three strings) despite the earlier localization pass. All of it is now translated; the Arabic page was already complete.
+- E2E guards added: the English landing must list both new features, and `/ru` must render the translated hero, feature and CTA copy.
+- **Verification:** locale parity 6/6; 1351 unit tests (116 files); lint/typecheck 0; webpack build `daBxF6o53QRpqGRDY5eRR` (CI validates the Turbopack build); bundle 4495 KiB / 4688 KiB; Playwright 77/77.
+
 ---
 
 ## 11. Metrics and review cadence
