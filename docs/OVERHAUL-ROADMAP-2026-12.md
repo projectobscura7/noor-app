@@ -1351,6 +1351,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `ayahAudioUrl` lives in `src/lib/audio-cache.ts` with unit tests (reciter quality, everyayah zero-padding, fallback for unknown and streaming reciters).
 - **Verification:** browser check on the dev server (Memorize → Al-Fatihah → Play switches to Pause, no page errors); 1356 unit tests (117 files); lint/typecheck 0; webpack build `bw_geowF9586GxMSZOcox` (CI validates the Turbopack build); bundle 4496 KiB / 4688 KiB; Playwright 77/77.
 
+### 2026-12-13 — Memorization: repeat the ayah while practising
+
+- Beside the per-ayah play control, a repeat button cycles **1× → 3× → 5× → ∞**. The ended handler replays the same audio element, so a learner can drill one verse without touching the screen; changing the count mid-play applies to the next repeat without restarting. Playback still stops when the ayah changes or the view unmounts.
+- Reuses the existing `quran.repeat` catalog key (the audio player already had one), so no new locale strings were needed.
+- **Verification:** browser check — the repeat label cycles 1×→3×→5×→∞, infinite playback is still running 14 s after starting (a single ayah is ≈6 s), and Pause returns the control to Play; 1356 unit tests (117 files); lint/typecheck 0; webpack build `AkaofLa8MuJgxfF2zizne` (CI validates the Turbopack build); bundle 4497 KiB / 4688 KiB; Playwright 77/77.
+
 ---
 
 ## 11. Metrics and review cadence

@@ -15,6 +15,9 @@ import { useT } from '@/lib/i18n';
 
 type Difficulty = 'easy' | 'medium' | 'hard';
 
+/** Playback repeats offered beside the audio control. */
+const REPEAT_OPTIONS: readonly number[] = [1, 3, 5, Infinity];
+
 interface SurahAyah {
   numberInSurah: number;
   text: string;
@@ -82,8 +85,17 @@ export default function MemorizationView() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioLoading, setAudioLoading] = useState(false);
   const [audioError, setAudioError] = useState(false);
+  const [repeat, setRepeat] = useState(1);
+  const repeatRef = useRef(1);
+  const playsRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // The repeat control can change mid-play; the ended handler reads the live
+  // value so a new count applies without restarting the ayah.
+  useEffect(() => {
+    repeatRef.current = repeat;
+  }, [repeat]);
 
   // Fetch surah data
   const { data: surahData, isLoading, isError } = useQuery<SurahApiResponse>({
@@ -238,6 +250,7 @@ export default function MemorizationView() {
     }
     setAudioError(false);
     setAudioLoading(true);
+    playsRef.current = 1;
     const audio = new Audio(
       ayahAudioUrl(selectedReciter, getAbsoluteAyahNumber(selectedSurah, currentAyah.numberInSurah))
     );
@@ -247,6 +260,18 @@ export default function MemorizationView() {
       setAudioLoading(false);
     });
     audio.addEventListener('ended', () => {
+      const target = repeatRef.current;
+      if (target === Infinity || playsRef.current < target) {
+        playsRef.current += 1;
+        audio.currentTime = 0;
+        void audio.play().catch(() => {
+          setAudioError(true);
+          setIsPlaying(false);
+          setAudioLoading(false);
+          audioRef.current = null;
+        });
+        return;
+      }
       setIsPlaying(false);
       setAudioLoading(false);
       audioRef.current = null;
@@ -264,6 +289,13 @@ export default function MemorizationView() {
       audioRef.current = null;
     });
   }, [currentAyah, selectedSurah, selectedReciter, stopAyahAudio]);
+
+  const cycleRepeat = useCallback(() => {
+    setRepeat((current) => {
+      const index = REPEAT_OPTIONS.indexOf(current);
+      return REPEAT_OPTIONS[(index + 1) % REPEAT_OPTIONS.length];
+    });
+  }, []);
 
   // Filtered surahs for selection
   const filteredSurahs = useMemo(() => {
@@ -540,6 +572,15 @@ export default function MemorizationView() {
                   ) : (
                     <Play className="h-4 w-4" />
                   )}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={cycleRepeat}
+                  aria-label={`${t('quran.repeat')} ${repeat === Infinity ? '∞' : `${repeat}×`}`}
+                  className="h-8 px-2 border-emerald-300 text-emerald-700 hover:bg-emerald-50 tabular-nums"
+                >
+                  {repeat === Infinity ? '∞' : `${repeat}×`}
                 </Button>
               </div>
               {audioError && (
