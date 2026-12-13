@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useQuranStore } from '@/stores/useQuranStore';
 import { surahs, getSurahByNumber, juzData } from '@/data/surahs';
 import { loadMemorizationProgress, summarizeMemorization } from '@/lib/memorization-progress';
-import { useT } from '@/lib/i18n';
+import { useT, useLocale } from '@/lib/i18n';
 
 // ─── Circular Progress Ring ─────────────────────────────────────────
 function CircularProgressRing({ percent }: { percent: number }) {
@@ -78,6 +78,8 @@ function getHeatmapColor(level: number): string {
 
 // ─── Reading Heatmap ────────────────────────────────────────────────
 function ReadingHeatmap({ readDatesSet }: { readDatesSet: Set<string> }) {
+  const t = useT();
+  const locale = useLocale();
   const heatmapData = useMemo(() => {
     const today = new Date();
     // Go back to get 84 days (12 weeks), aligned to weeks
@@ -115,7 +117,7 @@ function ReadingHeatmap({ readDatesSet }: { readDatesSet: Set<string> }) {
       const col = Math.floor(i / 7);
       if (month !== lastMonth) {
         months.push({
-          label: d.toLocaleDateString('en', { month: 'short' }),
+          label: d.toLocaleDateString(locale, { month: 'short' }),
           col,
         });
         lastMonth = month;
@@ -123,9 +125,16 @@ function ReadingHeatmap({ readDatesSet }: { readDatesSet: Set<string> }) {
     }
 
     return { cells, months, totalCols: Math.ceil(totalDays / 7) };
-  }, [readDatesSet]);
+  }, [readDatesSet, locale]);
 
-  const dayLabels = ['M', '', 'W', '', 'F', '', ''];
+  // Rows run Monday → Sunday; only every other label is shown to save space.
+  const dayLabels = useMemo(() => {
+    const formatter = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
+    // 2024-01-01 was a Monday, so rows 0..6 map cleanly onto weekday names.
+    return Array.from({ length: 7 }, (_, row) =>
+      row % 2 === 0 ? formatter.format(new Date(2024, 0, 1 + row, 12)) : ''
+    );
+  }, [locale]);
 
   return (
     <div className="space-y-2">
@@ -186,14 +195,14 @@ function ReadingHeatmap({ readDatesSet }: { readDatesSet: Set<string> }) {
 
       {/* Legend */}
       <div className="flex items-center justify-end gap-1.5">
-        <span className="text-[9px] text-muted-foreground/60">Less</span>
+        <span className="text-[9px] text-muted-foreground/60">{t('quran.less')}</span>
         {[0, 1, 2, 3].map((level) => (
           <div
             key={level}
             className={`w-[10px] h-[10px] rounded-[2px] ${getHeatmapColor(level)}`}
           />
         ))}
-        <span className="text-[9px] text-muted-foreground/60">More</span>
+        <span className="text-[9px] text-muted-foreground/60">{t('quran.more')}</span>
       </div>
     </div>
   );
@@ -235,6 +244,7 @@ function SurahCompletionDots({ surahProgress }: {
 // ─── Main Component ─────────────────────────────────────────────────
 export default function StatisticsView() {
   const t = useT();
+  const locale = useLocale();
   const { readVerses, bookmarks, lastReadSurah, lastReadAyah, setCurrentSurah, setCurrentView, setSidebarOpen, getReadingStreak, getTotalReadingDays, markTodayRead, readDates } = useQuranStore();
 
   const stats = useMemo(() => {
@@ -318,12 +328,12 @@ export default function StatisticsView() {
       const checkDate = new Date();
       checkDate.setDate(checkDate.getDate() - (6 - i));
       const dateStr = checkDate.toISOString().split('T')[0];
-      const dayName = checkDate.toLocaleDateString('en', { weekday: 'short' });
+      const dayName = checkDate.toLocaleDateString(locale, { weekday: 'short' });
       const isActive = readDates.includes(dateStr);
       const isToday = i === 6;
       return { dateStr, dayName, isActive, isToday };
     });
-  }, [readDates]);
+  }, [readDates, locale]);
 
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -341,7 +351,7 @@ export default function StatisticsView() {
           <div className="flex items-center gap-3 mb-1">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold">{t('quran.statistics')}</h1>
-              <p className="text-cyan-100/80 text-sm sm:text-base">Track your Quran reading journey</p>
+              <p className="text-cyan-100/80 text-sm sm:text-base">{t('quran.statisticsSubtitle')}</p>
             </div>
             <span className="text-2xl sm:text-3xl font-bold font-arabic text-white/30 ml-auto" dir="rtl">الإحصائيات</span>
           </div>
@@ -370,7 +380,7 @@ export default function StatisticsView() {
                 <span className="text-[11px] text-muted-foreground font-medium">{t('quran.totalRead')}</span>
               </div>
               <p className="text-2xl font-bold">{stats.completedSurahs}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">of 114 surahs fully read</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">{t('quran.surahsFullyRead')}</p>
               <div className="flex gap-0.5 mt-3">
                 {Array.from({ length: 30 }).map((_, i) => {
                   const filled = Math.round((i / 30) * 114) < stats.completedSurahs;
@@ -390,10 +400,10 @@ export default function StatisticsView() {
                 <div className="w-8 h-8 rounded-lg bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
                   <Target className="h-4 w-4 text-teal-600 dark:text-teal-400" />
                 </div>
-                <span className="text-[11px] text-muted-foreground font-medium">Bookmarks</span>
+                <span className="text-[11px] text-muted-foreground font-medium">{t('quran.bookmarks')}</span>
               </div>
               <p className="text-2xl font-bold">{bookmarks.length}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">saved verses</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">{t('quran.savedVerses')}</p>
             </Card>
 
             <Card className="p-4 border-border/50">
@@ -412,7 +422,7 @@ export default function StatisticsView() {
                   <p className="text-[10px] text-muted-foreground mt-1">{stats.mostReadCount} {t('quran.versesRead')}</p>
                 </>
               ) : (
-                <p className="text-sm text-muted-foreground">Start reading!</p>
+                <p className="text-sm text-muted-foreground">{t('quran.startReadingNow')}</p>
               )}
             </Card>
 
@@ -421,7 +431,7 @@ export default function StatisticsView() {
                 <div className="w-8 h-8 rounded-lg bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center">
                   <Calendar className="h-4 w-4 text-sky-600 dark:text-sky-400" />
                 </div>
-                <span className="text-[11px] text-muted-foreground font-medium">Total Days</span>
+                <span className="text-[11px] text-muted-foreground font-medium">{t('quran.totalDaysLabel')}</span>
               </div>
               <p className="text-2xl font-bold">{totalDays}</p>
               <p className="text-[11px] text-muted-foreground mt-0.5">{t('common.days')}</p>
@@ -489,18 +499,22 @@ export default function StatisticsView() {
               </div>
               <div className="flex items-center gap-1.5">
                 <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-[10px] text-muted-foreground">{totalDays} total day{totalDays !== 1 ? 's' : ''}</span>
+                <span className="text-[10px] text-muted-foreground">
+                  {t('quran.totalDaysCount', { count: totalDays })}
+                </span>
               </div>
             </div>
             <div className="flex items-end gap-2">
               <Flame className={`h-7 w-7 mb-1 ${streak > 0 ? 'text-orange-500 dark:text-orange-400' : 'text-muted-foreground/40'}`} />
               <span className="text-4xl font-bold text-orange-500 dark:text-orange-400">{streak}</span>
-              <span className="text-sm text-muted-foreground mb-1.5">day{streak !== 1 ? 's' : ''} streak</span>
+              <span className="text-sm text-muted-foreground mb-1.5">
+                {t('quran.streakDays', { count: streak })}
+              </span>
               {streak >= 7 && (
-                <span className="ml-auto text-[10px] bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 px-2 py-0.5 rounded-full font-medium">🔥 On fire!</span>
+                <span className="ml-auto text-[10px] bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 px-2 py-0.5 rounded-full font-medium">{t('quran.onFire')}</span>
               )}
               {streak >= 30 && (
-                <span className="ml-1 text-[10px] bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full font-medium">⭐ Amazing!</span>
+                <span className="ml-1 text-[10px] bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full font-medium">{t('quran.amazing')}</span>
               )}
             </div>
             {/* Improved Week visualization - taller bars with rounded caps */}
@@ -556,19 +570,19 @@ export default function StatisticsView() {
               <div className="p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <Clock className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Last Read</span>
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t('quran.lastRead')}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-semibold text-sm">{lastReadInfo.englishName}</p>
-                    <p className="text-xs text-muted-foreground">{lastReadInfo.name} · Ayah {lastReadAyah || 1}</p>
+                    <p className="text-xs text-muted-foreground">{lastReadInfo.name} · {t('quran.ayah')} {lastReadAyah || 1}</p>
                   </div>
                   <Button
                     size="sm"
                     className="bg-emerald-600 hover:bg-emerald-700 text-white h-8"
                     onClick={handleContinueReading}
                   >
-                    Continue
+                    {t('quran.continueLabel')}
                   </Button>
                 </div>
               </div>
@@ -625,22 +639,22 @@ export default function StatisticsView() {
                   {stats.completedSurahs}/114
                 </Badge>
               </div>
-              <p className="text-[10px] text-muted-foreground/70 mb-3">114 {t('quran.surah')}s</p>
+              <p className="text-[10px] text-muted-foreground/70 mb-3">{t('quran.surahTotal')}</p>
             </div>
             <div className="px-4 pb-4">
               <SurahCompletionDots surahProgress={stats.surahProgress} />
               <div className="flex items-center gap-3 mt-3">
                 <div className="flex items-center gap-1.5">
                   <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  <span className="text-[9px] text-muted-foreground">Complete</span>
+                  <span className="text-[9px] text-muted-foreground">{t('quran.complete')}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <div className="w-2.5 h-2.5 rounded-full bg-emerald-300 dark:bg-emerald-600/50" />
-                  <span className="text-[9px] text-muted-foreground">In Progress</span>
+                  <span className="text-[9px] text-muted-foreground">{t('quran.inProgress')}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <div className="w-2.5 h-2.5 rounded-full bg-muted" />
-                  <span className="text-[9px] text-muted-foreground">Not Started</span>
+                  <span className="text-[9px] text-muted-foreground">{t('quran.notStarted')}</span>
                 </div>
               </div>
             </div>
@@ -653,7 +667,7 @@ export default function StatisticsView() {
               <div className="p-4 pb-3">
                 <div className="flex items-center gap-2 mb-1">
                   <BookOpen className="h-4 w-4 text-emerald-600" />
-                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Suggested Next</span>
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t('quran.suggestedNext')}</span>
                 </div>
               </div>
               <div className="px-4 pb-4 space-y-1.5">
