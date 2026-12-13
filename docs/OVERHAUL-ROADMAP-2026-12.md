@@ -1405,6 +1405,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - 17 new keys across en/az/tr/ka/ru (reusing `bookmarks`, `lastRead`, `ayah` and `days`); the hand-rolled English plurals (`day{s}`) were replaced with interpolation.
 - **Verification:** Russian browser check (subtitle, total days, legend and suggested list render translated); 1368 unit tests (119 files); lint/typecheck 0; webpack build `xwKNg3u-oYsHPsUkxXG39` (CI validates the Turbopack build); bundle 4515 KiB / 4688 KiB; Playwright 80/80.
 
+### 2026-12-13 — Localize the Quran navigation
+
+- The Quran app's navigation was hardcoded English in the desktop sidebar, mobile bottom bar and More sheet (including "More Options" and the "The Noble Quran" brand line). Labels and descriptions now resolve from the catalog, so the whole Quran nav follows the app language.
+- 20 new keys across en/az/tr/ka/ru (reusing `quran.bookmarks` and `quran.theNobleQuran`).
+- **Verification:** Russian browser check on desktop and a 390 px viewport — sidebar labels/descriptions, bottom bar and More sheet all render translated; 1368 unit tests (119 files); lint/typecheck 0; webpack build `AX57JlD5WGAuXqcU0OJIp` (CI validates the Turbopack build); bundle 4519 KiB / 4688 KiB; Playwright 80/80.
+
 ---
 
 ## 11. Metrics and review cadence

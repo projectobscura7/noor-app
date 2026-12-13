@@ -83,25 +83,24 @@ const DevToolsMenu = dynamic(() => import('@/components/quran/DevToolsMenu'), {
   loading: () => null,
 });
 
-const mainNavItems: { id: ViewType; label: string; icon: typeof BookOpen }[] = [
-  { id: 'surah-list', label: 'Surahs', icon: BookOpen },
-  { id: 'search', label: 'Search', icon: Search },
-  { id: 'reader', label: 'Read', icon: Library },
-  { id: 'bookmarks', label: 'Saved', icon: Bookmark },
-  { id: 'settings', label: 'More', icon: Settings },
+const mainNavItems: { id: ViewType; labelKey: string; icon: typeof BookOpen }[] = [
+  { id: 'surah-list', labelKey: 'quran.navSurahs', icon: BookOpen },
+  { id: 'search', labelKey: 'quran.navSearch', icon: Search },
+  { id: 'reader', labelKey: 'quran.navRead', icon: Library },
+  { id: 'bookmarks', labelKey: 'quran.navSaved', icon: Bookmark },
+  { id: 'settings', labelKey: 'quran.navMore', icon: Settings },
 ];
 
-const allNavItems: { id: ViewType; label: string; icon: typeof BookOpen; description: string }[] = [
-  { id: 'surah-list', label: 'Surahs', icon: BookOpen, description: 'Browse all 114 surahs' },
-  { id: 'search', label: 'Search', icon: Search, description: 'Search the Holy Quran' },
-  { id: 'reader', label: 'Read', icon: Library, description: 'Read the Quran' },
-  { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark, description: 'Saved verses' },
-  { id: 'juz-list', label: 'Juz Index', icon: Library, description: 'Browse 30 Juz of Quran' },
-  { id: 'memorization', label: 'Memorize', icon: Brain, description: 'Practice memorization' },
-  { id: 'collections', label: 'Collections', icon: FolderOpen, description: 'Organize bookmarks' },
-  { id: 'translations-library', label: 'Translations', icon: Languages, description: 'Browse translations & languages' },
-  { id: 'statistics', label: 'Statistics', icon: BarChart3, description: 'Track progress' },
-
+const allNavItems: { id: ViewType; labelKey: string; icon: typeof BookOpen; descriptionKey: string }[] = [
+  { id: 'surah-list', labelKey: 'quran.navSurahs', icon: BookOpen, descriptionKey: 'quran.navDescSurahs' },
+  { id: 'search', labelKey: 'quran.navSearch', icon: Search, descriptionKey: 'quran.navDescSearch' },
+  { id: 'reader', labelKey: 'quran.navRead', icon: Library, descriptionKey: 'quran.navDescRead' },
+  { id: 'bookmarks', labelKey: 'quran.bookmarks', icon: Bookmark, descriptionKey: 'quran.navDescBookmarks' },
+  { id: 'juz-list', labelKey: 'quran.navJuz', icon: Library, descriptionKey: 'quran.navDescJuz' },
+  { id: 'memorization', labelKey: 'quran.navMemorize', icon: Brain, descriptionKey: 'quran.navDescMemorize' },
+  { id: 'collections', labelKey: 'quran.navCollections', icon: FolderOpen, descriptionKey: 'quran.navDescCollections' },
+  { id: 'translations-library', labelKey: 'quran.navTranslations', icon: Languages, descriptionKey: 'quran.navDescTranslations' },
+  { id: 'statistics', labelKey: 'quran.navStatistics', icon: BarChart3, descriptionKey: 'quran.navDescStatistics' },
 ];
 
 export default function QuranApp() {
@@ -168,7 +167,7 @@ export default function QuranApp() {
               </div>
               <div className="min-w-0">
                 <h2 className="text-base font-bold font-arabic text-foreground leading-snug truncate" dir="rtl">القرآن</h2>
-                <p className="text-[10px] text-muted-foreground leading-tight truncate">The Noble Quran</p>
+                <p className="text-[10px] text-muted-foreground leading-tight truncate">{t('quran.theNobleQuran')}</p>
               </div>
             </motion.div>
           )}
@@ -207,8 +206,8 @@ export default function QuranApp() {
                     ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 shadow-sm'
                     : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
                 }`}
-                title={!desktopSidebarOpen ? item.label : undefined}
-                aria-label={!desktopSidebarOpen ? item.label : undefined}
+                title={!desktopSidebarOpen ? t(item.labelKey) : undefined}
+                aria-label={!desktopSidebarOpen ? t(item.labelKey) : undefined}
               >
                 <div
                   className={`shrink-0 flex items-center justify-center rounded-lg transition-colors ${
@@ -226,8 +225,8 @@ export default function QuranApp() {
                 </div>
                 {desktopSidebarOpen && (
                   <div className="flex-1 min-w-0 text-start">
-                    <p className="text-sm font-medium truncate">{item.label}</p>
-                    <p className="text-[10px] text-muted-foreground truncate">{item.description}</p>
+                    <p className="text-sm font-medium truncate">{t(item.labelKey)}</p>
+                    <p className="text-[10px] text-muted-foreground truncate">{t(item.descriptionKey)}</p>
                   </div>
                 )}
                 {desktopSidebarOpen && item.id === 'bookmarks' && bookmarks.length > 0 && (
@@ -291,7 +290,7 @@ export default function QuranApp() {
                 className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4rem)] start-2 end-2 sm:start-auto sm:end-4 sm:w-80 z-50 bg-card rounded-2xl shadow-2xl border border-border/50 overflow-hidden lg:hidden"
               >
                 <div className="p-3">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-2">More Options</p>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-2">{t('quran.moreOptions')}</p>
                   <div className="space-y-0.5">
                     {allNavItems
                       .filter((item) => !mainNavItems.some((n) => n.id === item.id))
@@ -307,8 +306,8 @@ export default function QuranApp() {
                               <Icon className="h-4 w-4 text-muted-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />
                             </div>
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium">{item.label}</p>
-                              <p className="text-[10px] text-muted-foreground">{item.description}</p>
+                              <p className="text-sm font-medium">{t(item.labelKey)}</p>
+                              <p className="text-[10px] text-muted-foreground">{t(item.descriptionKey)}</p>
                             </div>
                           </button>
                         );
@@ -333,7 +332,7 @@ export default function QuranApp() {
                   <Button
                     key={item.id}
                     variant="ghost"
-                    aria-label={item.label}
+                    aria-label={t(item.labelKey)}
                     className={`flex-1 flex-col gap-0.5 h-auto py-2 px-1 rounded-xl relative transition-all duration-200 ${
                       isActive
                         ? 'text-emerald-600 dark:text-emerald-400'
@@ -363,7 +362,7 @@ export default function QuranApp() {
                         </span>
                       )}
                     </div>
-                    <span className="bottom-nav-label text-[10px] font-medium">{item.label}</span>
+                    <span className="bottom-nav-label text-[10px] font-medium">{t(item.labelKey)}</span>
                   </Button>
                 );
               })}
