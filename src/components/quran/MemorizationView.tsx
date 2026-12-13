@@ -98,6 +98,7 @@ export default function MemorizationView() {
   const playsRef = useRef(0);
   const progressRef = useRef<MemorizationProgress | null>(null);
   const [completedAyahs, setCompletedAyahs] = useState<number[]>([]);
+  const [savedCounts, setSavedCounts] = useState<Record<number, number>>({});
   const scrollRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -105,6 +106,17 @@ export default function MemorizationView() {
     progressRef.current ??= loadMemorizationProgress();
     return progressRef.current;
   }, []);
+
+  // Refresh the per-surah badges whenever the selection screen is shown, so
+  // returning from practice or clearing progress is reflected immediately.
+  useEffect(() => {
+    if (selectedSurah !== null) return;
+    const counts: Record<number, number> = {};
+    for (const [key, value] of Object.entries(getProgress().surahs)) {
+      counts[Number(key)] = value.completed.length;
+    }
+    setSavedCounts(counts);
+  }, [selectedSurah, getProgress]);
 
   // The repeat control can change mid-play; the ended handler reads the live
   // value so a new count applies without restarting the ayah.
@@ -395,7 +407,10 @@ export default function MemorizationView() {
         <main className="max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto w-full px-4 pb-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <AnimatePresence mode="popLayout">
-              {filteredSurahs.map(surah => (
+              {filteredSurahs.map(surah => {
+                const savedCount = savedCounts[surah.number] ?? 0;
+                const complete = savedCount >= surah.numberOfAyahs;
+                return (
                 <motion.div
                   key={surah.number}
                   layout
@@ -420,12 +435,26 @@ export default function MemorizationView() {
                             <p className="font-arabic text-lg font-semibold text-foreground truncate">
                               {surah.name}
                             </p>
-                            <Badge
-                              variant="secondary"
-                              className="text-xs bg-emerald-100 text-emerald-700 hover:bg-emerald-100 flex-shrink-0"
-                            >
-                              {surah.numberOfAyahs}
-                            </Badge>
+                            {savedCount > 0 ? (
+                              <Badge
+                                variant="secondary"
+                                className={`text-xs flex-shrink-0 ${
+                                  complete
+                                    ? 'bg-emerald-600 text-white hover:bg-emerald-600'
+                                    : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100'
+                                }`}
+                              >
+                                {complete && <CheckCircle2 className="h-3 w-3 me-1" />}
+                                {savedCount}/{surah.numberOfAyahs}
+                              </Badge>
+                            ) : (
+                              <Badge
+                                variant="secondary"
+                                className="text-xs bg-emerald-100 text-emerald-700 hover:bg-emerald-100 flex-shrink-0"
+                              >
+                                {surah.numberOfAyahs}
+                              </Badge>
+                            )}
                           </div>
                           <p className="text-sm text-muted-foreground truncate">
                             {surah.englishName}
@@ -438,7 +467,8 @@ export default function MemorizationView() {
                     </CardContent>
                   </Card>
                 </motion.div>
-              ))}
+                );
+              })}
             </AnimatePresence>
           </div>
         </main>

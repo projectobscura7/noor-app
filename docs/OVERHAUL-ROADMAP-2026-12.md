@@ -1369,6 +1369,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - New `quran.clearMemorization` copy in all five app locales; the progress E2E spec now covers reveal → clear → reload.
 - **Verification:** browser check on the dev server (Reveal All → 1/7 → Clear progress → 0/7 → reload → 0/7); 1362 unit tests (118 files); lint/typecheck 0; webpack build `tSpU10zZg-turlqqye2Vr` (CI validates the Turbopack build); bundle 4499 KiB / 4688 KiB; Playwright 78/78.
 
+### 2026-12-13 — Memorization: progress badges on surah cards
+
+- Persisted progress was only visible after opening a surah. The selection screen now shows a per-surah badge: the saved count (e.g. `3/7`) when work exists, a check mark when every ayah is complete, and the plain ayah count otherwise. Counts refresh whenever the selection screen is shown, so returning from practice or clearing progress is reflected immediately.
+- No new locale strings (numbers only). The progress E2E spec now also asserts the `1/7` badge after going back.
+- **Verification:** browser check on the dev server (Reveal All → Back → card shows 1/7 → re-enter preserves progress); 1362 unit tests (118 files); lint/typecheck 0; webpack build `KBPNmD5A1dh9SvPOer1fZ` (CI validates the Turbopack build); bundle 4500 KiB / 4688 KiB; Playwright 78/78.
+
 ---
 
 ## 11. Metrics and review cadence
