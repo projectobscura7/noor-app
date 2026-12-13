@@ -32,4 +32,29 @@ describe('PWA manifest', () => {
     // Unknown locales fall back to English rather than emitting a broken URL.
     expect(buildManifest('xx').start_url).toBe('/en/prayer-times?utm_source=pwa');
   });
+
+  it('offers localized shortcuts for prayer, quran, dhikr and zakat', () => {
+    type Manifest = { shortcuts: Array<{ name: string; url: string }> };
+
+    const en = buildManifest('en') as Manifest;
+    expect(en.shortcuts.map((shortcut) => shortcut.url)).toEqual([
+      '/en/prayer-times?utm_source=pwa',
+      '/en/quran?utm_source=pwa',
+      '/en/dhikr?utm_source=pwa',
+      '/en/zakat?utm_source=pwa',
+    ]);
+    expect(en.shortcuts.at(-1)?.name).toBe('Zakat Calculator');
+
+    const ru = buildManifest('ru') as Manifest;
+    expect(ru.shortcuts.at(-1)).toMatchObject({
+      name: 'Калькулятор закята',
+      url: '/ru/zakat?utm_source=pwa',
+    });
+
+    const ar = buildManifest('ar') as Manifest;
+    expect(ar.shortcuts.at(-1)).toMatchObject({
+      name: 'حاسبة الزكاة',
+      url: '/ar/zakat?utm_source=pwa',
+    });
+  });
 });

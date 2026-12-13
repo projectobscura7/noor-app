@@ -8,7 +8,7 @@ const COPY: Record<
     name: string;
     shortName: string;
     description: string;
-    shortcuts: { prayer: string; quran: string; dhikr: string };
+    shortcuts: { prayer: string; quran: string; dhikr: string; zakat: string };
   }
 > = {
   en: {
@@ -16,20 +16,20 @@ const COPY: Record<
     shortName: 'Noor',
     description:
       'Prayer times, Quran, Dhikr counter, Qibla compass, and Islamic ebook library',
-    shortcuts: { prayer: 'Prayer Times', quran: 'Quran', dhikr: 'Dhikr' },
+    shortcuts: { prayer: 'Prayer Times', quran: 'Quran', dhikr: 'Dhikr', zakat: 'Zakat Calculator' },
   },
   ru: {
     name: 'Noor — Исламский спутник',
     shortName: 'Noor',
     description:
       'Время намаза, Коран, зикр, кибла и исламская электронная библиотека',
-    shortcuts: { prayer: 'Время намаза', quran: 'Коран', dhikr: 'Зикр' },
+    shortcuts: { prayer: 'Время намаза', quran: 'Коран', dhikr: 'Зикр', zakat: 'Калькулятор закята' },
   },
   ar: {
     name: 'نور — رفيقك الإسلامي',
     shortName: 'نور',
     description: 'أوقات الصلاة، القرآن، الأذكار، القبلة، ومكتبة إسلامية',
-    shortcuts: { prayer: 'أوقات الصلاة', quran: 'القرآن', dhikr: 'الذكر' },
+    shortcuts: { prayer: 'أوقات الصلاة', quran: 'القرآن', dhikr: 'الذكر', zakat: 'حاسبة الزكاة' },
   },
 };
 
@@ -101,6 +101,11 @@ export function buildManifest(locale: string): Record<string, unknown> {
       {
         name: copy.shortcuts.dhikr,
         url: url('/dhikr'),
+        icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+      },
+      {
+        name: copy.shortcuts.zakat,
+        url: url('/zakat'),
         icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
       },
     ],
