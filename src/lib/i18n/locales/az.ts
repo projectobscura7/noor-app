@@ -104,6 +104,7 @@ const az: TranslationDict = {
     viewDetails: 'Detallara bax',
     prayerStreak: 'Namaz Seriyası',
     today: 'Bu gün',
+    monthly: 'Ay',
     prayers: 'namaz',
     quickActions: 'Sürətli Əməliyyatlar',
     prayerTimes: 'Namaz Vaxtları',

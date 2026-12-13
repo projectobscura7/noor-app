@@ -104,6 +104,7 @@ const ru: TranslationDict = {
     viewDetails: 'Подробнее',
     prayerStreak: 'Серия намазов',
     today: 'Сегодня',
+    monthly: 'Месяц',
     prayers: 'намазов',
     quickActions: 'Быстрые действия',
     prayerTimes: 'Время намаза',
