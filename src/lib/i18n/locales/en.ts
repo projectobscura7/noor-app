@@ -104,6 +104,7 @@ const en: TranslationDict = {
     viewDetails: 'View Details',
     prayerStreak: 'Prayer Streak',
     today: 'Today',
+    monthly: 'Month',
     prayers: 'prayers',
     quickActions: 'Quick Actions',
     prayerTimes: 'Prayer Times',

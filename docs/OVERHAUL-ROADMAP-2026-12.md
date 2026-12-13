@@ -1381,6 +1381,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `summarizeMemorization` lives in `src/lib/memorization-progress.ts` with unit tests; the card uses three new localized labels in all five app languages (plus the existing memorized/total key).
 - **Verification:** browser check with seeded progress (Statistics shows "3 Ayah", 1 surah practiced, 0 complete); 1364 unit tests (118 files; 2 new summary tests); lint/typecheck 0; webpack build `EPuSvKZ76wrpzbLBmfaPh` (CI validates the Turbopack build); bundle 4504 KiB / 4688 KiB; Playwright 79/79 (new seeded-storage statistics test).
 
+### 2026-12-13 — Monthly prayer timetable
+
+- The home prayer-times card now toggles between today's tiles and a **month-long timetable** computed locally with the same calculator the offline fallback and reminders use — no extra API requests. The table shows every day (localized weekday + date), the five prayers in the chosen 12/24-hour format, and highlights today.
+- `buildMonthPrayerRows` lives in `src/lib/prayer-month.ts` with tests (leap February, month lengths, formatted times, requested dates). New `home.monthly` label in all five app languages.
+- **Verification:** browser check (`/en/prayer-times` → Month → 31 rows + Fajr header → Today restores the tiles); 1368 unit tests (119 files; 4 new); lint/typecheck 0; webpack build `cIuSV-UcpbsswOK6UZ2LH` (CI validates the Turbopack build); bundle 4506 KiB / 4688 KiB; Playwright 80/80 (new toggle spec).
+
 ---
 
 ## 11. Metrics and review cadence

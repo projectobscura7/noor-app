@@ -104,6 +104,7 @@ const tr: TranslationDict = {
     viewDetails: 'Detayları Gör',
     prayerStreak: 'Namaz Serisi',
     today: 'Bugün',
+    monthly: 'Ay',
     prayers: 'namaz',
     quickActions: 'Hızlı İşlemler',
     prayerTimes: 'Namaz Vakitleri',

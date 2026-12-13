@@ -104,6 +104,7 @@ const ka: TranslationDict = {
     viewDetails: 'დეტალების ნახვა',
     prayerStreak: 'ნამაზის სერია',
     today: 'დღეს',
+    monthly: 'თვე',
     prayers: 'ნამაზი',
     quickActions: 'სწრაფი მოქმედებები',
     prayerTimes: 'ნამაზის საათები',
