@@ -1387,6 +1387,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `buildMonthPrayerRows` lives in `src/lib/prayer-month.ts` with tests (leap February, month lengths, formatted times, requested dates). New `home.monthly` label in all five app languages.
 - **Verification:** browser check (`/en/prayer-times` → Month → 31 rows + Fajr header → Today restores the tiles); 1368 unit tests (119 files; 4 new); lint/typecheck 0; webpack build `cIuSV-UcpbsswOK6UZ2LH` (CI validates the Turbopack build); bundle 4506 KiB / 4688 KiB; Playwright 80/80 (new toggle spec).
 
+### 2026-12-13 — Monthly timetable: month navigation
+
+- The monthly table can now move to previous/next months with localized controls; the label shows the selected month, and the "today" highlight only appears when the current month is shown. Switching back to the Today tiles resets to the current month.
+- New `home.previousMonth`, `home.nextMonth` and `home.dateLabel` labels in all five app languages; the first column now has a proper "Date" header.
+- **Verification:** browser check (December 2026 → January 2027 → back; 31 rows for January; Today restores the tiles); 1368 unit tests (119 files); lint/typecheck 0; webpack build `06t_8SlAzwvq0WP6MO8dU` (CI validates the Turbopack build); bundle 4508 KiB / 4688 KiB; Playwright 80/80 (toggle spec extended with navigation).
+
 ---
 
 ## 11. Metrics and review cadence

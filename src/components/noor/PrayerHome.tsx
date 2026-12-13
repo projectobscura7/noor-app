@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
   Sun, Clock, MapPin, RefreshCw,
-  BookOpen, Sparkles, ChevronRight, AlertCircle, Loader2,
+  BookOpen, Sparkles, ChevronRight, ChevronLeft, AlertCircle, Loader2,
   Flag, Play, Check, X, CalendarDays,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -100,6 +100,7 @@ export default function PrayerHome() {
   const [nextProgress, setNextProgress] = useState(0);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [showMonthly, setShowMonthly] = useState(false);
+  const [monthOffset, setMonthOffset] = useState(0);
   const [zoneMinutes, setZoneMinutes] = useState<number | null>(null);
   const [locationOpen, setLocationOpen] = useState(false);
   const miniHijriOffset = useMemo(() => {
@@ -239,10 +240,11 @@ export default function PrayerHome() {
   const monthlyRows = useMemo(() => {
     if (!showMonthly) return [];
     const now = new Date();
+    const monthDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
     const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
     return buildMonthPrayerRows({
-      year: now.getFullYear(),
-      month: now.getMonth(),
+      year: monthDate.getFullYear(),
+      month: monthDate.getMonth(),
       latitude: settings.latitude,
       longitude: settings.longitude,
       timezone: settings.timezone,
@@ -251,6 +253,7 @@ export default function PrayerHome() {
     }).map((row) => ({ ...row, weekday: weekday.format(row.date) }));
   }, [
     showMonthly,
+    monthOffset,
     locale,
     settings.latitude,
     settings.longitude,
@@ -259,12 +262,21 @@ export default function PrayerHome() {
     settings.asrMethod,
   ]);
 
+  const toggleMonthly = () => {
+    if (!showMonthly) setMonthOffset(0);
+    setShowMonthly(!showMonthly);
+  };
+
   if (!hydrated) return <PrayerHomeSkeleton />;
 
   const dayIdx = currentTime.getDay();
   const weekdayName = t(`home.weekDaysFull.${WEEKDAY_FULL_KEYS[dayIdx]}`);
   const dateStr = currentTime.toLocaleDateString(locale, { month: 'long', day: 'numeric', year: 'numeric' });
-  const monthLabel = currentTime.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+  const monthLabel = new Date(
+    currentTime.getFullYear(),
+    currentTime.getMonth() + monthOffset,
+    1
+  ).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   const greeting = dayIdx === 5 ? t('home.fridayGreeting') : t('home.greeting');
   const style = nextPrayer ? PRAYER_VISUALS[nextPrayer] : PRAYER_VISUALS.dhuhr;
   const NextIcon = style.icon;
@@ -470,7 +482,7 @@ export default function PrayerHome() {
                         variant="ghost"
                         size="sm"
                         className="h-7 text-xs text-muted-foreground hover:text-foreground touch-target"
-                        onClick={() => setShowMonthly((value) => !value)}
+                        onClick={toggleMonthly}
                         aria-pressed={showMonthly}
                       >
                         <CalendarDays className="h-3 w-3 me-1" />
@@ -482,12 +494,34 @@ export default function PrayerHome() {
                     </div>
                   </div>
                   {showMonthly ? (
-                    <div className="overflow-x-auto">
+                    <div>
+                      <div className="mb-2 flex items-center justify-between">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                          onClick={() => setMonthOffset((value) => value - 1)}
+                          aria-label={t('home.previousMonth')}
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" />
+                        </Button>
+                        <p id="prayer-month-label" className="text-[11px] font-medium text-muted-foreground">{monthLabel}</p>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                          onClick={() => setMonthOffset((value) => value + 1)}
+                          aria-label={t('home.nextMonth')}
+                        >
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <div className="overflow-x-auto">
                       <table className="w-full min-w-[520px] border-collapse text-xs">
                         <thead>
                           <tr className="text-muted-foreground">
                             <th scope="col" className="px-2 py-1.5 text-start font-medium">
-                              {monthLabel}
+                              {t('home.dateLabel')}
                             </th>
                             {PRAYER_KEYS.map((name) => (
                               <th key={name} scope="col" className="px-2 py-1.5 text-center font-medium">
@@ -523,6 +557,7 @@ export default function PrayerHome() {
                           })}
                         </tbody>
                       </table>
+                      </div>
                     </div>
                   ) : (
                   <motion.ol variants={stagger} initial="hidden" animate="show" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
