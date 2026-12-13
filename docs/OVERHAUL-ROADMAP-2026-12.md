@@ -1399,6 +1399,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - 16 new keys across en/az/tr/ka/ru; the locale-parity guard passes.
 - **Verification:** Russian browser check (showing/difficulty/reveal-all and the ayah progress line render translated); 1368 unit tests (119 files); lint/typecheck 0; webpack build `pK9rFscCD3UOhsfg9yMlK` (CI validates the Turbopack build); bundle 4511 KiB / 4688 KiB; Playwright 80/80.
 
+### 2026-12-13 — Localize the Statistics screen
+
+- The Statistics screen rendered English in every app language — hero subtitle, stat cards, streak labels, heatmap legend, last-read and suggested lists — and formatted heatmap month and weekday labels with a hardcoded `'en'` locale. All copy is now cataloged, and the heatmap and week bars follow the active app language.
+- 17 new keys across en/az/tr/ka/ru (reusing `bookmarks`, `lastRead`, `ayah` and `days`); the hand-rolled English plurals (`day{s}`) were replaced with interpolation.
+- **Verification:** Russian browser check (subtitle, total days, legend and suggested list render translated); 1368 unit tests (119 files); lint/typecheck 0; webpack build `xwKNg3u-oYsHPsUkxXG39` (CI validates the Turbopack build); bundle 4515 KiB / 4688 KiB; Playwright 80/80.
+
 ---
 
 ## 11. Metrics and review cadence
