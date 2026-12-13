@@ -118,6 +118,10 @@ npm ci --no-audit --no-fund
 echo "▶ Preflight: validating production environment"
 node --import tsx scripts/preflight-deploy.ts
 
+# 2c. Pre-deploy database backup (best effort; never fails the deploy). Gives
+# every deploy its own restore point on top of the nightly dump.
+APP_DIR="$APP_DIR" bash scripts/db-backup.sh "$NEW_SHA"
+
 # 3. Prisma client + database migrations (never run migrate dev in prod)
 npx prisma generate
 npx prisma migrate deploy

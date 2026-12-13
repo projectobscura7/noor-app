@@ -219,6 +219,32 @@ Rollback restores the previous standalone bundle only — Prisma migrations are
 forward-only and are not reversed. Keep migrations backward-compatible with the
 release that is currently serving.
 
+### Migrations and restore points
+
+`scripts/deploy-hostinger.sh` resolves `DATABASE_URL` (process env or `.env`)
+and runs `pg_dump --format=custom` into
+`$APP_DIR/backups/pre-deploy-<sha>-<timestamp>.dump` before
+`prisma migrate deploy`, keeping the ten newest (`BACKUP_DIR` and
+`KEEP_DEPLOY_BACKUPS` override the location and retention). The step is
+best-effort: a host without `pg_dump` (Postgres running only in Docker) logs a
+warning and continues — install `postgresql-client-16` or use the nightly dump
+in `/var/backups/noor`.
+
+- A failed migration aborts the deploy before the new bundle is promoted; the
+  previous release keeps serving.
+- After a failed migration, inspect `npx prisma migrate status` (and the
+  `_prisma_migrations` table), fix the cause, then mark the failed record as
+  rolled back — `npx prisma migrate resolve --rolled-back "<migration-name>"` —
+  and redeploy.
+- Migrations are forward-only: `rollback-hostinger.sh` restores the app bundle,
+  not the schema. Each migration must stay backward-compatible with the release
+  serving during the deploy.
+- To undo a destructive migration, restore the pre-deploy dump into a scratch
+  database first and verify it, then restore in place during a maintenance
+  window:
+  `pg_restore --clean --if-exists -d "$DATABASE_URL" "$BACKUP_DIR/pre-deploy-<sha>-<timestamp>.dump"`.
+  Rehearse this against a scratch database before the first production deploy.
+
 **GitHub Actions → VPS:** `.github/workflows/deploy-hostinger.yml` runs after
 the **CI/CD Pipeline** workflow succeeds for a push to `main` and deploys that
 exact `head_sha`. Auto-merged PRs are merged with `GITHUB_TOKEN`, which emits no

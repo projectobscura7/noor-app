@@ -1334,6 +1334,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - A console sweep of the running app showed every page logging a CSP violation: `@vercel/analytics` injects `https://va.vercel-scripts.com/v1/script.debug.js` in development, which `script-src` blocks. On a self-hosted production build the SDK instead requests `/_vercel/insights/script.js`, an endpoint that only exists on Vercel (a 404 and no data path). `<Analytics />` now renders only when `process.env.VERCEL` is set; self-hosted analytics continue through `AnalyticsProvider` (GTM/PostHog/Mixpanel).
 - **Verification:** console sweep of `/en`, `/en/zakat` and `/ru` on the dev server is clean (was one CSP error per page); 1351 unit tests (116 files); lint/typecheck 0; webpack build `CCXXhup_lErNBeQdw9FyF` (CI validates the Turbopack build); bundle 4495 KiB / 4688 KiB; Playwright 77/77.
 
+### 2026-12-13 — Pre-deploy database backup and migration runbook
+
+- `scripts/deploy-hostinger.sh` now writes a custom-format `pg_dump` to `$APP_DIR/backups/pre-deploy-<sha>-<timestamp>.dump` before `prisma migrate deploy`, keeping the ten newest. It is best-effort: a host without `pg_dump` (Docker-only Postgres) logs a warning and continues; `BACKUP_DIR` and `KEEP_DEPLOY_BACKUPS` override the location and retention. The dump URL is resolved from the process env or the app's `.env` (quoted values, CRLF and query strings with `=` are handled).
+- `docs/DEPLOY-HOSTINGER.md` gains a "Migrations and restore points" runbook: failed-migration recovery via `prisma migrate status` and `migrate resolve --rolled-back`, the forward-only migration model alongside app rollback, and restoring a dump into a scratch database first.
+- **Verification:** helper exercised with a stub `pg_dump` (quoted/CRLF URL extraction, dump creation, URL passed as the database argument) and with no `.env` (skip + warning, exit 0); `bash -n` clean on both scripts; 1351 unit tests (116 files); lint/typecheck 0; no app-source change (CI validates build and E2E; ZIP regenerated).
+
 ---
 
 ## 11. Metrics and review cadence
