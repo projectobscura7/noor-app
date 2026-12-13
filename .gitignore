@@ -76,3 +76,6 @@ rev-objects.txt
 
 # Playwright admin storage state (signed admin token)
 e2e/.auth/
+
+# Pre-deploy database dumps (scripts/db-backup.sh)
+backups/
