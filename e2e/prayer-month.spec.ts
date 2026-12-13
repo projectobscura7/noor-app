@@ -19,6 +19,16 @@ test('prayer times switch between today and the monthly timetable', async ({ pag
   const rows = table.locator('tbody tr');
   expect(await rows.count()).toBeGreaterThanOrEqual(28);
 
+  // Navigate to the next month and back.
+  const label = page.locator('#prayer-month-label');
+  const firstMonth = await label.textContent();
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await expect(label).not.toHaveText(firstMonth ?? '');
+  expect(await rows.count()).toBeGreaterThanOrEqual(28);
+
+  await page.getByRole('button', { name: 'Previous month' }).click();
+  await expect(label).toHaveText(firstMonth ?? '');
+
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await expect(page.getByRole('table')).toHaveCount(0);
   await expect(page.getByText("Today's Prayer Times")).toBeVisible();
