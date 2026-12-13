@@ -538,6 +538,7 @@ const ru: TranslationDict = {
     noMemorization: 'Ни один аят не отмечен для заучивания',
     markForMemorization: 'Отметить для заучивания',
     memorizedAyahs: '{{done}} / {{total}} выучено',
+    clearMemorization: 'Сбросить прогресс',
     translations: 'Переводы',
     selectTranslation: 'Выбрать перевод',
     downloadCenter: 'Центр загрузок',

@@ -1363,6 +1363,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - New `quran.memorizedAyahs` copy in all five app locales; locale parity passes.
 - **Verification:** browser check on the dev server (0/7 → Reveal All → 1/7 → reload → 1/7); 1362 unit tests (118 files; 6 new progress tests); lint/typecheck 0; webpack build `9HFks2AonLP5KVuiDd75G` (CI validates the Turbopack build); bundle 4499 KiB / 4688 KiB; Playwright 78/78 (new progress spec with a mocked surah payload).
 
+### 2026-12-13 — Memorization: clear saved progress
+
+- Persisted progress had no way to start a surah fresh: completed ayahs stayed green forever. The practice header now shows a **"Clear progress"** action whenever the current surah has saved completions; it removes that surah's record from localStorage and resets the dots, and the cleared state survives a reload.
+- New `quran.clearMemorization` copy in all five app locales; the progress E2E spec now covers reveal → clear → reload.
+- **Verification:** browser check on the dev server (Reveal All → 1/7 → Clear progress → 0/7 → reload → 0/7); 1362 unit tests (118 files); lint/typecheck 0; webpack build `tSpU10zZg-turlqqye2Vr` (CI validates the Turbopack build); bundle 4499 KiB / 4688 KiB; Playwright 78/78.
+
 ---
 
 ## 11. Metrics and review cadence

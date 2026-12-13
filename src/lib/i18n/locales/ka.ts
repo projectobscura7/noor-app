@@ -538,6 +538,7 @@ const ka: TranslationDict = {
     noMemorization: 'აიები ზეპირად სწავლაში არ არის',
     markForMemorization: 'ზეპირად მონიშნა',
     memorizedAyahs: '{{done}} / {{total}} დაზეპირებული',
+    clearMemorization: 'პროგრესის გასუფთავება',
     translations: 'თარგმანები',
     selectTranslation: 'თარგმანის არჩევა',
     downloadCenter: 'ჩამოტვირთვის ცენტრი',

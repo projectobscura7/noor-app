@@ -44,4 +44,17 @@ test('memorization progress survives leaving the screen and reloading', async ({
   await page.getByText('Al-Fatihah').first().click();
 
   await expect(page.getByText('1 / 7 memorized')).toBeVisible();
+
+  // Clearing progress persists too.
+  await page.getByRole('button', { name: 'Clear progress' }).click();
+  await expect(page.getByText('0 / 7 memorized')).toBeVisible();
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(1000);
+  if ((await page.getByRole('button', { name: /Memorize/ }).count()) > 0) {
+    await page.getByRole('button', { name: /Memorize/ }).first().click();
+  }
+  await page.getByText('Al-Fatihah').first().click();
+
+  await expect(page.getByText('0 / 7 memorized')).toBeVisible();
 });
