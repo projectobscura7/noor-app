@@ -378,7 +378,7 @@ export default function MemorizationView() {
                   <h1 className="text-2xl font-bold">{t('quran.memorization')}</h1>
                 </div>
                 <p className="text-cyan-100/80 text-sm">
-                  {t('quran.noMemorization')}
+                  {t('quran.memorizationSubtitle')}
                 </p>
               </div>
               <span className="text-2xl font-bold font-arabic text-white/30 ml-auto" dir="rtl">الحفظ</span>
@@ -390,7 +390,7 @@ export default function MemorizationView() {
         <div className="max-w-3xl lg:max-w-5xl xl:max-w-6xl mx-auto w-full px-4 pt-4">
           <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">
-              Showing {filteredSurahs.length} surahs
+              {t('quran.showingSurahs', { count: filteredSurahs.length })}
             </p>
             <Button
               variant="outline"
@@ -398,7 +398,7 @@ export default function MemorizationView() {
               onClick={() => setShowAll(prev => !prev)}
               className="text-emerald-700 border-emerald-300 hover:bg-emerald-50"
             >
-              {showAll ? 'Short Only' : 'All 114'}
+              {showAll ? t('quran.shortSurahs') : t('quran.allSurahs')}
             </Button>
           </div>
         </div>
@@ -502,7 +502,7 @@ export default function MemorizationView() {
               className="text-white/80 hover:text-white hover:bg-white/10"
             >
               <ChevronLeft className="h-4 w-4 mr-1" />
-              Back
+              {t('common.back')}
             </Button>
             <div className="text-right">
               <p className="font-arabic text-xl font-bold">{surahInfo?.name}</p>
@@ -512,7 +512,7 @@ export default function MemorizationView() {
 
           {/* Difficulty selector */}
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-cyan-100/80 text-xs mr-1">Difficulty:</span>
+            <span className="text-cyan-100/80 text-xs mr-1">{t('quran.difficulty')}:</span>
             {(['easy', 'medium', 'hard'] as Difficulty[]).map(d => (
               <Button
                 key={d}
@@ -525,7 +525,7 @@ export default function MemorizationView() {
                     : 'text-white/70 hover:text-white hover:bg-white/10 text-xs h-7 px-3'
                 }
               >
-                {d.charAt(0).toUpperCase() + d.slice(1)}
+                {t(`quran.${d}`)}
               </Button>
             ))}
           </div>
@@ -535,13 +535,15 @@ export default function MemorizationView() {
             <div className="flex items-center gap-2 text-sm">
               <Star className="h-4 w-4 text-yellow-300" />
               <span className="text-cyan-100">
-                {totalRevealedWords} / {totalHiddenWords} words revealed
+                {t('quran.wordsRevealed', { done: totalRevealedWords, total: totalHiddenWords })}
               </span>
             </div>
             <div className="text-right">
               <div className="text-xs text-cyan-300">
-                Ayah {currentAyah ? toArabicNumerals(currentAyah.numberInSurah) : '-'}{' '}
-                of {toArabicNumerals(ayahs.length)}
+                {t('quran.ayahOfTotal', {
+                  ayah: currentAyah ? toArabicNumerals(currentAyah.numberInSurah) : '-',
+                  total: toArabicNumerals(ayahs.length),
+                })}
               </div>
               <div className="text-[11px] text-cyan-100/80">
                 {t('quran.memorizedAyahs', {
@@ -610,13 +612,13 @@ export default function MemorizationView() {
         ) : isError || !currentAyah ? (
           <Card className="mt-8 border-destructive/30">
             <CardContent className="p-6 text-center">
-              <p className="text-destructive">Failed to load surah data.</p>
+              <p className="text-destructive">{t('quran.memorizationLoadFailed')}</p>
               <Button
                 variant="outline"
                 className="mt-3"
                 onClick={handleBackToSelection}
               >
-                Go Back
+                {t('common.back')}
               </Button>
             </CardContent>
           </Card>
@@ -638,7 +640,7 @@ export default function MemorizationView() {
                   <span className="font-arabic text-base ml-1">
                     {toArabicNumerals(currentAyah.numberInSurah)}
                   </span>
-                  <span className="text-xs ml-2">Ayah {currentAyah.numberInSurah}</span>
+                  <span className="text-xs ml-2">{t('quran.ayah')} {currentAyah.numberInSurah}</span>
                 </Badge>
                 <Button
                   variant="outline"
@@ -752,12 +754,15 @@ export default function MemorizationView() {
                     className="text-sm text-emerald-600 font-medium"
                   >
                     <CheckCircle2 className="inline h-4 w-4 mr-1" />
-                    Ayah complete!
+                    {t('quran.ayahComplete')}
                   </motion.p>
                 )}
                 {!isCurrentAyahComplete && hiddenIndices.size > 0 && (
                   <p className="text-xs text-muted-foreground">
-                    {currentRevealed.size} of {hiddenIndices.size} words revealed
+                    {t('quran.wordsRevealed', {
+                      done: currentRevealed.size,
+                      total: hiddenIndices.size,
+                    })}
                   </p>
                 )}
               </div>
@@ -786,28 +791,31 @@ export default function MemorizationView() {
                   </motion.div>
                   <h3 className="text-xl font-bold text-emerald-800 mb-1">Masha&apos;Allah!</h3>
                   <p className="text-sm text-emerald-700 mb-4">
-                    You completed {surahInfo?.name} ({surahInfo?.englishName})
+                    {t('quran.completedSurah', {
+                      surah: surahInfo?.name ?? '',
+                      english: surahInfo?.englishName ?? '',
+                    })}
                   </p>
                   <div className="flex items-center justify-center gap-6 mb-4">
                     <div className="text-center">
                       <p className="text-2xl font-bold text-emerald-600">
                         {toArabicNumerals(ayahs.length)}
                       </p>
-                      <p className="text-xs text-emerald-600/70">Ayahs</p>
+                      <p className="text-xs text-emerald-600/70">{t('quran.ayahs')}</p>
                     </div>
                     <div className="w-px h-8 bg-emerald-200" />
                     <div className="text-center">
                       <p className="text-2xl font-bold text-emerald-600">
                         {totalRevealedWords}
                       </p>
-                      <p className="text-xs text-emerald-600/70">Words Recalled</p>
+                      <p className="text-xs text-emerald-600/70">{t('quran.wordsRecalled')}</p>
                     </div>
                     <div className="w-px h-8 bg-emerald-200" />
                     <div className="text-center">
                       <p className="text-2xl font-bold text-emerald-600 capitalize">
-                        {difficulty}
+                        {t(`quran.${difficulty}`)}
                       </p>
-                      <p className="text-xs text-emerald-600/70">Difficulty</p>
+                      <p className="text-xs text-emerald-600/70">{t('quran.difficulty')}</p>
                     </div>
                   </div>
                   <div className="flex items-center justify-center gap-2">
@@ -817,14 +825,14 @@ export default function MemorizationView() {
                       onClick={handleReset}
                     >
                       <RotateCcw className="h-4 w-4 mr-1" />
-                      Practice Again
+                      {t('quran.practiceAgain')}
                     </Button>
                     <Button
                       className="bg-emerald-600 hover:bg-emerald-700 text-white"
                       onClick={handleBackToSelection}
                     >
                       <BookOpen className="h-4 w-4 mr-1" />
-                      Another Surah
+                      {t('quran.anotherSurah')}
                     </Button>
                   </div>
                 </CardContent>
@@ -846,7 +854,7 @@ export default function MemorizationView() {
             className="gap-1"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span className="hidden sm:inline">Previous</span>
+            <span className="hidden sm:inline">{t('common.previous')}</span>
           </Button>
 
           <Button
@@ -857,7 +865,7 @@ export default function MemorizationView() {
             className="gap-1 text-emerald-700 border-emerald-300 hover:bg-emerald-50"
           >
             <Eye className="h-4 w-4" />
-            Reveal All
+            {t('quran.revealAll')}
           </Button>
 
           <Button
@@ -867,7 +875,7 @@ export default function MemorizationView() {
             disabled={currentAyahIndex >= ayahs.length - 1}
             className="gap-1"
           >
-            <span className="hidden sm:inline">Next</span>
+            <span className="hidden sm:inline">{t('common.next')}</span>
             <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
