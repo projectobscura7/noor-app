@@ -1393,6 +1393,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - New `home.previousMonth`, `home.nextMonth` and `home.dateLabel` labels in all five app languages; the first column now has a proper "Date" header.
 - **Verification:** browser check (December 2026 → January 2027 → back; 31 rows for January; Today restores the tiles); 1368 unit tests (119 files); lint/typecheck 0; webpack build `06t_8SlAzwvq0WP6MO8dU` (CI validates the Turbopack build); bundle 4508 KiB / 4688 KiB; Playwright 80/80 (toggle spec extended with navigation).
 
+### 2026-12-13 — Localize the memorization practice UI
+
+- The memorization screen still had English literals in every language: the surah browser ("Showing N surahs", Short/All 114), the difficulty selector, ayah-progress lines, reveal/previous/next controls, the completion card and the load-failure state. All are now catalog keys, and the hero subtitle no longer reuses "No verses being memorized" (it describes the practice flow).
+- 16 new keys across en/az/tr/ka/ru; the locale-parity guard passes.
+- **Verification:** Russian browser check (showing/difficulty/reveal-all and the ayah progress line render translated); 1368 unit tests (119 files); lint/typecheck 0; webpack build `pK9rFscCD3UOhsfg9yMlK` (CI validates the Turbopack build); bundle 4511 KiB / 4688 KiB; Playwright 80/80.
+
 ---
 
 ## 11. Metrics and review cadence
