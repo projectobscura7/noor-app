@@ -45,6 +45,17 @@ test('memorization progress survives leaving the screen and reloading', async ({
 
   await expect(page.getByText('1 / 7 memorized')).toBeVisible();
 
+  // The selection screen reflects the saved progress on the surah card. Scope
+  // the Back button to the practice header — the Quran shell has its own
+  // icon-only Back with the same accessible name.
+  await page
+    .locator('header', { hasText: 'Difficulty' })
+    .getByRole('button', { name: 'Back' })
+    .click();
+  await expect(page.getByText('1/7').first()).toBeVisible();
+  await page.getByText('Al-Fatihah').first().click();
+  await expect(page.getByText('1 / 7 memorized')).toBeVisible();
+
   // Clearing progress persists too.
   await page.getByRole('button', { name: 'Clear progress' }).click();
   await expect(page.getByText('0 / 7 memorized')).toBeVisible();
