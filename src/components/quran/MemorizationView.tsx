@@ -1,14 +1,16 @@
 'use client';
 
-import { useState, useMemo, useRef, useCallback } from 'react';
+import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BookOpen, CheckCircle2, ArrowLeft, ArrowRight, Eye, ChevronLeft, Trophy, Star, RotateCcw } from 'lucide-react';
+import { BookOpen, CheckCircle2, ArrowLeft, ArrowRight, Eye, ChevronLeft, Trophy, Star, RotateCcw, Loader2, Pause, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { surahs, getSurahByNumber, toArabicNumerals } from '@/data/surahs';
+import { ayahAudioUrl, getAbsoluteAyahNumber } from '@/lib/audio-cache';
+import { useQuranStore } from '@/stores/useQuranStore';
 import { useT } from '@/lib/i18n';
 
 type Difficulty = 'easy' | 'medium' | 'hard';
@@ -71,12 +73,17 @@ function getHiddenIndices(wordCount: number, ayahNum: number, difficulty: Diffic
 
 export default function MemorizationView() {
   const t = useT();
+  const selectedReciter = useQuranStore((s) => s.settings.selectedReciter);
   const [selectedSurah, setSelectedSurah] = useState<number | null>(null);
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [currentAyahIndex, setCurrentAyahIndex] = useState(0);
   const [revealedWords, setRevealedWords] = useState<Record<string, Set<number>>>({});
   const [showAll, setShowAll] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [audioLoading, setAudioLoading] = useState(false);
+  const [audioError, setAudioError] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // Fetch surah data
   const { data: surahData, isLoading, isError } = useQuery<SurahApiResponse>({
@@ -202,6 +209,61 @@ export default function MemorizationView() {
     setRevealedWords({});
     setCurrentAyahIndex(0);
   }, []);
+
+  const stopAyahAudio = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      audioRef.current = null;
+    }
+    setIsPlaying(false);
+    setAudioLoading(false);
+  }, []);
+
+  // Stop playback when the ayah changes (or the view unmounts) so the audio
+  // never keeps reciting a verse the learner has moved past.
+  useEffect(() => {
+    stopAyahAudio();
+    setAudioError(false);
+  }, [currentAyahIndex, stopAyahAudio]);
+  useEffect(() => stopAyahAudio, [stopAyahAudio]);
+
+  const toggleAyahAudio = useCallback(() => {
+    if (!selectedSurah || !currentAyah) return;
+    if (audioRef.current) {
+      stopAyahAudio();
+      return;
+    }
+    setAudioError(false);
+    setAudioLoading(true);
+    const audio = new Audio(
+      ayahAudioUrl(selectedReciter, getAbsoluteAyahNumber(selectedSurah, currentAyah.numberInSurah))
+    );
+    audioRef.current = audio;
+    audio.addEventListener('playing', () => {
+      setIsPlaying(true);
+      setAudioLoading(false);
+    });
+    audio.addEventListener('ended', () => {
+      setIsPlaying(false);
+      setAudioLoading(false);
+      audioRef.current = null;
+    });
+    audio.addEventListener('error', () => {
+      setAudioError(true);
+      setIsPlaying(false);
+      setAudioLoading(false);
+      audioRef.current = null;
+    });
+    void audio.play().catch(() => {
+      setAudioError(true);
+      setIsPlaying(false);
+      setAudioLoading(false);
+      audioRef.current = null;
+    });
+  }, [currentAyah, selectedSurah, selectedReciter, stopAyahAudio]);
 
   // Filtered surahs for selection
   const filteredSurahs = useMemo(() => {
@@ -452,8 +514,8 @@ export default function MemorizationView() {
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.25 }}
             >
-              {/* Ayah label */}
-              <div className="flex items-center justify-center mb-6 mt-4">
+              {/* Ayah label + per-ayah audio */}
+              <div className="flex items-center justify-center gap-2 mb-6 mt-4">
                 <Badge
                   variant="outline"
                   className="text-sm border-emerald-300 text-emerald-700 px-4 py-1"
@@ -463,7 +525,28 @@ export default function MemorizationView() {
                   </span>
                   <span className="text-xs ml-2">Ayah {currentAyah.numberInSurah}</span>
                 </Badge>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={toggleAyahAudio}
+                  aria-label={isPlaying ? t('quran.pause') : t('quran.play')}
+                  aria-pressed={isPlaying}
+                  className="h-8 w-8 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                >
+                  {audioLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : isPlaying ? (
+                    <Pause className="h-4 w-4" />
+                  ) : (
+                    <Play className="h-4 w-4" />
+                  )}
+                </Button>
               </div>
+              {audioError && (
+                <p className="text-center text-xs text-destructive -mt-3 mb-3">
+                  {t('common.error')}
+                </p>
+              )}
 
               {/* Arabic text with hidden words */}
               <div

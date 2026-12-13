@@ -1345,6 +1345,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - The localized PWA manifest offered shortcuts for Prayer Times, Quran and Dhikr but not the new Zakat calculator. It now ships a fourth shortcut (`/zakat`) with localized names in en/ru/ar, so an installed app can jump straight to the calculator.
 - **Verification:** 1352 unit tests (116 files; new shortcut/localization assertions); live `/manifest.json` check on the dev server for en, ru and ar (localized names and `/zakat` URLs); lint/typecheck 0; no client-bundle change (CI validates the build and E2E; ZIP regenerated).
 
+### 2026-12-13 — Memorization practice gains per-ayah audio
+
+- The memorization screen was a recall-only drill: hide the words, reveal them, move on. Each ayah now has a play/pause control next to its badge, using the reader's selected reciter through the same-origin audio proxy. Surah-streaming reciters fall back to the default per-ayah reciter (Alafasy) because a single surah MP3 cannot start at an arbitrary ayah. Playback stops when the ayah changes or the view unmounts; a spinner covers buffering and an inline message reports a failed load.
+- `ayahAudioUrl` lives in `src/lib/audio-cache.ts` with unit tests (reciter quality, everyayah zero-padding, fallback for unknown and streaming reciters).
+- **Verification:** browser check on the dev server (Memorize → Al-Fatihah → Play switches to Pause, no page errors); 1356 unit tests (117 files); lint/typecheck 0; webpack build `bw_geowF9586GxMSZOcox` (CI validates the Turbopack build); bundle 4496 KiB / 4688 KiB; Playwright 77/77.
+
 ---
 
 ## 11. Metrics and review cadence
