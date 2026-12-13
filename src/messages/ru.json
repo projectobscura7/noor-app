@@ -91,48 +91,56 @@
   },
   "home": {
     "hero": {
-      "title": "Your Islamic Companion",
-      "subtitle": "Prayer times, Quran, Dhikr, Qibla & more",
-      "description": "Noor brings together essential Islamic tools in one beautiful, privacy-focused app. Stay connected to your faith wherever you are.",
-      "getStarted": "Get Started",
-      "installApp": "Install App",
+      "title": "Ваш исламский спутник",
+      "subtitle": "Время намаза, Коран, зикр, кибла и другое",
+      "description": "Noor объединяет основные исламские инструменты в одном красивом приложении, заботящемся о приватности. Оставайтесь рядом со своей верой, где бы вы ни были.",
+      "getStarted": "Начать",
+      "installApp": "Установить приложение",
       "installAlready": "Noor уже установлен",
       "installStarted": "Завершите установку в диалоге браузера",
-      "scrollIndicator": "Explore"
+      "scrollIndicator": "Узнать больше"
     },
     "features": {
-      "title": "Everything You Need",
-      "subtitle": "Essential Islamic tools in one place",
+      "title": "Всё необходимое",
+      "subtitle": "Основные исламские инструменты в одном месте",
       "prayerTimes": {
-        "title": "Prayer Times",
-        "description": "Accurate prayer times for your location with multiple calculation methods"
+        "title": "Время намаза",
+        "description": "Точное время намаза для вашего местоположения с разными методами расчёта"
       },
       "quran": {
-        "title": "Quran",
-        "description": "Read, listen, and study the Quran with translations and tafsir"
+        "title": "Коран",
+        "description": "Читайте, слушайте и изучайте Коран с переводами и тафсиром"
       },
       "dhikr": {
-        "title": "Dhikr Library",
+        "title": "Библиотека зикра",
         "description": "Слушайте, смотрите и читайте подборку азкаров и размышлений"
       },
       "qibla": {
-        "title": "Qibla Compass",
-        "description": "Find the direction of Kaaba from anywhere in the world"
+        "title": "Компас киблы",
+        "description": "Определите направление на Каабу из любой точки мира"
       },
       "ebooks": {
-        "title": "Islamic Library",
-        "description": "Curated collection of authentic Islamic books and resources"
+        "title": "Исламская библиотека",
+        "description": "Подборка достоверных исламских книг и материалов"
       },
       "calendar": {
-        "title": "Hijri Calendar",
-        "description": "Track Islamic dates, events, and special occasions"
+        "title": "Хиджра-календарь",
+        "description": "Отслеживайте исламские даты, события и памятные дни"
+      },
+      "zakat": {
+        "title": "Калькулятор закята",
+        "description": "Рассчитайте закят со своего имущества по золотому или серебряному нисабу"
+      },
+      "readingPlans": {
+        "title": "Планы чтения",
+        "description": "Прочитайте Коран за 30, 60 или 90 дней с ежедневными порциями и напоминаниями"
       },
       "kicker": "Возможности"
     },
     "cta": {
-      "title": "Ready to begin?",
-      "description": "Join thousands of Muslims using Noor daily",
-      "button": "Start Your Journey",
+      "title": "Готовы начать?",
+      "description": "Присоединяйтесь к тысячам мусульман, которые пользуются Noor каждый день",
+      "button": "Начать путь",
       "subtitle": "Начните своё духовное путешествие сегодня"
     },
     "howItWorks": {

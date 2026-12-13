@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { motion, useInView } from 'framer-motion';
-import { BookOpen, Moon, Sparkles, Compass, Library, Calendar } from 'lucide-react';
+import { BookOpen, Moon, Sparkles, Compass, Library, Calendar, Calculator, Target } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 function FeatureCard({ feature, index, isInView }: { feature: any; index: number; isInView: boolean }) {
@@ -41,7 +41,7 @@ function FeatureCard({ feature, index, isInView }: { feature: any; index: number
           transition: 'transform 0.3s ease-out',
           height: '100%',
         }}
-        className={`group relative rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm p-7 sm:p-8 transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl ${feature.borderColor} ${feature.glowColor}`}
+        className={`group relative rounded-2xl border border-white/[0.06] bg-white/[0.02] backdrop-blur-sm p-6 sm:p-7 transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl ${feature.borderColor} ${feature.glowColor}`}
       >
       {/* Animated gradient border on hover */}
       <div className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none p-px">
@@ -151,6 +151,26 @@ export function FeaturesSection() {
       borderColor: 'hover:border-teal-500/30',
       glowColor: 'group-hover:shadow-teal-500/10',
     },
+    {
+      icon: Calculator,
+      title: t('zakat.title'),
+      titleAr: 'حاسبة الزكاة',
+      description: t('zakat.description'),
+      gradient: 'from-yellow-500/20 to-amber-500/10',
+      iconColor: 'text-yellow-400',
+      borderColor: 'hover:border-yellow-500/30',
+      glowColor: 'group-hover:shadow-yellow-500/10',
+    },
+    {
+      icon: Target,
+      title: t('readingPlans.title'),
+      titleAr: 'خطط القراءة',
+      description: t('readingPlans.description'),
+      gradient: 'from-violet-500/20 to-purple-500/10',
+      iconColor: 'text-violet-400',
+      borderColor: 'hover:border-violet-500/30',
+      glowColor: 'group-hover:shadow-violet-500/10',
+    },
   ];
 
   const ref = useRef<HTMLElement>(null);
@@ -168,7 +188,7 @@ export function FeaturesSection() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[600px] rounded-full bg-emerald-600/[0.03] blur-[120px]" />
       </div>
 
-      <div className="relative z-10 max-w-6xl mx-auto px-6">
+      <div className="relative z-10 max-w-7xl mx-auto px-6">
         {/* Section header */}
         <motion.div
           className="text-center mb-16 sm:mb-20"
@@ -191,7 +211,7 @@ export function FeaturesSection() {
         </motion.div>
 
         {/* Feature cards grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
           {features.map((feature, i) => (
             <FeatureCard key={feature.title} feature={feature} index={i} isInView={isInView} />
           ))}

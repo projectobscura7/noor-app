@@ -33,6 +33,24 @@ test('login page renders the credential form', async ({ page }) => {
   await expect(page.locator('#password')).toBeVisible();
 });
 
+test('landing page lists the zakat and reading-plan features', async ({ page }) => {
+  await page.goto('/en');
+
+  await expect(page.getByRole('heading', { name: 'Zakat Calculator' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reading Plans' })).toBeVisible();
+});
+
+test('Russian landing copy is translated', async ({ page }) => {
+  // Regression: the hero, features and CTA blocks once shipped English copy
+  // on the Russian site. The hero title is a styled paragraph and the CTA
+  // heading includes its subtitle, so match those by text/partial name.
+  await page.goto('/ru');
+
+  await expect(page.getByText('Ваш исламский спутник').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Калькулятор закята' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Готовы начать/ })).toBeVisible();
+});
+
 test('bottom navigation opens the selected section', async ({ page }) => {
   // Regression: the URL→view effect used to depend on currentView, so every
   // in-app nav click was reverted to the view implied by the old URL.

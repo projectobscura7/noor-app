@@ -127,6 +127,14 @@
         "title": "Hijri Calendar",
         "description": "Track Islamic dates, events, and special occasions"
       },
+      "zakat": {
+        "title": "Zakat Calculator",
+        "description": "Work out the zakat due on your wealth with a gold or silver nisab"
+      },
+      "readingPlans": {
+        "title": "Reading Plans",
+        "description": "Finish the Quran in 30, 60 or 90 days with daily portions and reminders"
+      },
       "kicker": "Features"
     },
     "cta": {
