@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { surahs, getSurahByNumber, toArabicNumerals } from '@/data/surahs';
 import { ayahAudioUrl, getAbsoluteAyahNumber } from '@/lib/audio-cache';
 import {
+  clearSurahProgress,
   completedAyahsFor,
   loadMemorizationProgress,
   markAyahComplete,
@@ -313,6 +314,13 @@ export default function MemorizationView() {
     });
   }, []);
 
+  const handleClearProgress = useCallback(() => {
+    if (!selectedSurah) return;
+    progressRef.current = clearSurahProgress(getProgress(), selectedSurah);
+    saveMemorizationProgress(progressRef.current);
+    setCompletedAyahs([]);
+  }, [selectedSurah, getProgress]);
+
   // Filtered surahs for selection
   const filteredSurahs = useMemo(() => {
     if (showAll) return surahs;
@@ -511,6 +519,15 @@ export default function MemorizationView() {
                   total: ayahs.length,
                 })}
               </div>
+              {completedAyahs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearProgress}
+                  className="text-[11px] text-cyan-200/80 underline underline-offset-2 hover:text-white"
+                >
+                  {t('quran.clearMemorization')}
+                </button>
+              )}
             </div>
           </div>
         </div>

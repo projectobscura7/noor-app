@@ -538,6 +538,7 @@ const tr: TranslationDict = {
     noMemorization: 'Ezberlenen ayet yok',
     markForMemorization: 'Ezber İçin İşaretle',
     memorizedAyahs: '{{done}} / {{total}} ezberlendi',
+    clearMemorization: 'İlerlemeyi temizle',
     translations: 'Tercümeler',
     selectTranslation: 'Tercüme Seç',
     downloadCenter: 'İndirme Merkezi',
