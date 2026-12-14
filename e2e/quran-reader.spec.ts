@@ -415,6 +415,13 @@ test('renders reader controls and audio player in the persisted locale', async (
   // Ayah action buttons carry localized accessible names.
   await expect(page.getByRole('button', { name: 'Тафсир' }).first()).toBeVisible();
 
+  // The floating settings panel and its section headers are localized too.
+  await page.getByRole('button', { name: 'Открыть настройки' }).click();
+  await expect(page.getByText('Отображение', { exact: true })).toBeVisible();
+  await expect(page.getByText('Действия', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Отображение', { exact: true })).toHaveCount(0);
+
   await page.getByRole('button', { name: 'Воспроизвести', exact: true }).first().click();
   const player = page.locator('[data-audio-player]');
   await expect(player).toBeVisible();

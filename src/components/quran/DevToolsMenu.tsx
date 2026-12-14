@@ -85,17 +85,17 @@ function SurahSettings({ onOpenGlobal }: { onOpenGlobal: () => void }) {
   return (
     <div className="space-y-3">
       {/* ── Display ── */}
-      <SectionHeader icon={BookOpen} label="Display" color="text-cyan-600 dark:text-cyan-400" />
+      <SectionHeader icon={BookOpen} label={t('quran.displaySection')} color="text-cyan-600 dark:text-cyan-400" />
 
       {/* Reading Mode */}
       <div className="space-y-2">
-        <Label className="text-[10px] text-muted-foreground">Reading Mode</Label>
+        <Label className="text-[10px] text-muted-foreground">{t('quran.readingMode')}</Label>
         <div className="grid grid-cols-4 gap-1.5">
           {([
-            { value: 'both', label: 'Both', icon: '📖+🌍' },
-            { value: 'mushaf', label: 'Arabic', icon: '📖' },
-            { value: 'translation', label: 'Translation', icon: '🌍' },
-            { value: 'classic', label: 'Classic', icon: '📕' },
+            { value: 'both', label: t('quran.readingModeBoth'), icon: '📖+🌍' },
+            { value: 'mushaf', label: t('quran.readingModeArabic'), icon: '📖' },
+            { value: 'translation', label: t('quran.readingModeTranslation'), icon: '🌍' },
+            { value: 'classic', label: t('quran.readingModeClassic'), icon: '📕' },
           ] as const).map((mode) => (
             <button
               key={mode.value}
@@ -114,7 +114,7 @@ function SurahSettings({ onOpenGlobal }: { onOpenGlobal: () => void }) {
       </div>
 
       <ToggleRow
-        label="Show Translations"
+        label={t('quran.showTranslations')}
         checked={settings.showTranslations}
         onCheckedChange={(v) => updateSettings({ showTranslations: v })}
       />
@@ -122,13 +122,13 @@ function SurahSettings({ onOpenGlobal }: { onOpenGlobal: () => void }) {
       <Separator className="!my-2" />
 
       {/* ── Typography ── */}
-      <SectionHeader icon={Type} label="Typography" color="text-violet-600 dark:text-violet-400" />
+      <SectionHeader icon={Type} label={t('quran.typographySection')} color="text-violet-600 dark:text-violet-400" />
 
       <div className="space-y-3">
         {/* Arabic Font Size */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <Label className="text-[10px] text-muted-foreground">Arabic Text</Label>
+            <Label className="text-[10px] text-muted-foreground">{t('quran.arabicText')}</Label>
             <Badge variant="secondary" className="text-[9px] h-4 px-1.5">{settings.arabicFontSize}px</Badge>
           </div>
           <Slider
@@ -151,7 +151,7 @@ function SurahSettings({ onOpenGlobal }: { onOpenGlobal: () => void }) {
         {/* Translation Font Size */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <Label className="text-[10px] text-muted-foreground">Translation Text</Label>
+            <Label className="text-[10px] text-muted-foreground">{t('quran.translationText')}</Label>
             <Badge variant="secondary" className="text-[9px] h-4 px-1.5">{settings.translationFontSize}px</Badge>
           </div>
           <Slider
@@ -168,18 +168,18 @@ function SurahSettings({ onOpenGlobal }: { onOpenGlobal: () => void }) {
       <Separator className="!my-2" />
 
       {/* ── Features ── */}
-      <SectionHeader icon={Sparkles} label="Features" color="text-amber-600 dark:text-amber-400" />
+      <SectionHeader icon={Sparkles} label={t('quran.featuresSection')} color="text-amber-600 dark:text-amber-400" />
 
       <ToggleRow
-        label="Word-by-Word"
-        description="Show Arabic words with individual translations"
+        label={t('quran.wordByWord')}
+        description={t('quran.wordByWordDesc')}
         checked={settings.showWordByWord}
         onCheckedChange={(v) => updateSettings({ showWordByWord: v })}
       />
 
       <ToggleRow
-        label="Tajweed Colors"
-        description="Color-coded tajweed rules"
+        label={t('quran.tajweedColors')}
+        description={t('quran.tajweedColorsDesc')}
         checked={settings.showTajweed}
         onCheckedChange={(v) => updateSettings({ showTajweed: v })}
       />
@@ -187,18 +187,14 @@ function SurahSettings({ onOpenGlobal }: { onOpenGlobal: () => void }) {
       <Separator className="!my-2" />
 
       {/* ── Translations ── */}
-      <SectionHeader icon={Languages} label="Translations" color="text-rose-600 dark:text-rose-400" />
+      <SectionHeader icon={Languages} label={t('quran.translations')} color="text-rose-600 dark:text-rose-400" />
 
       <div>
         <button
           onClick={() => setShowTransList(!showTransList)}
           className="w-full flex items-center justify-between py-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
         >
-          <span>
-            <span className="font-medium text-foreground">{settings.selectedTranslations.length}</span>
-            <span> active</span>
-            <span className="text-muted-foreground"> · max 5</span>
-          </span>
+          <span>{t('quran.activeTranslationsMax', { count: settings.selectedTranslations.length })}</span>
           {showTransList ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </button>
 
@@ -242,7 +238,7 @@ function SurahSettings({ onOpenGlobal }: { onOpenGlobal: () => void }) {
                     {!showAddTrans ? (
                       <button onClick={(e: React.MouseEvent) => { e.stopPropagation(); setShowAddTrans(true); }}
                         className="w-full h-8 text-[11px] border border-dashed rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-muted-foreground/50 transition-colors">
-                        + Add translation
+                        {t('quran.addTranslation')}
                       </button>
                     ) : (
                       <div className="border rounded-md p-1.5 space-y-0.5 max-h-40 overflow-y-auto" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
@@ -267,13 +263,13 @@ function SurahSettings({ onOpenGlobal }: { onOpenGlobal: () => void }) {
       <Separator className="!my-2" />
 
       {/* ── Audio Reciter ── */}
-      <SectionHeader icon={Volume2} label="Audio Reciter" color="text-purple-600 dark:text-purple-400" />
+      <SectionHeader icon={Volume2} label={t('quran.audioReciter')} color="text-purple-600 dark:text-purple-400" />
       <ReciterPicker variant="compact" />
 
       <Separator className="!my-2" />
 
       {/* ── Actions ── */}
-      <SectionHeader icon={Wrench} label="Actions" color="text-slate-600 dark:text-slate-400" />
+      <SectionHeader icon={Wrench} label={t('quran.actionsSection')} color="text-slate-600 dark:text-slate-400" />
 
       <div className="space-y-1.5">
         <button
@@ -283,7 +279,7 @@ function SurahSettings({ onOpenGlobal }: { onOpenGlobal: () => void }) {
           <div className="w-6 h-6 rounded-md bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center flex-shrink-0">
             <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <span className="font-medium">Mark all verses as read</span>
+          <span className="font-medium">{t('quran.markAllVersesRead')}</span>
         </button>
 
         <button
@@ -293,7 +289,7 @@ function SurahSettings({ onOpenGlobal }: { onOpenGlobal: () => void }) {
           <div className="w-6 h-6 rounded-md bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center flex-shrink-0">
             <Info className="h-3 w-3 text-sky-600 dark:text-sky-400" />
           </div>
-          <span className="font-medium">Surah information</span>
+          <span className="font-medium">{t('a11y.surahInfo')}</span>
         </button>
       </div>
 
@@ -329,12 +325,12 @@ function GlobalSettings({ onOpenReader }: { onOpenReader: () => void }) {
   return (
     <div className="space-y-3">
       {/* ── Appearance ── */}
-      <SectionHeader icon={Sun} label="Appearance" />
+      <SectionHeader icon={Sun} label={t('quran.appearance')} />
 
       <div className="grid grid-cols-2 gap-1.5">
         {([
-          { value: 'light', label: 'Light', icon: Sun },
-          { value: 'dark', label: 'Dark', icon: Moon },
+          { value: 'light', label: t('quran.light'), icon: Sun },
+          { value: 'dark', label: t('quran.dark'), icon: Moon },
         ] as const).map(({ value, label, icon: Icon }) => (
           <button
             key={value}
@@ -354,13 +350,13 @@ function GlobalSettings({ onOpenReader }: { onOpenReader: () => void }) {
       <Separator className="!my-2" />
 
       {/* ── Audio ── */}
-      <SectionHeader icon={Volume2} label="Audio" color="text-purple-600 dark:text-purple-400" />
+      <SectionHeader icon={Volume2} label={t('quran.audio')} color="text-purple-600 dark:text-purple-400" />
 
       <ReciterPicker variant="compact" />
 
       <ToggleRow
-        label="Auto-scroll with Audio"
-        description="Scroll to ayah being recited"
+        label={t('quran.autoScrollAudio')}
+        description={t('quran.autoScrollAudioDesc')}
         checked={settings.autoScroll}
         onCheckedChange={(v) => updateSettings({ autoScroll: v })}
       />
@@ -368,12 +364,12 @@ function GlobalSettings({ onOpenReader }: { onOpenReader: () => void }) {
       <Separator className="!my-2" />
 
       {/* ── Reading ── */}
-      <SectionHeader icon={Target} label="Reading" color="text-amber-600 dark:text-amber-400" />
+      <SectionHeader icon={Target} label={t('quran.readingSection')} color="text-amber-600 dark:text-amber-400" />
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label className="text-[10px] text-muted-foreground">Daily Goal</Label>
-          <Badge variant="secondary" className="text-[9px] h-4 px-1.5">{dailyGoal} verses</Badge>
+          <Label className="text-[10px] text-muted-foreground">{t('quran.dailyGoal')}</Label>
+          <Badge variant="secondary" className="text-[9px] h-4 px-1.5">{t('quran.dailyGoalVerses', { count: dailyGoal })}</Badge>
         </div>
         <Slider
           value={[dailyGoal]}
@@ -391,15 +387,15 @@ function GlobalSettings({ onOpenReader }: { onOpenReader: () => void }) {
       </div>
 
       <ToggleRow
-        label="Tajweed Colors"
-        description="Color-coded tajweed rules in reader"
+        label={t('quran.tajweedColors')}
+        description={t('quran.tajweedColorsDesc')}
         checked={settings.showTajweed}
         onCheckedChange={(v) => updateSettings({ showTajweed: v })}
       />
 
       <ToggleRow
-        label="Word-by-Word"
-        description="Arabic words with individual translations"
+        label={t('quran.wordByWord')}
+        description={t('quran.wordByWordDesc')}
         checked={settings.showWordByWord}
         onCheckedChange={(v) => updateSettings({ showWordByWord: v })}
       />
@@ -407,7 +403,7 @@ function GlobalSettings({ onOpenReader }: { onOpenReader: () => void }) {
       <Separator className="!my-2" />
 
       {/* ── Translations ── */}
-      <SectionHeader icon={Languages} label="Translations" color="text-rose-600 dark:text-rose-400" />
+      <SectionHeader icon={Languages} label={t('quran.translations')} color="text-rose-600 dark:text-rose-400" />
 
       <div className="flex flex-wrap gap-1">
         {settings.selectedTranslations.map((tid) => {
@@ -437,7 +433,7 @@ function GlobalSettings({ onOpenReader }: { onOpenReader: () => void }) {
           !showTransAdd ? (
             <button onClick={(e) => { e.stopPropagation(); setShowTransAdd(true); }}
               className="h-6 w-auto min-w-[80px] text-[10px] border border-dashed rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground">
-              + Add
+              + {t('quran.translationsLibrary.add')}
             </button>
           ) : (
             <div className="border rounded-md p-1.5 space-y-0.5 max-h-40 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
@@ -461,7 +457,7 @@ function GlobalSettings({ onOpenReader }: { onOpenReader: () => void }) {
         className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-[11px] font-medium text-destructive/80 hover:text-destructive hover:bg-destructive/5 transition-colors"
       >
         <RotateCcw className="h-3 w-3" />
-        Reset to Defaults
+        {t('quran.resetDefaults')}
       </button>
 
       {/* ── Link to Full Settings ── */}
@@ -469,7 +465,7 @@ function GlobalSettings({ onOpenReader }: { onOpenReader: () => void }) {
         onClick={() => { window.dispatchEvent(new Event('noorNavigateSettings')); useDevToolsStore.getState().close(); }}
         className="w-full flex items-center justify-between py-2 px-3 rounded-xl text-xs text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors group"
       >
-        <span className="font-medium">Open Full Settings Page</span>
+        <span className="font-medium">{t('quran.openFullSettings')}</span>
         <ChevronRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
       </button>
     </div>
@@ -480,6 +476,7 @@ function GlobalSettings({ onOpenReader }: { onOpenReader: () => void }) {
    DEV TOOLS MENU — Main FAB + Panel
    ═══════════════════════════════════════════ */
 export default function DevToolsMenu() {
+  const t = useT();
   const { isOpen, close, toggle } = useDevToolsStore();
   const { currentView, setCurrentView } = useQuranStore();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -539,7 +536,7 @@ export default function DevToolsMenu() {
             transition={{ type: 'spring', stiffness: 400, damping: 25 }}
             onClick={toggle}
             className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+5.5rem)] lg:bottom-6 end-4 z-[60] w-12 h-12 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-lg shadow-emerald-500/25 flex items-center justify-center hover:from-emerald-400 hover:to-emerald-600 transition-all duration-200 hover:scale-105 active:scale-95"
-            aria-label="Open settings"
+            aria-label={t('quran.openSettings')}
           >
             <SlidersHorizontal className="h-5 w-5" />
           </motion.button>

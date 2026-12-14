@@ -10,8 +10,10 @@ import {
 } from '@/components/ui/dialog';
 import { useQuranStore } from '@/stores/useQuranStore';
 import { surahs } from '@/data/surahs';
+import { useT } from '@/lib/i18n';
 
 export default function CommandPalette() {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -113,8 +115,8 @@ export default function CommandPalette() {
         className="top-[15%] translate-y-0 p-0 gap-0 max-w-lg sm:max-w-lg rounded-2xl overflow-hidden border-border/60 shadow-2xl"
         onKeyDown={handleDialogKeyDown}
       >
-        <DialogTitle className="sr-only">Quick Jump to Surah</DialogTitle>
-        <DialogDescription className="sr-only">Search and navigate to any of the 114 surahs</DialogDescription>
+        <DialogTitle className="sr-only">{t('quran.quickJumpTitle')}</DialogTitle>
+        <DialogDescription className="sr-only">{t('quran.quickJumpDesc')}</DialogDescription>
 
         {/* Search Input */}
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border/40 bg-muted/30">
@@ -124,7 +126,7 @@ export default function CommandPalette() {
             type="text"
             value={query}
             onChange={(e) => handleQueryChange(e.target.value)}
-            placeholder="Type to search surahs..."
+            placeholder={t('quran.searchSurahsPlaceholder')}
             className="flex-1 bg-transparent text-base font-medium placeholder:text-muted-foreground/60 outline-none text-foreground"
             spellCheck={false}
             autoComplete="off"
@@ -137,7 +139,7 @@ export default function CommandPalette() {
         {/* Subtitle */}
         <div className="px-4 py-2 bg-muted/20">
           <p className="text-xs text-muted-foreground">
-            {query.trim() ? `${filteredSurahs.length} surah${filteredSurahs.length !== 1 ? 's' : ''} found` : '114 surahs available'}
+            {query.trim() ? (filteredSurahs.length === 1 ? t('quran.searchResultSingle', { count: 1 }) : t('quran.searchResultCount', { count: filteredSurahs.length })) : t('quran.surahsAvailableCount')}
           </p>
         </div>
 
@@ -149,8 +151,8 @@ export default function CommandPalette() {
           {filteredSurahs.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
               <Search className="h-8 w-8 mb-3 opacity-40" />
-              <p className="text-sm font-medium">No surahs found</p>
-              <p className="text-xs mt-1 opacity-70">Try a different search term</p>
+              <p className="text-sm font-medium">{t('quran.noSurahsFound')}</p>
+              <p className="text-xs mt-1 opacity-70">{t('quran.tryDifferentSearchTerm')}</p>
             </div>
           ) : (
             <div className="space-y-0.5">

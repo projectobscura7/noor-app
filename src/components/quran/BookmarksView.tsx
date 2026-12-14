@@ -68,7 +68,7 @@ export default function BookmarksView() {
       try {
         const data = JSON.parse(event.target?.result as string);
         if (!data.bookmarks || !Array.isArray(data.bookmarks)) {
-          toast.error('Invalid bookmark file');
+          toast.error(t('quran.invalidBookmarkFile'));
           return;
         }
         let importedBm = 0;
@@ -87,9 +87,9 @@ export default function BookmarksView() {
             }
           }
         }
-        toast.success(`Imported ${importedBm} bookmarks and ${importedCol} collections`);
+        toast.success(t('quran.importedBookmarks', { bookmarks: importedBm, collections: importedCol }));
       } catch {
-        toast.error('Failed to read file');
+        toast.error(t('quran.readFileFailed'));
       }
     };
     reader.readAsText(file);
@@ -261,7 +261,7 @@ export default function BookmarksView() {
                                   className="w-full flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 text-start text-sm text-muted-foreground"
                                   onClick={() => { updateBookmark(bm.id, { collectionId: undefined }); setSelectedBookmark(null); }}
                                 >
-                                  <span className="text-xs">Uncategorized</span>
+                                  <span className="text-xs">{t('quran.uncategorized')}</span>
                                 </button>
 {collections.map(col => (
                                     <button

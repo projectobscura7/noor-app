@@ -12,6 +12,7 @@ import {
 import { getSurahByNumber, toArabicNumerals } from '@/data/surahs';
 import { useQuranStore } from '@/stores/useQuranStore';
 import { toast } from 'sonner';
+import { useT } from '@/lib/i18n';
 
 interface ShareSheetProps {
   open: boolean;
@@ -65,6 +66,7 @@ export default function ShareSheet({
   arabicText,
   translationText,
 }: ShareSheetProps) {
+  const t = useT();
   const [actionState, setActionState] = useState<Record<string, 'idle' | 'success'>>({});
   const { addBookmark, removeBookmark, isBookmarked, bookmarks } = useQuranStore();
 
@@ -88,22 +90,22 @@ export default function ShareSheet({
   const handleCopyText = useCallback(() => {
     const text = getFormattedText();
     navigator.clipboard.writeText(text).then(() => {
-      showSuccess('copy', 'Verse copied to clipboard');
+      showSuccess('copy', t('quran.verseCopiedClipboard'));
     }).catch(() => {
-      toast.error('Failed to copy');
+      toast.error(t('quran.copyFailed'));
     });
-  }, [getFormattedText, showSuccess]);
+  }, [getFormattedText, showSuccess, t]);
 
   const handleCopyImage = useCallback(() => {
     // Since we can't use html2canvas, copy the formatted text with a note
     const text = getFormattedText();
     const enrichedText = `[Quran Verse]\n\n${text}\n\n— Shared from Quran App`;
     navigator.clipboard.writeText(enrichedText).then(() => {
-      showSuccess('image', 'Verse text copied (image export coming soon)');
+      showSuccess('image', t('quran.verseImageCopied'));
     }).catch(() => {
-      toast.error('Failed to copy');
+      toast.error(t('quran.copyFailed'));
     });
-  }, [getFormattedText, showSuccess]);
+  }, [getFormattedText, showSuccess, t]);
 
   const handleShare = useCallback(() => {
     const text = getFormattedText();
@@ -126,7 +128,7 @@ export default function ShareSheet({
     );
     if (existing) {
       removeBookmark(existing.id!);
-      showSuccess('bookmark', 'Bookmark removed');
+      showSuccess('bookmark', t('quran.toastBookmarkRemoved'));
     } else {
       addBookmark({
         id: `bookmark-${surahNumber}-${ayahNumber}-${Date.now()}`,
@@ -134,9 +136,9 @@ export default function ShareSheet({
         ayahNumber,
         createdAt: new Date().toISOString(),
       });
-      showSuccess('bookmark', 'Verse bookmarked');
+      showSuccess('bookmark', t('quran.toastVerseBookmarked'));
     }
-  }, [surahNumber, ayahNumber, bookmarks, addBookmark, removeBookmark, showSuccess]);
+  }, [surahNumber, ayahNumber, bookmarks, addBookmark, removeBookmark, showSuccess, t]);
 
   const options: ShareOption[] = [
     {
@@ -146,8 +148,8 @@ export default function ShareSheet({
       ) : (
         <Copy className="h-5 w-5" />
       ),
-      label: 'Copy Text',
-      description: 'Formatted verse text',
+      label: t('quran.copyText'),
+      description: t('quran.formattedVerseText'),
       action: handleCopyText,
     },
     {
@@ -157,15 +159,15 @@ export default function ShareSheet({
       ) : (
         <ImageIcon className="h-5 w-5" />
       ),
-      label: 'Copy Image',
-      description: 'Text with decoration',
+      label: t('quran.copyImage'),
+      description: t('quran.textWithDecoration'),
       action: handleCopyImage,
     },
     {
       id: 'share',
       icon: <Share2 className="h-5 w-5" />,
-      label: 'Share',
-      description: 'Share via system',
+      label: t('quran.share'),
+      description: t('quran.shareViaSystem'),
       action: handleShare,
     },
     {
@@ -177,8 +179,8 @@ export default function ShareSheet({
       ) : (
         <Bookmark className="h-5 w-5" />
       ),
-      label: 'Bookmark',
-      description: isBookmarkedVerse ? 'Remove bookmark' : 'Save this verse',
+      label: t('quran.bookmark'),
+      description: isBookmarkedVerse ? t('quran.removeBookmark') : t('quran.saveVerse'),
       action: handleBookmark,
     },
   ];
@@ -187,13 +189,13 @@ export default function ShareSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="rounded-t-2xl max-h-[85dvh] overflow-y-auto">
         <SheetHeader className="text-center pb-2">
-          <SheetTitle className="text-base">Share Verse</SheetTitle>
+          <SheetTitle className="text-base">{t('quran.shareVerseTitle')}</SheetTitle>
           <SheetDescription>
             {surahArabicName && (
               <span className="font-arabic text-foreground/80" dir="rtl">{surahArabicName}</span>
             )}
             {surahArabicName && ' · '}
-            {surahName} — Ayah {ayahNumber}
+            {surahName} — {t('quran.ayahNumber', { number: ayahNumber })}
             <span className="font-arabic text-foreground/50 mr-1" dir="rtl">
               {toArabicNumerals(ayahNumber)}
             </span>
@@ -226,7 +228,7 @@ export default function ShareSheet({
               {/* Surah reference */}
               <div className="flex items-center justify-between">
                 <span className="text-xs text-muted-foreground/60">
-                  {surahName} · Ayah {ayahNumber}
+                  {surahName} · {t('quran.ayahNumber', { number: ayahNumber })}
                 </span>
                 {surahArabicName && (
                   <span className="font-arabic text-xs text-muted-foreground/50" dir="rtl">
