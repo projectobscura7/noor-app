@@ -1467,6 +1467,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - 26 new keys per app locale (19 `quran.*`, 7 `settings.*`), reusing existing keys (`quran.verses`, `quran.juzNumber`, `quran.contextHeader`, `quran.playing`, `quran.downloadCenterView.ayahs`, `common.open`/`close`, `a11y.pageSettings`). The unreachable `OnboardingScreen` (`showOnboarding` is never enabled) remains as-is.
 - **Verification:** Russian E2E check extended (settings panel footer renders "Быстрые настройки страницы"); 1393 unit tests (121 files); lint/typecheck 0; webpack build `PIOWPqsHVrBVEiNRCe_0n` (CI validates the Turbopack build); bundle 4570 KiB / 4688 KiB; Playwright 89/89.
 
+### 2026-12-14 — Wipe local personal data on account deletion
+
+- Noor is offline-first, so a deleted account's bookmarks, collections, read history, last read, reading plan, prayer logs, dhikr favorites/progress, book notes, memorization progress, Zakat inputs, saved location and sync bookkeeping stayed in localStorage on the device. Account deletion now removes all of them (`clearLocalUserData` in `src/lib/device-data-cleanup.ts`, including per-ebook `noor-pdf-bookmarks-*` keys) after purging Cache API responses, then does a full navigation to `/` so in-memory Zustand stores cannot re-persist anything.
+- Device preferences (language, theme, reader settings, install prompt) and admin/session keys are intentionally preserved; downloaded Quran content caches stay.
+- 4 unit tests (`device-data-cleanup.test.ts`) and an E2E test that seeds personal keys, mocks the DELETE response and asserts the device storage is wiped while a preference survives.
+- **Verification:** 1397 unit tests (122 files); lint/typecheck 0; webpack build `8Wx0esBPAjuSR75RRp1PC` (CI validates the Turbopack build); bundle 4571 KiB / 4688 KiB; Playwright 90/90.
+
 ---
 
 ## 11. Metrics and review cadence

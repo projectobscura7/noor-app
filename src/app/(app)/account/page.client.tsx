@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useTheme } from 'next-themes';
 import { purgeUserCaches } from '@/lib/cache-purge';
+import { clearLocalUserData } from '@/lib/device-data-cleanup';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,7 +16,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { MoonStar, Mail, Lock, User, Bell, Moon, Palette, Save, Loader2, Eye, EyeOff, Shield, Key, LogOut, Globe, Smartphone, Monitor, X, Sun, CalendarDays, KeyRound, BadgeCheck, BadgeAlert, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLocale, useTranslations } from 'next-intl';
-import { Link, useRouter } from '@/i18n/request';
+import { Link } from '@/i18n/request';
 import { useI18nStore, type Locale } from '@/lib/i18n';
 
 const APP_LANGUAGES = ['en', 'az', 'tr', 'ka', 'ru'] as const;
@@ -293,7 +294,6 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
   const ta = useTranslations('auth.register');
   const tAuth = useTranslations('auth');
   const tc = useTranslations('common');
-  const router = useRouter();
   const locale = useLocale();
   const [activeTab, setActiveTab] = useState<TabId>('profile');
   const [isSaving, setIsSaving] = useState(false);
@@ -501,11 +501,12 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
         throw new Error(data.error || t('accountDeleteFailed'));
       }
       toast.success(t('accountDeleted'));
-      // Remove cached API responses/pages for the deleted account before
-      // navigating away (the Cache API is origin-scoped and would otherwise
-      // survive on this device).
+      // Remove cached API responses/pages for the deleted account and wipe the
+      // device copy of personal data (bookmarks, logs, notes, zakat form…).
+      // A full navigation drops the in-memory stores so nothing re-persists.
       await purgeUserCaches();
-      router.push('/');
+      clearLocalUserData();
+      window.location.assign('/');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t('accountDeleteFailed'));
     } finally {
