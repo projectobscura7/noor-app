@@ -318,6 +318,37 @@ databases) and restart `noor`. Restoring the media archive is
 `tar -xzf media-YYYY-MM-DD.tar.gz -C /var/www/noor`; it restores
 `persistent/public` and `persistent/data`.
 
+### Restore drill, RPO and RTO
+
+`npm run db:restore-drill` (`scripts/restore-drill.mjs`) automates the rehearsal:
+it dumps the database configured in `DATABASE_URL`/`.env` in custom format,
+creates a temporary `noor_drill_*` database, restores the dump into it, compares
+the row count of every public table with the source, then drops the scratch
+database (also on failure). It never writes to the source database and only
+needs `CREATEDB` for the configured role. It uses local
+`pg_dump`/`pg_restore`/`psql` when available and otherwise runs them inside the
+running Postgres container (`--container noor-postgres` by default, with
+localhost URLs remapped to `127.0.0.1:5432`).
+
+```bash
+npm run db:restore-drill                      # local pg tools or Docker fallback
+node scripts/restore-drill.mjs --container noor-postgres   # force the container
+node scripts/restore-drill.mjs --keep-dump    # keep the dump in a temp dir
+```
+
+- **RPO:** nightly dump at 02:00 (24 h) plus a pre-deploy dump before every
+  release, so the worst case is the time since the last deploy or the nightly
+  dump — 24 h at most. Shorten the nightly interval or add off-host copies if a
+  smaller window is required.
+- **RTO:** restoring a dump into a scratch database, verifying it, repointing
+  `DATABASE_URL` and restarting `noor` targets under 10 minutes (the rollback
+  gate); the actual copy time depends on database size. Track each drill's
+  wall-clock time below.
+- **Last drill:** 2026-12-14 — Docker container `noor-postgres`, dev dataset:
+  33 tables, 331 rows, 17 `_prisma_migrations` rows, 2.09 s (dump + restore +
+  verification). Re-run after schema or data-volume changes and whenever the
+  backup tooling changes.
+
 Also rotate `ADMIN_PASSWORD`/`NEXTAUTH_SECRET` when the repo is shared/public
 (an old SQLite dev DB with password hashes once leaked into git history).
 

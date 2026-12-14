@@ -1496,6 +1496,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - Updated `public/ARCHITECTURE.md` (health row), `docs/DEPLOY-HOSTINGER.md` (deep probe example) and `.env.example` (`NEXT_PUBLIC_APP_RELEASE`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`).
 - **Verification:** live dev probe returned all five upstreams ok with `ready: true` (default health unchanged); 16 new tests (probe handling/cache, release/env resolution, deep-mode route); 1427 unit tests (127 files); lint/typecheck 0; webpack build `l5c3y02OtvrCmk-0DAyyN` (CI validates the Turbopack build); bundle 4589 KiB / 4688 KiB; Playwright 92/92.
 
+### 2026-12-14 — Postgres restore drill (RPO/RTO rehearsal)
+
+- Added `scripts/restore-drill.mjs` (`npm run db:restore-drill`): dumps the configured database in custom format, creates a temporary `noor_drill_*` database, restores the dump into it, compares the row count of every public table against the source, and always drops the scratch database (including on failure). It is read-only on the source and needs `CREATEDB` for the configured role.
+- Tool resolution: local `pg_dump`/`pg_restore`/`psql` when present, otherwise `docker exec` into the running Postgres container (`noor-postgres` by default; localhost URLs are remapped to `127.0.0.1:5432` and Prisma-only query params such as `schema`/`connection_limit` are stripped).
+- Rehearsed live against the dev database through `noor-postgres`: 33 tables, 331 rows, 17 `_prisma_migrations` rows, all table counts matched; 2.09 s first run and 1.87 s repeat; scratch database cleaned up (verified none left in `pg_database`).
+- `docs/DEPLOY-HOSTINGER.md` §8 now documents the drill, the measured result and the backup posture: RPO ≤ 24 h (nightly 02:00 dump + pre-deploy dump per release), RTO target under 10 minutes; `.gitignore` already covers `backups/`.
+- **Verification:** 1427 unit tests (127 files); lint/typecheck 0; webpack build `Y4uc0W7AWE6u-k7G9ej-R` (CI validates the Turbopack build); bundle 4589 KiB / 4688 KiB; Playwright 92/92.
+
 ---
 
 ## 11. Metrics and review cadence
