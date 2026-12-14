@@ -521,38 +521,47 @@ export default function ReaderView() {
             />
           </div>
           {surahInfo && (
-            <div className="text-center cursor-pointer mt-3" onClick={() => setShowInfo(true)}>
-              {/* Stylish badges row */}
-              <div className="inline-flex items-center gap-2 mb-3">
-                <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-white/15 text-white/90 border border-white/10 rounded-full px-2.5 py-0.5 backdrop-blur-sm">
-                  {surahInfo.revelationType === 'Meccan' ? '☁️' : '🕌'} {surahInfo.revelationType === 'Meccan' ? t('quran.meccan') : t('quran.medinan')}
-                </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-white/15 text-white/90 border border-white/10 rounded-full px-2.5 py-0.5 backdrop-blur-sm">
-                  📜 {surahInfo.numberOfAyahs} {t('quran.ayahs')}
-                </span>
-                {currentJuz && (
+            <div className="text-center mt-3">
+              <button
+                type="button"
+                onClick={() => setShowInfo(true)}
+                className="group inline-flex flex-col items-center rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c1f2e]"
+              >
+                {/* Stylish badges row */}
+                <span className="inline-flex flex-wrap items-center justify-center gap-2 mb-3">
                   <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-white/15 text-white/90 border border-white/10 rounded-full px-2.5 py-0.5 backdrop-blur-sm">
-                    📖 {t('quran.juzNumber', { number: currentJuz })}
+                    {surahInfo.revelationType === 'Meccan' ? '☁️' : '🕌'} {surahInfo.revelationType === 'Meccan' ? t('quran.meccan') : t('quran.medinan')}
                   </span>
-                )}
-                {unreadCount > 0 && (
-                  <span
-                    className="text-[10px] font-medium bg-cyan-400/20 text-cyan-200 border border-cyan-400/20 rounded-full px-2.5 py-0.5 cursor-pointer hover:bg-cyan-400/30 transition-colors"
-                    onClick={(e) => { e.stopPropagation(); markAllRead(); toast(t('quran.toastAllMarkedRead')); }}
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-white/15 text-white/90 border border-white/10 rounded-full px-2.5 py-0.5 backdrop-blur-sm">
+                    📜 {surahInfo.numberOfAyahs} {t('quran.ayahs')}
+                  </span>
+                  {currentJuz && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-white/15 text-white/90 border border-white/10 rounded-full px-2.5 py-0.5 backdrop-blur-sm">
+                      📖 {t('quran.juzNumber', { number: currentJuz })}
+                    </span>
+                  )}
+                </span>
+                {/* Ornate Arabic name with decorative frame */}
+                <span className="inline-block relative px-8 py-2 rounded-2xl border border-white/15 bg-white/5 backdrop-blur-sm">
+                  <span className="absolute inset-0 rounded-2xl" style={{
+                    background: 'linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 50%, rgba(255,255,255,0.05) 100%)'
+                  }} />
+                  <span className="block text-3xl sm:text-4xl font-bold font-arabic relative z-10" dir="rtl">{surahInfo.name}</span>
+                </span>
+                <span className="text-white text-base sm:text-lg font-semibold mt-2.5 tracking-wide">{surahInfo.englishName}</span>
+                <span className="text-cyan-200/80 text-sm mt-0.5 group-hover:text-cyan-100 transition-colors">{surahInfo.englishNameTranslation} · {t('quran.tapForDetails')}</span>
+              </button>
+              {unreadCount > 0 && (
+                <div className="mt-2">
+                  <button
+                    type="button"
+                    className="text-[10px] font-medium bg-cyan-400/20 text-cyan-200 border border-cyan-400/20 rounded-full px-2.5 py-0.5 hover:bg-cyan-400/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
+                    onClick={() => { markAllRead(); toast(t('quran.toastAllMarkedRead')); }}
                   >
                     ✓ {t('quran.markAllRead')}
-                  </span>
-                )}
-              </div>
-              {/* Ornate Arabic name with decorative frame */}
-              <div className="inline-block relative px-8 py-2 rounded-2xl border border-white/15 bg-white/5 backdrop-blur-sm">
-                <div className="absolute inset-0 rounded-2xl" style={{
-                  background: 'linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 50%, rgba(255,255,255,0.05) 100%)'
-                }} />
-                <h1 className="text-3xl sm:text-4xl font-bold font-arabic relative z-10" dir="rtl">{surahInfo.name}</h1>
-              </div>
-              <p className="text-white text-base sm:text-lg font-semibold mt-2.5 tracking-wide">{surahInfo.englishName}</p>
-              <p className="text-cyan-200/80 text-sm mt-0.5">{surahInfo.englishNameTranslation} · Tap for details</p>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

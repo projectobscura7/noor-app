@@ -15,6 +15,20 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
+function CardButton({ className, type = "button", ...props }: React.ComponentProps<"button">) {
+  return (
+    <button
+      type={type}
+      data-slot="card"
+      className={cn(
+        "bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-6 shadow-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
 function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -83,6 +97,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
 
 export {
   Card,
+  CardButton,
   CardHeader,
   CardFooter,
   CardTitle,

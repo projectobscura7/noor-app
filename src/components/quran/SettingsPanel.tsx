@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Settings, Type, Languages, Mic, Sun, Moon, RotateCcw, BookOpen, Eye, Palette, X, Download, ArrowLeft, ArrowRight, Headphones, ExternalLink, Repeat, Volume2, Gauge, ChevronDown } from 'lucide-react';
-import { Card } from '@/components/ui/card';
+import { Card, CardButton } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
@@ -87,7 +87,7 @@ export default function SettingsPanel() {
 
           {/* ── Navigation link cards (top — above dropdowns to prevent ghost clicks) ── */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-            <Card
+            <CardButton
               className="p-4 border-border/50 lg:col-span-2 cursor-pointer hover:border-emerald-500/30 transition-colors group"
               onClick={() => window.dispatchEvent(new Event('noorNavigateSettings'))}
             >
@@ -103,8 +103,8 @@ export default function SettingsPanel() {
                 </div>
                 <ArrowRight className="h-4 w-4 text-muted-foreground/40 group-hover:text-emerald-500 group-hover:translate-x-0.5 transition-all" />
               </div>
-            </Card>
-            <Card
+            </CardButton>
+            <CardButton
               className="p-4 border-border/50 lg:col-span-2 cursor-pointer hover:border-emerald-500/30 transition-colors group"
               onClick={() => setCurrentView('download-center')}
             >
@@ -120,7 +120,7 @@ export default function SettingsPanel() {
                 </div>
                 <ArrowRight className="h-4 w-4 text-muted-foreground/40 group-hover:text-emerald-500 group-hover:translate-x-0.5 transition-all" />
               </div>
-            </Card>
+            </CardButton>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

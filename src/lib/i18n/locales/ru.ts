@@ -908,6 +908,7 @@ const ru: TranslationDict = {
     audioErrTapRetry: 'Не удалось воспроизвести — нажмите «Повторить»',
     hiddenWordReveal: 'Скрытое слово — нажмите, чтобы открыть',
     tafsirUnavailable: 'Не удалось загрузить тафсир для этого аята.',
+    tapForDetails: 'Нажмите для подробностей',
     displaySection: 'Отображение',
     typographySection: 'Типографика',
     featuresSection: 'Функции',

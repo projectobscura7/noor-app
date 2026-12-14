@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BookOpen, CheckCircle2, ArrowLeft, ArrowRight, Eye, ChevronLeft, Trophy, Star, RotateCcw, Loader2, Pause, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardButton } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { surahs, getSurahByNumber, toArabicNumerals } from '@/data/surahs';
@@ -419,7 +419,7 @@ export default function MemorizationView() {
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ duration: 0.2 }}
                 >
-                  <Card
+                  <CardButton
                     className="border-border/50 cursor-pointer hover:shadow-lg hover:shadow-emerald-100/50 transition-all duration-200 hover:-translate-y-0.5 overflow-hidden"
                     onClick={() => handleSelectSurah(surah.number)}
                   >
@@ -465,7 +465,7 @@ export default function MemorizationView() {
                         </div>
                       </div>
                     </CardContent>
-                  </Card>
+                  </CardButton>
                 </motion.div>
                 );
               })}

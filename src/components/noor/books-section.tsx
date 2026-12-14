@@ -7,7 +7,7 @@ import {
   Grid, List, BookMarked, Eye, Bookmark, CheckCircle,
   Trash2, Send, Loader2, RotateCcw
 } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardButton } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -389,7 +389,7 @@ export function BooksSection() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: Math.min(i * 0.03, 0.3) }}
             >
-              <Card
+              <CardButton
                 className="overflow-hidden book-card group cursor-pointer"
                 onClick={() => setReadingBook(book)}
                 data-testid="ebook-card"
@@ -425,7 +425,7 @@ export function BooksSection() {
                     {book.pages > 0 && <span className="text-[10px] text-muted-foreground">{book.pages} {t('books.pagesShort')}</span>}
                   </div>
                 </div>
-              </Card>
+              </CardButton>
             </motion.div>
           ))}
         </div>
@@ -438,7 +438,7 @@ export function BooksSection() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: Math.min(i * 0.02, 0.2) }}
             >
-              <Card
+              <CardButton
                 className="overflow-hidden cursor-pointer hover:bg-muted/50 transition-colors"
                 onClick={() => setReadingBook(book)}
                 data-testid="ebook-card"
@@ -481,7 +481,7 @@ export function BooksSection() {
                     </Button>
                   )}
                 </CardContent>
-              </Card>
+              </CardButton>
             </motion.div>
           ))}
         </div>

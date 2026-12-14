@@ -909,6 +909,7 @@ const ka: TranslationDict = {
     audioErrTapRetry: 'დაკვრა ვერ მოხერხდა — შეეხეთ ხელახალი ცდისთვის',
     hiddenWordReveal: 'დამალული სიტყვა — გასახსნელად დააწკაპუნეთ',
     tafsirUnavailable: 'ამ აიის თაფსირის ჩატვირთვა ვერ მოხერხდა.',
+    tapForDetails: 'დეტალებისთვის შეეხეთ',
     displaySection: 'ჩვენება',
     typographySection: 'ტიპოგრაფია',
     featuresSection: 'ფუნქციები',

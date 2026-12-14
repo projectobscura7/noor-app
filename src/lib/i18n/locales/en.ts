@@ -910,6 +910,7 @@ const en: TranslationDict = {
     audioErrTapRetry: 'Failed to play — tap retry',
     hiddenWordReveal: 'Hidden word — click to reveal',
     tafsirUnavailable: 'Unable to load tafsir for this verse.',
+    tapForDetails: 'Tap for details',
     displaySection: 'Display',
     typographySection: 'Typography',
     featuresSection: 'Features',

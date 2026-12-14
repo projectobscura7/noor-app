@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { Card } from '@/components/ui/card';
+import { CardButton } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { useQuranStore } from '@/stores/useQuranStore';
@@ -233,7 +233,7 @@ export default function JuzList() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, delay: index * 0.03, ease: 'easeOut' }}
               >
-                <Card
+                <CardButton
                   className="group cursor-pointer hover:shadow-md hover:border-emerald-200/60 dark:hover:border-emerald-800/40 transition-all duration-200 border-border/40 quran-card-hover"
                   onClick={() => handleJuzClick(juz.number, juz.ayahStart.surah, juz.ayahStart.ayah)}
                 >
@@ -309,7 +309,7 @@ export default function JuzList() {
 
                     <ChevronRight className="h-4 w-4 text-muted-foreground/30 group-hover:text-muted-foreground/60 transition-colors flex-shrink-0" />
                   </div>
-                </Card>
+                </CardButton>
               </motion.div>
             );
           })}
