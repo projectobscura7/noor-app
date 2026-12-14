@@ -251,6 +251,8 @@ These use `getSessionUserId()` and `resolveDataOwner()`: signed-in rows use `use
 | `/api/admin/auth` | GET, POST | Manual typeof check (POST) | GET: no-store `{ authenticated }` session probe; POST: 5/min/IP, sets an 8h HttpOnly session cookie; the only unauthenticated admin path |
 | `/api/admin/users` | GET, PATCH, DELETE | zod `.strict` whitelist excluding passwordHash/provider/2FA secret | 60/min PATCH, 30/min DELETE |
 | `/api/admin/export` | GET | `type=users` only; bounded to 10,000 rows | admin cookie; 10/min; `text/csv` attachment with UTF-8 BOM; `no-store` |
+| `/api/admin/feedback` | GET | `status` / `type` allowlists, `search` ≤100; page/limit clamped (limit ≤100) | admin cookie; `NO_STORE`; returns items (with user), pagination and per-status counts |
+| `/api/admin/feedback/[id]` | PATCH, DELETE | zod `.strict` `{status?, priority?}` (at least one); id ≤64 | admin cookie; 60/min PATCH, 30/min DELETE; 404 when missing; `NO_STORE` |
 | `/api/admin/features` | GET, PATCH | flag key + boolean; PATCH upserts and clears the server cache | 30/min PATCH; admin cookie; `NO_STORE` |
 | `/api/admin/jobs` | GET, POST, DELETE | zod enum + `superRefine` bounds (warm-cache <=20 URLs, send-email <=254) | 30/min per action |
 | `/api/admin/analytics/summary`, `/api/admin/stats` | GET | none beyond auth | Analytics aggregates labeled `source: 'limited'`; stats fall back to static data on DB outage |

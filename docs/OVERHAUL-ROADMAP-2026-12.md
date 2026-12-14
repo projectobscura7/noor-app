@@ -1474,6 +1474,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - 4 unit tests (`device-data-cleanup.test.ts`) and an E2E test that seeds personal keys, mocks the DELETE response and asserts the device storage is wiped while a preference survives.
 - **Verification:** 1397 unit tests (122 files); lint/typecheck 0; webpack build `8Wx0esBPAjuSR75RRp1PC` (CI validates the Turbopack build); bundle 4571 KiB / 4688 KiB; Playwright 90/90.
 
+### 2026-12-14 — Admin feedback inbox
+
+- Feedback submitted through the public widget was stored in the `Feedback` table but the admin panel had no way to read or triage it (only an open-count on the dashboard). Added a **Feedback** section to the admin panel: status tabs with counts (All / Open / In progress / Resolved / Closed), search over title/content/email, paginated list (priority then newest first) with type/rating/contact/URL metadata, a per-item status select and delete action.
+- New admin APIs: `GET /api/admin/feedback` (filters, search, pagination, per-status counts) and `PATCH`/`DELETE /api/admin/feedback/[id]` (zod `.strict` status/priority update, id bounds, rate limits, 404 handling). Both documented in `public/ARCHITECTURE.md`.
+- 10 route tests (`admin-feedback.test.ts`), an E2E spec (submit via public API → search → resolve → reload persistence → delete), and the Feedback screen joined the admin axe walk.
+- **Verification:** 1407 unit tests (123 files); lint/typecheck 0; webpack build `XEu3GATw4OjtQEsMH5KkH` (CI validates the Turbopack build); bundle 4588 KiB / 4688 KiB; Playwright 91/91.
+
 ---
 
 ## 11. Metrics and review cadence
