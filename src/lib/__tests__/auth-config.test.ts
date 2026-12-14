@@ -7,6 +7,15 @@
  * without a database or Next.js runtime.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  decryptTwoFactorPayload,
+  encryptTwoFactorPayload,
+  generateRecoveryCodes,
+  generateTotpCode,
+  generateTotpSecret,
+  hashRecoveryCode,
+  totpStepAt,
+} from '@/lib/two-factor';
 
 const h = vi.hoisted(() => {
   // OAuth providers are registered only when both credentials exist; give the
@@ -94,6 +103,7 @@ beforeEach(() => {
   h.user.findUnique.mockReset().mockResolvedValue(null);
   h.user.create.mockReset().mockResolvedValue({ id: 'new-user' });
   h.user.update.mockReset().mockResolvedValue({});
+  h.user.updateMany.mockReset().mockResolvedValue({ count: 1 });
   h.userSession.updateMany.mockReset().mockResolvedValue({ count: 0 });
   h.verifyPassword.mockReset().mockResolvedValue(false);
   h.getDummyPasswordHash.mockReset().mockResolvedValue('dummy-hash');
@@ -192,10 +202,186 @@ describe('credentials authorize', () => {
     expect(h.user.update).not.toHaveBeenCalled();
   });
 
+  it('revokes a session created while 2FA was switched on concurrently', async () => {
+    // authorize() read the user before 2FA was enabled; the post-insert
+    // re-read sees the new flag and must revoke the just-created session.
+    h.user.findUnique
+      .mockResolvedValueOnce(verifiedUser)
+      .mockResolvedValueOnce({ twoFactorEnabled: true });
+    h.verifyPassword.mockResolvedValue(true);
+
+    await expect(
+      authorize({ email: 'user@example.com', password: 'pw' }, {})
+    ).rejects.toThrow('TWO_FACTOR_REQUIRED');
+
+    expect(h.createUserSession).toHaveBeenCalledTimes(1);
+    expect(h.userSession.updateMany).toHaveBeenCalledWith({
+      where: { id: 'session-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(h.user.findUnique).toHaveBeenNthCalledWith(2, {
+      where: { id: 'user-1' },
+      select: { twoFactorEnabled: true },
+    });
+  });
+
   it('returns null and logs on an unexpected database failure', async () => {
     h.user.findUnique.mockRejectedValue(new Error('db down'));
     expect(await authorize({ email: 'user@example.com', password: 'pw' }, {})).toBeNull();
     expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe('credentials authorize — two-factor authentication', () => {
+  function buildTwoFactorUser(overrides: Record<string, unknown> = {}) {
+    const secret = generateTotpSecret();
+    const recoveryCodes = generateRecoveryCodes(3);
+    const recoveryCodeHashes = recoveryCodes.map(hashRecoveryCode);
+    const stored = encryptTwoFactorPayload({ secret, recoveryCodeHashes });
+    return {
+      secret,
+      recoveryCodes,
+      recoveryCodeHashes,
+      stored,
+      user: {
+        ...verifiedUser,
+        twoFactorEnabled: true,
+        twoFactorSecret: stored,
+        ...overrides,
+      },
+    };
+  }
+
+  it('requires a second factor before creating a session or updating login metadata', async () => {
+    const { user } = buildTwoFactorUser();
+    h.user.findUnique.mockResolvedValue(user);
+    h.verifyPassword.mockResolvedValue(true);
+
+    await expect(
+      authorize({ email: 'user@example.com', password: 'pw' }, {})
+    ).rejects.toThrow('TWO_FACTOR_REQUIRED');
+    expect(h.user.update).not.toHaveBeenCalled();
+    expect(h.createUserSession).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid code without touching the account', async () => {
+    const { user, secret } = buildTwoFactorUser();
+    h.user.findUnique.mockResolvedValue(user);
+    h.verifyPassword.mockResolvedValue(true);
+    const staleCode = generateTotpCode(secret, totpStepAt() + 100);
+
+    await expect(
+      authorize({ email: 'user@example.com', password: 'pw', twoFactorCode: staleCode }, {})
+    ).rejects.toThrow('INVALID_TWO_FACTOR_CODE');
+    expect(h.user.update).not.toHaveBeenCalled();
+    expect(h.createUserSession).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when the stored payload is missing or unreadable', async () => {
+    h.verifyPassword.mockResolvedValue(true);
+
+    h.user.findUnique.mockResolvedValueOnce({ ...verifiedUser, twoFactorEnabled: true, twoFactorSecret: null });
+    await expect(
+      authorize({ email: 'user@example.com', password: 'pw', twoFactorCode: '123456' }, {})
+    ).rejects.toThrow('INVALID_TWO_FACTOR_CODE');
+
+    h.user.findUnique.mockResolvedValueOnce({
+      ...verifiedUser,
+      twoFactorEnabled: true,
+      twoFactorSecret: 'not-a-valid-payload',
+    });
+    await expect(
+      authorize({ email: 'user@example.com', password: 'pw', twoFactorCode: '123456' }, {})
+    ).rejects.toThrow('INVALID_TWO_FACTOR_CODE');
+
+    expect(h.user.update).not.toHaveBeenCalled();
+    expect(h.createUserSession).not.toHaveBeenCalled();
+  });
+
+  it('accepts a valid TOTP code and completes the login', async () => {
+    const { user, secret } = buildTwoFactorUser();
+    h.user.findUnique.mockResolvedValue(user);
+    h.verifyPassword.mockResolvedValue(true);
+    const code = generateTotpCode(secret, totpStepAt());
+
+    const result = await authorize(
+      { email: 'user@example.com', password: 'pw', twoFactorCode: code },
+      {}
+    );
+
+    expect(result).toMatchObject({ id: 'user-1', sessionId: 'session-1' });
+    expect(h.checkRateLimit).toHaveBeenCalledWith('2fa:login:user-1', {
+      limit: 10,
+      windowMs: 5 * 60_000,
+    });
+    expect(h.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: { lastLoginAt: expect.any(Date), rememberMe: false },
+    });
+    expect(h.createUserSession).toHaveBeenCalledTimes(1);
+    expect(h.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('consumes a recovery code exactly once', async () => {
+    const { user, secret, recoveryCodes, recoveryCodeHashes } = buildTwoFactorUser();
+    h.user.findUnique.mockResolvedValue(user);
+    h.verifyPassword.mockResolvedValue(true);
+    h.user.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await authorize(
+      { email: 'user@example.com', password: 'pw', twoFactorCode: recoveryCodes[0].toLowerCase() },
+      {}
+    );
+    expect(result).toMatchObject({ id: 'user-1', sessionId: 'session-1' });
+
+    const updateArgs = h.user.updateMany.mock.calls[0][0];
+    expect(updateArgs.where).toEqual({ id: 'user-1', twoFactorSecret: user.twoFactorSecret });
+    const updated = decryptTwoFactorPayload(updateArgs.data.twoFactorSecret);
+    expect(updated?.secret).toBe(secret);
+    expect(updated?.recoveryCodeHashes).toEqual(recoveryCodeHashes.slice(1));
+    expect(updated?.recoveryCodeHashes).not.toContain(recoveryCodeHashes[0]);
+    expect(h.createUserSession).toHaveBeenCalledTimes(1);
+    expect(h.user.update).toHaveBeenCalledTimes(1);
+
+    // A concurrent login that already spent the code wins; this request fails
+    // without updating login metadata or creating a session.
+    h.user.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      authorize(
+        { email: 'user@example.com', password: 'pw', twoFactorCode: recoveryCodes[1] },
+        {}
+      )
+    ).rejects.toThrow('INVALID_TWO_FACTOR_CODE');
+    expect(h.user.update).toHaveBeenCalledTimes(1);
+    expect(h.createUserSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks the password before revealing that a second factor is required', async () => {
+    const { user } = buildTwoFactorUser();
+    h.user.findUnique.mockResolvedValue(user);
+    h.verifyPassword.mockResolvedValue(false);
+
+    expect(await authorize({ email: 'user@example.com', password: 'wrong' }, {})).toBeNull();
+    // Only the IP login bucket was consulted; the per-user 2FA bucket was not.
+    expect(h.checkRateLimit).toHaveBeenCalledTimes(1);
+    expect(h.createUserSession).not.toHaveBeenCalled();
+  });
+
+  it('rate-limits second-factor attempts per user', async () => {
+    const { user, secret } = buildTwoFactorUser();
+    h.user.findUnique.mockResolvedValue(user);
+    h.verifyPassword.mockResolvedValue(true);
+    // First call is the IP login bucket, second is the per-user 2FA bucket.
+    h.checkRateLimit.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+    await expect(
+      authorize(
+        { email: 'user@example.com', password: 'pw', twoFactorCode: generateTotpCode(secret, totpStepAt()) },
+        {}
+      )
+    ).rejects.toThrow('RATE_LIMIT');
+    expect(h.user.update).not.toHaveBeenCalled();
+    expect(h.createUserSession).not.toHaveBeenCalled();
   });
 });
 
@@ -265,6 +451,19 @@ describe('signIn callback (OAuth account linking)', () => {
     } as never);
     expect(result).toBe(false);
     expect(h.user.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects OAuth sign-in for an account with two-factor enabled', async () => {
+    h.user.findUnique.mockResolvedValue({ ...verifiedUser, twoFactorEnabled: true });
+    const result = await callbacks.signIn!({
+      user: { email: 'user@example.com', emailVerified: new Date() },
+      account,
+    } as never);
+    // A dedicated error param so the login page can explain the 2FA block
+    // instead of showing the generic "verify your email" message.
+    expect(result).toBe('/login?error=TwoFactorRequired');
+    expect(h.user.update).not.toHaveBeenCalled();
+    expect(h.createUserSession).not.toHaveBeenCalled();
   });
 
   it('links an existing verified account, keeps the password and re-keys the user id', async () => {

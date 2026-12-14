@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/request';
 import { useI18nStore, type Locale } from '@/lib/i18n';
+import TwoFactorCard from '@/components/account/TwoFactorCard';
 
 const APP_LANGUAGES = ['en', 'az', 'tr', 'ka', 'ru'] as const;
 
@@ -381,7 +382,12 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
     setTheme(preferences.theme);
   }, [preferences.theme, setTheme]);
 
-  const hasPassword = user?.provider === undefined || user?.provider === 'credentials';
+  // Credentials accounts store `provider = null` (register + seed); OAuth
+  // accounts store 'google' | 'github'. Without the null check, every
+  // password account was rendered as social-only and lost the Change
+  // Password / Sessions / Two-Factor cards.
+  const hasPassword =
+    user?.provider === undefined || user?.provider === null || user?.provider === 'credentials';
 
   if (!mounted || status === 'loading') {
     return (
@@ -900,6 +906,8 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
               </Card>
 
               <SessionManagerCard userId={user.id} />
+
+              <TwoFactorCard />
             </>
           ) : (
             <Card className="bg-card/70 border-border backdrop-blur-sm">

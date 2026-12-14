@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { GoogleIcon, GitHubIcon } from '@/components/icons/brand-icons';
 import { getProviders, signIn } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
@@ -31,6 +31,25 @@ export default function LoginForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [socialProviders, setSocialProviders] = useState({ google: false, github: false });
+  const [step, setStep] = useState<'credentials' | 'twoFactor'>('credentials');
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const codeInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const prevStep = useRef(step);
+
+  // Move focus between steps and restore it after a failed code submission
+  // (the input was disabled/read-only while the request was in flight).
+  useEffect(() => {
+    if (prevStep.current !== step) {
+      if (step === 'twoFactor') codeInputRef.current?.focus();
+      else emailInputRef.current?.focus();
+      prevStep.current = step;
+    }
+  }, [step]);
+
+  useEffect(() => {
+    if (!isLoading && step === 'twoFactor' && error) codeInputRef.current?.focus();
+  }, [isLoading, step, error]);
 
   // NextAuth redirects failed OAuth attempts back to /login?error=….
   const oauthError = searchParams.get('error');
@@ -39,7 +58,9 @@ export default function LoginForm() {
     setError(
       oauthError === 'AccessDenied'
         ? t('oauthEmailUnverified')
-        : ta('genericError')
+        : oauthError === 'TwoFactorRequired'
+          ? t('oauthTwoFactorRequired')
+          : ta('genericError')
     );
   }, [oauthError, t, ta]);
 
@@ -55,6 +76,10 @@ export default function LoginForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (step === 'twoFactor' && !twoFactorCode.trim()) {
+      setError(t('twoFactorCodeRequired'));
+      return;
+    }
     setError(null);
     setIsLoading(true);
 
@@ -64,10 +89,22 @@ export default function LoginForm() {
         password,
         rememberMe: rememberMe.toString(),
         redirect: false,
+        ...(step === 'twoFactor' ? { twoFactorCode } : {}),
       });
 
       if (res?.error) {
-        if (res.error === 'RATE_LIMIT') {
+        if (res.error === 'TWO_FACTOR_REQUIRED') {
+          // Password was accepted; ask for the second factor without treating
+          // this as a failed sign-in.
+          setStep('twoFactor');
+          setError(null);
+          setIsLoading(false);
+          return;
+        }
+        if (res.error === 'INVALID_TWO_FACTOR_CODE') {
+          setStep('twoFactor');
+          setError(t('invalidTwoFactorCode'));
+        } else if (res.error === 'RATE_LIMIT') {
           setError(t('tooManyRequests'));
         } else if (res.error === 'EMAIL_NOT_VERIFIED') {
           setError(t('emailNotVerified'));
@@ -97,13 +134,45 @@ export default function LoginForm() {
     signIn(provider, { callbackUrl });
   };
 
+  const handleBackToCredentials = () => {
+    setStep('credentials');
+    setTwoFactorCode('');
+    setError(null);
+  };
+
   return (
     <AuthLayout
-      title={t('welcomeBack')}
-      subtitle={t('signInToContinue')}
+      title={step === 'twoFactor' ? t('twoFactorTitle') : t('welcomeBack')}
+      subtitle={step === 'twoFactor' ? t('twoFactorDescription') : t('signInToContinue')}
       variant="login"
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {step === 'twoFactor' ? (
+          <div className="space-y-2">
+            <Label htmlFor="twoFactorCode" className="text-sm font-medium text-white/80">
+              {t('twoFactorCode')}
+            </Label>
+            <div className="relative">
+              <ShieldCheck className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
+              <Input
+                ref={codeInputRef}
+                id="twoFactorCode"
+                type="text"
+                value={twoFactorCode}
+                onChange={(e) => setTwoFactorCode(e.target.value)}
+                placeholder={t('twoFactorCodePlaceholder')}
+                className="ph-no-capture ps-10 bg-white/5 border-white/10 text-white placeholder-white/50 focus:ring-emerald-500/50 focus:border-emerald-500/50 h-11 font-mono tracking-wider"
+                autoComplete="one-time-code"
+                aria-describedby="twoFactorHint"
+                aria-invalid={error ? true : undefined}
+                readOnly={isLoading}
+                required
+              />
+            </div>
+            <p id="twoFactorHint" className="text-xs text-white/60">{t('twoFactorHint')}</p>
+          </div>
+        ) : (
+          <>
         <div className="space-y-2">
           <Label htmlFor="email" className="text-sm font-medium text-white/80">
             {t('email')}
@@ -111,6 +180,7 @@ export default function LoginForm() {
           <div className="relative">
             <Mail className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
             <Input
+              ref={emailInputRef}
               id="email"
               type="email"
               value={email}
@@ -170,6 +240,8 @@ export default function LoginForm() {
             <span className="text-sm text-white/70">{t('rememberMe')}</span>
           </Label>
         </div>
+          </>
+        )}
 
         {error && (
           <motion.p
@@ -195,10 +267,23 @@ export default function LoginForm() {
               </svg>
               {t('signingIn')}
             </span>
+          ) : step === 'twoFactor' ? (
+            t('verifyCode')
           ) : (
             t('signIn')
           )}
         </Button>
+
+        {step === 'twoFactor' && (
+          <button
+            type="button"
+            onClick={handleBackToCredentials}
+            disabled={isLoading}
+            className="w-full text-center text-sm text-white/50 hover:text-white/80 transition-colors disabled:opacity-50"
+          >
+            {t('backToLogin')}
+          </button>
+        )}
       </form>
 
       {(socialProviders.google || socialProviders.github) && (
