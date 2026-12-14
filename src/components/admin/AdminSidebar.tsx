@@ -12,6 +12,7 @@ import {
   Users,
   Activity,
   Hand,
+  MessageSquare,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAdminStore } from '@/stores/useAdminStore';
@@ -23,6 +24,7 @@ const NAV_ITEMS = [
   { id: 'books', label: 'Books', icon: BookOpen },
   { id: 'dhikr', label: 'Dhikr', icon: Hand },
   { id: 'users', label: 'Users', icon: Users },
+  { id: 'feedback', label: 'Feedback', icon: MessageSquare },
   { id: 'jobs', label: 'Jobs', icon: Activity },
   { id: 'settings', label: 'Settings', icon: Settings },
   { id: 'preview', label: 'Preview', icon: Eye },

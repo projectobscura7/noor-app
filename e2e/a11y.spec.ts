@@ -84,6 +84,10 @@ test.describe('admin panel', () => {
     await expect(page.getByRole('heading', { name: 'User Management' })).toBeVisible();
     await expectNoBlockingA11y(page);
 
+    await page.getByRole('button', { name: 'Feedback', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Feedback Inbox' })).toBeVisible();
+    await expectNoBlockingA11y(page);
+
     await page.getByRole('button', { name: 'Jobs', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Background Jobs' })).toBeVisible();
     await expectNoBlockingA11y(page);
