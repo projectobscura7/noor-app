@@ -69,6 +69,7 @@ export function createDbMock() {
   const dhikrCollection = createModelMock();
   const dhikrFavorite = createModelMock();
   const dhikrProgress = createModelMock();
+  const feedback = createModelMock();
   const db = {
     $connect: vi.fn(async () => undefined),
     $queryRaw: vi.fn(async () => [{ '1': 1 }]),
@@ -108,6 +109,7 @@ export function createDbMock() {
     dhikrCollection,
     dhikrFavorite,
     dhikrProgress,
+    feedback,
     ebook: createModelMock(),
     mediaFile: createModelMock(),
     siteContent: createModelMock(),

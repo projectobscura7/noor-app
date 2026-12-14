@@ -16,6 +16,38 @@ test.describe('account session', () => {
     await expect(page.locator('#email')).toBeVisible();
   });
 
+  test('account data export rejects unauthenticated requests', async ({ request }) => {
+    const res = await request.get('/api/auth/user/export');
+    expect(res.status()).toBe(401);
+  });
+
+  test('exports account data as a downloadable JSON file', async ({ page }) => {
+    await page.goto('/en/login');
+    await page.fill('#email', EMAIL);
+    await page.fill('#password', PASSWORD);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page).toHaveURL(/\/en\/account/);
+
+    await page.goto('/en/account?tab=security');
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download My Data' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^noor-data-export-\d{4}-\d{2}-\d{2}\.json$/);
+
+    const stream = await download.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+    const data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    expect(data.formatVersion).toBe(1);
+    expect(data.account.email).toBe(EMAIL);
+    expect(data.data).toHaveProperty('bookmarks');
+    expect(data.data).toHaveProperty('readingProgress');
+    expect(data.data).toHaveProperty('prayerLogs');
+    expect(data.data).toHaveProperty('dhikrSessions');
+
+    await expect(page.getByText('Your data export has been downloaded')).toBeVisible();
+  });
+
   test('shows an actionable error after a denied OAuth sign-in', async ({ page }) => {
     await page.goto('/en/login?error=AccessDenied');
     await expect(
