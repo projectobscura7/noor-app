@@ -70,6 +70,7 @@ export function createDbMock() {
   const dhikrFavorite = createModelMock();
   const dhikrProgress = createModelMock();
   const feedback = createModelMock();
+  const userSession = createModelMock();
   const db = {
     $connect: vi.fn(async () => undefined),
     $queryRaw: vi.fn(async () => [{ '1': 1 }]),
@@ -80,6 +81,7 @@ export function createDbMock() {
         ? Promise.all(arg)
         : (arg as (tx: any) => any)({
             user,
+            userSession,
             emailVerificationToken,
             bookmark,
             bookmarkCollection,
@@ -95,7 +97,7 @@ export function createDbMock() {
             dhikrProgress,
           })),
     user,
-    userSession: createModelMock(),
+    userSession,
     bookmark,
     bookmarkCollection,
     readingProgress,

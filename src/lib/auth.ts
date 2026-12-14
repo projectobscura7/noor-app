@@ -29,6 +29,11 @@ import { verifyPassword, getDummyPasswordHash } from '@/lib/password';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { getClientInfo, createUserSession } from '@/lib/session-utils';
 import { resolveGithubVerifiedEmail } from '@/lib/oauth-email';
+import {
+  decryptTwoFactorPayload,
+  encryptTwoFactorPayload,
+  verifySecondFactor,
+} from '@/lib/two-factor';
 
 /**
  * NOTE: PrismaAdapter was removed (docs/BACKEND-AUDIT-2026-11.md F262).
@@ -59,6 +64,7 @@ export const authOptions: NextAuthOptions = {
         email: { label: 'Email', type: 'email' },
         password: { label: 'Password', type: 'password' },
         rememberMe: { label: 'Remember me', type: 'checkbox' },
+        twoFactorCode: { label: 'Authentication code', type: 'text' },
       },
       async authorize(credentials, req) {
         try {
@@ -83,6 +89,50 @@ export const authOptions: NextAuthOptions = {
             throw new Error('EMAIL_NOT_VERIFIED');
           }
 
+          // Two-factor gate: must pass BEFORE lastLoginAt/session creation so a
+          // password-only request never leaves a session row behind. Missing or
+          // undecryptable secret material fails closed.
+          if (user.twoFactorEnabled) {
+            const suppliedCode = credentials?.twoFactorCode?.trim?.() ?? '';
+            if (!suppliedCode) {
+              throw new Error('TWO_FACTOR_REQUIRED');
+            }
+            if (
+              !(await checkRateLimit(`2fa:login:${user.id}`, { limit: 10, windowMs: 5 * 60_000 }))
+            ) {
+              throw new Error('RATE_LIMIT');
+            }
+            const payload = decryptTwoFactorPayload(user.twoFactorSecret);
+            if (!payload) {
+              console.error('[auth] 2FA enabled but secret payload is unreadable');
+              throw new Error('INVALID_TWO_FACTOR_CODE');
+            }
+            const secondFactor = verifySecondFactor(payload, suppliedCode);
+            if (!secondFactor.ok) {
+              throw new Error('INVALID_TWO_FACTOR_CODE');
+            }
+            if (secondFactor.usedRecoveryHash) {
+              // Recovery codes are single-use: drop the matched hash with an
+              // optimistic compare-and-swap so two concurrent logins cannot
+              // spend the same code.
+              const remaining = payload.recoveryCodeHashes.filter(
+                (hash) => hash !== secondFactor.usedRecoveryHash
+              );
+              const consumed = await db.user.updateMany({
+                where: { id: user.id, twoFactorSecret: user.twoFactorSecret },
+                data: {
+                  twoFactorSecret: encryptTwoFactorPayload({
+                    secret: payload.secret,
+                    recoveryCodeHashes: remaining,
+                  }),
+                },
+              });
+              if (consumed.count === 0) {
+                throw new Error('INVALID_TWO_FACTOR_CODE');
+              }
+            }
+          }
+
           await db.user.update({
             where: { id: user.id },
             data: { lastLoginAt: new Date(), rememberMe },
@@ -92,6 +142,26 @@ export const authOptions: NextAuthOptions = {
           // callback can enforce revocation (docs/BACKEND-AUDIT-2026-11.md F032).
           const clientInfo = getClientInfo(req as unknown as Request);
           const sessionId = await createUserSession(user.id, clientInfo, rememberMe);
+
+          // Close the enrollment race. `user` was read before the async
+          // password check; if 2FA was switched on meanwhile, /enable's session
+          // sweep may have run before this row was inserted. Re-read the flag
+          // after the insert: either the sweep already revoked this session, or
+          // this read observes the new flag (it blocks on the enable
+          // transaction's row lock) and revokes it here.
+          if (!user.twoFactorEnabled) {
+            const latest = await db.user.findUnique({
+              where: { id: user.id },
+              select: { twoFactorEnabled: true },
+            });
+            if (latest?.twoFactorEnabled) {
+              await db.userSession.updateMany({
+                where: { id: sessionId, revokedAt: null },
+                data: { revokedAt: new Date() },
+              });
+              throw new Error('TWO_FACTOR_REQUIRED');
+            }
+          }
 
           return {
             id: user.id,
@@ -107,7 +177,15 @@ export const authOptions: NextAuthOptions = {
         } catch (err) {
           // Re-throw sentinel errors so next-auth surfaces the code to the UI;
           // everything else becomes a generic "invalid credentials".
-          if (err instanceof Error && (err.message === 'RATE_LIMIT' || err.message === 'EMAIL_NOT_VERIFIED')) throw err;
+          if (
+            err instanceof Error &&
+            (err.message === 'RATE_LIMIT' ||
+              err.message === 'EMAIL_NOT_VERIFIED' ||
+              err.message === 'TWO_FACTOR_REQUIRED' ||
+              err.message === 'INVALID_TWO_FACTOR_CODE')
+          ) {
+            throw err;
+          }
           console.error('[auth] authorize failed:', String(err).slice(0, 100));
           return null;
         }
@@ -206,6 +284,14 @@ export const authOptions: NextAuthOptions = {
       if (existingUser) {
         if (existingUser.provider && existingUser.provider !== account?.provider) {
           return false;
+        }
+        // OAuth cannot satisfy a TOTP challenge, so a linked provider would be
+        // a way around 2FA. Accounts with 2FA enabled must use credentials.
+        // Returning an internal URL (instead of false → generic AccessDenied
+        // "verify your email" copy) tells the login page why it was blocked.
+        if (existingUser.twoFactorEnabled) {
+          console.warn('[auth] OAuth sign-in rejected: two-factor authentication is enabled.');
+          return '/login?error=TwoFactorRequired';
         }
         // Linking an unverified password account to OAuth must not leave the
         // password that a pre-registration attacker chose in place. Once the

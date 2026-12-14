@@ -195,7 +195,7 @@ Enums: `PostStatus` (DRAFT/PUBLISHED/ARCHIVED), `FeedbackType` (BUG/FEATURE/RATI
 
 There are 56 `route.ts` handlers. There is no `src/app/api` middleware; each handler enforces its own auth and validation. Session guards live in `src/lib/auth.ts`; admin checks in `src/lib/admin-auth.ts`.
 
-### 7.1 Auth (10)
+### 7.1 Auth (11)
 
 | Route | Methods | Auth and limits | Validation and caching |
 |---|---|---|---|
@@ -209,6 +209,7 @@ There are 56 `route.ts` handlers. There is no `src/app/api` middleware; each han
 | `/api/auth/sessions`, `/api/auth/sessions/[id]` | GET, DELETE; DELETE | Session required (401); ownership (403) | 30/min GET, 5/hour DELETE-all, 20/min single delete; id <=64; GET `NO_STORE` |
 | `/api/auth/user` | GET, PATCH, DELETE | Session required (401) | zod; preferences <=32KB; 20/min PATCH, 2/hour DELETE; GET `NO_STORE` |
 | `/api/auth/user/export` | GET | Session required (401) | JSON attachment of the account's own data (profile without secrets, bookmarks/collections, reading progress, last read, prayer logs, dhikr sessions/favorites/progress, reading plan, feedback); 3/hour/user; `no-store` |
+| `/api/auth/2fa`, `/api/auth/2fa/setup`, `/api/auth/2fa/enable`, `/api/auth/2fa/disable`, `/api/auth/2fa/recovery-codes` | GET; POST | Session required (401); password accounts only; per-user limits (setup 10/h, enable 10/5 min, disable 10/5 min, recovery 5/15 min) | TOTP RFC 6238 (SHA-1, 6 digits, 30 s, ±1 step) + 8 single-use recovery codes; secret + hashed recovery codes stored AES-256-GCM encrypted in `User.twoFactorSecret` (key derived from `NEXTAUTH_SECRET`); setup requires current password; enable/disable/recovery revoke other sessions; all responses `no-store` |
 
 ### 7.2 User data (8) — optional auth
 
@@ -319,7 +320,7 @@ These use `getSessionUserId()` and `resolveDataOwner()`: signed-in rows use `use
 
 ### 8.4 Account and admin
 
-- Account (`src/app/(app)/account`) is server-rendered with `force-dynamic` + `getServerSession`; the client seeds from `initialSession` and uses query-param tabs (`?tab=`) rendered as a plain `<nav>`, not Radix Tabs. **Profile** shows identity badges, stat cards, an editable name (email disabled) and Connected Accounts; save PATCHes `/api/auth/user` then calls `session.update({name})`. **Preferences** has light/dark/system buttons, a language select hardcoded to en/ru/ar, and notification toggles. **Security** has change-password (only when `hasPassword`), a `SessionManagerCard` that lists/revokes sessions, a JSON data-export card (`GET /api/auth/user/export`), and a delete-account danger zone (which also purges cached API responses and wipes local personal data via `clearLocalUserData`). Account strings use the next-intl `account` catalog.
+- Account (`src/app/(app)/account`) is server-rendered with `force-dynamic` + `getServerSession`; the client seeds from `initialSession` and uses query-param tabs (`?tab=`) rendered as a plain `<nav>`, not Radix Tabs. **Profile** shows identity badges, stat cards, an editable name (email disabled) and Connected Accounts; save PATCHes `/api/auth/user` then calls `session.update({name})`. **Preferences** has light/dark/system buttons, a language select hardcoded to en/ru/ar, and notification toggles. **Security** has change-password (only when `hasPassword`), a `SessionManagerCard` that lists/revokes sessions, a `TwoFactorCard` for TOTP enrollment/recovery codes/disable, a JSON data-export card (`GET /api/auth/user/export`), and a delete-account danger zone (which also purges cached API responses and wipes local personal data via `clearLocalUserData`). `hasPassword` treats `provider = null` (credentials accounts) and `undefined` as password accounts; OAuth accounts show the provider-managed security card instead. Account strings use the next-intl `account` catalog.
 - Admin (`src/app/[locale]/admin`) registers eight sections: `dashboard`, `media`, `books`, `dhikr`, `users`, `jobs`, `settings`, `preview`. `preview` has `component: null` and shows a placeholder with an Open Site button; the sidebar mirrors the registry with an active emerald highlight. All seven real views are code-split with `next/dynamic { ssr: false }`; `AdminPanel` creates one `QueryClient` per mount and animates section changes with `AnimatePresence`. `AdminSidebar` renders the desktop `<aside>` only; its mobile `Sheet` uses the same content inline, so there is no nested fixed overlay or duplicate navigation surface.
 - Admin auth state persists only as a boolean in `useAdminStore` (localStorage `noor-admin-auth`, version 1); login POSTs `/api/admin/auth`, which sets the HttpOnly `noor_admin_session` cookie, and logout POSTs `/api/admin/auth/logout`. No admin token is stored in JavaScript. On mount the panel probes `GET /api/admin/auth` to reconcile that flag with the cookie (8h TTL or `ADMIN_TOKEN_VERSION` rotation), and any 401 from an admin view also clears the state and returns to the login screen.
 

@@ -15,8 +15,10 @@ const SORTABLE = ['createdAt', 'updatedAt', 'email', 'name'] as const;
 const ORDERS = ['asc', 'desc'] as const;
 
 // Whitelist only admin-editable, non-auth fields (F001): passwordHash,
-// twoFactorSecret, provider, providerAccountId, lastLoginAt etc. are
-// deliberately NOT here — accepting them allowed account takeover.
+// twoFactorSecret, twoFactorEnabled, provider, providerAccountId, lastLoginAt
+// etc. are deliberately NOT here — accepting them allowed account takeover.
+// 2FA in particular must go through the user-owned /api/auth/2fa flow, which
+// keeps the enabled flag and the encrypted secret/recovery payload in sync.
 // `email` IS admin-editable (the UI edit dialog sends it); duplicates are
 // rejected with 409 below.
 const patchSchema = z
@@ -27,7 +29,6 @@ const patchSchema = z
     image: z.url().max(2000).nullable().optional(),
     emailVerified: z.union([z.string().datetime(), z.null()]).optional(),
     preferences: z.record(z.string(), z.unknown()).optional(),
-    twoFactorEnabled: z.boolean().optional(),
   })
   .strict();
 

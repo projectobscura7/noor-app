@@ -490,6 +490,9 @@ describe('PATCH /api/admin/users', () => {
   const invalidBodies: Array<[string, unknown]> = [
     ['a missing id', { name: 'X' }],
     ['an unknown field (passwordHash, strict schema)', { id: 'u1', passwordHash: 'hash' }],
+    // 2FA must go through /api/auth/2fa: flipping the flag from the admin
+    // whitelist would desync it from the encrypted secret/recovery payload.
+    ['twoFactorEnabled (auth-managed field, strict schema)', { id: 'u1', twoFactorEnabled: false }],
     ['an invalid emailVerified value', { id: 'u1', emailVerified: 'yesterday' }],
   ];
 

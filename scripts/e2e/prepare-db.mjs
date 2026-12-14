@@ -15,6 +15,9 @@ import { promisify } from 'node:util';
 const scryptAsync = promisify(scrypt);
 
 const EMAIL = process.env.E2E_USER_EMAIL || 'e2e@noor.test';
+// Dedicated account for the 2FA spec so an interrupted enrollment can never
+// lock the shared user out of the rest of the suite.
+const TWO_FACTOR_EMAIL = process.env.E2E_2FA_USER_EMAIL || 'e2e-2fa@noor.test';
 const PASSWORD = process.env.E2E_USER_PASSWORD || 'NoorE2E!2026';
 const NAME = process.env.E2E_USER_NAME || 'E2E User';
 
@@ -79,20 +82,43 @@ try {
       providerAccountId: null,
       image: null,
       preferences: null,
+      twoFactorEnabled: false,
+      twoFactorSecret: null,
     },
   });
+  const twoFactorUser = await db.user.upsert({
+    where: { email: TWO_FACTOR_EMAIL },
+    create: {
+      email: TWO_FACTOR_EMAIL,
+      name: 'E2E Two-Factor User',
+      passwordHash,
+      emailVerified: new Date(),
+    },
+    update: {
+      name: 'E2E Two-Factor User',
+      passwordHash,
+      emailVerified: new Date(),
+      provider: null,
+      providerAccountId: null,
+      image: null,
+      preferences: null,
+      twoFactorEnabled: false,
+      twoFactorSecret: null,
+    },
+  });
+  const userIds = [user.id, twoFactorUser.id];
 
   // Reset per-user state so bookmark/sync assertions start clean. Never delete
   // the User row itself: scheduled scripts and the session JWT stay stable.
   await db.$transaction([
-    db.bookmark.deleteMany({ where: { userId: user.id } }),
-    db.bookmarkCollection.deleteMany({ where: { userId: user.id } }),
-    db.readingProgress.deleteMany({ where: { userId: user.id } }),
-    db.lastRead.deleteMany({ where: { userId: user.id } }),
-    db.prayerLog.deleteMany({ where: { userId: user.id } }),
-    db.dhikrSession.deleteMany({ where: { userId: user.id } }),
-    db.dhikrFavorite.deleteMany({ where: { userId: user.id } }),
-    db.dhikrProgress.deleteMany({ where: { userId: user.id } }),
+    db.bookmark.deleteMany({ where: { userId: { in: userIds } } }),
+    db.bookmarkCollection.deleteMany({ where: { userId: { in: userIds } } }),
+    db.readingProgress.deleteMany({ where: { userId: { in: userIds } } }),
+    db.lastRead.deleteMany({ where: { userId: { in: userIds } } }),
+    db.prayerLog.deleteMany({ where: { userId: { in: userIds } } }),
+    db.dhikrSession.deleteMany({ where: { userId: { in: userIds } } }),
+    db.dhikrFavorite.deleteMany({ where: { userId: { in: userIds } } }),
+    db.dhikrProgress.deleteMany({ where: { userId: { in: userIds } } }),
     // Dhikr is admin-managed now; clear admin-created rows and install the two
     // fixtures the public/admin specs edit (one audio/ar, one text/en, so the
     // type and language filters are observable). This is E2E-only data.
@@ -170,12 +196,12 @@ try {
         },
       });
     }),
-    db.userSession.deleteMany({ where: { userId: user.id } }),
-    db.emailVerificationToken.deleteMany({ where: { userId: user.id } }),
-    db.passwordResetToken.deleteMany({ where: { userId: user.id } }),
+    db.userSession.deleteMany({ where: { userId: { in: userIds } } }),
+    db.emailVerificationToken.deleteMany({ where: { userId: { in: userIds } } }),
+    db.passwordResetToken.deleteMany({ where: { userId: { in: userIds } } }),
   ]);
 
-  console.log(`[e2e-seed] ready: ${EMAIL} (verified, password reset)`);
+  console.log(`[e2e-seed] ready: ${EMAIL}, ${TWO_FACTOR_EMAIL} (verified, password reset)`);
 } finally {
   await db.$disconnect();
 }
