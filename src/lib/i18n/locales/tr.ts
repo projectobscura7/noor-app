@@ -857,6 +857,7 @@ const tr: TranslationDict = {
     audioErrFormatUnsupported: 'Ses formatı desteklenmiyor',
     audioErrTapPlay: 'Başlamak için oynat\'a dokunun',
     audioErrTapRetry: 'Oynatılamadı — tekrar deneyin',
+    hiddenWordReveal: 'Gizli kelime — göstermek için tıklayın',
     displaySection: 'Görünüm',
     typographySection: 'Tipografi',
     featuresSection: 'Özellikler',

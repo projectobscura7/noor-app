@@ -855,6 +855,7 @@ const ru: TranslationDict = {
     audioErrFormatUnsupported: 'Формат аудио не поддерживается',
     audioErrTapPlay: 'Нажмите «Воспроизвести», чтобы начать',
     audioErrTapRetry: 'Не удалось воспроизвести — нажмите «Повторить»',
+    hiddenWordReveal: 'Скрытое слово — нажмите, чтобы открыть',
     displaySection: 'Отображение',
     typographySection: 'Типографика',
     featuresSection: 'Функции',

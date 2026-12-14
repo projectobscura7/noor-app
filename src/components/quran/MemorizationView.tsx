@@ -715,7 +715,7 @@ export default function MemorizationView() {
                         whileTap={{ scale: 0.9 }}
                         initial={{ opacity: 0.8 }}
                         animate={{ opacity: 1 }}
-                        aria-label="Hidden word - click to reveal"
+                        aria-label={t('quran.hiddenWordReveal')}
                       >
                         ●●●
                       </motion.button>

@@ -856,6 +856,7 @@ const ka: TranslationDict = {
     audioErrFormatUnsupported: 'აუდიო ფორმატი მხარდაჭერილი არ არის',
     audioErrTapPlay: 'დასაწყებად შეეხეთ დაკვრას',
     audioErrTapRetry: 'დაკვრა ვერ მოხერხდა — შეეხეთ ხელახალი ცდისთვის',
+    hiddenWordReveal: 'დამალული სიტყვა — გასახსნელად დააწკაპუნეთ',
     displaySection: 'ჩვენება',
     typographySection: 'ტიპოგრაფია',
     featuresSection: 'ფუნქციები',
