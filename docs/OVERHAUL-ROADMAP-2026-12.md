@@ -1440,6 +1440,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - 49 new keys across en/az/tr/ka/ru (13 `location.*`, 5 `settings.*`, 30 in a new `reader.*` section, 1 `quran.*` addition; reuse of `common.*`, `prayer.names.*` and existing `quran.*` keys).
 - **Verification:** Turkish-locale E2E check extended (calendar tiles show "İkindi"); 1368 unit tests (119 files); lint/typecheck 0; webpack build `8dgP7mNscfUlV4Ki0-9bp` (CI validates the Turbopack build); bundle 4551 KiB / 4688 KiB; Playwright 81/81.
 
+### 2026-12-14 — Smarter Quran search: normalization, typo tolerance and highlighting
+
+- Added `src/lib/quran-search.ts`: Arabic normalization (harakat/tatweel, alef/ya/ta-marbuta/hamza-seat unification, article stripping), Latin transliteration normalization (accents, hyphens/apostrophes, ee/oo/aa folding, sun/moon-letter article stripping), bounded Levenshtein typo tolerance, numeric and Arabic-Indic digit matching, ranked scoring (number → exact → prefix → substring → fuzzy), and a normalized highlighter that maps matches back to the original diacritized text without interpreting the query as a regex.
+- SearchView, CommandPalette and SurahList now share `searchSurahs`: "yaseen", "fatiha", "rahman", "الفاتحه" and "الْفَاتِحَة" all find their surah. Verse results highlight Arabic text typed without harakat and offer matching surah shortcuts above the results; the clear button gained an aria-label.
+- 19 new unit tests (`quran-search.test.ts`) and a new `quran-search.spec.ts` E2E spec (surah matching + normalized highlighting).
+- **Verification:** 1387 unit tests (120 files); lint/typecheck 0; webpack build `CpoNbGrRK6DrZYSMHLGnt` (CI validates the Turbopack build); bundle 4555 KiB / 4688 KiB; Playwright 83/83.
+
 ---
 
 ## 11. Metrics and review cadence

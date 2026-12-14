@@ -10,7 +10,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useQuranStore } from '@/stores/useQuranStore';
-import { getSurahByNumber, surahs } from '@/data/surahs';
+import { getSurahByNumber } from '@/data/surahs';
+import { searchSurahs, splitHighlight } from '@/lib/quran-search';
 
 interface SurahNameMatch {
   surahNumber: number;
@@ -46,14 +47,8 @@ export default function SearchView() {
 
   // Surah name matches — always available, no API needed
   const surahMatches = useMemo<SurahNameMatch[]>(() => {
-    if (debouncedQuery.length < 2) return [];
-    const q = debouncedQuery.toLowerCase();
-    return surahs.filter(s =>
-      s.englishName.toLowerCase().includes(q) ||
-      s.englishNameTranslation.toLowerCase().includes(q) ||
-      s.name.includes(debouncedQuery) ||
-      s.number.toString() === q
-).map(s => ({
+    if (debouncedQuery.trim().length < 2) return [];
+    return searchSurahs(debouncedQuery).map(s => ({
         surahNumber: s.number,
         englishName: s.englishName,
         englishNameTranslation: s.englishNameTranslation,
@@ -96,21 +91,17 @@ export default function SearchView() {
     }
   }, [setCurrentSurah, setCurrentView, setSidebarOpen, setPendingScrollAyah]);
 
+  // Highlight through the shared normalizer: Arabic without harakat (or with
+  // ه for ة) and English across hyphens/accents still mark the matched text.
   const highlightText = (text: string, q: string) => {
     if (!q.trim()) return text;
-    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`(${escaped})`, 'gi');
-    const parts = text.split(regex);
-    // `split` with a capturing group alternates: even = plain, odd = match.
-    // Testing a global regex here would advance lastIndex and skip every
-    // other occurrence.
-    return parts.map((part, i) =>
-      i % 2 === 1 ? (
+    return splitHighlight(text, q).map((segment, i) =>
+      segment.match ? (
         <mark key={i} className="bg-emerald-200 dark:bg-emerald-800/50 text-inherit rounded px-0.5">
-          {part}
+          {segment.text}
         </mark>
       ) : (
-        part
+        segment.text
       )
     );
   };
@@ -152,6 +143,7 @@ export default function SearchView() {
                 size="icon"
                 className="absolute end-1 top-1/2 -translate-y-1/2 h-8 w-8 text-white/70 hover:text-white hover:bg-white/10"
                 onClick={() => setQuery('')}
+                aria-label={t('quran.clear')}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -241,6 +233,31 @@ export default function SearchView() {
               <p className="text-xs text-muted-foreground mb-4">
                 {count > 50 ? '50+' : count} {t('quran.resultsFound')}
               </p>
+              {surahMatches.length > 0 && (
+                <div className="mb-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                    {t('quran.surahs')}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {surahMatches.map((s) => (
+                      <button
+                        key={s.surahNumber}
+                        type="button"
+                        onClick={() => handleResultClick(s.surahNumber)}
+                        className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-1.5 text-xs hover:border-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors"
+                      >
+                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                          {s.surahNumber}
+                        </span>
+                        <span className="font-medium text-foreground">
+                          {highlightText(s.englishName, debouncedQuery)}
+                        </span>
+                        <span className="font-arabic text-muted-foreground" dir="rtl">{s.arabicName}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="space-y-2">
                 {matches.map((match: { number: number; numberInSurah: number; text: string; surah: { number: number; englishName: string; name: string } }) => {
                   const surahInfo = getSurahByNumber(match.surah?.number || match.number);

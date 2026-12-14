@@ -16,6 +16,7 @@ import { getTodayOccasion } from '@/lib/verse-of-the-day';
 import { useVerseOfTheDay } from '@/hooks/use-verse-of-the-day';
 import { prefetchSurahData, resolveTranslationIds } from '@/hooks/use-surah-data';
 import { useT, useLocale } from '@/lib/i18n';
+import { searchSurahs } from '@/lib/quran-search';
 
 const FILTER_TAB_DATA = [
   { value: 'all' as const, key: 'all' as const, count: surahs.length, icon: '📜' },
@@ -47,18 +48,10 @@ export default function SurahList() {
   const todayOccasion = getTodayOccasion();
 
   const filtered = useMemo(() => {
-    let result = surahs;
-    if (filter !== 'all') result = result.filter(s => s.revelationType === filter);
     if (search.trim()) {
-      const q = search.toLowerCase();
-      result = result.filter(s =>
-        s.englishName.toLowerCase().includes(q) ||
-        s.englishNameTranslation.toLowerCase().includes(q) ||
-        s.name.includes(search) ||
-        s.number.toString() === q
-      );
+      return searchSurahs(search).filter(s => filter === 'all' || s.revelationType === filter);
     }
-    return result;
+    return filter === 'all' ? surahs : surahs.filter(s => s.revelationType === filter);
   }, [search, filter]);
 
   const handleSurahClick = useCallback((num: number) => {
