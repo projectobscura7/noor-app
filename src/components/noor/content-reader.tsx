@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { type Ebook } from '@/lib/ebook-types';
 import { cn } from '@/lib/utils';
+import { useT } from '@/lib/i18n';
 
 type Theme = 'light' | 'dark' | 'sepia';
 type FontSize = 'sm' | 'md' | 'lg' | 'xl';
@@ -16,10 +17,10 @@ interface ContentReaderProps {
   onClose: () => void;
 }
 
-const THEME_CONFIG: Record<Theme, { bg: string; text: string; toolbar: string; border: string; icon: React.ComponentType<{ className?: string }>; label: string }> = {
-  light: { bg: 'bg-stone-50', text: 'text-stone-900', toolbar: 'bg-white/95 border-stone-200', border: 'border-stone-200', icon: Sun, label: 'Light' },
-  dark: { bg: 'bg-zinc-950', text: 'text-zinc-100', toolbar: 'bg-zinc-900/95 border-zinc-800', border: 'border-zinc-800', icon: Moon, label: 'Dark' },
-  sepia: { bg: 'bg-[#f4ecd8]', text: 'text-[#5b4636]', toolbar: 'bg-[#ede0c8]/95 border-[#d4c4a0]', border: 'border-[#d4c4a0]', icon: BookOpen, label: 'Sepia' },
+const THEME_CONFIG: Record<Theme, { bg: string; text: string; toolbar: string; border: string; icon: React.ComponentType<{ className?: string }>; labelKey: string }> = {
+  light: { bg: 'bg-stone-50', text: 'text-stone-900', toolbar: 'bg-white/95 border-stone-200', border: 'border-stone-200', icon: Sun, labelKey: 'reader.light' },
+  dark: { bg: 'bg-zinc-950', text: 'text-zinc-100', toolbar: 'bg-zinc-900/95 border-zinc-800', border: 'border-zinc-800', icon: Moon, labelKey: 'reader.dark' },
+  sepia: { bg: 'bg-[#f4ecd8]', text: 'text-[#5b4636]', toolbar: 'bg-[#ede0c8]/95 border-[#d4c4a0]', border: 'border-[#d4c4a0]', icon: BookOpen, labelKey: 'reader.sepia' },
 };
 
 const FONT_SIZES: Record<FontSize, { label: string; html: string }> = {
@@ -50,6 +51,7 @@ const READER_CSS = `
       `;
 
 export function ContentReader({ ebook, onClose }: ContentReaderProps) {
+  const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useState<Theme>('light');
@@ -102,11 +104,11 @@ export function ContentReader({ ebook, onClose }: ContentReaderProps) {
       <motion.div key="reader-root" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={cn('fixed inset-0 z-[200] flex flex-col', themeConfig.bg, themeConfig.text)}>
         <div className={cn('flex items-center justify-between px-4 h-14 border-b shrink-0 backdrop-blur-xl', themeConfig.toolbar, themeConfig.border)}>
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <Button variant="ghost" size="sm" onClick={onClose} className={cn('gap-1 shrink-0', themeConfig.text)}><X className="w-4 h-4" /><span className="hidden sm:inline">Close</span></Button>
-            <div className="min-w-0 flex-1 px-2"><p className="text-sm font-semibold truncate">{ebook.title}</p><p className="text-[10px] opacity-70 truncate">by {ebook.author}</p></div>
+            <Button variant="ghost" size="sm" onClick={onClose} className={cn('gap-1 shrink-0', themeConfig.text)}><X className="w-4 h-4" /><span className="hidden sm:inline">{t('common.close')}</span></Button>
+            <div className="min-w-0 flex-1 px-2"><p className="text-sm font-semibold truncate">{ebook.title}</p><p className="text-[10px] opacity-70 truncate">{t('reader.byAuthor', { author: ebook.author })}</p></div>
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            {headings.length > 0 && <Button variant="ghost" size="sm" className={cn('h-8 w-8 p-0', themeConfig.text)} onClick={() => setShowToc(v => !v)} title="Table of Contents"><List className="w-4 h-4" /></Button>}
+            {headings.length > 0 && <Button variant="ghost" size="sm" className={cn('h-8 w-8 p-0', themeConfig.text)} onClick={() => setShowToc(v => !v)} title={t('reader.toc')}><List className="w-4 h-4" /></Button>}
             <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-black/5 dark:bg-white/5">
               {(['sm', 'md', 'lg', 'xl'] as FontSize[]).map(fs => (
                 <button key={fs} onClick={() => setFontSize(fs)} className={cn('px-2 py-1 rounded-md text-xs font-medium transition-all', fontSize === fs ? 'bg-primary text-primary-foreground shadow-sm' : cn('opacity-60 hover:opacity-100', themeConfig.text))}>{FONT_SIZES[fs].label}</button>
@@ -114,10 +116,10 @@ export function ContentReader({ ebook, onClose }: ContentReaderProps) {
             </div>
             <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-black/5 dark:bg-white/5">
               {(Object.keys(THEME_CONFIG) as Theme[]).map((th) => { const cfg = THEME_CONFIG[th]; const Icon = cfg.icon; return (
-                <button key={th} onClick={() => setTheme(th)} className={cn('p-1.5 rounded-md transition-all', theme === th ? 'bg-primary text-primary-foreground shadow-sm' : cn('opacity-60 hover:opacity-100', themeConfig.text))} title={`${cfg.label} mode`}><Icon className="w-3.5 h-3.5" /></button>
+                <button key={th} onClick={() => setTheme(th)} className={cn('p-1.5 rounded-md transition-all', theme === th ? 'bg-primary text-primary-foreground shadow-sm' : cn('opacity-60 hover:opacity-100', themeConfig.text))} title={t('reader.modeTitle', { mode: t(cfg.labelKey) })}><Icon className="w-3.5 h-3.5" /></button>
               ); })}
             </div>
-            <Button variant="ghost" size="sm" className={cn('h-8 w-8 p-0 hidden sm:flex', themeConfig.text)} onClick={toggleFullscreen} title="Fullscreen (F)">{isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}</Button>
+            <Button variant="ghost" size="sm" className={cn('h-8 w-8 p-0 hidden sm:flex', themeConfig.text)} onClick={toggleFullscreen} title={t('reader.fullscreen')}>{isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}</Button>
           </div>
         </div>
         <div className={cn('h-1 shrink-0', themeConfig.border, 'border-b')}><div className="h-full bg-primary transition-[width] duration-150" style={{ width: `${scrollProgress}%` }} /></div>
@@ -126,7 +128,7 @@ export function ContentReader({ ebook, onClose }: ContentReaderProps) {
             {showToc && headings.length > 0 && (
               <motion.div initial={{ width: 0, opacity: 0 }} animate={{ width: 240, opacity: 1 }} exit={{ width: 0, opacity: 0 }} className={cn('border-e overflow-y-auto custom-scrollbar shrink-0', themeConfig.border, theme === 'dark' ? 'bg-zinc-950/50' : theme === 'sepia' ? 'bg-[#e8dcc0]' : 'bg-white/50')}>
                 <div className="p-3">
-                  <div className="text-[10px] font-semibold opacity-60 mb-2 uppercase tracking-wide">Contents</div>
+                  <div className="text-[10px] font-semibold opacity-60 mb-2 uppercase tracking-wide">{t('reader.contents')}</div>
                   {headings.map((h) => (
                     <button key={h.id} onClick={() => scrollToHeading(h.id)} className={cn('w-full text-start py-1.5 px-2 rounded-md text-xs transition-colors hover:bg-black/5 dark:hover:bg-white/5', h.level === 1 && 'font-bold', h.level === 2 && 'font-semibold ps-4', h.level === 3 && 'ps-6', h.level === 4 && 'ps-8 opacity-70')}>{h.text}</button>
                   ))}
@@ -139,11 +141,11 @@ export function ContentReader({ ebook, onClose }: ContentReaderProps) {
               <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-10 text-center">
                 <div className={cn('inline-block w-20 h-28 rounded-xl bg-gradient-to-br shadow-xl mb-6 flex items-center justify-center', ebook.coverGradient || 'from-emerald-600 to-teal-700')}><BookOpen className="w-8 h-8 text-white/80" /></div>
                 <h1 className="text-3xl sm:text-4xl font-bold mb-2">{ebook.title}</h1>
-                <p className="text-lg opacity-70">by {ebook.author}</p>
-                <div className="flex justify-center gap-2 mt-4"><Badge variant="secondary">{ebook.category}</Badge><Badge variant="secondary">{ebook.language}</Badge>{ebook.pages > 0 && <Badge variant="secondary">{ebook.pages} pages</Badge>}</div>
+                <p className="text-lg opacity-70">{t('reader.byAuthor', { author: ebook.author })}</p>
+                <div className="flex justify-center gap-2 mt-4"><Badge variant="secondary">{ebook.category}</Badge><Badge variant="secondary">{ebook.language}</Badge>{ebook.pages > 0 && <Badge variant="secondary">{t('reader.pagesCount', { count: ebook.pages })}</Badge>}</div>
               </motion.div>
-              <div ref={contentRef} className="reader-content" style={{ fontSize: fontConfig.html, lineHeight: 1.8 }} dangerouslySetInnerHTML={{ __html: ebook.content || '<p>No content available.</p>' }} />
-              <div className={cn('mt-16 pt-8 border-t text-center opacity-60', themeConfig.border)}><p className="text-sm">End of <strong>{ebook.title}</strong></p><p className="text-xs mt-1">Read in {THEME_CONFIG[theme].label} mode</p></div>
+              <div ref={contentRef} className="reader-content" style={{ fontSize: fontConfig.html, lineHeight: 1.8 }} dangerouslySetInnerHTML={{ __html: ebook.content || `<p>${t('reader.noContent')}</p>` }} />
+              <div className={cn('mt-16 pt-8 border-t text-center opacity-60', themeConfig.border)}><p className="text-sm">{t('reader.endOf', { title: ebook.title })}</p><p className="text-xs mt-1">{t('reader.readInMode', { mode: t(THEME_CONFIG[theme].labelKey) })}</p></div>
             </div>
           </div>
         </div>

@@ -19,16 +19,21 @@ const MapView = dynamic<import('./map-view').MapViewProps>(
   () => import('./map-view').then(mod => ({ default: mod.MapView })),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex items-center justify-center bg-muted/30 rounded-xl" style={{ height: 280 }}>
-        <div className="flex flex-col items-center gap-2">
-          <div className="w-7 h-7 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-          <span className="text-xs text-muted-foreground">Loading map...</span>
-        </div>
-      </div>
-    ),
+    loading: () => <MapLoadingFallback />,
   }
 );
+
+function MapLoadingFallback() {
+  const t = useT();
+  return (
+    <div className="flex items-center justify-center bg-muted/30 rounded-xl" style={{ height: 280 }}>
+      <div className="flex flex-col items-center gap-2">
+        <div className="w-7 h-7 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        <span className="text-xs text-muted-foreground">{t('location.loadingMap')}</span>
+      </div>
+    </div>
+  );
+}
 
 // ─── Types ────────────────────────────────────────────────────────
 
@@ -169,7 +174,7 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
               onFocus={() => searchResults.length > 0 && setShowResults(true)}
-              placeholder="Search city, village, or place..."
+              placeholder={t('location.searchPlaceholder')}
               className="ps-9 pe-9 h-10 text-sm"
             />
             {isSearching && (
@@ -218,7 +223,7 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
             {isReverseGeocoding ? (
               <div className="flex items-center gap-1.5">
                 <Loader2 className="w-3 h-3 text-primary animate-spin" />
-                <span className="text-[11px] text-muted-foreground">Finding location...</span>
+                <span className="text-[11px] text-muted-foreground">{t('location.findingLocation')}</span>
               </div>
             ) : (
               <div className="flex items-center gap-1.5">
@@ -232,17 +237,17 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
           <button
             onClick={() => setIsSatellite(v => !v)}
             className="absolute top-3 right-3 z-[1000] bg-background/90 backdrop-blur-sm rounded-lg px-2.5 py-1.5 shadow-sm border border-border/50 flex items-center gap-1.5 hover:bg-background transition-colors"
-            title={isSatellite ? 'Switch to map view' : 'Switch to satellite view'}
+            title={isSatellite ? t('location.switchToMap') : t('location.switchToSatellite')}
           >
             {isSatellite ? (
               <>
                 <Map className="w-3.5 h-3.5 text-primary" />
-                <span className="text-[11px] font-medium">Map</span>
+                <span className="text-[11px] font-medium">{t('location.map')}</span>
               </>
             ) : (
               <>
                 <Satellite className="w-3.5 h-3.5 text-primary" />
-                <span className="text-[11px] font-medium">Satellite</span>
+                <span className="text-[11px] font-medium">{t('location.satellite')}</span>
               </>
             )}
           </button>
@@ -256,18 +261,18 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
 
           {/* Click hint — bottom left */}
           <div className="absolute bottom-3 left-3 z-[1000] bg-background/90 backdrop-blur-sm rounded-lg px-2 py-1 shadow-sm border border-border/50">
-            <span className="text-[10px] text-muted-foreground">Tap map to pick location</span>
+            <span className="text-[10px] text-muted-foreground">{t('location.tapToPick')}</span>
           </div>
         </div>
       ) : (
         <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 space-y-3">
           <div className="flex items-center gap-2">
             <MapPin className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <span className="text-sm font-medium">Manual coordinates (offline)</span>
+            <span className="text-sm font-medium">{t('location.manualCoordinates')}</span>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-[10px] text-muted-foreground">Latitude</label>
+              <label className="text-[10px] text-muted-foreground">{t('location.latitude')}</label>
               <Input
                 type="number"
                 step="0.0001"
@@ -282,7 +287,7 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
               />
             </div>
             <div>
-              <label className="text-[10px] text-muted-foreground">Longitude</label>
+              <label className="text-[10px] text-muted-foreground">{t('location.longitude')}</label>
               <Input
                 type="number"
                 step="0.0001"
@@ -297,7 +302,7 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
               />
             </div>
           </div>
-          <p className="text-[10px] text-muted-foreground">Enter coordinates manually or use GPS below</p>
+          <p className="text-[10px] text-muted-foreground">{t('location.manualHint')}</p>
         </div>
       )}
 
@@ -328,7 +333,7 @@ export function LocationPicker({ latitude, longitude, locationName, onLocationSe
         </Button>
         <Button size="sm" onClick={handleConfirm} className="flex-1 text-xs">
           <Check className="w-3.5 h-3.5 mr-1.5" />
-          Use This Location
+          {t('location.useThisLocation')}
         </Button>
       </div>
       {gpsError && (
