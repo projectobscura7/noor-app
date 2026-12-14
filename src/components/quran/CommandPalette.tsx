@@ -11,6 +11,7 @@ import {
 import { useQuranStore } from '@/stores/useQuranStore';
 import { surahs } from '@/data/surahs';
 import { useT } from '@/lib/i18n';
+import { searchSurahs } from '@/lib/quran-search';
 
 export default function CommandPalette() {
   const t = useT();
@@ -23,14 +24,7 @@ export default function CommandPalette() {
 
   const filteredSurahs = useMemo(() => {
     if (!query.trim()) return surahs;
-    const q = query.toLowerCase().trim();
-    return surahs.filter(
-      (s) =>
-        s.englishName.toLowerCase().includes(q) ||
-        s.englishNameTranslation.toLowerCase().includes(q) ||
-        s.name.includes(query) ||
-        s.number.toString() === q
-    );
+    return searchSurahs(query);
   }, [query]);
 
   // Reset selected index when query changes
