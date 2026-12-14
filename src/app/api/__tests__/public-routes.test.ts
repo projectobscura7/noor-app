@@ -91,7 +91,7 @@ beforeEach(() => {
 
 describe('health + disabled routes', () => {
   it('GET /api/health reports database + cache state', async () => {
-    const res = await healthGet();
+    const res = await healthGet(req('/api/health'));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.ok).toBe(true);

@@ -12,11 +12,13 @@
  * reported separately because a missing blob token breaks admin uploads but
  * does not make the app unable to serve, and a rollback cannot repair it.
  */
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { db, isDbAvailable } from '@/lib/db';
 import { kvHealth } from '@/lib/kv';
 import { rateLimitBackend } from '@/lib/rate-limit';
 import { storageInfo } from '@/lib/storage';
+import { getUpstreamHealth } from '@/lib/health-checks';
+import { appCommit } from '@/lib/app-release';
 
 export const dynamic = 'force-dynamic';
 // D6: health probes must return fast; 10s is plenty
@@ -24,7 +26,7 @@ export const maxDuration = 10;
 
 const STARTED_AT = Date.now();
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   // Database: reachable + round-trip latency
   let database: { ok: boolean; latencyMs: number | null } = { ok: false, latencyMs: null };
   if (await isDbAvailable()) {
@@ -47,23 +49,35 @@ export async function GET() {
 
   const healthy = database.ok;
 
-  return NextResponse.json(
-    {
-      ok: healthy,
-      database,
-      cache: {
-        shared: cache.enabled,
-        ok: cache.enabled ? cache.ok : null,
-        latencyMs: cache.latencyMs,
-      },
-      rateLimit: rateLimitBackend(),
-      storage,
-      uptimeSec: Math.round((Date.now() - STARTED_AT) / 1000),
-      commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
+  // Deep mode (?deep=1) also probes third-party upstreams (cached 60s in-process).
+  // Default probes stay fast and only check local dependencies.
+  const deepParam = request ? new URL(request.url).searchParams.get('deep') : null;
+  const deep = deepParam === '1' || deepParam === 'true';
+
+  const body: Record<string, unknown> = {
+    ok: healthy,
+    database,
+    cache: {
+      shared: cache.enabled,
+      ok: cache.enabled ? cache.ok : null,
+      latencyMs: cache.latencyMs,
     },
-    {
-      status: healthy ? 200 : 503,
-      headers: { 'Cache-Control': 'no-store' },
-    }
-  );
+    rateLimit: rateLimitBackend(),
+    storage,
+    uptimeSec: Math.round((Date.now() - STARTED_AT) / 1000),
+    commit: appCommit()?.slice(0, 7) ?? null,
+  };
+
+  let status = healthy ? 200 : 503;
+  if (deep) {
+    const upstreams = await getUpstreamHealth();
+    body.upstreams = upstreams;
+    body.ready = healthy && upstreams.ok;
+    if (!upstreams.ok) status = 503;
+  }
+
+  return NextResponse.json(body, {
+    status,
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }

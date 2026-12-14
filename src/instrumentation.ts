@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/nextjs';
 import { assertValidEnv } from '@/lib/env';
 import { sampleRate } from '@/lib/sentry-rate';
+import { appEnvironment, appRelease } from '@/lib/app-release';
 
 /**
  * Server-side Sentry init (Next.js `instrumentation.ts` convention).
@@ -25,12 +26,16 @@ export async function register(): Promise<void> {
     assertValidEnv();
     Sentry.init({
       dsn: process.env.SENTRY_DSN,
+      release: appRelease(),
+      environment: appEnvironment(),
       tracesSampleRate: sampleRate(process.env.SENTRY_TRACES_SAMPLE_RATE, 0.1),
     });
   }
   if (process.env.NEXT_RUNTIME === 'edge') {
     Sentry.init({
       dsn: process.env.SENTRY_DSN,
+      release: appRelease(),
+      environment: appEnvironment(),
       tracesSampleRate: sampleRate(process.env.SENTRY_TRACES_SAMPLE_RATE, 0.1),
     });
   }

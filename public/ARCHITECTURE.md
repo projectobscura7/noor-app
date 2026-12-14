@@ -288,7 +288,7 @@ These use `getSessionUserId()` and `resolveDataOwner()`: signed-in rows use `use
 
 | Route | Methods | Behavior |
 |---|---|---|
-| `/api/health` | GET | DB latency, Redis/KV health, rate-limit backend, upload-storage driver readiness, uptime; 200 or 503; `no-store`; `force-dynamic`; `maxDuration` 10 |
+| `/api/health` | GET | DB latency, Redis/KV health, rate-limit backend, upload-storage driver readiness, uptime, commit; optional `deep=1\|true` adds cached (60 s) upstream probes (`quran-api`, `quran-com`, `prayer-api`, `audio-cdn`, `audio-verses`) and a `ready` flag; `ok` tracks the database only, deep mode returns 503 when the DB or any upstream is down; `no-store`; `force-dynamic`; `maxDuration` 10 |
 | `/api/setup-script` | GET | Permanently disabled: hardcoded 404 (source-disclosure endpoint removed); `maxDuration` 10 |
 | `/api/download-zip` | GET | Streams `public/noor-app.zip`; RFC 7233 Range incl. suffix `bytes=-N`, 416; distinguishes 404/500/503; `no-cache`; `maxDuration` 60 |
 

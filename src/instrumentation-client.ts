@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/nextjs';
 import { sampleRate } from '@/lib/sentry-rate';
+import { appEnvironment, appRelease } from '@/lib/app-release';
 
 /**
  * Client-side Sentry init (Next.js `instrumentation-client.ts` convention).
@@ -13,6 +14,8 @@ import { sampleRate } from '@/lib/sentry-rate';
 // by default; error replays stay at 100% so failures remain fully observable.
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
+  release: appRelease(),
+  environment: appEnvironment(),
   tracesSampleRate: sampleRate(process.env.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE, 0.1),
   replaysOnErrorSampleRate: 1.0,
   replaysSessionSampleRate: sampleRate(

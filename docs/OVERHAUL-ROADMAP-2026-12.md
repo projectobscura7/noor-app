@@ -1489,6 +1489,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - 4 route tests (`admin-analytics-summary.test.ts`) and a new `e2e/admin-dashboard.spec.ts` (totals visible without providers, feedback shortcut works).
 - **Verification:** 1411 unit tests (124 files); lint/typecheck 0; webpack build `BTr9-ikLKdW06wmkbBxkO` (CI validates the Turbopack build); bundle 4589 KiB / 4688 KiB; Playwright 92/92.
 
+### 2026-12-14 — Deep health probes and Sentry release tagging
+
+- `GET /api/health?deep=1` (or `deep=true`) now probes the third-party upstreams the app proxies — alquran.cloud, quran.com, aladhan prayer methods, cdn.islamic.network and verses.quran.com audio (one-byte Range requests, 2.5s timeout, body cancelled after headers). Results are cached in-process for 60s so monitors cannot turn probes into upstream load. Deep responses add `upstreams { ok, cached, checkedAt, results }` and `ready`; status is 503 when the DB or any upstream is down, while `ok` still tracks the database only. The default probe is unchanged and fast.
+- Added `src/lib/app-release.ts` (`appCommit`, `appRelease` → `noor@<12 chars>`, `appEnvironment` from `NEXT_PUBLIC_SENTRY_ENVIRONMENT` / `VERCEL_ENV` / `NODE_ENV`) and wired `release` + `environment` into the node, edge and client Sentry initialisation; `/api/health` `commit` now also resolves via `appCommit()`.
+- Updated `public/ARCHITECTURE.md` (health row), `docs/DEPLOY-HOSTINGER.md` (deep probe example) and `.env.example` (`NEXT_PUBLIC_APP_RELEASE`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`).
+- **Verification:** live dev probe returned all five upstreams ok with `ready: true` (default health unchanged); 16 new tests (probe handling/cache, release/env resolution, deep-mode route); 1427 unit tests (127 files); lint/typecheck 0; webpack build `l5c3y02OtvrCmk-0DAyyN` (CI validates the Turbopack build); bundle 4589 KiB / 4688 KiB; Playwright 92/92.
+
 ---
 
 ## 11. Metrics and review cadence
