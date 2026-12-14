@@ -1424,6 +1424,11 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - 42 new `quran.*` keys across en/az/tr/ka/ru; existing `a11y.*`, `common.close`, `quran.inProgress`/`complete`/`notStarted`, bookmark toast and translation keys reused where they already existed.
 - **Verification:** Russian E2E check extended (floating settings panel opens with "Отображение"/"Действия" and closes on Escape); 1368 unit tests (119 files); lint/typecheck 0; webpack build `I_dE8x5dFCWGA9f8wdeGr` (CI validates the Turbopack build); bundle 4539 KiB / 4688 KiB; Playwright 81/81.
 
+### 2026-12-14 — Localize the memorization hidden-word label
+
+- The last English literal in the Quran components — the hidden-word button's accessible label in the memorization practice screen — now resolves from the catalog (`quran.hiddenWordReveal`, five languages).
+- **Verification:** 1368 unit tests (119 files); lint/typecheck 0; webpack build `w2SgVM-CNvLwdHdDerAnF` (CI validates the Turbopack build); bundle 4540 KiB / 4688 KiB; Playwright 81/81.
+
 ---
 
 ## 11. Metrics and review cadence

@@ -857,6 +857,7 @@ const az: TranslationDict = {
     audioErrFormatUnsupported: 'Audio formatı dəstəklənmir',
     audioErrTapPlay: 'Başlamaq üçün oxut düyməsinə toxunun',
     audioErrTapRetry: 'Oxutmaq alınmadı — yenidən cəhd edin',
+    hiddenWordReveal: 'Gizli söz — göstərmək üçün klikləyin',
     displaySection: 'Göstərilmə',
     typographySection: 'Tipoqrafiya',
     featuresSection: 'Funksiyalar',

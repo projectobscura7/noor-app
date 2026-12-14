@@ -857,6 +857,7 @@ const en: TranslationDict = {
     audioErrFormatUnsupported: 'Audio format not supported',
     audioErrTapPlay: 'Tap play to start audio',
     audioErrTapRetry: 'Failed to play — tap retry',
+    hiddenWordReveal: 'Hidden word — click to reveal',
     displaySection: 'Display',
     typographySection: 'Typography',
     featuresSection: 'Features',
