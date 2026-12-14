@@ -130,5 +130,8 @@ test('restores the persisted in-app locale without a hydration mismatch', async 
   await page.goto('/en/qibla');
   await expect(page.getByText('Kıble Yönü', { exact: true }).first()).toBeVisible();
 
+  await page.goto('/en/calendar');
+  await expect(page.getByText('İkindi', { exact: true }).first()).toBeVisible();
+
   expect(hydrationErrors).toEqual([]);
 });

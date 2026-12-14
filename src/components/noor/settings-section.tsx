@@ -67,9 +67,9 @@ const METHOD_ICONS: Record<string, React.ReactNode> = {
   muis: <Building2 className="w-4 h-4" />,
 };
 
-const ASR_OPTIONS: { value: AsrMethod; label: string; description: string }[] = [
-  { value: "Shafi'i", label: "Shafi'i / Maliki / Hanbali", description: "Shadow = 1 object length + noon shadow" },
-  { value: 'Hanafi', label: 'Hanafi', description: 'Shadow = 2 object lengths + noon shadow' },
+const ASR_OPTIONS: { value: AsrMethod; label: string; descriptionKey: string }[] = [
+  { value: "Shafi'i", label: "Shafi'i / Maliki / Hanbali", descriptionKey: 'settings.asrShadowShafi' },
+  { value: 'Hanafi', label: 'Hanafi', descriptionKey: 'settings.asrShadowHanafi' },
 ];
 
 export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarget?: string | null; isOnline?: boolean }) {
@@ -241,7 +241,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
       })}
       {translationCacheInfo.entries > 0 && (
         <button
-          onClick={async () => { await clearCache(); await refreshTranslationCache(); toast.success('Cache cleared'); }}
+          onClick={async () => { await clearCache(); await refreshTranslationCache(); toast.success(t('quran.translationsLibrary.cacheCleared')); }}
           className="w-full flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground hover:text-destructive py-1.5 transition-colors touch-target"
         >
           <Trash2 className="w-3 h-3" /> {t('settings.clearAll')}
@@ -299,7 +299,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
               variant="outline"
               size="sm"
               className="h-8 text-xs gap-1.5 text-destructive hover:text-destructive touch-target"
-              onClick={async () => { await deleteAllAudio(quranSettings.selectedReciter); await refreshAudioCache(); toast.success('Audio cache cleared'); }}
+              onClick={async () => { await deleteAllAudio(quranSettings.selectedReciter); await refreshAudioCache(); toast.success(t('settings.audioCacheCleared')); }}
             >
               <Trash2 className="w-3.5 h-3.5" />
             </Button>
@@ -443,7 +443,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
             </div>
             <div>
               <p className="text-sm font-semibold">{t('settings.asrMethod')}</p>
-              <p className="text-xs text-muted-foreground">Shadow factor for Asr time</p>
+              <p className="text-xs text-muted-foreground">{t('settings.asrMethodDesc')}</p>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -454,7 +454,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
                   key={opt.value}
                   onClick={() => {
                     updateSettings({ asrMethod: opt.value });
-                    toast.success(`Asr: ${opt.label}`);
+                    toast.success(t('settings.asrChanged', { method: opt.label }));
                   }}
                   className={`rounded-xl p-3 border text-start transition-colors ${
                     isSelected
@@ -465,7 +465,7 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
                   <p className={`text-xs font-semibold ${isSelected ? 'text-amber-600 dark:text-amber-400' : ''}`}>
                     {opt.label}
                   </p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">{opt.description}</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">{t(opt.descriptionKey)}</p>
                 </button>
               );
             })}

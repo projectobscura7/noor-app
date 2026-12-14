@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/sheet';
 import { getSurahByNumber, toArabicNumerals } from '@/data/surahs';
 import { Separator } from '@/components/ui/separator';
+import { useT } from '@/lib/i18n';
 
 interface TafsirPanelProps {
   surahNumber: number;
@@ -35,6 +36,7 @@ export default function TafsirPanel({
   open,
   onOpenChange,
 }: TafsirPanelProps) {
+  const t = useT();
   const [edition, setEdition] = useState<Edition>('en.tafsir.saadi');
 
   const surahInfo = getSurahByNumber(surahNumber);
@@ -65,10 +67,10 @@ export default function TafsirPanel({
           <div className="flex items-start justify-between mb-3">
             <div>
               <SheetTitle className="text-white text-base font-semibold">
-                Tafsir
+                {t('quran.tafsir')}
               </SheetTitle>
               <SheetDescription className="text-emerald-100/80 text-xs mt-0.5">
-                {surahInfo?.englishName} — Ayah {ayahNumber}
+                {surahInfo?.englishName} — {t('quran.ayahNumber', { number: ayahNumber })}
               </SheetDescription>
             </div>
             <div className="flex items-center gap-1.5 bg-white/10 rounded-lg p-0.5">
@@ -143,7 +145,7 @@ export default function TafsirPanel({
               <div className="text-center py-12">
                 <BookText className="h-10 w-10 mx-auto mb-3 text-muted-foreground/30" />
                 <p className="text-sm text-muted-foreground">
-                  Unable to load tafsir for this verse.
+                  {t('quran.tafsirUnavailable')}
                 </p>
                 <Button
                   variant="outline"
@@ -154,7 +156,7 @@ export default function TafsirPanel({
                     void refetch();
                   }}
                 >
-                  Retry
+                  {t('common.retry')}
                 </Button>
               </div>
             ) : (

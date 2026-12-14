@@ -47,13 +47,13 @@ const WEEKDAY_FULL_KEYS = [
 
 const NO_PRAYER_LOGS = {};
 
-const PRAYER_ROWS: { key: keyof PrayerTimes; label: string; Icon: typeof Sun }[] = [
-  { key: 'fajr', label: 'Fajr', Icon: Moon },
-  { key: 'sunrise', label: 'Sunrise', Icon: Sunrise },
-  { key: 'dhuhr', label: 'Dhuhr', Icon: Sun },
-  { key: 'asr', label: 'Asr', Icon: Clock },
-  { key: 'maghrib', label: 'Maghrib', Icon: Sunset },
-  { key: 'isha', label: 'Isha', Icon: Moon },
+const PRAYER_ROWS: { key: keyof PrayerTimes; nameKey: string; Icon: typeof Sun }[] = [
+  { key: 'fajr', nameKey: 'prayer.names.fajr', Icon: Moon },
+  { key: 'sunrise', nameKey: 'prayer.names.sunrise', Icon: Sunrise },
+  { key: 'dhuhr', nameKey: 'prayer.names.dhuhr', Icon: Sun },
+  { key: 'asr', nameKey: 'prayer.names.asr', Icon: Clock },
+  { key: 'maghrib', nameKey: 'prayer.names.maghrib', Icon: Sunset },
+  { key: 'isha', nameKey: 'prayer.names.isha', Icon: Moon },
 ];
 
 function CalendarSkeleton() {
@@ -429,14 +429,14 @@ export default function CalendarView() {
               </p>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-              {PRAYER_ROWS.map(({ key, label, Icon }) => (
+              {PRAYER_ROWS.map(({ key, nameKey, Icon }) => (
                 <div
                   key={key}
                   className="flex items-center justify-between gap-2 rounded-lg bg-muted/40 px-2.5 py-1.5"
                 >
                   <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                     <Icon className="h-3 w-3" />
-                    {label}
+                    {t(nameKey)}
                   </span>
                   <span className="text-[11px] font-semibold tabular-nums">
                     {formatPrayerTime(prayerTimes[key], settings.timeFormat24h)}

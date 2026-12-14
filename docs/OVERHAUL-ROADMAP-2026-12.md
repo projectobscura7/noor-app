@@ -1429,6 +1429,17 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - The last English literal in the Quran components — the hidden-word button's accessible label in the memorization practice screen — now resolves from the catalog (`quran.hiddenWordReveal`, five languages).
 - **Verification:** 1368 unit tests (119 files); lint/typecheck 0; webpack build `w2SgVM-CNvLwdHdDerAnF` (CI validates the Turbopack build); bundle 4540 KiB / 4688 KiB; Playwright 81/81.
 
+### 2026-12-14 — Localize the app-shell screens and readers
+
+- Remaining English copy outside the Quran views now follows the app language:
+  - Calendar prayer-time tiles reuse `prayer.names.*`.
+  - Settings: Asr-method descriptions and toast, and the audio-cache-cleared toast (translation-cache toast reuses the existing key).
+  - Location picker: map loading state, search placeholder, location/satellite chips and titles, manual coordinate labels/hint, and the confirm button.
+  - PDF reader and content reader: theme names, toolbar titles, bookmark toasts, loading/rendering/error states, page labels, TOC/Contents, author and footer copy.
+  - Tafsir panel: title, ayah reference, error state and retry (the edition names stay as proper names).
+- 49 new keys across en/az/tr/ka/ru (13 `location.*`, 5 `settings.*`, 30 in a new `reader.*` section, 1 `quran.*` addition; reuse of `common.*`, `prayer.names.*` and existing `quran.*` keys).
+- **Verification:** Turkish-locale E2E check extended (calendar tiles show "İkindi"); 1368 unit tests (119 files); lint/typecheck 0; webpack build `8dgP7mNscfUlV4Ki0-9bp` (CI validates the Turbopack build); bundle 4551 KiB / 4688 KiB; Playwright 81/81.
+
 ---
 
 ## 11. Metrics and review cadence
