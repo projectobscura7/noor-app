@@ -598,7 +598,7 @@ describe('GET /api/verse-of-the-day', () => {
 
 describe('GET /api/health', () => {
   it('reports DB/cache/limiter state without leaking secrets or row counts', async () => {
-    const res = await healthGet();
+    const res = await healthGet(req('/api/health'));
 
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -621,7 +621,7 @@ describe('GET /api/health', () => {
   it('returns 503 with database.ok false when the DB is unavailable', async () => {
     mockedIsDbAvailable.mockResolvedValue(false);
 
-    const res = await healthGet();
+    const res = await healthGet(req('/api/health'));
 
     expect(res.status).toBe(503);
     const body = await res.json();
@@ -634,7 +634,7 @@ describe('GET /api/health', () => {
   it('returns 503 when the probe query rejects even though isDbAvailable is true', async () => {
     mockedDb.$queryRaw.mockRejectedValue(new Error('connection refused'));
 
-    const res = await healthGet();
+    const res = await healthGet(req('/api/health'));
 
     expect(res.status).toBe(503);
     const body = await res.json();
@@ -652,7 +652,7 @@ describe('public access posture', () => {
       tajweedRulesGet(),
       islamicEventsGet(),
       verseGet(req('/api/verse-of-the-day?date=2026-01-01')),
-      healthGet(),
+      healthGet(req('/api/health')),
     ]);
 
     for (const res of responses) {

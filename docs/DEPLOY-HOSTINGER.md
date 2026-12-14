@@ -171,6 +171,9 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now noor
 journalctl -u noor -f      # logs
 curl -s http://127.0.0.1:3000/api/health
+# Deep readiness: also probes quran-api, quran-com, prayer-api and the audio CDNs
+# (results cached 60s; returns 503 if the DB or any upstream is down).
+curl -s "http://127.0.0.1:3000/api/health?deep=1"
 ```
 
 ## 7. Deploy updates
