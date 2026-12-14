@@ -27,22 +27,6 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { adminFetch } from '@/lib/admin-client';
 import { useAdminStore } from '@/stores/useAdminStore';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  PieChart,
-  Pie,
-  Cell,
-  AreaChart,
-  Area,
-} from 'recharts';
 import { analyticsConfig } from '@/lib/analytics-config';
 import { trackEvent } from '@/lib/analytics';
 

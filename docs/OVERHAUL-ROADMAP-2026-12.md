@@ -1511,6 +1511,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - 8 unit tests for wrapping/truncation/RTL detection and a new `e2e/share-image.spec.ts` (download path verifies the PNG signature and 1080 px IHDR width; clipboard path uses a stub to capture the PNG blob). Visually checked the rendered card (Arabic shaping, translation, divider, footer).
 - **Verification:** 1435 unit tests (128 files); lint/typecheck 0; webpack build `2U5zWOtgqXryvst-jc39E` (CI validates the Turbopack build); bundle 4594 KiB / 4688 KiB; Playwright 94/94.
 
+### 2026-12-14 — Remove dead onboarding screen and unused recharts dependency
+
+- Deleted `src/components/quran/OnboardingScreen.tsx` and its dynamic import, `showOnboarding` state and render block in `QuranApp`: the screen was unreachable (`showOnboarding` was initialized to `false` and never set true) and only wrote an unused `quran-onboarding-done` localStorage flag (still preserved as a device preference by the account-deletion cleanup).
+- Removed the never-referenced `recharts` imports from `DashboardView`, dropped `recharts` and the stale `@radix-ui/react-icons` entry from `optimizePackageImports`, and uninstalled `recharts` (20 packages removed from `node_modules`, lockfile −231 lines / +18).
+- Bundle 4594 → 4587 KiB and 222 → 221 JS chunks.
+- **Verification:** 1435 unit tests (128 files); lint/typecheck 0; webpack build `ytZ8DNcIOrZhMtIuVn-Cm` (CI validates the Turbopack build); bundle 4587 KiB / 4688 KiB; Playwright 94/94.
+
 ---
 
 ## 11. Metrics and review cadence
