@@ -70,10 +70,6 @@ const DownloadCenter = dynamic(() => import('@/components/quran/DownloadCenter')
   ssr: false,
   loading: () => <ViewLoading />,
 });
-const OnboardingScreen = dynamic(() => import('@/components/quran/OnboardingScreen'), {
-  ssr: false,
-  loading: () => <ViewLoading />,
-});
 const CommandPalette = dynamic(() => import('@/components/quran/CommandPalette'), {
   ssr: false,
   loading: () => null,
@@ -108,7 +104,6 @@ export default function QuranApp() {
   const { resolvedTheme } = useTheme();
   const t = useT();
   const [showMore, setShowMore] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
 
   const handleNav = (view: ViewType) => {
@@ -138,13 +133,6 @@ export default function QuranApp() {
 
   return (
     <div className="h-full flex flex-col lg:flex-row bg-background text-foreground overflow-hidden">
-      {/* Onboarding Screen */}
-      <AnimatePresence>
-        {showOnboarding && (
-          <OnboardingScreen onComplete={() => setShowOnboarding(false)} />
-        )}
-      </AnimatePresence>
-
       {/* Command Palette */}
       <CommandPalette />
 
