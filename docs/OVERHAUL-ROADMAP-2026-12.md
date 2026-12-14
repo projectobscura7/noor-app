@@ -1447,6 +1447,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - 19 new unit tests (`quran-search.test.ts`) and a new `quran-search.spec.ts` E2E spec (surah matching + normalized highlighting).
 - **Verification:** 1387 unit tests (120 files); lint/typecheck 0; webpack build `CpoNbGrRK6DrZYSMHLGnt` (CI validates the Turbopack build); bundle 4555 KiB / 4688 KiB; Playwright 83/83.
 
+### 2026-12-14 — Account data export
+
+- Signed-in users can download their data from Account → Security ("Download My Data"). `GET /api/auth/user/export` returns a JSON attachment (`noor-data-export-YYYY-MM-DD.json`, `no-store`) containing the profile (no secrets), bookmarks, collections, reading progress, last read, prayer logs, dhikr sessions/favorites/progress, reading plan and their own feedback submissions.
+- Password hash, 2FA secret, provider account id, session rows and push subscription endpoints/keys are never selected or returned. Per-user limit: 3 exports/hour; DB outage returns 503; missing session 401.
+- New `exportData*` strings in the en/ru/ar website catalogs (`account` namespace); route documented in `public/ARCHITECTURE.md`.
+- **Verification:** 6 new route tests (401, 503, 404, full payload/headers/counts with query scoping and secret exclusion, rate limit, 500); 1393 unit tests (121 files); lint/typecheck 0; webpack build `m9ljB7iS75zJ2xnWntJgv` (CI validates the Turbopack build); bundle 4558 KiB / 4688 KiB; Playwright 85/85 (new export download + 401 E2E tests).
+
 ---
 
 ## 11. Metrics and review cadence

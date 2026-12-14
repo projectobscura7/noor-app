@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { MoonStar, Mail, Lock, User, Bell, Moon, Palette, Save, Loader2, Eye, EyeOff, Shield, Key, LogOut, Globe, Smartphone, Monitor, X, Sun, CalendarDays, KeyRound, BadgeCheck, BadgeAlert } from 'lucide-react';
+import { MoonStar, Mail, Lock, User, Bell, Moon, Palette, Save, Loader2, Eye, EyeOff, Shield, Key, LogOut, Globe, Smartphone, Monitor, X, Sun, CalendarDays, KeyRound, BadgeCheck, BadgeAlert, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/request';
@@ -297,6 +297,7 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
   const locale = useLocale();
   const [activeTab, setActiveTab] = useState<TabId>('profile');
   const [isSaving, setIsSaving] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   // NOTE: every hook must be declared BEFORE any early return. Declaring hooks
@@ -509,6 +510,30 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
       toast.error(err instanceof Error ? err.message : t('accountDeleteFailed'));
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleExportData = async () => {
+    setIsExporting(true);
+    try {
+      const res = await fetch('/api/auth/user/export');
+      if (!res.ok) throw new Error(t('exportDataFailed'));
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const match = /filename="([^"]+)"/.exec(disposition);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = match?.[1] || 'noor-data-export.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success(t('exportDataSuccess'));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('exportDataFailed'));
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -889,6 +914,28 @@ export default function AccountPageClient({ initialSession }: AccountPageClientP
               </CardContent>
             </Card>
           )}
+
+          {/* Data export */}
+          <Card className="bg-card/70 border-border backdrop-blur-sm">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Download className="w-5 h-5" />
+                {t('exportData')}
+              </CardTitle>
+              <CardDescription>{t('exportDataDescription')}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button
+                variant="outline"
+                onClick={handleExportData}
+                disabled={isExporting}
+                className="w-full sm:w-auto"
+              >
+                {isExporting ? <Loader2 className="w-4 h-4 me-2 animate-spin" /> : <Download className="w-4 h-4 me-2" />}
+                {isExporting ? t('exportDataPreparing') : t('exportDataButton')}
+              </Button>
+            </CardContent>
+          </Card>
 
           {/* Danger Zone */}
           <Card className="bg-muted/40 border-red-500/20 backdrop-blur-sm">
