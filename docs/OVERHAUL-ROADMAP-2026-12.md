@@ -1481,6 +1481,14 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - 10 route tests (`admin-feedback.test.ts`), an E2E spec (submit via public API → search → resolve → reload persistence → delete), and the Feedback screen joined the admin axe walk.
 - **Verification:** 1407 unit tests (123 files); lint/typecheck 0; webpack build `XEu3GATw4OjtQEsMH5KkH` (CI validates the Turbopack build); bundle 4588 KiB / 4688 KiB; Playwright 91/91.
 
+### 2026-12-14 — Always-on real platform totals on the admin dashboard
+
+- The dashboard's analytics summary was gated behind GA4/PostHog/Mixpanel env vars, so a self-hosted admin without external providers saw only "Analytics Not Configured" and none of the real database signals.
+- `/api/admin/analytics/summary` now returns `activeUsersLast7d`, `totalFeedback` and an `engagement` block (bookmarks, verses read, prayer logs, dhikr sessions) alongside the existing counts, with `Cache-Control: no-store` and the same zero-on-DB-error behavior.
+- Dashboard now always renders a **Platform Activity** card ("Database totals" badge): provider status row, eight totals cards (registered/active/signups/open feedback, bookmarks, verses read, prayer logs, dhikr sessions), a "Review feedback" shortcut to the feedback inbox when open feedback exists, and a compact provider-not-configured note plus event test buttons only when a provider is enabled.
+- 4 route tests (`admin-analytics-summary.test.ts`) and a new `e2e/admin-dashboard.spec.ts` (totals visible without providers, feedback shortcut works).
+- **Verification:** 1411 unit tests (124 files); lint/typecheck 0; webpack build `BTr9-ikLKdW06wmkbBxkO` (CI validates the Turbopack build); bundle 4589 KiB / 4688 KiB; Playwright 92/92.
+
 ---
 
 ## 11. Metrics and review cadence
