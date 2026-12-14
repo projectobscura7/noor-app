@@ -557,7 +557,7 @@ export default function TranslationsLibrary() {
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-foreground font-medium truncate max-w-[60%]">{opt?.name ?? tid}</span>
                           <span className="text-muted-foreground tabular-nums">
-                            {p.completed}/{p.total} surahs{p.failed > 0 ? ` (${t('quran.translationsLibrary.surahsFailed', { count: p.failed })})` : ''}
+                            {t('quran.surahsProgress', { completed: p.completed, total: p.total })}{p.failed > 0 ? ` (${t('quran.translationsLibrary.surahsFailed', { count: p.failed })})` : ''}
                           </span>
                         </div>
                         <div className="h-1.5 bg-muted rounded-full overflow-hidden">

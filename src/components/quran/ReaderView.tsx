@@ -757,7 +757,7 @@ export default function ReaderView() {
                       <div className="flex items-center gap-3 my-6 first:mt-0">
                         <Separator className="flex-1" />
                         <Badge variant="outline" className="text-[10px] border-emerald-300/50 dark:border-emerald-700/50 text-emerald-600 dark:text-emerald-400 flex-shrink-0 bg-emerald-50/50 dark:bg-emerald-950/20">
-                          Juz {juzNum}
+                          {t('quran.juzNumber', { number: juzNum })}
                         </Badge>
                         <Separator className="flex-1" />
                       </div>
@@ -807,7 +807,7 @@ export default function ReaderView() {
                           <span className="verse-end-marker"> ﴿</span>
                           {isSajdah && (
                             <span className="inline-block text-[10px] text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30 px-1.5 py-0.5 rounded-full mr-1 align-middle font-sans">
-                              Sajdah
+                              {t('quran.sajdah')}
                             </span>
                           )}
                         </p>

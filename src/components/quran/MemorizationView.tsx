@@ -789,7 +789,7 @@ export default function MemorizationView() {
                   >
                     <Trophy className="h-12 w-12 text-emerald-500 mx-auto mb-3" />
                   </motion.div>
-                  <h3 className="text-xl font-bold text-emerald-800 mb-1">Masha&apos;Allah!</h3>
+                  <h3 className="text-xl font-bold text-emerald-800 mb-1">{t('quran.mashaAllah')}</h3>
                   <p className="text-sm text-emerald-700 mb-4">
                     {t('quran.completedSurah', {
                       surah: surahInfo?.name ?? '',

@@ -692,7 +692,7 @@ export default function StatisticsView() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium">{surah.englishName}</p>
-                        <p className="text-[10px] text-muted-foreground">{surah.englishNameTranslation} · {surah.numberOfAyahs} verses</p>
+                        <p className="text-[10px] text-muted-foreground">{surah.englishNameTranslation} · {surah.numberOfAyahs} {t('quran.verses')}</p>
                       </div>
                       <span className="text-lg font-arabic text-muted-foreground">{surah.name}</span>
                     </button>

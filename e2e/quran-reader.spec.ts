@@ -419,6 +419,7 @@ test('renders reader controls and audio player in the persisted locale', async (
   await page.getByRole('button', { name: 'Открыть настройки' }).click();
   await expect(page.getByText('Отображение', { exact: true })).toBeVisible();
   await expect(page.getByText('Действия', { exact: true })).toBeVisible();
+  await expect(page.getByText('Быстрые настройки страницы')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByText('Отображение', { exact: true })).toHaveCount(0);
 
