@@ -11,7 +11,11 @@ import {
   Activity,
   ArrowRight,
   BarChart3,
-  ExternalLink,
+  Bookmark,
+  BookOpen,
+  Hand,
+  Heart,
+  MessageSquare,
   CheckCircle,
   AlertCircle,
   Wifi,
@@ -68,7 +72,15 @@ interface AnalyticsSummary {
   source: 'limited';
   totalUsers: number;
   signupsLast7d: number;
+  activeUsersLast7d: number;
   openFeedback: number;
+  totalFeedback: number;
+  engagement: {
+    bookmarks: number;
+    versesRead: number;
+    prayerLogs: number;
+    dhikrSessions: number;
+  };
   providerStatus: {
     ga: boolean;
     posthog: boolean;
@@ -109,7 +121,6 @@ export default function DashboardView() {
       return res.json();
     },
     retry: false,
-    enabled: analyticsConfig.ga.enabled || analyticsConfig.posthog.enabled || analyticsConfig.mixpanel.enabled,
   });
 
   const testEventMutation = useMutation({
@@ -153,7 +164,7 @@ export default function DashboardView() {
     },
   ];
 
-  const analyticsCards = [
+  const activityCards = [
     {
       title: 'Registered Users',
       value: analytics?.totalUsers ?? 0,
@@ -162,29 +173,53 @@ export default function DashboardView() {
       darkColor: 'dark:text-blue-400 dark:bg-blue-500/10',
     },
     {
-      title: 'Signups (7 days)',
-      value: analytics?.signupsLast7d ?? 0,
+      title: 'Active Users (7 days)',
+      value: analytics?.activeUsersLast7d ?? 0,
       icon: Activity,
       color: 'text-purple-600 bg-purple-50',
       darkColor: 'dark:text-purple-400 dark:bg-purple-500/10',
     },
     {
+      title: 'Signups (7 days)',
+      value: analytics?.signupsLast7d ?? 0,
+      icon: TrendingUp,
+      color: 'text-emerald-600 bg-emerald-50',
+      darkColor: 'dark:text-emerald-400 dark:bg-emerald-500/10',
+    },
+    {
       title: 'Open Feedback',
       value: analytics?.openFeedback ?? 0,
-      icon: TrendingUp,
+      icon: MessageSquare,
       color: 'text-orange-600 bg-orange-50',
       darkColor: 'dark:text-orange-400 dark:bg-orange-500/10',
     },
     {
-      title: 'Providers',
-      value: [
-        analytics?.providerStatus?.ga && 'GA4',
-        analytics?.providerStatus?.posthog && 'PostHog',
-        analytics?.providerStatus?.mixpanel && 'Mixpanel',
-      ].filter(Boolean).length,
-      icon: ExternalLink,
-      color: 'text-cyan-600 bg-cyan-50',
-      darkColor: 'dark:text-cyan-400 dark:bg-cyan-500/10',
+      title: 'Bookmarks',
+      value: analytics?.engagement?.bookmarks ?? 0,
+      icon: Bookmark,
+      color: 'text-rose-600 bg-rose-50',
+      darkColor: 'dark:text-rose-400 dark:bg-rose-500/10',
+    },
+    {
+      title: 'Verses Read',
+      value: analytics?.engagement?.versesRead ?? 0,
+      icon: BookOpen,
+      color: 'text-sky-600 bg-sky-50',
+      darkColor: 'dark:text-sky-400 dark:bg-sky-500/10',
+    },
+    {
+      title: 'Prayer Days Logged',
+      value: analytics?.engagement?.prayerLogs ?? 0,
+      icon: Hand,
+      color: 'text-amber-600 bg-amber-50',
+      darkColor: 'dark:text-amber-400 dark:bg-amber-500/10',
+    },
+    {
+      title: 'Dhikr Sessions',
+      value: analytics?.engagement?.dhikrSessions ?? 0,
+      icon: Heart,
+      color: 'text-teal-600 bg-teal-50',
+      darkColor: 'dark:text-teal-400 dark:bg-teal-500/10',
     },
   ];
 
@@ -430,88 +465,103 @@ export default function DashboardView() {
         </Card>
       </motion.div>
 
-      {/* Analytics Dashboard */}
-      {(analyticsConfig.ga.enabled || analyticsConfig.posthog.enabled || analyticsConfig.mixpanel.enabled) && (
-        <motion.div variants={item}>
-          <Card>
-            <CardHeader className="pb-3">
+      {/* Platform Activity — real database totals (always available) */}
+      <motion.div variants={item}>
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-emerald-600" />
-                Analytics Dashboard
+                Platform Activity
+                <Badge variant="secondary" className="text-[10px]">
+                  Database totals
+                </Badge>
               </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {/* Provider Status */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {[
-                  { name: 'Google Analytics 4', enabled: analyticsConfig.ga.enabled, status: analytics?.providerStatus?.ga, icon: CheckCircle },
-                  { name: 'PostHog', enabled: analyticsConfig.posthog.enabled, status: analytics?.providerStatus?.posthog, icon: BarChart3 },
-                  { name: 'Mixpanel', enabled: analyticsConfig.mixpanel.enabled, status: analytics?.providerStatus?.mixpanel, icon: Activity },
-                ].map((provider) => (
-                  <div key={provider.name} className="flex items-center gap-3 p-3 rounded-lg bg-stone-50 dark:bg-stone-800/50">
-                    <provider.icon className={`w-5 h-5 ${provider.enabled ? 'text-emerald-600' : 'text-stone-400'}`} />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-stone-700 dark:text-stone-300">{provider.name}</p>
-                      <p className="text-xs text-stone-500 dark:text-stone-400">
-                        {provider.enabled ? (provider.status ? 'Connected' : 'Configured') : 'Not configured'}
-                      </p>
-                    </div>
-                    <span className={`w-2 h-2 rounded-full ${provider.enabled && provider.status ? 'bg-emerald-500' : provider.enabled ? 'bg-amber-500' : 'bg-stone-300 dark:bg-stone-600'}`} />
-                  </div>
-                ))}
-              </div>
-
-              {/* Analytics Summary Cards */}
-              {analyticsError ? (
-                <div className="rounded-xl border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30 p-4">
-                  <p className="text-sm font-medium text-red-700 dark:text-red-400">
-                    Failed to load analytics summary
-                  </p>
-                  <p className="text-xs text-red-600/80 dark:text-red-400/70 mt-0.5">
-                    Counts are hidden rather than shown as zeros.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {analyticsCards.map((card) => {
-                    const Icon = card.icon;
-                    return (
-                      <Card key={card.title} className="hover:shadow-md transition-shadow">
-                        <CardContent className="p-5">
-                          <div className="flex items-start justify-between">
-                            <div className={`p-2.5 rounded-xl ${card.color} ${card.darkColor}`}>
-                              <Icon className="w-5 h-5" />
-                            </div>
-                          </div>
-                          <div className="mt-4">
-                            {analyticsLoading ? (
-                              <>
-                                <Skeleton className="h-7 w-16" />
-                                <Skeleton className="h-3.5 w-24 mt-2" />
-                              </>
-                            ) : (
-                              <>
-                                <p className="text-2xl font-bold text-stone-900 dark:text-white">{card.value}</p>
-                                <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">{card.title}</p>
-                              </>
-                            )}
-                          </div>
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
-                </div>
+              {!analyticsError && (analytics?.openFeedback ?? 0) > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs gap-1.5"
+                  onClick={() => setActiveSection('feedback')}
+                >
+                  Review feedback
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
               )}
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Provider Status */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                { name: 'Google Analytics 4', enabled: analyticsConfig.ga.enabled, status: analytics?.providerStatus?.ga, icon: CheckCircle },
+                { name: 'PostHog', enabled: analyticsConfig.posthog.enabled, status: analytics?.providerStatus?.posthog, icon: BarChart3 },
+                { name: 'Mixpanel', enabled: analyticsConfig.mixpanel.enabled, status: analytics?.providerStatus?.mixpanel, icon: Activity },
+              ].map((provider) => (
+                <div key={provider.name} className="flex items-center gap-3 p-3 rounded-lg bg-stone-50 dark:bg-stone-800/50">
+                  <provider.icon className={`w-5 h-5 ${provider.enabled ? 'text-emerald-600' : 'text-stone-400'}`} />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-stone-700 dark:text-stone-300">{provider.name}</p>
+                    <p className="text-xs text-stone-500 dark:text-stone-400">
+                      {provider.enabled ? (provider.status ? 'Connected' : 'Configured') : 'Not configured'}
+                    </p>
+                  </div>
+                  <span className={`w-2 h-2 rounded-full ${provider.enabled && provider.status ? 'bg-emerald-500' : provider.enabled ? 'bg-amber-500' : 'bg-stone-300 dark:bg-stone-600'}`} />
+                </div>
+              ))}
+            </div>
 
-              {/* Event pipeline not implemented yet — the summary endpoint
-                  returns real DB aggregates marked source: 'limited' (F005). */}
-              <div className="text-xs text-stone-500 dark:text-stone-400 pt-1">
-                {analytics?.source === 'limited'
-                  ? 'Analytics shown are real user/signup/feedback counts from the database. Event-level analytics (page views, clicks) require an event pipeline.'
-                  : null}
+            {/* Database totals */}
+            {analyticsError ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30 p-4">
+                <p className="text-sm font-medium text-red-700 dark:text-red-400">
+                  Failed to load platform totals
+                </p>
+                <p className="text-xs text-red-600/80 dark:text-red-400/70 mt-0.5">
+                  Counts are hidden rather than shown as zeros.
+                </p>
               </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {activityCards.map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <Card key={card.title} className="hover:shadow-md transition-shadow">
+                      <CardContent className="p-5">
+                        <div className="flex items-start justify-between">
+                          <div className={`p-2.5 rounded-xl ${card.color} ${card.darkColor}`}>
+                            <Icon className="w-5 h-5" />
+                          </div>
+                        </div>
+                        <div className="mt-4">
+                          {analyticsLoading ? (
+                            <>
+                              <Skeleton className="h-7 w-16" />
+                              <Skeleton className="h-3.5 w-24 mt-2" />
+                            </>
+                          ) : (
+                            <>
+                              <p className="text-2xl font-bold text-stone-900 dark:text-white">{card.value}</p>
+                              <p className="text-sm text-stone-500 dark:text-stone-400 mt-0.5">{card.title}</p>
+                            </>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
 
-              {/* Test Event Buttons */}
+            {/* Event pipeline not implemented yet — the summary endpoint
+                returns real DB aggregates marked source: 'limited' (F005). */}
+            <div className="text-xs text-stone-500 dark:text-stone-400 pt-1">
+              {analyticsLoading
+                ? 'Loading database totals…'
+                : 'These are real database totals (accounts, activity rows and feedback). Page-view and click analytics require an external provider and an event pipeline.'}
+            </div>
+
+            {(analyticsConfig.ga.enabled || analyticsConfig.posthog.enabled || analyticsConfig.mixpanel.enabled) ? (
               <div className="flex flex-wrap gap-2 pt-2 border-t border-stone-200 dark:border-stone-700">
                 <span className="text-xs text-stone-500 dark:text-stone-400 self-center mr-2">Test Events:</span>
                 {['page_view', 'cta_click', 'form_submit', 'feature_interaction', 'auth_event'].map((event) => (
@@ -527,31 +577,22 @@ export default function DashboardView() {
                   </Button>
                 ))}
               </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      )}
-
-      {/* Analytics Not Configured */}
-      {!(analyticsConfig.ga.enabled || analyticsConfig.posthog.enabled || analyticsConfig.mixpanel.enabled) && (
-        <motion.div variants={item}>
-          <Card className="border-stone-200 dark:border-stone-700">
-            <CardContent className="p-6 flex flex-col items-center justify-center text-center">
-              <WifiOff className="w-12 h-12 text-stone-300 dark:text-stone-600 mb-3" />
-              <h4 className="text-lg font-medium text-stone-700 dark:text-stone-300">Analytics Not Configured</h4>
-              <p className="text-sm text-stone-500 dark:text-stone-400 mt-1 mb-4 max-w-md">
-                Add analytics provider credentials to your environment variables to enable the analytics dashboard.
-              </p>
-              <div className="text-left space-y-2 text-xs font-mono text-stone-500 dark:text-stone-400 bg-stone-100 dark:bg-stone-800 p-3 rounded w-full max-w-md">
-                <div>NEXT_PUBLIC_GA_ID=G-XXXXXXXXXX</div>
-                <div>NEXT_PUBLIC_POSTHOG_KEY=phc_xxxxxxxxxxxxx</div>
-                <div>NEXT_PUBLIC_POSTHOG_HOST=https://us.i.posthog.com</div>
-                <div>NEXT_PUBLIC_MIXPANEL_TOKEN=xxxxxxxxxxxxxxxxxx</div>
+            ) : (
+              <div className="rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/40 p-4">
+                <p className="text-sm font-medium text-stone-700 dark:text-stone-300 flex items-center gap-2">
+                  <WifiOff className="w-4 h-4 text-stone-400" />
+                  External analytics providers are not configured
+                </p>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                  Set <code>NEXT_PUBLIC_GA_ID</code>, <code>NEXT_PUBLIC_POSTHOG_KEY</code> or{' '}
+                  <code>NEXT_PUBLIC_MIXPANEL_TOKEN</code> to enable event tracking. The database totals above
+                  keep working without them.
+                </p>
               </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      )}
+            )}
+          </CardContent>
+        </Card>
+      </motion.div>
     </motion.div>
   );
 }
