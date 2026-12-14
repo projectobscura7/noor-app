@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Search, BookOpen, ArrowRight, Clock, Sparkles, Info, Hash, Star, TrendingUp, ChevronRight, Settings, Download } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
+import { Card, CardButton } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useQuranStore } from '@/stores/useQuranStore';
 import { surahs, getSurahByNumber, toArabicNumerals, COLLECTION_COLORS } from '@/data/surahs';
@@ -166,7 +166,7 @@ export default function SurahList() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.05, duration: 0.4 }}
             >
-              <Card
+              <CardButton
                 className="cursor-pointer border-0 shadow-lg overflow-hidden group"
                 onClick={() => handleSurahClick(dailyVerse.surah)}
               >
@@ -211,7 +211,7 @@ export default function SurahList() {
                     </div>
                   </div>
                 </div>
-              </Card>
+              </CardButton>
             </motion.div>
 
             {/* ═══════════ QUICK ACTION ROW (Continue Reading + Stats) ═══════════ */}
@@ -223,7 +223,7 @@ export default function SurahList() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.1, duration: 0.4 }}
                 >
-                  <Card
+                  <CardButton
                     className="cursor-pointer border-border/40 hover:border-amber-300/50 dark:hover:border-amber-700/50 hover:shadow-md transition-all duration-300 overflow-hidden group h-full"
                     onClick={() => handleSurahClick(lastReadSurah!)}
                   >
@@ -251,7 +251,7 @@ export default function SurahList() {
                         <ArrowRight className="h-5 w-5 text-muted-foreground/40 group-hover:text-amber-500 group-hover:translate-x-0.5 transition-all" />
                       </div>
                     </div>
-                  </Card>
+                  </CardButton>
                 </motion.div>
               )}
 
@@ -294,7 +294,7 @@ export default function SurahList() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.1, duration: 0.4 }}
                 >
-                  <Card
+                  <CardButton
                     className="cursor-pointer border-border/40 hover:border-emerald-300/50 dark:hover:border-emerald-700/50 hover:shadow-md transition-all duration-300 overflow-hidden group h-full"
                     onClick={() => handleSurahClick(1)}
                   >
@@ -311,7 +311,7 @@ export default function SurahList() {
                         <ArrowRight className="h-5 w-5 text-muted-foreground/40 group-hover:text-emerald-500 group-hover:translate-x-0.5 transition-all" />
                       </div>
                     </div>
-                  </Card>
+                  </CardButton>
                 </motion.div>
               )}
             </div>
@@ -368,11 +368,13 @@ export default function SurahList() {
                       transition={{ delay: Math.min(index * 0.012, 0.3), duration: 0.2 }}
                       layout
                     >
-                      <Card
-                        className="group cursor-pointer hover:shadow-md hover:border-emerald-200/60 dark:hover:border-emerald-800/50 transition-all duration-200 border-border/30 overflow-hidden"
-                        onClick={() => handleSurahClick(surah.number)}
-                      >
+                      <Card className="group hover:shadow-md hover:border-emerald-200/60 dark:hover:border-emerald-800/50 transition-all duration-200 border-border/30 overflow-hidden">
                         <div className="flex items-center gap-3 p-3 sm:p-3.5">
+                          <button
+                            type="button"
+                            onClick={() => handleSurahClick(surah.number)}
+                            className="flex flex-1 min-w-0 items-center gap-3 rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-inset"
+                          >
                           {/* Surah Number Hexagon */}
                           <div className="flex-shrink-0 relative w-11 h-11">
                             <svg viewBox="0 0 48 48" className="w-full h-full">
@@ -447,11 +449,13 @@ export default function SurahList() {
                               <span>{getSurahWords(surah.number).toLocaleString()} {t('quran.words')}</span>
                             </div>
                           </div>
+                          </button>
 
                           {/* Info button */}
                           <button
-                            className="flex-shrink-0 w-7 h-7 rounded-lg bg-muted/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-emerald-50 dark:hover:bg-emerald-900/30"
-                            onClick={(e) => { e.stopPropagation(); setInfoSurah(surah.number); }}
+                            type="button"
+                            className="flex-shrink-0 w-7 h-7 rounded-lg bg-muted/40 flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-emerald-50 dark:hover:bg-emerald-900/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                            onClick={() => setInfoSurah(surah.number)}
                             aria-label={t('quran.surahInfo')}
                           >
                             <Info className="h-3.5 w-3.5 text-muted-foreground" />

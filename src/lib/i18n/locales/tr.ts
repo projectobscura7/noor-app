@@ -910,6 +910,7 @@ const tr: TranslationDict = {
     audioErrTapRetry: 'Oynatılamadı — tekrar deneyin',
     hiddenWordReveal: 'Gizli kelime — göstermek için tıklayın',
     tafsirUnavailable: 'Bu ayetin tefsiri yüklenemedi.',
+    tapForDetails: 'Ayrıntılar için dokunun',
     displaySection: 'Görünüm',
     typographySection: 'Tipografi',
     featuresSection: 'Özellikler',

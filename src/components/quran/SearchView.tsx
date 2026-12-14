@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Search, BookOpen, X, Info, Globe, Hash, AlertCircle } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { Input } from '@/components/ui/input';
-import { Card } from '@/components/ui/card';
+import { CardButton } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -262,7 +262,7 @@ export default function SearchView() {
                 {matches.map((match: { number: number; numberInSurah: number; text: string; surah: { number: number; englishName: string; name: string } }) => {
                   const surahInfo = getSurahByNumber(match.surah?.number || match.number);
                   return (
-                    <Card
+                    <CardButton
                       key={`${match.number}-${match.numberInSurah}`}
                       className="cursor-pointer hover:shadow-md transition-all duration-200 border-border/50 overflow-hidden group"
                       onClick={() => handleResultClick(match.surah?.number || match.number, match.numberInSurah)}
@@ -293,7 +293,7 @@ export default function SearchView() {
                           </p>
                         </div>
                       </div>
-                    </Card>
+                    </CardButton>
                   );
                 })}
               </div>
@@ -312,7 +312,7 @@ export default function SearchView() {
               </p>
               <div className="space-y-2">
                 {surahMatches.map((s) => (
-                  <Card
+                  <CardButton
                     key={s.surahNumber}
                     className="cursor-pointer hover:shadow-md transition-all duration-200 border-border/50 overflow-hidden group"
                     onClick={() => handleResultClick(s.surahNumber)}
@@ -361,7 +361,7 @@ export default function SearchView() {
                         </div>
                       </div>
                     </div>
-                  </Card>
+                  </CardButton>
                 ))}
               </div>
             </>

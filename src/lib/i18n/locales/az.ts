@@ -910,6 +910,7 @@ const az: TranslationDict = {
     audioErrTapRetry: 'Oxutmaq alınmadı — yenidən cəhd edin',
     hiddenWordReveal: 'Gizli söz — göstərmək üçün klikləyin',
     tafsirUnavailable: 'Bu ayə üçün təfsiri yükləmək alınmadı.',
+    tapForDetails: 'Təfərrüatlar üçün toxunun',
     displaySection: 'Göstərilmə',
     typographySection: 'Tipoqrafiya',
     featuresSection: 'Funksiyalar',

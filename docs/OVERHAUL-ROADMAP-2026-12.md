@@ -1454,6 +1454,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - New `exportData*` strings in the en/ru/ar website catalogs (`account` namespace); route documented in `public/ARCHITECTURE.md`.
 - **Verification:** 6 new route tests (401, 503, 404, full payload/headers/counts with query scoping and secret exclusion, rate limit, 500); 1393 unit tests (121 files); lint/typecheck 0; webpack build `m9ljB7iS75zJ2xnWntJgv` (CI validates the Turbopack build); bundle 4558 KiB / 4688 KiB; Playwright 85/85 (new export download + 401 E2E tests).
 
+### 2026-12-14 — Keyboard-accessible cards across the Quran app and library
+
+- Clickable cards were `div`s with `onClick`, so keyboard and switch users could not open a surah, search result, juz, memorization surah or library book. Added a native `CardButton` primitive (real `<button type="button">` with the card styling and a visible focus ring) and converted every clickable card: SurahList (verse of day, continue reading, start reading), SearchView verse results and surah matches, JuzList, MemorizationView surah cards, SettingsPanel links, and library grid/list book cards.
+- The surah grid card has a nested Info control, so its main region and the Info button were split into two sibling buttons rather than nesting interactive elements. The ReaderView header was restructured the same way: the surah-details block is a button and "Mark all read" is its own button; the "Tap for details" line is now localized (`quran.tapForDetails` in en/az/tr/ka/ru).
+- New `e2e/keyboard-accessibility.spec.ts` drives Enter/Space on the surah card, info panel, mark-all-read, search result, juz card, memorization card and library book card.
+- **Verification:** 1393 unit tests (121 files); lint/typecheck 0; webpack build `nIbnQQO9MJZjOihWq_rJQ` (CI validates the Turbopack build); bundle 4563 KiB / 4688 KiB; Playwright 89/89 (axe gate unchanged, 4 new keyboard specs).
+
 ---
 
 ## 11. Metrics and review cadence
