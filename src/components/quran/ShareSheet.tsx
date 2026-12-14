@@ -13,6 +13,7 @@ import { getSurahByNumber, toArabicNumerals } from '@/data/surahs';
 import { useQuranStore } from '@/stores/useQuranStore';
 import { toast } from 'sonner';
 import { useT } from '@/lib/i18n';
+import { copyImageBlob, downloadBlob, renderAyahCard } from '@/lib/ayah-card-image';
 
 interface ShareSheetProps {
   open: boolean;
@@ -96,16 +97,25 @@ export default function ShareSheet({
     });
   }, [getFormattedText, showSuccess, t]);
 
-  const handleCopyImage = useCallback(() => {
-    // Since we can't use html2canvas, copy the formatted text with a note
-    const text = getFormattedText();
-    const enrichedText = `[Quran Verse]\n\n${text}\n\n— Shared from Quran App`;
-    navigator.clipboard.writeText(enrichedText).then(() => {
-      showSuccess('image', t('quran.verseImageCopied'));
-    }).catch(() => {
-      toast.error(t('quran.copyFailed'));
-    });
-  }, [getFormattedText, showSuccess, t]);
+  const handleCopyImage = useCallback(async () => {
+    try {
+      const { blob } = await renderAyahCard({
+        arabic: arabicText,
+        translation: translationText,
+        reference: `${surahName} · ${t('quran.ayahNumber', { number: ayahNumber })}`,
+        surahArabicName,
+        brand: 'Noor',
+      });
+      if (await copyImageBlob(blob)) {
+        showSuccess('image', t('quran.verseImageCopied'));
+      } else {
+        downloadBlob(blob, `noor-${surahNumber}-${ayahNumber}.png`);
+        showSuccess('image', t('quran.verseImageDownloaded'));
+      }
+    } catch {
+      toast.error(t('quran.imageExportFailed'));
+    }
+  }, [arabicText, translationText, surahName, surahArabicName, surahNumber, ayahNumber, showSuccess, t]);
 
   const handleShare = useCallback(() => {
     const text = getFormattedText();
