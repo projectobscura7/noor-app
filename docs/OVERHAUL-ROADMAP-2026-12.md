@@ -1504,6 +1504,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - `docs/DEPLOY-HOSTINGER.md` §8 now documents the drill, the measured result and the backup posture: RPO ≤ 24 h (nightly 02:00 dump + pre-deploy dump per release), RTO target under 10 minutes; `.gitignore` already covers `backups/`.
 - **Verification:** 1427 unit tests (127 files); lint/typecheck 0; webpack build `Y4uc0W7AWE6u-k7G9ej-R` (CI validates the Turbopack build); bundle 4589 KiB / 4688 KiB; Playwright 92/92.
 
+### 2026-12-14 — Share a verse as an image
+
+- The share sheet's "Copy Image" option was a placeholder that copied plain text marked "image export coming soon". Added `src/lib/ayah-card-image.ts`: a client-side Canvas 2D renderer producing a 1080 px PNG card — dark emerald gradient and frame, NOOR wordmark + Arabic surah name, centered Arabic ayah in the app's Amiri font, diamond divider, centered translation (RTL-aware) and a localized reference footer. Greedy word wrap with ellipsis caps long ayat (16 Arabic / 14 translation lines) so huge verses like 2:282 still export cleanly; `copyImageBlob` uses the async clipboard API and `downloadBlob` is the fallback (`noor-<surah>-<ayah>.png`).
+- ShareSheet now renders the image on demand, copies the PNG to the clipboard when supported (otherwise downloads it), and reports the matching outcome. Updated `verseImageCopied`/`textWithDecoration` copy and added `verseImageDownloaded`/`imageExportFailed` across en/az/tr/ka/ru.
+- 8 unit tests for wrapping/truncation/RTL detection and a new `e2e/share-image.spec.ts` (download path verifies the PNG signature and 1080 px IHDR width; clipboard path uses a stub to capture the PNG blob). Visually checked the rendered card (Arabic shaping, translation, divider, footer).
+- **Verification:** 1435 unit tests (128 files); lint/typecheck 0; webpack build `2U5zWOtgqXryvst-jc39E` (CI validates the Turbopack build); bundle 4594 KiB / 4688 KiB; Playwright 94/94.
+
 ---
 
 ## 11. Metrics and review cadence
