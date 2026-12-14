@@ -325,7 +325,7 @@ export default function AudioPlayer() {
       } catch (e: any) {
         if (e?.message === 'aborted') return;
         console.error('[AudioPlayer] Full surah failed:', e);
-        setError('Audio file not found');
+        setError('quran.audioErrNotFound');
         setLoading(false);
       }
       return;
@@ -392,13 +392,13 @@ export default function AudioPlayer() {
 
         if (!resp.ok) {
           const body = await resp.text().catch(() => '');
-          let userMessage = 'Audio not available';
+          let userMessage = 'quran.audioErrNotAvailable';
           if (resp.status === 403) {
-            userMessage = 'This reciter is not available — try another reciter';
+            userMessage = 'quran.audioErrReciterUnavailable';
           } else if (resp.status === 404) {
-            userMessage = 'Audio file not found';
+            userMessage = 'quran.audioErrNotFound';
           } else if (resp.status >= 500) {
-            userMessage = 'Server error — please try again';
+            userMessage = 'quran.audioErrServer';
           }
           console.error(`[AudioPlayer] Proxy returned ${resp.status} for ayah ${ayah.numberInSurah}:`, body.slice(0, 200));
           setLoading(false);
@@ -412,7 +412,7 @@ export default function AudioPlayer() {
         if (!contentType.includes('audio')) {
           console.error(`[AudioPlayer] Unexpected content-type: ${contentType} for ayah ${ayah.numberInSurah}`);
           setLoading(false);
-          setError('Invalid audio response — try another reciter');
+          setError('quran.audioErrInvalidResponse');
           setIsPlaying(false);
           transitionGuardRef.current = false;
           return;
@@ -429,7 +429,7 @@ export default function AudioPlayer() {
         const errMsg = fetchErr instanceof Error ? fetchErr.message : 'Unknown error';
         console.error(`[AudioPlayer] Fetch failed for ayah ${ayah.numberInSurah}:`, errMsg);
         setLoading(false);
-        setError('Network error — check your connection');
+        setError('quran.audioErrNetwork');
         setIsPlaying(false);
         transitionGuardRef.current = false;
         return;
@@ -502,11 +502,11 @@ export default function AudioPlayer() {
       if (ac.signal.aborted) return;
       const mediaErr = (e.target as HTMLAudioElement).error;
       const errCode = mediaErr?.code;
-      let errMessage = 'Audio playback failed';
-      if (errCode === 1) errMessage = 'Audio loading was aborted';
-      else if (errCode === 2) errMessage = 'Network error — check your connection';
-      else if (errCode === 3) errMessage = 'Audio decoding failed';
-      else if (errCode === 4) errMessage = 'Audio format not supported';
+      let errMessage = 'quran.audioErrPlaybackFailed';
+      if (errCode === 1) errMessage = 'quran.audioErrAborted';
+      else if (errCode === 2) errMessage = 'quran.audioErrNetwork';
+      else if (errCode === 3) errMessage = 'quran.audioErrDecoding';
+      else if (errCode === 4) errMessage = 'quran.audioErrFormatUnsupported';
 
       console.error('[AudioPlayer] Error playing ayah', ayah.numberInSurah, ':', errMessage, mediaErr?.message);
 
@@ -539,7 +539,7 @@ export default function AudioPlayer() {
 
       if (playErr.name === 'NotAllowedError') {
         // Autoplay blocked — set error, don't retry
-        setError('Tap play to start audio');
+        setError('quran.audioErrTapPlay');
         setLoading(false);
         setIsPlaying(false);
       } else if (playErr.name === 'AbortError') {
@@ -547,7 +547,7 @@ export default function AudioPlayer() {
       } else {
         // Network or other error — set up retry
         setLoading(false);
-        setError('Failed to play — tap retry');
+        setError('quran.audioErrTapRetry');
         setIsPlaying(false);
         // Store retry info via ref to avoid self-reference
         retryRef.current = { ayahIndex, isRetry: true };
@@ -565,7 +565,7 @@ export default function AudioPlayer() {
     }
 
     transitionGuardRef.current = false;
-  }, [ayahs, destroyAudio, setCurrentPlayingAyah, setIsPlaying, isMuted, volume, buildAudioUrl]);
+  }, [ayahs, destroyAudio, setCurrentPlayingAyah, setIsPlaying, isMuted, volume, buildAudioUrl, t]);
 
   useEffect(() => {
     playNextRef.current = (idx: number, retry = false) => playAyahByIndex(idx, retry);
@@ -789,7 +789,7 @@ export default function AudioPlayer() {
             }`}
             onClick={handlePlayPause}
             disabled={loading}
-            aria-label={isPlaying ? 'Pause' : 'Play'}
+            aria-label={isPlaying ? t('quran.pause') : t('quran.play')}
           >
             {loading ? (
               <div className="h-3.5 w-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -804,10 +804,10 @@ export default function AudioPlayer() {
             <div className="flex items-center gap-1.5">
               <p className="text-xs font-medium truncate">
                 {error
-                  ? error
+                  ? t(error)
                   : currentPlayingAyah
                     ? `${surahInfo?.englishName} : ${currentPlayingAyah}`
-                    : `Play ${surahInfo?.englishName}`}
+                    : t('quran.playSurah', { name: surahInfo?.englishName ?? '' })}
               </p>
               {repeatMode !== 'off' && !error && (
                 <span className="text-[9px] text-amber-600 dark:text-amber-400 font-medium shrink-0">
@@ -837,12 +837,12 @@ export default function AudioPlayer() {
                   className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
                   onClick={handleReplay}
                   disabled={loading}
-                  aria-label="Replay ayah"
+                  aria-label={t('a11y.replayAyah')}
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Replay ayah</TooltipContent>
+              <TooltipContent>{t('a11y.replayAyah')}</TooltipContent>
             </Tooltip>
           )}
 
@@ -857,12 +857,12 @@ export default function AudioPlayer() {
                 size="icon"
                 className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
                 onClick={() => setIsExpanded(true)}
-                aria-label="Playback options"
+                aria-label={t('a11y.playbackOptions')}
               >
                 <ChevronUp className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Playback options</TooltipContent>
+            <TooltipContent>{t('a11y.playbackOptions')}</TooltipContent>
           </Tooltip>
         </div>
       </div>
@@ -903,7 +903,7 @@ export default function AudioPlayer() {
                     size="icon"
                     className="h-7 w-7"
                     onClick={() => { setIsExpanded(false); }}
-                    aria-label="Close"
+                    aria-label={t('common.close')}
                   >
                     <X className="h-4 w-4" />
                   </Button>
@@ -913,12 +913,12 @@ export default function AudioPlayer() {
                 {error && (
                   <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 text-xs">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                    <span className="flex-1">{error}</span>
+                    <span className="flex-1">{t(error)}</span>
                     <button
                       className="text-[10px] font-medium underline shrink-0"
                       onClick={handleReplay}
                     >
-                      Retry
+                      {t('common.retry')}
                     </button>
                   </div>
                 )}
@@ -930,7 +930,7 @@ export default function AudioPlayer() {
                     max={100}
                     step={0.5}
                     onValueChange={handleSeek}
-                    aria-label="Playback position"
+                    aria-label={t('a11y.playbackPosition')}
                     className="[&_[role=slider]]:h-3.5 [&_[role=slider]]:w-3.5 [&_[role=slider]]:bg-emerald-500 [&_[role=slider]]:border-emerald-500 [&_[data-orientation=horizontal]>.bg-primary]:bg-emerald-500"
                   />
                   <div className="flex justify-between text-[10px] text-muted-foreground tabular-nums">
@@ -943,11 +943,11 @@ export default function AudioPlayer() {
                 <div className="flex items-center justify-center gap-3">
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-9 w-9" onClick={handlePrev} aria-label="Previous ayah">
+                      <Button variant="ghost" size="icon" className="h-9 w-9" onClick={handlePrev} aria-label={t('a11y.previousAyah')}>
                         <SkipBack className="h-4 w-4" />
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>Previous ayah</TooltipContent>
+                    <TooltipContent>{t('a11y.previousAyah')}</TooltipContent>
                   </Tooltip>
 
                   {/* Replay button */}
@@ -959,12 +959,12 @@ export default function AudioPlayer() {
                         className="h-9 w-9 text-muted-foreground hover:text-amber-500"
                         onClick={handleReplay}
                         disabled={loading}
-                        aria-label="Replay ayah"
+                        aria-label={t('a11y.replayAyah')}
                       >
                         <RotateCcw className="h-4 w-4" />
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>Replay ayah</TooltipContent>
+                    <TooltipContent>{t('a11y.replayAyah')}</TooltipContent>
                   </Tooltip>
 
                   <Button
@@ -976,7 +976,7 @@ export default function AudioPlayer() {
                     }`}
                     onClick={handlePlayPause}
                     disabled={loading}
-                    aria-label={isPlaying ? 'Pause' : 'Play'}
+                    aria-label={isPlaying ? t('quran.pause') : t('quran.play')}
                   >
                     {loading ? (
                       <div className="h-5 w-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -989,11 +989,11 @@ export default function AudioPlayer() {
 
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-9 w-9" onClick={handleNext} aria-label="Next ayah">
+                      <Button variant="ghost" size="icon" className="h-9 w-9" onClick={handleNext} aria-label={t('a11y.nextAyah')}>
                         <SkipForward className="h-4 w-4" />
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>Next ayah</TooltipContent>
+                    <TooltipContent>{t('a11y.nextAyah')}</TooltipContent>
                   </Tooltip>
 
                   <Tooltip>
@@ -1003,12 +1003,12 @@ export default function AudioPlayer() {
                         size="icon"
                         className="h-9 w-9 text-muted-foreground hover:text-red-500"
                         onClick={handleStop}
-                        aria-label="Stop"
+                        aria-label={t('a11y.stop')}
                       >
                         <Square className="h-4 w-4" fill="currentColor" />
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>Stop</TooltipContent>
+                    <TooltipContent>{t('a11y.stop')}</TooltipContent>
                   </Tooltip>
                 </div>
 
@@ -1018,24 +1018,24 @@ export default function AudioPlayer() {
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     <Music className="h-3.5 w-3.5 text-violet-500" />
-                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Range</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">{t('quran.range')}</span>
                     {rangeStart === 1 && rangeEnd === totalAyahs && (
-                      <span className="text-[9px] text-muted-foreground/60 ml-auto">All ayahs</span>
+                      <span className="text-[9px] text-muted-foreground/60 ml-auto">{t('quran.allAyahs')}</span>
                     )}
                   </div>
                   <div className="flex items-center gap-2 justify-center">
-                    <span className="text-[10px] text-muted-foreground w-8">From</span>
+                    <span className="text-[10px] text-muted-foreground w-8">{t('quran.from')}</span>
                     <NumberStepper
-                      label="Start ayah"
+                      label={t('quran.startAyah')}
                       value={rangeStart}
                       onChange={(v) => { setRangeStart(v); if (v > rangeEnd) setRangeEnd(v); }}
                       min={1}
                       max={totalAyahs}
                     />
                     <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/40" />
-                    <span className="text-[10px] text-muted-foreground w-6">To</span>
+                    <span className="text-[10px] text-muted-foreground w-6">{t('quran.to')}</span>
                     <NumberStepper
-                      label="End ayah"
+                      label={t('quran.endAyah')}
                       value={rangeEnd}
                       onChange={(v) => { setRangeEnd(v); if (v < rangeStart) setRangeStart(v); }}
                       min={1}
@@ -1049,13 +1049,13 @@ export default function AudioPlayer() {
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     <Repeat className="h-3.5 w-3.5 text-amber-500" />
-                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Repeat</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">{t('quran.repeat')}</span>
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
                     {([
-                      { value: 'off', label: 'Off', icon: null },
-                      { value: 'each', label: 'Each', icon: Repeat1 },
-                      { value: 'range', label: 'Range', icon: Repeat },
+                      { value: 'off', label: t('quran.repeatOff'), icon: null },
+                      { value: 'each', label: t('quran.repeatEachAyah'), icon: Repeat1 },
+                      { value: 'range', label: t('quran.range'), icon: Repeat },
                     ] as const).map(({ value, label, icon: Icon }) => (
                       <button
                         key={value}
@@ -1089,7 +1089,7 @@ export default function AudioPlayer() {
                         </button>
                       ))}
                       <span className="text-[10px] text-muted-foreground">
-                        {repeatMode === 'each' ? 'per ayah' : 'per range'}
+                        {repeatMode === 'each' ? t('quran.perAyah') : t('quran.perRange')}
                       </span>
                     </div>
                   )}
@@ -1122,7 +1122,7 @@ export default function AudioPlayer() {
                   <div className="flex items-center gap-3">
                     <div className="flex items-center gap-1.5 flex-1 min-w-0">
                       <MonitorPlay className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <Label className="text-[11px] text-muted-foreground shrink-0">Auto-scroll</Label>
+                      <Label className="text-[11px] text-muted-foreground shrink-0">{t('quran.autoScroll')}</Label>
                       <Switch
                         checked={settings.autoScroll}
                         onCheckedChange={(v) => updateSettings({ autoScroll: v })}
@@ -1157,11 +1157,11 @@ export default function AudioPlayer() {
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     <Download className="h-3.5 w-3.5 text-sky-500" />
-                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Offline Audio</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">{t('quran.offlineAudio')}</span>
                     {surahIsDownloaded && (
                       <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-medium ml-auto flex items-center gap-0.5">
                         <CheckCircle2 className="h-2.5 w-2.5" />
-                        Saved
+                        {t('quran.saved')}
                       </span>
                     )}
                   </div>
@@ -1181,7 +1181,7 @@ export default function AudioPlayer() {
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         {isFullSurah
                           ? `${downloadProgress.percent ?? 0}%`
-                          : `${downloadProgress.completedAyahs}/${downloadProgress.totalAyahs} ayahs`}
+                          : `${downloadProgress.completedAyahs}/${downloadProgress.totalAyahs} ${t('quran.downloadCenterView.ayahs')}`}
                         {!isFullSurah && (
                           <span className="text-[10px] opacity-60">({Math.round((downloadProgress.completedAyahs / downloadProgress.totalAyahs) * 100)}%)</span>
                         )}
@@ -1189,12 +1189,12 @@ export default function AudioPlayer() {
                     ) : surahIsDownloaded ? (
                       <>
                         <HardDrive className="h-3.5 w-3.5" />
-                        Downloaded · Tap to re-download
+                        {t('quran.downloadedTapRedownload')}
                       </>
                     ) : (
                       <>
                         <Download className="h-3.5 w-3.5" />
-                        Download this Surah
+                        {t('quran.downloadThisSurah')}
                         {!isFullSurah && (
                           <span className="text-[10px] opacity-60">(~{surahSizeEstimate} MB)</span>
                         )}

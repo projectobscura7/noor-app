@@ -387,3 +387,46 @@ test('keeps the loaded surah cached after leaving and re-entering the Quran app'
 
   gate.release();
 });
+
+
+test('renders reader controls and audio player in the persisted locale', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'noor-i18n-locale',
+      JSON.stringify({ state: { locale: 'ru' }, version: 0 })
+    );
+  });
+  await page.route(/\/api\/quran\/surah\/1\?/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: payload(SURAH_ONE),
+    });
+  });
+  await page.route(/\/api\/quran\/audio\//, async (route) => {
+    await route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+  });
+
+  await page.goto('/en/quran', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-noor-ready="true"]', { timeout: 15_000 });
+  await page.getByRole('button', { name: /Читать Коран/ }).click();
+  await expect(page.getByText(ALHAMDULILLAH).first()).toBeVisible({ timeout: 10_000 });
+
+  // Ayah action buttons carry localized accessible names.
+  await expect(page.getByRole('button', { name: 'Тафсир' }).first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Воспроизвести', exact: true }).first().click();
+  const player = page.locator('[data-audio-player]');
+  await expect(player).toBeVisible();
+  await expect(player.getByText('Аудиофайл не найден').first()).toBeVisible();
+  await expect(
+    player.getByRole('button', { name: 'Параметры воспроизведения' })
+  ).toBeVisible();
+
+  // Expanding the player surfaces localized range, repeat and offline sections.
+  await player.getByRole('button', { name: 'Параметры воспроизведения' }).click();
+  await expect(page.getByRole('button', { name: 'Остановить' })).toBeVisible();
+  await expect(page.getByText('Диапазон', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Офлайн-аудио', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Скачать эту суру' })).toBeVisible();
+});

@@ -261,7 +261,7 @@ export default function ReaderView() {
       toast(t('quran.toastVerseCopied'));
       setTimeout(() => setCopiedAyah(null), 2000);
     }).catch(() => {
-      toast.error('Failed to copy');
+      toast.error(t('quran.copyFailed'));
     });
   };
 
@@ -443,7 +443,7 @@ export default function ReaderView() {
               }}
             >
               <ChevronLeft className="h-5 w-5 mr-1" />
-              <span className="text-sm">Surahs</span>
+              <span className="text-sm">{t('quran.surahs')}</span>
             </Button>
 
             <div className="flex items-center gap-1">
@@ -485,7 +485,7 @@ export default function ReaderView() {
                     <Languages className="h-4 w-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Translations</TooltipContent>
+                <TooltipContent>{t('quran.translations')}</TooltipContent>
               </Tooltip>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -499,7 +499,7 @@ export default function ReaderView() {
                     <SlidersHorizontal className="h-4 w-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Page Settings</TooltipContent>
+                <TooltipContent>{t('a11y.pageSettings')}</TooltipContent>
               </Tooltip>
               <Button
                 variant="ghost"
@@ -525,14 +525,14 @@ export default function ReaderView() {
               {/* Stylish badges row */}
               <div className="inline-flex items-center gap-2 mb-3">
                 <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-white/15 text-white/90 border border-white/10 rounded-full px-2.5 py-0.5 backdrop-blur-sm">
-                  {surahInfo.revelationType === 'Meccan' ? '☁️' : '🕌'} {surahInfo.revelationType}
+                  {surahInfo.revelationType === 'Meccan' ? '☁️' : '🕌'} {surahInfo.revelationType === 'Meccan' ? t('quran.meccan') : t('quran.medinan')}
                 </span>
                 <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-white/15 text-white/90 border border-white/10 rounded-full px-2.5 py-0.5 backdrop-blur-sm">
-                  📜 {surahInfo.numberOfAyahs} Ayahs
+                  📜 {surahInfo.numberOfAyahs} {t('quran.ayahs')}
                 </span>
                 {currentJuz && (
                   <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-white/15 text-white/90 border border-white/10 rounded-full px-2.5 py-0.5 backdrop-blur-sm">
-                    📖 Juz {currentJuz}
+                    📖 {t('quran.juzNumber', { number: currentJuz })}
                   </span>
                 )}
                 {unreadCount > 0 && (
@@ -540,7 +540,7 @@ export default function ReaderView() {
                     className="text-[10px] font-medium bg-cyan-400/20 text-cyan-200 border border-cyan-400/20 rounded-full px-2.5 py-0.5 cursor-pointer hover:bg-cyan-400/30 transition-colors"
                     onClick={(e) => { e.stopPropagation(); markAllRead(); toast(t('quran.toastAllMarkedRead')); }}
                   >
-                    ✓ Mark all read
+                    ✓ {t('quran.markAllRead')}
                   </span>
                 )}
               </div>
@@ -886,7 +886,7 @@ export default function ReaderView() {
                               )}
                             </Button>
                           </TooltipTrigger>
-                          <TooltipContent>{isBookmarkedVerse ? 'Remove bookmark' : 'Bookmark'}</TooltipContent>
+                          <TooltipContent>{isBookmarkedVerse ? t('quran.removeBookmark') : t('quran.bookmark')}</TooltipContent>
                         </Tooltip>
 
                         <Tooltip>
@@ -901,7 +901,7 @@ export default function ReaderView() {
                               <Play className="h-3.5 w-3.5" />
                             </Button>
                           </TooltipTrigger>
-                          <TooltipContent>Play</TooltipContent>
+                          <TooltipContent>{t('quran.play')}</TooltipContent>
                         </Tooltip>
 
                         <Tooltip>
@@ -920,7 +920,7 @@ export default function ReaderView() {
                               )}
                             </Button>
                           </TooltipTrigger>
-                          <TooltipContent>{isCopied ? 'Copied!' : 'Copy verse'}</TooltipContent>
+                          <TooltipContent>{isCopied ? t('quran.copied') : t('quran.copyVerse')}</TooltipContent>
                         </Tooltip>
 
                         <Tooltip>
@@ -935,7 +935,7 @@ export default function ReaderView() {
                               <BookText className="h-3.5 w-3.5" />
                             </Button>
                           </TooltipTrigger>
-                          <TooltipContent>Tafsir</TooltipContent>
+                          <TooltipContent>{t('quran.tafsir')}</TooltipContent>
                         </Tooltip>
 
                         <Tooltip>
@@ -957,7 +957,7 @@ export default function ReaderView() {
                               <Share2 className="h-3.5 w-3.5" />
                             </Button>
                           </TooltipTrigger>
-                          <TooltipContent>Share</TooltipContent>
+                          <TooltipContent>{t('quran.share')}</TooltipContent>
                         </Tooltip>
 
                         {settings.showTajweed && (
@@ -973,7 +973,7 @@ export default function ReaderView() {
                                 <Palette className="h-3.5 w-3.5 text-emerald-600" />
                               </Button>
                             </TooltipTrigger>
-                            <TooltipContent>Tajweed Legend</TooltipContent>
+                            <TooltipContent>{t('quran.tajweedLegend')}</TooltipContent>
                           </Tooltip>
                         )}
 
@@ -1053,7 +1053,7 @@ export default function ReaderView() {
       <Dialog open={showTranslationPicker} onOpenChange={setShowTranslationPicker}>
         <DialogContent className="sm:max-w-md max-h-[80dvh]">
           <DialogHeader>
-            <DialogTitle>Translations</DialogTitle>
+            <DialogTitle>{t('quran.translations')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-2 py-2 max-h-96 overflow-y-auto">
             {translationOptions.map((opt) => {
@@ -1093,7 +1093,7 @@ export default function ReaderView() {
       <Dialog open={showJumpDialog} onOpenChange={setShowJumpDialog}>
         <DialogContent className="sm:max-w-md max-h-[80dvh]">
           <DialogHeader>
-            <DialogTitle>Jump to Surah</DialogTitle>
+            <DialogTitle>{t('a11y.jumpToSurah')}</DialogTitle>
           </DialogHeader>
           <div className="grid grid-cols-5 gap-1.5 py-2 max-h-96 overflow-y-auto px-1">
             {surahs.map((s) => {

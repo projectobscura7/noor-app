@@ -1411,6 +1411,13 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - 20 new keys across en/az/tr/ka/ru (reusing `quran.bookmarks` and `quran.theNobleQuran`).
 - **Verification:** Russian browser check on desktop and a 390 px viewport — sidebar labels/descriptions, bottom bar and More sheet all render translated; 1368 unit tests (119 files); lint/typecheck 0; webpack build `AX57JlD5WGAuXqcU0OJIp` (CI validates the Turbopack build); bundle 4519 KiB / 4688 KiB; Playwright 80/80.
 
+### 2026-12-14 — Localize the Quran reader and audio player
+
+- The reader header, ayah action tooltips and dialogs ("Surahs", "Translations", "Page settings", "Play", "Tafsir", "Share", "Tajweed legend", "Copy verse", "Jump to surah"), the revelation-type/juz/ayah badges, the copy-failure toast, and the audio player (transport controls, expanded range/repeat/auto-scroll/offline sections, download button, "Play {{name}}" status) now follow the app language.
+- Audio error states are stored as catalog keys instead of English strings, so playback failures (not found, network, decode, autoplay blocked) render translated too.
+- 31 new keys across en/az/tr/ka/ru (reusing `a11y.*`, `common.close`/`common.retry` and existing `quran.*` keys).
+- **Verification:** Russian browser check (reader actions, expanded audio player range/repeat/offline sections, error state render translated); 1368 unit tests (119 files); lint/typecheck 0; webpack build `QNzZtE97WJGek7Qon4RXq` (CI validates the Turbopack build); bundle 4527 KiB / 4688 KiB; Playwright 81/81 (new localized reader + audio player spec).
+
 ---
 
 ## 11. Metrics and review cadence
