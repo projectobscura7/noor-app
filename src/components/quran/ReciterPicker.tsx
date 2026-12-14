@@ -114,7 +114,7 @@ export function ReciterPicker({ variant = 'full', onSelect }: ReciterPickerProps
             {isPlaying && currentPlayingAyah && (
               <span className="flex items-center gap-1 text-[10px] text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Playing
+                {t('quran.playing')}
               </span>
             )}
             <ChevronDown className={`h-4 w-4 text-muted-foreground group-hover:text-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -195,7 +195,7 @@ export function ReciterPicker({ variant = 'full', onSelect }: ReciterPickerProps
               </motion.button>
             ))}
             {filtered.length === 0 && (
-              <p className="text-xs text-muted-foreground text-center py-8">No reciters match "{search}"</p>
+              <p className="text-xs text-muted-foreground text-center py-8">{t('quran.noRecitersMatch', { query: search })}</p>
             )}
           </div>
         </motion.div>

@@ -585,12 +585,12 @@ export default function DevToolsMenu() {
                   </div>
                   <div>
                     <h3 className="text-sm font-bold">
-                      {isReader ? 'Page Settings' : 'Global Settings'}
+                      {isReader ? t('a11y.pageSettings') : t('quran.globalSettings')}
                     </h3>
                     <p className="text-[10px] text-muted-foreground">
                       {isReader
-                        ? `Customize this surah view`
-                        : 'App-wide configuration'}
+                        ? t('quran.customizeSurahView')
+                        : t('quran.appWideConfig')}
                     </p>
                   </div>
                 </div>
@@ -615,14 +615,14 @@ export default function DevToolsMenu() {
               {/* Panel Footer */}
               <div className="flex-shrink-0 px-4 py-2.5 border-t border-border/20 bg-muted/20 flex items-center justify-between">
                 <span className="text-[9px] text-muted-foreground/60">
-                  {isReader ? '⚡ Quick page controls' : '🌍 Applies everywhere'}
+                  {isReader ? t('quran.quickPageControls') : t('quran.appliesEverywhere')}
                 </span>
                 {!isReader && (
                   <button
                     onClick={openReader}
                     className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5"
                   >
-                    Reading Settings
+                    {t('quran.readingSettings')}
                     <ChevronRight className="h-3 w-3" />
                   </button>
                 )}
@@ -634,7 +634,7 @@ export default function DevToolsMenu() {
                     }}
                     className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5"
                   >
-                    All Settings
+                    {t('quran.allSettings')}
                     <ChevronRight className="h-3 w-3" />
                   </button>
                 )}

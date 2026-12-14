@@ -277,7 +277,7 @@ export default function SurahInfoPanel({
                   <div className="mb-2 flex items-center gap-2">
                     <Info className="size-4 text-amber-600 dark:text-amber-400" />
                     <h3 className="text-sm font-semibold text-foreground">
-                      Context
+                      {t('quran.contextHeader')}
                     </h3>
                   </div>
                   <p className="text-sm leading-relaxed text-muted-foreground">

@@ -201,7 +201,7 @@ export default function CommandPalette() {
                         {surah.englishName}
                       </h3>
                       <span className="text-[11px] text-muted-foreground flex-shrink-0">
-                        {surah.numberOfAyahs} verses
+                        {surah.numberOfAyahs} {t('quran.verses')}
                       </span>
                     </div>
                     <p className={`text-xs mt-0.5 truncate ${
@@ -230,21 +230,21 @@ export default function CommandPalette() {
           <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
             <span className="flex items-center gap-1">
               <kbd className="px-1.5 py-0.5 rounded bg-muted border border-border/50 font-mono">↑↓</kbd>
-              Navigate
+              {t('quran.paletteNavigate')}
             </span>
             <span className="flex items-center gap-1">
               <kbd className="px-1.5 py-0.5 rounded bg-muted border border-border/50 font-mono">↵</kbd>
-              Open
+              {t('common.open')}
             </span>
             <span className="flex items-center gap-1">
               <kbd className="px-1.5 py-0.5 rounded bg-muted border border-border/50 font-mono">esc</kbd>
-              Close
+              {t('common.close')}
             </span>
           </div>
           <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
             <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-muted border border-border/50 font-mono">⌘K</kbd>
             <kbd className="sm:hidden inline-flex items-center px-1.5 py-0.5 rounded bg-muted border border-border/50 font-mono">Ctrl+K</kbd>
-            to toggle
+            {t('quran.paletteToToggle')}
           </span>
         </div>
       </DialogContent>

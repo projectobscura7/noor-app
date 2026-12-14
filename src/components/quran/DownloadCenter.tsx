@@ -1155,7 +1155,7 @@ export default function DownloadCenter() {
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-semibold text-foreground truncate">{s.englishName}</span>
-                              <span className="text-[10px] text-muted-foreground">{s.numberOfAyahs} ayahs</span>
+                              <span className="text-[10px] text-muted-foreground">{s.numberOfAyahs} {t('quran.downloadCenterView.ayahs')}</span>
                             </div>
                             <p className="text-xs text-muted-foreground/70 truncate">{s.englishNameTranslation}</p>
                             <p className="text-xs font-arabic mt-0.5 truncate" dir="rtl">{s.name}</p>
@@ -1491,7 +1491,7 @@ export default function DownloadCenter() {
               {previewTranslation?.name ?? t('quran.downloadCenterView.preview')}
             </DialogTitle>
             <DialogDescription>
-              Al-Fatihah — {previewTranslation?.language ?? ''}
+              {t('quran.previewFrom', { language: previewTranslation?.language ?? '' })}
             </DialogDescription>
           </DialogHeader>
           {previewLoading ? (

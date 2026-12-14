@@ -130,7 +130,7 @@ export default function JuzList() {
           <div className="flex items-center gap-3 mb-1">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold">{t('quran.juzList')}</h1>
-              <p className="text-cyan-100 text-sm sm:text-base">30 {t('quran.juz')} · Parts of the Quran</p>
+              <p className="text-cyan-100 text-sm sm:text-base">30 {t('quran.juz')} · {t('quran.partsOfQuran')}</p>
             </div>
             <span className="text-2xl sm:text-3xl font-bold font-arabic text-white/30 ml-auto" dir="rtl">الأجزاء</span>
           </div>
@@ -187,7 +187,7 @@ export default function JuzList() {
                 if (p >= 100) dotClass = 'bg-emerald-500';
                 else if (p > 0) dotClass = 'bg-amber-400';
                 return (
-                  <div key={juz.number} className="flex flex-col items-center gap-1" title={`Juz ${juz.number} — ${p}%`}>
+                  <div key={juz.number} className="flex flex-col items-center gap-1" title={t('quran.juzProgressTitle', { number: juz.number, percent: p })}>
                     <div
                       className={`juz-dot ${dotClass} ${isLast ? 'ring-2 ring-emerald-400 ring-offset-1 ring-offset-background' : ''}`}
                     />
@@ -260,7 +260,7 @@ export default function JuzList() {
                       {/* Verse range */}
                       <p className="text-[11px] text-muted-foreground">
                         {juz.ayahStart.surah}:{juz.ayahStart.ayah} → {juz.ayahEnd.surah}:{juz.ayahEnd.ayah}
-                        <span className="text-muted-foreground/50"> ({verseCount} verses)</span>
+                        <span className="text-muted-foreground/50"> {t('quran.juzVerseCount', { count: verseCount })}</span>
                       </p>
 
                       {/* Progress bar */}
@@ -288,7 +288,7 @@ export default function JuzList() {
                       {isHere && (
                         <div className="flex items-center gap-1 mt-1.5 text-emerald-600 dark:text-emerald-400">
                           <MapPin className="h-3 w-3" />
-                          <span className="text-[10px] font-medium">You are here — {lastReadSurah}:{lastReadAyah}</span>
+                          <span className="text-[10px] font-medium">{t('quran.youAreHere', { ref: `${lastReadSurah}:${lastReadAyah}` })}</span>
                         </div>
                       )}
 
@@ -301,7 +301,7 @@ export default function JuzList() {
                         ))}
                         {moreCount > 0 && (
                           <span className="text-[10px] text-muted-foreground/50">
-                            +{moreCount} more
+                            {t('quran.moreCount', { count: moreCount })}
                           </span>
                         )}
                       </div>

@@ -406,15 +406,15 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
                             <p className="text-[11px] text-muted-foreground mt-0.5">{method.description}</p>
                             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                               <Badge variant="secondary" className="text-[9px] px-1.5 py-0 font-medium">
-                                Fajr {method.fajrAngle}°
+                                {t('settings.fajrAngleBadge', { angle: method.fajrAngle })}
                               </Badge>
                               {method.ishaAngle !== null ? (
                                 <Badge variant="secondary" className="text-[9px] px-1.5 py-0 font-medium">
-                                  Isha {method.ishaAngle}°
+                                  {t('settings.ishaAngleBadge', { angle: method.ishaAngle })}
                                 </Badge>
                               ) : (
                                 <Badge variant="secondary" className="text-[9px] px-1.5 py-0 font-medium">
-                                  Isha {method.ishaMinutes}min
+                                  {t('settings.ishaMinutesBadge', { minutes: method.ishaMinutes ?? 0 })}
                                 </Badge>
                               )}
                             </div>
@@ -823,12 +823,22 @@ export function SettingsSection({ scrollTarget, isOnline = true }: { scrollTarge
               <p className="text-xs font-semibold mb-1">{t('settings.calculationMethod')}</p>
               <p className="text-[11px] text-muted-foreground leading-relaxed">
                 <span className="font-medium text-foreground">{currentMethod?.name}</span>
-                {' — '}Fajr angle: {currentMethod?.fajrAngle}°,
-                Isha: {currentMethod?.ishaAngle !== null ? `${currentMethod?.ishaAngle}°` : `${currentMethod?.ishaMinutes} min after Maghrib`}.
-                Asr: {settings.asrMethod} method.
+                {' — '}
+                {t('settings.methodInfo', {
+                  fajr: currentMethod?.fajrAngle ?? 0,
+                  isha:
+                    currentMethod?.ishaAngle != null
+                      ? `${currentMethod.ishaAngle}°`
+                      : t('settings.ishaAfterMaghrib', { minutes: currentMethod?.ishaMinutes ?? 0 }),
+                  asr: settings.asrMethod,
+                })}
               </p>
               <p className="text-[11px] text-muted-foreground mt-1">
-                Coordinates: {settings.latitude}°, {settings.longitude}° | UTC{settings.timezone >= 0 ? '+' : ''}{settings.timezone}
+                {t('settings.coordinates', {
+                  lat: settings.latitude,
+                  lon: settings.longitude,
+                  offset: `${settings.timezone >= 0 ? '+' : ''}${settings.timezone}`,
+                })}
                 {settings.timezoneName ? ` · ${settings.timezoneName}` : ''}
               </p>
             </div>

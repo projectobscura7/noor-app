@@ -1461,6 +1461,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - New `e2e/keyboard-accessibility.spec.ts` drives Enter/Space on the surah card, info panel, mark-all-read, search result, juz card, memorization card and library book card.
 - **Verification:** 1393 unit tests (121 files); lint/typecheck 0; webpack build `nIbnQQO9MJZjOihWq_rJQ` (CI validates the Turbopack build); bundle 4563 KiB / 4688 KiB; Playwright 89/89 (axe gate unchanged, 4 new keyboard specs).
 
+### 2026-12-14 — Localize the remaining mixed JSX copy
+
+- A TypeScript AST sweep of every JSX text node and expression string in the Quran and Noor components found the English copy that the earlier regex scans missed: the floating settings panel header/footer (Page/Global Settings, subtitles, Quick page controls / Applies everywhere, Reading/All Settings), command palette footer hints and ayah count, juz list subtitle/verse count/"You are here"/"+N more"/dot titles, memorization completion "Masha'Allah!", reader "Juz N" and "Sajdah" badges, reciter picker "Playing" and empty-search message, statistics verse count, surah info "Context" heading, translation download progress, the language menu header, the download preview description, and the prayer-method angle badges plus calculation-method/coordinates summary in Settings.
+- 26 new keys per app locale (19 `quran.*`, 7 `settings.*`), reusing existing keys (`quran.verses`, `quran.juzNumber`, `quran.contextHeader`, `quran.playing`, `quran.downloadCenterView.ayahs`, `common.open`/`close`, `a11y.pageSettings`). The unreachable `OnboardingScreen` (`showOnboarding` is never enabled) remains as-is.
+- **Verification:** Russian E2E check extended (settings panel footer renders "Быстрые настройки страницы"); 1393 unit tests (121 files); lint/typecheck 0; webpack build `PIOWPqsHVrBVEiNRCe_0n` (CI validates the Turbopack build); bundle 4570 KiB / 4688 KiB; Playwright 89/89.
+
 ---
 
 ## 11. Metrics and review cadence

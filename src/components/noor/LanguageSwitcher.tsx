@@ -115,7 +115,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
             >
               <div className="p-1.5">
                 <p className="px-3 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                  Language
+                  {t('settings.language')}
                 </p>
                 {LOCALES.map((locale) => {
                   const isActive = currentLocale === locale.code;
