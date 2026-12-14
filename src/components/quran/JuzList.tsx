@@ -25,7 +25,7 @@ function getJuzVerseCount(juz: (typeof juzData)[number]): number {
 
 function getStatusBadge(progress: number, t: (key: string) => string) {
   if (progress >= 100) return { label: t('common.done'), variant: 'default' as const, className: 'bg-emerald-600 text-white hover:bg-emerald-600' };
-  if (progress > 0) return { label: 'In Progress', variant: 'secondary' as const, className: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 hover:bg-amber-100' };
+  if (progress > 0) return { label: t('quran.inProgress'), variant: 'secondary' as const, className: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 hover:bg-amber-100' };
   return { label: '—', variant: 'outline' as const, className: 'text-muted-foreground border-muted' };
 }
 
@@ -141,11 +141,11 @@ export default function JuzList() {
             </div>
             <div className="bg-gradient-to-br from-[#1a2e3d] to-[#142535] rounded-xl px-3 py-2 text-center">
               <p className="text-lg font-bold">60</p>
-              <p className="text-[10px] text-cyan-200/80">Hizb</p>
+              <p className="text-[10px] text-cyan-200/80">{t('quran.hizb')}</p>
             </div>
             <div className="bg-gradient-to-br from-[#1a2e3d] to-[#142535] rounded-xl px-3 py-2 text-center">
               <p className="text-lg font-bold">240</p>
-              <p className="text-[10px] text-cyan-200/80">Rub</p>
+              <p className="text-[10px] text-cyan-200/80">{t('quran.rub')}</p>
             </div>
             <div className="bg-gradient-to-br from-[#1a2e3d] to-[#142535] rounded-xl px-3 py-2 text-center ring-1 ring-white/10">
               <p className="text-lg font-bold">{completedCount}</p>
@@ -200,15 +200,15 @@ export default function JuzList() {
             <div className="flex items-center gap-4 mt-3 pt-2 border-t border-border/30">
               <div className="flex items-center gap-1.5">
                 <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span className="text-[10px] text-muted-foreground">Complete</span>
+                <span className="text-[10px] text-muted-foreground">{t('quran.complete')}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <div className="w-2 h-2 rounded-full bg-amber-400" />
-                <span className="text-[10px] text-muted-foreground">In Progress</span>
+                <span className="text-[10px] text-muted-foreground">{t('quran.inProgress')}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <div className="w-2 h-2 rounded-full bg-muted-foreground/20" />
-                <span className="text-[10px] text-muted-foreground">Not Started</span>
+                <span className="text-[10px] text-muted-foreground">{t('quran.notStarted')}</span>
               </div>
             </div>
           </div>

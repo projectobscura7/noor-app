@@ -1418,6 +1418,12 @@ Personalized dashboard, streaks, reading plans, web-push reminders, smarter sear
 - 31 new keys across en/az/tr/ka/ru (reusing `a11y.*`, `common.close`/`common.retry` and existing `quran.*` keys).
 - **Verification:** Russian browser check (reader actions, expanded audio player range/repeat/offline sections, error state render translated); 1368 unit tests (119 files); lint/typecheck 0; webpack build `QNzZtE97WJGek7Qon4RXq` (CI validates the Turbopack build); bundle 4527 KiB / 4688 KiB; Playwright 81/81 (new localized reader + audio player spec).
 
+### 2026-12-14 — Localize the remaining Quran panels
+
+- The floating settings panel (section headers, reading modes, sliders, translation add/remove, daily goal, reset/open-settings actions, FAB label), juz list (Hizb/Rub counters, status badges), command palette (dialog title/description, placeholder, result counts, empty state), tajweed legend (title, subtitle, about copy, enable note, close label), share sheet (all option labels/descriptions, toasts, title, ayah reference), bookmarks import (errors, import summary, Uncategorized), search hints (English/Arabic) and the reciter picker placeholder now follow the app language.
+- 42 new `quran.*` keys across en/az/tr/ka/ru; existing `a11y.*`, `common.close`, `quran.inProgress`/`complete`/`notStarted`, bookmark toast and translation keys reused where they already existed.
+- **Verification:** Russian E2E check extended (floating settings panel opens with "Отображение"/"Действия" and closes on Escape); 1368 unit tests (119 files); lint/typecheck 0; webpack build `I_dE8x5dFCWGA9f8wdeGr` (CI validates the Turbopack build); bundle 4539 KiB / 4688 KiB; Playwright 81/81.
+
 ---
 
 ## 11. Metrics and review cadence

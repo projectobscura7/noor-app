@@ -5,6 +5,7 @@ import { motion, type Variants } from 'framer-motion';
 import { X, Info, Palette } from 'lucide-react';
 import { useTajweedRules } from '@/hooks/useTajweedRules';
 import { Button } from '@/components/ui/button';
+import { useT } from '@/lib/i18n';
 
 interface TajweedLegendProps {
   open: boolean;
@@ -23,6 +24,7 @@ const panelVariants: Variants = {
 };
 
 export default function TajweedLegend({ open, onClose }: TajweedLegendProps) {
+  const t = useT();
   const [selectedRule, setSelectedRule] = useState<string | null>(null);
   const { rules } = useTajweedRules();
 
@@ -57,8 +59,8 @@ export default function TajweedLegend({ open, onClose }: TajweedLegendProps) {
                 <Palette className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-lg font-bold">Tajweed Rules</h2>
-                <p className="text-[11px] text-emerald-200/80">Color-coded recitation guide</p>
+                <h2 className="text-lg font-bold">{t('quran.tajweedRules')}</h2>
+                <p className="text-[11px] text-emerald-200/80">{t('quran.tajweedRulesSubtitle')}</p>
               </div>
             </div>
             <Button
@@ -66,6 +68,7 @@ export default function TajweedLegend({ open, onClose }: TajweedLegendProps) {
               size="icon"
               className="text-white/70 hover:text-white hover:bg-white/10 h-9 w-9"
               onClick={onClose}
+              aria-label={t('common.close')}
             >
               <X className="h-5 w-5" />
             </Button>
@@ -78,9 +81,9 @@ export default function TajweedLegend({ open, onClose }: TajweedLegendProps) {
             <div className="flex items-start gap-2.5">
               <Info className="h-4 w-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
               <div>
-                <p className="text-sm font-medium text-emerald-800 dark:text-emerald-300">About Tajweed</p>
+                <p className="text-sm font-medium text-emerald-800 dark:text-emerald-300">{t('quran.aboutTajweed')}</p>
                 <p className="text-xs text-emerald-700/80 dark:text-emerald-400/80 mt-1 leading-relaxed">
-                  Tajweed is the set of rules governing the proper pronunciation of Quranic Arabic. Each color represents a specific rule to help you recite correctly.
+                  {t('quran.aboutTajweedDesc')}
                 </p>
               </div>
             </div>
@@ -130,7 +133,7 @@ export default function TajweedLegend({ open, onClose }: TajweedLegendProps) {
           {/* Bottom note */}
           <div className="pt-3 pb-2">
             <p className="text-[10px] text-center text-muted-foreground/50">
-              Enable Tajweed mode in Settings → Tajweed Colors to see rules applied in the reader.
+              {t('quran.tajweedEnableNote')}
             </p>
           </div>
         </div>

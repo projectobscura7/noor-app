@@ -6,6 +6,7 @@ import { Mic, Volume2, Check, ChevronDown, Search, Play, Pause } from 'lucide-re
 import { useQuranStore } from '@/stores/useQuranStore';
 import { useReciters } from '@/hooks/useReciters';
 import type { Reciter } from '@/lib/quran-types';
+import { useT } from '@/lib/i18n';
 
 interface ReciterPickerProps {
   variant?: 'full' | 'compact';
@@ -13,6 +14,7 @@ interface ReciterPickerProps {
 }
 
 export function ReciterPicker({ variant = 'full', onSelect }: ReciterPickerProps) {
+  const t = useT();
   const { settings, updateSettings, isPlaying, currentPlayingAyah } = useQuranStore();
   const { reciters } = useReciters();
   const [open, setOpen] = useState(false);
@@ -131,7 +133,7 @@ export function ReciterPicker({ variant = 'full', onSelect }: ReciterPickerProps
               <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Search reciters..."
+                placeholder={t('quran.searchReciters')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full h-9 ps-9 pe-3 rounded-lg bg-background border border-border text-xs focus:outline-none focus:border-emerald-400"

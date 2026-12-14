@@ -206,9 +206,9 @@ export default function SearchView() {
                 {t('quran.searchDescription')}
               </p>
               <div className="flex items-center justify-center gap-3 mt-5 text-[11px] text-neutral-400">
-                <span className="flex items-center gap-1"><BookOpen className="h-3 w-3" /> English</span>
+                <span className="flex items-center gap-1"><BookOpen className="h-3 w-3" /> {t('quran.searchEnglish')}</span>
                 <span className="text-neutral-300">·</span>
-                <span className="flex items-center gap-1"><Globe className="h-3 w-3" /> Arabic</span>
+                <span className="flex items-center gap-1"><Globe className="h-3 w-3" /> {t('quran.searchArabic')}</span>
                 <span className="text-neutral-300">·</span>
                 <span className="flex items-center gap-1"><Hash className="h-3 w-3" /> {t('quran.byNumber')}</span>
               </div>

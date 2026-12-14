@@ -126,7 +126,7 @@ export default function SurahInfoPanel({
           <button
             onClick={() => onOpenChange(false)}
             className="absolute top-4 right-4 z-10 rounded-full bg-white/10 p-2 text-white/80 backdrop-blur-sm transition-colors hover:bg-white/20 hover:text-white"
-            aria-label="Close"
+            aria-label={t('common.close')}
           >
             <X className="size-4" />
           </button>
